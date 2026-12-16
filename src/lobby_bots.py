@@ -69,6 +69,7 @@ class BotPlayer:
     gold_per_round_bonus: int = 0
     active_cards: List[str] = field(default_factory=list)
     hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    synergy_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     commander_id: str = ""
     emblem_id: str = ""
     minted_clone_copies: int = 0
@@ -608,8 +609,22 @@ class LobbyManager:
         syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
         return owned * 10.0 + syn_overlap * 2.5 + udef.cost * 1.2
 
-    def _roll_card_offers(self, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
-        return roll_card_offers(self.config, rarity=rarity, rng=self.rng, count=2, exclude_ids=exclude_ids)
+    def _roll_card_offers(
+        self,
+        rarity: str = "blue",
+        exclude_ids: Optional[List[str]] = None,
+        commander_id: str = "",
+        round_num: int = 99,
+    ) -> List[str]:
+        return roll_card_offers(
+            self.config,
+            rarity=rarity,
+            rng=self.rng,
+            count=2,
+            exclude_ids=exclude_ids,
+            commander_id=commander_id,
+            round_num=round_num,
+        )
 
     def _step_bot_with_actor(
         self,
@@ -670,7 +685,11 @@ class LobbyManager:
                 exp_bonus = int(cmd_def.get("exp_by_card_rarity", {}).get(card_rarity, 0))
                 if exp_bonus > 0:
                     self._apply_bot_xp(bot, exp_bonus)
-        card_offers = self._roll_card_offers(rarity=card_rarity) if card_phase_active else []
+        card_offers = (
+            self._roll_card_offers(rarity=card_rarity, commander_id=bot.commander_id, round_num=round_num)
+            if card_phase_active
+            else []
+        )
         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2)) if card_phase_active else 0
 
         max_prep_steps = int(
@@ -777,7 +796,12 @@ class LobbyManager:
                     )
                     if extra_card_picks > 0:
                         extra_card_picks -= 1
-                        card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=[picked_c])
+                        card_offers = self._roll_card_offers(
+                            rarity=card_rarity,
+                            exclude_ids=[picked_c],
+                            commander_id=bot.commander_id,
+                            round_num=round_num,
+                        )
                         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2))
                     else:
                         card_phase_active = False
@@ -785,7 +809,12 @@ class LobbyManager:
                         card_rerolls_left = 0
                 elif c_act == 2 and card_rerolls_left > 0:
                     card_rerolls_left -= 1
-                    card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=list(card_offers))
+                    card_offers = self._roll_card_offers(
+                        rarity=card_rarity,
+                        exclude_ids=list(card_offers),
+                        commander_id=bot.commander_id,
+                        round_num=round_num,
+                    )
             elif 1 <= action <= shop_slots:
                 slot = action - 1
                 uid = shop[slot]
@@ -1170,7 +1199,11 @@ class LobbyManager:
                             self._apply_bot_xp(bot, exp_bonus)
                 pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
                 for _ in range(n_picks):
-                    offers = self._roll_card_offers(rarity=card_rarity)
+                    offers = self._roll_card_offers(
+                        rarity=card_rarity,
+                        commander_id=bot.commander_id,
+                        round_num=round_num,
+                    )
                     picked_key = max(
                         offers,
                         key=lambda k: pref.get(resolve_card_obs_archetype(k, self.config), 0),
@@ -1433,10 +1466,34 @@ class LobbyManager:
         }
 
     def _bot_strength(self, bot: BotPlayer, round_num: int) -> float:
-        base = sum(
-            (u.star ** 1.95) * (1.0 + 0.5 * self.unit_map[u.unit_id].cost) * (1.0 + 0.15 * len(u.items))
-            for u in bot.board
-        )
+        base = 0.0
+        for u in bot.board:
+            udef = self.unit_map[u.unit_id]
+            u_mod = 1.0
+            hm = bot.hero_card_modifiers.get(u.unit_id)
+            if isinstance(hm, dict):
+                u_mod += (
+                    0.5 * (float(hm.get("hp_pct", 0.0)) + (float(hm.get("hp_pct_3star", 0.0)) if u.star >= 3 else 0.0))
+                    + 0.5
+                    * (
+                        float(hm.get("atk_pct", 0.0))
+                        + (float(hm.get("atk_pct_2star", 0.0)) if u.star >= 2 else 0.0)
+                        + (float(hm.get("atk_pct_3star", 0.0)) if u.star >= 3 else 0.0)
+                    )
+                    + 0.35 * (float(hm.get("shield_pct", 0.0)) + (float(hm.get("shield_pct_3star", 0.0)) if u.star >= 3 else 0.0))
+                )
+            if bot.synergy_card_modifiers:
+                u_syns = set(udef.synergies) | set(self.match_bonus_synergies.get(u.unit_id, [])) | set(u.bonus_synergies)
+                for sid in u_syns:
+                    sm = bot.synergy_card_modifiers.get(sid)
+                    if isinstance(sm, dict):
+                        u_mod += (
+                            0.5 * float(sm.get("hp_pct", 0.0))
+                            + 0.5 * float(sm.get("atk_pct", 0.0))
+                            + 0.25 * float(sm.get("aspd_pct", 0.0))
+                            + 0.35 * float(sm.get("shield_pct", 0.0))
+                        )
+            base += (u.star ** 1.95) * (1.0 + 0.5 * udef.cost) * (1.0 + 0.15 * len(u.items)) * max(0.25, u_mod)
         syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
         active_synergy_tiers = sum(
             sum(1 for t in s.thresholds if syn_counts.get(s.id, 0) >= t)

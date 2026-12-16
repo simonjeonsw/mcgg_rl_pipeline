@@ -866,6 +866,7 @@ def _fast_clone_prep_state(state: GameState) -> GameState:
         item_bag=list(state.item_bag),
         crystal_bag=state.crystal_bag,
         hero_card_modifiers={k: dict(v) for k, v in state.hero_card_modifiers.items()},
+        synergy_card_modifiers={k: dict(v) for k, v in state.synergy_card_modifiers.items()},
         card_phase_active=state.card_phase_active,
         card_offers=list(state.card_offers),
         card_rerolls_left=state.card_rerolls_left,

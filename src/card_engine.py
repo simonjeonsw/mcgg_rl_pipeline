@@ -55,13 +55,38 @@ def roll_card_offers(
     rng: random.Random,
     count: int = 2,
     exclude_ids: Optional[Sequence[str]] = None,
+    commander_id: str = "",
+    round_num: int = 99,
 ) -> List[str]:
-    """Roll `count` distinct sim-enabled Go Go Card IDs for the given rarity from config['card_catalog']."""
+    """Roll `count` distinct eligible Go Go Card IDs for `rarity` from config['card_catalog'].
+
+    Enforces `sim_enabled=True`, `exclusive_commander_id` matching `commander_id` (if set),
+    and `min_round <= round_num` (e.g. gating Purple 3★ Hero Augments out of Round 2 `I-2`).
+    """
     catalog = get_card_catalog(config)
     excl = set(exclude_ids or [])
     if catalog:
-        enabled = {cid: cdef for cid, cdef in catalog.items() if bool(cdef.get("sim_enabled", True))}
-        pool_src = enabled if enabled else catalog
+        cid_cur = str(commander_id or "").strip()
+        r_cur = int(round_num)
+
+        def _is_eligible(cdef: Dict[str, Any]) -> bool:
+            if not bool(cdef.get("sim_enabled", True)):
+                return False
+            excl_cmd = str(cdef.get("exclusive_commander_id", "") or "").strip()
+            if excl_cmd and excl_cmd != cid_cur:
+                return False
+            if r_cur < int(cdef.get("min_round", 1)):
+                return False
+            return True
+
+        pool_src = {cid: cdef for cid, cdef in catalog.items() if _is_eligible(cdef)}
+        if not pool_src:
+            pool_src = {
+                cid: cdef
+                for cid, cdef in catalog.items()
+                if bool(cdef.get("sim_enabled", True)) and not str(cdef.get("exclusive_commander_id", "") or "").strip()
+            } or catalog
+
         rarity_pool = [
             cid for cid, cdef in pool_src.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
         ]
@@ -286,7 +311,14 @@ def _grant_specific_star_unit(
     copies_needed = mc ** (target_star - 1)
 
     has_bench_space = any(b is None for b in entity.bench)
-    if not has_bench_space:
+    can_merge_to_3star_full_bench = False
+    if not has_bench_space and target_star == 2 and merge_fn is not None:
+        owned_2star = sum(1 for u in entity.board if u.unit_id == unit_id and u.star == 2) + sum(
+            1 for b in entity.bench if b is not None and b.unit_id == unit_id and b.star == 2
+        )
+        can_merge_to_3star_full_bench = owned_2star >= (mc - 1)
+
+    if not has_bench_space and not can_merge_to_3star_full_bench:
         entity.gold += int(udef.cost) * copies_needed
         return 0.0
 
@@ -299,9 +331,13 @@ def _grant_specific_star_unit(
     if overflow > 0 and hasattr(entity, "minted_clone_copies"):
         entity.minted_clone_copies = int(getattr(entity, "minted_clone_copies", 0)) + overflow
 
-    entity.bench[entity.bench.index(None)] = new_inst
+    if has_bench_space:
+        entity.bench[entity.bench.index(None)] = new_inst
+        if merge_fn is not None:
+            return float(merge_fn(None) or 0.0)
+        return 0.0
     if merge_fn is not None:
-        return float(merge_fn(None) or 0.0)
+        return float(merge_fn(new_inst) or 0.0)
     return 0.0
 
 
@@ -409,6 +445,16 @@ def apply_card_effect(
             for mk, mv in hero_mod.items():
                 if mk != "unit_id" and isinstance(mv, (int, float)):
                     cur[mk] = max(float(cur.get(mk, 0.0)), float(mv))
+
+    syn_mod = eff.get("synergy_modifier")
+    if isinstance(syn_mod, dict) and syn_mod.get("synergy_id"):
+        target_sid = str(syn_mod["synergy_id"])
+        smods = getattr(entity, "synergy_card_modifiers", None)
+        if isinstance(smods, dict):
+            cur_s = smods.setdefault(target_sid, {})
+            for mk, mv in syn_mod.items():
+                if mk != "synergy_id" and isinstance(mv, (int, float)):
+                    cur_s[mk] = float(cur_s.get(mk, 0.0)) + float(mv)
 
     # 2. Persistent economy & reroll modifiers
     inst_rerolls = int(eff.get("instant_free_rerolls", 0))

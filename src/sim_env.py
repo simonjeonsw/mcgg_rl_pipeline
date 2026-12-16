@@ -624,8 +624,28 @@ class MCGGSimEnv(_BaseEnv):
                 atk *= 1.15
 
             if self.config.feature_flags.use_cards:
-                hp *= 1.0 + state.team_hp_bonus_pct
-                atk *= 1.0 + state.team_atk_bonus_pct
+                c_hp = state.team_hp_bonus_pct
+                c_atk = state.team_atk_bonus_pct
+                c_aspd = state.team_aspd_bonus_pct
+                hm = state.hero_card_modifiers.get(inst.unit_id)
+                if isinstance(hm, dict):
+                    c_hp += float(hm.get("hp_pct", 0.0)) + (float(hm.get("hp_pct_3star", 0.0)) if inst.star >= 3 else 0.0)
+                    c_atk += (
+                        float(hm.get("atk_pct", 0.0))
+                        + (float(hm.get("atk_pct_2star", 0.0)) if inst.star >= 2 else 0.0)
+                        + (float(hm.get("atk_pct_3star", 0.0)) if inst.star >= 3 else 0.0)
+                    )
+                if state.synergy_card_modifiers:
+                    u_syns = set(udef.synergies) | set(state.match_bonus_synergies.get(inst.unit_id, [])) | set(inst.bonus_synergies)
+                    for sid in u_syns:
+                        sm = state.synergy_card_modifiers.get(sid)
+                        if isinstance(sm, dict):
+                            c_hp += float(sm.get("hp_pct", 0.0))
+                            c_atk += float(sm.get("atk_pct", 0.0))
+                            c_aspd += float(sm.get("aspd_pct", 0.0))
+                hp *= max(0.25, 1.0 + c_hp)
+                atk *= max(0.25, 1.0 + c_atk)
+                aspd *= max(0.25, 1.0 + c_aspd)
 
             effective_hp = hp * (1.0 + max(0.0, base_def) / max(1.0, def_const))
             dps = atk * aspd
@@ -647,8 +667,23 @@ class MCGGSimEnv(_BaseEnv):
         cap = int(self.config.board.get("crystal_bag_size", 3))
         state.crystal_bag = min(cap, state.crystal_bag + count)
 
-    def _roll_card_offers(self, count: int = 2, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
-        return roll_card_offers(self.config, rarity=rarity, rng=self._rng, count=count, exclude_ids=exclude_ids)
+    def _roll_card_offers(
+        self,
+        count: int = 2,
+        rarity: str = "blue",
+        exclude_ids: Optional[List[str]] = None,
+        commander_id: str = "",
+        round_num: int = 99,
+    ) -> List[str]:
+        return roll_card_offers(
+            self.config,
+            rarity=rarity,
+            rng=self._rng,
+            count=count,
+            exclude_ids=exclude_ids,
+            commander_id=commander_id,
+            round_num=round_num,
+        )
 
     def _grant_battle_spell_pick(self, state: GameState) -> None:
         """I-1 Creep reward: offer 3 random Battle Spells from the match element (Fire or Water) and pick 1."""
@@ -738,6 +773,8 @@ class MCGGSimEnv(_BaseEnv):
             state.card_offers = self._roll_card_offers(
                 int(card_cfg.get("offers_per_player", 2)),
                 rarity=state.current_card_rarity,
+                commander_id=state.commander_id,
+                round_num=state.round_num,
             )
             state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
             if self.config.feature_flags.use_commanders:
@@ -854,6 +891,8 @@ class MCGGSimEnv(_BaseEnv):
                 opponent_shield_buff=opp_sh_buff,
                 player_hero_card_mods=state.hero_card_modifiers,
                 opponent_hero_card_mods=(paired_bot.hero_card_modifiers if paired_bot is not None else None),
+                player_synergy_card_mods=state.synergy_card_modifiers,
+                opponent_synergy_card_mods=(paired_bot.synergy_card_modifiers if paired_bot is not None else None),
             )
             return (
                 bool(res["player_won"]),
@@ -1075,6 +1114,8 @@ class MCGGSimEnv(_BaseEnv):
                         int(card_cfg.get("offers_per_player", 2)),
                         rarity=state.current_card_rarity,
                         exclude_ids=[picked_card],
+                        commander_id=state.commander_id,
+                        round_num=state.round_num,
                     )
                     state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
                 else:
@@ -1087,6 +1128,8 @@ class MCGGSimEnv(_BaseEnv):
                     len(state.card_offers) or 2,
                     rarity=state.current_card_rarity,
                     exclude_ids=list(state.card_offers),
+                    commander_id=state.commander_id,
+                    round_num=state.round_num,
                 )
 
         elif 1 <= action <= shop_slots:

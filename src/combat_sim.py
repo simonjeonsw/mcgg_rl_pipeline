@@ -195,6 +195,7 @@ def _build_actors(
     team_lifesteal_buff: float = 0.0,
     team_shield_buff: float = 0.0,
     team_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
+    team_synergy_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Tuple[List[CombatActor], Dict[str, Dict[str, Any]]]:
     unit_map = config.unit_by_id
     raw_units_by_id = {str(u["id"]): u for u in config.raw.get("units", [])}
@@ -514,6 +515,18 @@ def _build_actors(
                     float(hm.get("shield_pct_3star", 0.0)) if inst.star >= 3 else 0.0
                 )
                 mechanics_triggered.add(f"card_hero_mod_{inst.unit_id}")
+
+        # Apply optional synergy-scoped Go Go Card modifiers (v2.7.8)
+        if team_synergy_card_mods:
+            for sid in unit_syns:
+                sm = team_synergy_card_mods.get(sid)
+                if isinstance(sm, dict):
+                    hp_pct_bonus += float(sm.get("hp_pct", 0.0))
+                    atk_pct_bonus += float(sm.get("atk_pct", 0.0))
+                    syn_aspd_pct += float(sm.get("aspd_pct", 0.0))
+                    syn_shield_pct += float(sm.get("shield_pct", 0.0))
+                    lifesteal_pct += float(sm.get("lifesteal_pct", 0.0))
+                    mechanics_triggered.add(f"card_syn_mod_{sid}")
 
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
         atk *= (1.0 + team_atk_buff + atk_pct_bonus)
@@ -890,6 +903,8 @@ def resolve_spatial_combat_detailed(
     opponent_shield_buff: float = 0.0,
     player_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
     opponent_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
+    player_synergy_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
+    opponent_synergy_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Dict[str, Any]:
     """Simulate collision-free 7x6 grid combat and return full outcome details."""
     base_dmg = _round_base_damage(round_num, config)
@@ -963,6 +978,7 @@ def resolve_spatial_combat_detailed(
         team_lifesteal_buff=player_lifesteal_buff,
         team_shield_buff=player_shield_buff,
         team_hero_card_mods=player_hero_card_mods,
+        team_synergy_card_mods=player_synergy_card_mods,
     )
     e_actors, e_tier_mods = _build_actors(
         opponent_board, 1, config, match_bonus_synergies,
@@ -974,6 +990,7 @@ def resolve_spatial_combat_detailed(
         team_lifesteal_buff=opponent_lifesteal_buff,
         team_shield_buff=opponent_shield_buff,
         team_hero_card_mods=opponent_hero_card_mods,
+        team_synergy_card_mods=opponent_synergy_card_mods,
     )
     all_actors = p_actors + e_actors
 
@@ -1416,7 +1433,9 @@ def resolve_spatial_combat_detailed(
                             sh_pct = float(shield_by_star[str(act.star)])
                         else:
                             sh_pct = float(eff.get("shield_pct", 0.22))
-                        act.shield_hp += act.max_hp * sh_pct
+                        shield_basis = str(eff.get("shield_basis", "max_hp")).strip().lower()
+                        basis_val = act.atk if shield_basis == "atk" else act.max_hp
+                        act.shield_hp += basis_val * sh_pct
                     elif ekind == "heal":
                         _heal_actor(act, act.max_hp * float(eff.get("heal_pct", 0.18)))
                     elif ekind == "atk_buff":

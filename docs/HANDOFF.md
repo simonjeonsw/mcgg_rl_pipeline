@@ -1,8 +1,8 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.7.7)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.7.8)
 
 > **프로젝트 루트:** `C:\Users\User\Documents\mcgg_rl_pipeline`  
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`  
-> **현재 버전:** **`v2.7.7`** (`schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **2026-12-16 공식 밸런스 패치 반영**)  
+> **현재 버전:** **`v2.7.8`** (`schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **2026-12-16 패치 + 핫픽스 완료**)  
 > **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "C:\Users\User\Documents\mcgg_rl_pipeline"` → **Exit Code `0` (All Passed)**
 
 ---
@@ -96,10 +96,10 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
   * **v2.7.5 핵심 수정**:
     * **Alice 1★ Merge-Lock 해제**: `alice_fav_uid` 상점 구매 가로채기(`alice_stacks += 1`)를 `star >= 2`로 제한 → 1★ 축복 유닛이 스택을 보존한 채 2★ 합체 후 스택 누적.
     * **Kagura 지휘관 피해 우산 보호**: `_apply_commander_damage`에서 Layla 레이저 등 치명적 지휘관 피해에도 우산 실드(`hp=1.0` 생존)가 정상 발동.
-  * **v2.7.7 공식 12/16 밸런스 패치 & 전체 212장 Go Go Card 카탈로그 확장**:
-    * **지휘관/시너지**: `Gusion` 설명 동기화(`8G` 즉시 획득), `Ruby` 낫(`190%` / 부활 공증 `+45%`) 하향, `Titan` 4티어(`+25%`)·6티어(`+35% DMG / 20% 피해감소`) 하향.
-    * **성급별 스킬 계수 (`scale_by_star` / `shield_pct_by_star`, 1★ 무변경)**: `Karina`(`2★/3★: 6.10/6.90`), `Aldous`(`2★/3★: 2.125/2.75`, 3★ 실드 `1.80`), `Irithel`(`rithe`, 3★ `4.30`) 반영.
-    * **전체 212장 Go Go Card & 3★ 영웅 증강 (`scripts/sync_cards_catalog.py`)**: `db/cards_db.json` 전체 212장을 `card_catalog`에 1:1 반영(`blue:25 / purple:78 / orange:109`, `sim_enabled:212`, 6대 표준 `obs_archetype_id` 매핑, `obs_n=1712` 동결). `_grant_specific_star_unit`(경합 풀 오버플로우 추적 + 판매 시 914 복구) 및 `Glacial Charge`(+15%/+15%), `Strings Attached`(3★ Angela + 2★+ `+30%` ATK), `Tidal Crush`(3★ Grock + 3★ `10%` 실드), `Vengeful Aegis`(3★ Uranus + 3★ `+10%` HP), `Yo-yo Virtuoso`(3★ Cici) 구현.
+  * **v2.7.7~v2.7.8 공식 12/16 밸런스 패치, 212장 카드 정제 & 학습 핫픽스**:
+    * **학습 핫픽스 (`train_ppo.py`)**: `--resume` + `--lr-schedule cosine` 시 `resume_start_frac` 기반 스테이지 로컬 진행률 리매핑 + `stage_freeze_frac` 전달(조기 LR 감쇠 차단), Self-Play 품질 게이트 폴백 경로 탐색(`fallback_metrics_paths`).
+    * **지휘관/시너지/영웅 보정**: `Gusion` 설명 동기화, `Ruby` 낫(`190%` / 부활 공증 `+45%`), `Titan` 4/6티어 하향, `Aldous` `shield_basis="atk"`(`3★` 실드 `594.0 HP`, Max HP의 `6.8%`), `Karina`(`2★/3★: 3.88/4.39`)·`Irithel`(`3★: 3.21`) 정규화 보정(1★ 무변경).
+    * **212장 Go Go Card 정제 (`scripts/sync_cards_catalog.py`)**: `card_catalog=212` 완전성 유지 + `sim_enabled=142` 분리(`parse_status` 5종), `exclusive_commander_id` 12종 사령관 게이팅, Purple 3★ 영웅 증강 `min_round=7` 게이팅, `synergy_card_modifiers` 12종 시너지 한정 버프(`glacial_charge -> frostrider` 등), 풀벤치 2★→3★ 즉시 합체, `_bot_strength`/`_compute_board_power` 패리티 동기화.
 * **무재학습 추론 부스트 (`local_infer_runner.py` v2.7.5~v2.7.6)**:
   * **1-Step Prep Lookahead (`--lookahead-k 3`, `--lookahead-margin 0.65`)**: 상위 로짓 격차가 작을 때 결정론적 1스텝 준비 단계 시뮬레이션으로 타이브레이크.
   * **3중 게이트 신뢰도 시너지 프라이어 (`--synergy-prior-weight 0.55`)**: `checkpoints/synergy_experiment.json`의 `phase2_full_matrix`에서 `target_active_rate >= 0.40`, `delta_vs_free >= 0.15`, `t_stat_vs_free >= 1.50` 통과 조합만 `conf_scale = min(1.0, t_stat / 2.5)`로 스케일링 적용 + 벤치/보드 매도 스래싱 가드(`-0.5 * eff_w`). 미통과 10명 지휘관은 정확히 `0.0` 적용.

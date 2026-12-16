@@ -43,6 +43,7 @@ class GameState:
     crystal_bag: int = 0
     active_cards: List[str] = field(default_factory=list)
     hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    synergy_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     card_phase_active: bool = False
     card_offers: List[str] = field(default_factory=list)
     card_rerolls_left: int = 0

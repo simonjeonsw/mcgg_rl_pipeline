@@ -391,10 +391,17 @@ def _build_lr_schedule(
     base_lr: float,
     schedule_type: str = "constant",
     freeze_frac: float = 0.0,
+    resume_start_frac: float = 0.0,
 ) -> Callable[[float], float]:
-    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or freeze-aligned `cosine` to 0.1x)."""
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or stage-aligned `cosine` to 0.1x).
+
+    When resuming with `reset_num_timesteps=False`, SB3 reports global `done = 1.0 - progress_remaining`
+    starting at `resume_start_frac = prior_steps / (prior_steps + stage_steps)`. Remapping onto
+    `stage_done in [0.0, 1.0]` prevents premature cosine decay and aligns `freeze_frac` with the new stage.
+    """
     lr_f = float(base_lr)
     ff = max(0.0, min(0.95, float(freeze_frac)))
+    rsf = max(0.0, min(0.9999, float(resume_start_frac)))
     if schedule_type == "constant":
         return lambda _progress_remaining: lr_f
     if schedule_type == "cosine":
@@ -402,9 +409,13 @@ def _build_lr_schedule(
 
         def _cos_lr(progress_remaining: float) -> float:
             done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
-            if done <= ff:
+            if rsf > 0.0:
+                stage_done = max(0.0, min(1.0, (done - rsf) / max(1e-8, 1.0 - rsf)))
+            else:
+                stage_done = done
+            if stage_done <= ff:
                 return lr_f
-            phase = (done - ff) / max(1e-8, 1.0 - ff)
+            phase = (stage_done - ff) / max(1e-8, 1.0 - ff)
             phase = max(0.0, min(1.0, phase))
             return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * phase))
 
@@ -435,9 +446,15 @@ def _apply_resume_hyperparams(
     lr_schedule_type: str = "constant",
     clip_range: Optional[float] = None,
     freeze_frac: float = 0.0,
+    resume_start_frac: float = 0.0,
 ) -> None:
-    """Explicitly apply CLI hyperparameters onto a resumed MaskablePPO model."""
-    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type, freeze_frac=freeze_frac)
+    """Explicitly apply CLI hyperparameters (including stage-local cosine/freeze schedule) onto a resumed MaskablePPO model."""
+    lr_fn = _build_lr_schedule(
+        float(learning_rate),
+        lr_schedule_type,
+        freeze_frac=freeze_frac,
+        resume_start_frac=resume_start_frac,
+    )
     model.ent_coef = float(ent_coef)
     model.target_kl = target_kl
     model.learning_rate = float(learning_rate)
@@ -849,38 +866,55 @@ def _check_self_play_quality_gate(
     self_play_ratio: float,
     min_avg_place: float = 4.8,
     verbose: bool = True,
+    fallback_metrics_paths: Optional[Sequence[Path]] = None,
 ) -> Tuple[Optional[str], float, Dict[str, Any]]:
-    """Gate Self-Play against checkpoints/train_metrics.json so PPO never self-plays against a weak policy."""
+    """Gate Self-Play against train_metrics.json (with fallback paths) so PPO never self-plays against a weak policy."""
     gate_info: Dict[str, Any] = {
         "enabled": bool(self_play_model) and float(self_play_ratio) > 0.0,
         "gated": False,
         "threshold": float(min_avg_place),
         "observed_best_avg_placement": None,
+        "metrics_source": None,
     }
     if not self_play_model or float(self_play_ratio) <= 0.0 or float(min_avg_place) <= 0.0:
         return self_play_model, float(self_play_ratio), gate_info
 
-    metrics_path = ckpt_dir / "train_metrics.json"
-    if not metrics_path.exists():
-        return self_play_model, float(self_play_ratio), gate_info
+    candidates: List[Path] = [ckpt_dir / "train_metrics.json"]
+    if fallback_metrics_paths:
+        seen = {str(candidates[0])}
+        for fp in fallback_metrics_paths:
+            p = Path(fp)
+            key = str(p)
+            if key not in seen:
+                seen.add(key)
+                candidates.append(p)
 
-    try:
-        data = json.loads(metrics_path.read_text(encoding="utf-8"))
-    except Exception:
-        return self_play_model, float(self_play_ratio), gate_info
+    best_p: Optional[float] = None
+    source_path: Optional[Path] = None
+    for metrics_path in candidates:
+        if not metrics_path.exists():
+            continue
+        try:
+            data = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        best_val = data.get("best_eval_avg_placement")
+        if best_val is None:
+            best_val = (data.get("post_train_eval_50_episodes") or {}).get("avg_placement")
+        if best_val is None:
+            continue
+        try:
+            best_p = float(best_val)
+            source_path = metrics_path
+            break
+        except (TypeError, ValueError):
+            continue
 
-    best_val = data.get("best_eval_avg_placement")
-    if best_val is None:
-        best_val = (data.get("post_train_eval_50_episodes") or {}).get("avg_placement")
-    if best_val is None:
-        return self_play_model, float(self_play_ratio), gate_info
-
-    try:
-        best_p = float(best_val)
-    except (TypeError, ValueError):
+    if best_p is None:
         return self_play_model, float(self_play_ratio), gate_info
 
     gate_info["observed_best_avg_placement"] = best_p
+    gate_info["metrics_source"] = str(source_path) if source_path is not None else None
     if best_p > float(min_avg_place):
         gate_info["gated"] = True
         if verbose:
@@ -1765,11 +1799,20 @@ def train_ppo(
     obs_dim = sample_env_dims.obs_n
 
     # Self-Play Quality Gate: fall back to standard bot lobby if prior best placement is weaker than threshold
+    sp_fallback_metrics: List[Path] = []
+    for ref_path_str in (resume_checkpoint, self_play_model):
+        if ref_path_str:
+            ref_p = Path(ref_path_str)
+            for base_d in (ref_p.parent, ref_p.parent.parent):
+                sp_fallback_metrics.append(base_d / "train_metrics.json")
+                if base_d.exists():
+                    sp_fallback_metrics.extend(sorted(base_d.glob("*_metrics.json")))
     gated_sp_model, effective_sp_ratio, sp_gate_info = _check_self_play_quality_gate(
         ckpt_dir=ckpt_dir,
         self_play_model=self_play_model,
         self_play_ratio=self_play_ratio,
         min_avg_place=self_play_min_avg_place,
+        fallback_metrics_paths=sp_fallback_metrics,
     )
 
     # Seed iterative Self-Play opponent ONNX file when Self-Play + refresh is enabled and passes gate
@@ -1888,6 +1931,8 @@ def train_ppo(
             return True
 
     resumed_from: Optional[str] = None
+    resume_start_frac: float = 0.0
+    stage_freeze_frac: float = min(0.9, float(max(0, int(actor_freeze_steps))) / float(max(1, int(total_timesteps))))
     model = None
     if resume:
         if resume_checkpoint:
@@ -1918,6 +1963,12 @@ def train_ppo(
             if auto_hw or n_epochs is not None:
                 custom_objects["n_epochs"] = int(resolved_n_epochs)
             model = MaskablePPO.load(str(latest_ckpt), env=vec_env, device=device, custom_objects=custom_objects)
+            prior_steps = max(0, int(getattr(model, "num_timesteps", 0)))
+            resume_start_frac = (
+                float(prior_steps) / float(max(1, prior_steps + int(total_timesteps)))
+                if prior_steps > 0
+                else 0.0
+            )
             _apply_resume_hyperparams(
                 model,
                 learning_rate=learning_rate,
@@ -1925,6 +1976,13 @@ def train_ppo(
                 target_kl=target_kl,
                 lr_schedule_type=lr_schedule,
                 clip_range=clip_range,
+                freeze_frac=stage_freeze_frac,
+                resume_start_frac=resume_start_frac,
+            )
+            print(
+                f"[train_ppo] Stage-local LR schedule calibrated for resume: "
+                f"prior_steps={prior_steps:,}, stage_steps={int(total_timesteps):,}, "
+                f"resume_start_frac={resume_start_frac:.4f}, lr_freeze_frac={stage_freeze_frac:.4f}"
             )
             resumed_from = str(latest_ckpt)
         else:
@@ -2157,7 +2215,8 @@ def train_ppo(
         "n_epochs": resolved_n_epochs,
         "share_features_extractor": bool(share_features_extractor),
         "actor_freeze_steps": actor_freeze_cb.freeze_steps,
-        "lr_freeze_frac": round(fresh_freeze_frac, 4),
+        "resume_start_frac": round(resume_start_frac, 4),
+        "lr_freeze_frac": round(stage_freeze_frac if resumed_from is not None else fresh_freeze_frac, 4),
         "auto_hw": auto_hw,
         "hardware_profile": hw_profile,
         "bc_warmstart": bc_summary,

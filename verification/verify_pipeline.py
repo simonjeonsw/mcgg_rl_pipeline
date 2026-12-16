@@ -3347,7 +3347,7 @@ def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, A
     """Verify v2.7.7 Dec 16 official balance patch + full 212-card catalog & 3★ Hero Augment pool conservation."""
     from src.card_engine import apply_card_effect, get_card_catalog
     from src.combat_sim import CombatActor, _build_actors, resolve_spatial_combat_detailed
-    from src.state_schema import encode_observation, get_action_layout
+    from src.state_schema import encode_observation, get_action_layout, release_unit_to_pool
 
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
@@ -3395,20 +3395,21 @@ def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, A
         f"6-Titan mecha_carry_buff mismatch: {t6}",
     )
 
-    # 3. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe') — 1-Star left untouched
+    # 3. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe') — 1-Star left untouched, v2.7.8 calibrated
     raw_by_id = {str(u["id"]): u for u in cfg.raw["units"]}
     karina_se = raw_by_id["karina"]["skill_effect"]
     aldous_se = raw_by_id["aldous"]["skill_effect"]
     irithel_se = raw_by_id["rithe"]["skill_effect"]
     _assert(
         "1" not in karina_se["scale_by_star"]
-        and abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
-        and abs(float(karina_se["scale_by_star"]["3"]) - 6.90) < 1e-6,
+        and abs(float(karina_se["scale_by_star"]["2"]) - 3.88) < 1e-6
+        and abs(float(karina_se["scale_by_star"]["3"]) - 4.39) < 1e-6,
         f"Karina scale_by_star mismatch: {karina_se}",
     )
     _assert(
         "1" not in aldous_se["scale_by_star"]
         and "1" not in aldous_se["shield_pct_by_star"]
+        and str(aldous_se.get("shield_basis")) == "atk"
         and abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
         and abs(float(aldous_se["scale_by_star"]["3"]) - 2.75) < 1e-6
         and abs(float(aldous_se["shield_pct_by_star"]["3"]) - 1.80) < 1e-6,
@@ -3417,7 +3418,7 @@ def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, A
     _assert(
         "1" not in irithel_se["scale_by_star"]
         and "2" not in irithel_se["scale_by_star"]
-        and abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
+        and abs(float(irithel_se["scale_by_star"]["3"]) - 3.21) < 1e-6,
         f"Irithel (rithe) scale_by_star mismatch: {irithel_se}",
     )
 
@@ -3466,10 +3467,13 @@ def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, A
         grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
         merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
     )
+    fr_mod = env.state.synergy_card_modifiers.get("frostrider", {})
     _assert(
-        abs((env.state.team_atk_bonus_pct - atk0) - 0.15) < 1e-6
-        and abs((env.state.team_hp_bonus_pct - hp0) - 0.15) < 1e-6,
-        f"Glacial Charge buff mismatch: atk={env.state.team_atk_bonus_pct - atk0}, hp={env.state.team_hp_bonus_pct - hp0}",
+        abs(float(fr_mod.get("atk_pct", 0.0)) - 0.15) < 1e-6
+        and abs(float(fr_mod.get("hp_pct", 0.0)) - 0.15) < 1e-6
+        and abs(env.state.team_atk_bonus_pct - atk0) < 1e-6
+        and abs(env.state.team_hp_bonus_pct - hp0) < 1e-6,
+        f"Glacial Charge must apply frostrider synergy_card_modifiers (+0.15/+0.15) without team-wide leak: fr={fr_mod}",
     )
 
     # Force contested pool (< 9 copies left) for Angela before picking Strings Attached (Purple -> 3★ Angela)
@@ -3567,6 +3571,201 @@ def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, A
     }
 
 
+def verify_v278_hotfix_invariants(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.8 hotfixes: resumed cosine LR remapping, ATK-scaled Aldous shield, & cleaned 212-card catalog."""
+    import re as _re_v278
+    import tempfile as _tf_v278
+
+    from src.card_engine import apply_card_effect, get_card_catalog, roll_card_offers
+    from src.combat_sim import _build_actors
+    from src.state_schema import encode_observation, get_action_layout, release_unit_to_pool
+    from src.train_ppo import _build_lr_schedule, _check_self_play_quality_gate
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+
+    # 1. Resumed cosine LR schedule remapping + Self-Play quality gate fallback metrics lookup
+    start_steps = 1_505_284
+    stage_steps = 450_000
+    freeze_steps = 50_000
+    base_lr = 3e-5
+    rsf = start_steps / float(start_steps + stage_steps)
+    ff = freeze_steps / float(stage_steps)
+    lr_fn = _build_lr_schedule(base_lr, "cosine", freeze_frac=ff, resume_start_frac=rsf)
+
+    lr_at_start = lr_fn(1.0 - rsf)
+    done_mid_freeze = (start_steps + 25_000) / float(start_steps + stage_steps)
+    lr_mid_freeze = lr_fn(1.0 - done_mid_freeze)
+    done_end_freeze = (start_steps + freeze_steps) / float(start_steps + stage_steps)
+    lr_end_freeze = lr_fn(1.0 - done_end_freeze)
+    done_mid_decay = rsf + (1.0 - rsf) * (ff + 0.5 * (1.0 - ff))
+    lr_mid_decay = lr_fn(1.0 - done_mid_decay)
+    lr_at_end = lr_fn(0.0)
+
+    _assert(abs(lr_at_start - base_lr) < 1e-12, f"Resume cosine LR decayed at start: {lr_at_start} != {base_lr}")
+    _assert(abs(lr_mid_freeze - base_lr) < 1e-12, f"Resume cosine LR decayed during freeze: {lr_mid_freeze} != {base_lr}")
+    _assert(abs(lr_end_freeze - base_lr) < 1e-12, f"Resume cosine LR decayed at freeze end: {lr_end_freeze} != {base_lr}")
+    _assert(abs(lr_mid_decay - 0.55 * base_lr) < 1e-10, f"Resume cosine LR midpoint mismatch: {lr_mid_decay} != {0.55 * base_lr}")
+    _assert(abs(lr_at_end - 0.1 * base_lr) < 1e-12, f"Resume cosine LR end mismatch: {lr_at_end} != {0.1 * base_lr}")
+
+    with _tf_v278.TemporaryDirectory() as tmpd:
+        empty_ckpt = Path(tmpd) / "clean_ckpts"
+        prior_dir = Path(tmpd) / "prior_seed"
+        empty_ckpt.mkdir(parents=True, exist_ok=True)
+        prior_dir.mkdir(parents=True, exist_ok=True)
+        fb_file = prior_dir / "train_metrics.json"
+        fb_file.write_text(json.dumps({"best_eval_avg_placement": 2.34}), encoding="utf-8")
+        sp_m, sp_r, sp_info = _check_self_play_quality_gate(
+            ckpt_dir=empty_ckpt,
+            self_play_model=str(prior_dir / "best.onnx"),
+            self_play_ratio=0.5,
+            min_avg_place=4.8,
+            verbose=False,
+            fallback_metrics_paths=[fb_file],
+        )
+        _assert(
+            sp_m is not None and abs(sp_r - 0.5) < 1e-6 and sp_info["observed_best_avg_placement"] == 2.34,
+            f"Self-play quality gate fallback failed: {sp_info}",
+        )
+
+    # 2. Aldous 3★ ATK-scaled shield sanity (< 25% max_hp, ~500..750) & Karina/Irithel calibrated bounds
+    ald_acts, _ = _build_actors([UnitInstance("aldous", star=3, row=2, col=3)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    ald3 = ald_acts[0]
+    ald_sh_basis = str(ald3.skill_effect.get("shield_basis", "max_hp"))
+    ald_sh_3 = (ald3.atk if ald_sh_basis == "atk" else ald3.max_hp) * float(ald3.skill_effect["shield_pct_by_star"]["3"])
+    _assert(
+        ald_sh_basis == "atk" and 450.0 <= ald_sh_3 <= 850.0 and ald_sh_3 < 0.25 * ald3.max_hp,
+        f"Aldous 3★ shield sanity failed: basis={ald_sh_basis}, shield={ald_sh_3:.1f}, max_hp={ald3.max_hp:.1f}",
+    )
+
+    # 3. Card catalog semantic guards: 212 total, clean enabled slugs, commander/min_round gating, synergy scoping, no inverted/degraded cards
+    raw_catalog = cfg.raw.get("card_catalog", [])
+    _assert(len(raw_catalog) == 212, f"Expected 212 cards, got {len(raw_catalog)}")
+    canon_archs = set(cfg.raw.get("card_effect_archetypes", {}).keys())
+    catalog = get_card_catalog(cfg)
+    enabled_cards = [c for c in raw_catalog if bool(c.get("sim_enabled", True))]
+    _assert(len(enabled_cards) >= 100, f"Too few sim_enabled cards: {len(enabled_cards)}")
+
+    pers_keys = (
+        "gold_per_round_bonus", "max_interest_bonus", "free_rerolls_per_round", "reroll_cost_discount",
+        "instant_free_rerolls", "extra_capacity", "team_atk_bonus_pct", "team_hp_bonus_pct",
+        "team_aspd_bonus_pct", "team_lifesteal_bonus_pct", "team_shield_bonus_pct", "free_items",
+        "free_crystals", "free_heroes_count", "mirror_clone_count", "grant_specific_unit_id",
+        "synergy_modifier", "hero_modifier", "commander_heal",
+    )
+    for c in raw_catalog:
+        _assert(str(c.get("obs_archetype_id", "")) in canon_archs, f"Invalid obs_archetype_id on {c.get('id')}")
+    for c in enabled_cards:
+        cid = str(c.get("id", ""))
+        _assert(
+            not _re_v278.match(r"^[0-9]", cid) and not cid.endswith("_power_2"),
+            f"OCR/duplicate garbage slug enabled in sim: {cid}",
+        )
+        if c.get("rarity") == "orange" and not any(c.get(k) for k in pers_keys):
+            _assert(
+                (c.get("gold_gain") is None or int(c["gold_gain"]) > 6)
+                and (c.get("exp_gain") is None or int(c["exp_gain"]) > 8),
+                f"Degraded Orange card enabled in sim: {c}",
+            )
+
+    _assert(
+        float(catalog["forbidden_power"].get("team_hp_bonus_pct", 0.0)) < 0.0,
+        f"forbidden_power inverted HP buff detected: {catalog['forbidden_power']}",
+    )
+    _assert(
+        not catalog["fast_promotion"].get("sim_enabled", True) and "exp_gain" not in catalog["fast_promotion"],
+        f"fast_promotion must not grant false exp_gain: {catalog['fast_promotion']}",
+    )
+    _assert(
+        "free_crystals" not in catalog["constellation"],
+        f"constellation must not falsely grant free_crystals: {catalog['constellation']}",
+    )
+
+    # Commander-exclusive gating & Round 2 min_round gating in roll_card_offers
+    rng_g = random.Random(2780)
+    for _ in range(200):
+        offers_o = roll_card_offers(cfg, rarity="orange", rng=rng_g, count=2, commander_id="layla", round_num=14)
+        for oid in offers_o:
+            cdef = catalog[oid]
+            _assert(bool(cdef.get("sim_enabled", True)), f"Disabled card offered: {oid}")
+            excl_c = str(cdef.get("exclusive_commander_id", "") or "")
+            _assert(not excl_c or excl_c == "layla", f"Commander-exclusive leak for layla: {oid} -> {excl_c}")
+        offers_r2 = roll_card_offers(cfg, rarity="purple", rng=rng_g, count=2, commander_id="layla", round_num=2)
+        for oid in offers_r2:
+            _assert(int(catalog[oid].get("min_round", 1)) <= 2, f"min_round violated on Round 2: {oid}")
+
+    # Synergy-scoped glacial_charge ONLY buffs frostrider units (non-frostrider unaffected)
+    fr_uid = next(u.id for u in cfg.units if "frostrider" in u.synergies)
+    non_fr_uid = next(u.id for u in cfg.units if "frostrider" not in u.synergies)
+    syn_mods = {"frostrider": {"atk_pct": 0.15, "hp_pct": 0.15}}
+    b_pair = [UnitInstance(fr_uid, star=2, row=2, col=2), UnitInstance(non_fr_uid, star=2, row=2, col=4)]
+    acts_plain, _ = _build_actors(b_pair, 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    acts_syn, _ = _build_actors(b_pair, 0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), team_synergy_card_mods=syn_mods)
+    _assert(
+        acts_syn[0].atk > acts_plain[0].atk * 1.10 and acts_syn[0].max_hp > acts_plain[0].max_hp * 1.10,
+        f"glacial_charge failed to buff frostrider unit {fr_uid}",
+    )
+    _assert(
+        abs(acts_syn[1].atk - acts_plain[1].atk) < 1e-6 and abs(acts_syn[1].max_hp - acts_plain[1].max_hp) < 1e-6,
+        f"glacial_charge leaked buff onto non-frostrider unit {non_fr_uid}: {acts_syn[1].atk} vs {acts_plain[1].atk}",
+    )
+
+    # Full-bench 2★ Hero Augment completes immediate 3★ merge while conserving 914 shared pool
+    m_env = MCGGSimEnv(config=cfg, seed=2781, obs_noise_dropout_prob=0.0)
+    m_env.reset(seed=2781)
+    assert m_env.state is not None
+    # Give player two 2★ Angela copies (1 on board, 1 on bench) + fill remaining 7 bench slots, conserving 914 pool
+    filler_id = next(u.id for u in cfg.units if u.shop_rollable and u.id != "angela")
+    # Clear existing board & bench back to pool cleanly
+    for u in list(m_env.state.board):
+        release_unit_to_pool(u, m_env.state, m_env.state.pool_remaining, cfg)
+    m_env.state.board = []
+    for i, b in enumerate(m_env.state.bench):
+        if b is not None:
+            release_unit_to_pool(b, m_env.state, m_env.state.pool_remaining, cfg)
+            m_env.state.bench[i] = None
+    _assert(_total_pool_copies_accounted(m_env) == expected_pool, "Pool mismatch after clear")
+    # Deduct 6 Angela copies (two 2★) and 7 filler copies from pool
+    m_env.state.pool_remaining["angela"] -= 6
+    m_env.state.board = [UnitInstance("angela", star=2, row=0, col=0)]
+    m_env.state.bench[0] = UnitInstance("angela", star=2)
+    for bi in range(1, 8):
+        m_env.state.pool_remaining[filler_id] -= 1
+        m_env.state.bench[bi] = UnitInstance(filler_id, star=1)
+    _assert(_total_pool_copies_accounted(m_env) == expected_pool, "Pool mismatch before full-bench 2★ augment merge")
+    apply_card_effect(
+        entity=m_env.state,
+        card_id="strings_attached_blue",
+        rarity="blue",
+        config=cfg,
+        rng=random.Random(3),
+        pool_remaining=m_env.state.pool_remaining,
+        apply_xp_fn=lambda dx: m_env._apply_xp_and_level(m_env.state, dx),
+        grant_items_fn=lambda n: m_env._grant_random_items(m_env.state, n),
+        grant_crystals_fn=lambda n: m_env._grant_crystals(m_env.state, n),
+        merge_fn=lambda ex: m_env._try_merge_units(m_env.state, extra_unit=ex),
+    )
+    _assert(
+        any(u.unit_id == "angela" and u.star == 3 for u in m_env.state.board),
+        f"Full-bench 2★ augment failed to trigger immediate 3★ merge: board={m_env.state.board}",
+    )
+    _assert(
+        _total_pool_copies_accounted(m_env) == expected_pool,
+        f"Pool invariant violated after full-bench 2★->3★ merge: {_total_pool_copies_accounted(m_env)}",
+    )
+    _assert(len(encode_observation(m_env.state, cfg)) == 1712 and get_action_layout(cfg)["total"] == 65, "Frozen dims drifted")
+
+    return {
+        "status": "passed",
+        "resumed_cosine_lr_and_sp_gate_fallback_verified": True,
+        "aldous_3star_atk_shield": round(ald_sh_3, 1),
+        "sim_enabled_cards": len(enabled_cards),
+        "commander_round_gating_and_synergy_scope_verified": True,
+        "full_bench_2star_to_3star_augment_merge_pool_914_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -3589,6 +3788,7 @@ def main() -> None:
         "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
         "v277_dec16_patch_and_full_cards_db": verify_v277_dec16_patch_and_full_cards_db(project_root),
+        "v278_hotfix_invariants": verify_v278_hotfix_invariants(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
