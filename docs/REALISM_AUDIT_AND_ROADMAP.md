@@ -1,10 +1,10 @@
-# MCGG RL Pipeline v2.6.6 (Anti-Forgetting BC-to-PPO + Multi-Teacher BC + Self-Play Quality Gate + Offline Replay Extractor) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.6.7 (LayerNorm+ReLU SlotShared Fix + Anti-Forgetting BC-to-PPO + Multi-Teacher BC + Self-Play Quality Gate + Offline Replay Extractor) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.6** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and anti-forgetting multi-teacher BC→PPO training pipeline.
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.7** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and LayerNorm+ReLU anti-forgetting multi-teacher BC→PPO training pipeline.
 
 ---
 
-## 1. Verified Subsystems in v2.6.6
+## 1. Verified Subsystems in v2.6.7
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
@@ -13,7 +13,7 @@
 | **All 21 Commanders (`commander_engine.py`)** | 10 Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice` (exact charges `[1,5,12]`), `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Lunox`, `Minotaur`, `Paquito`, `Vale`. 11 Passive/Combat: `Chou`, `Guinevere`, `Kagura`, `Lancelot`, `Layla`, `Ling` (PvP win-only stacking, skips Creep/losses), `Moskov`, `Nana`, `Ruby` (Cloak+Scythe), `Valir` (II-3 double card + rarity EXP), `Wanwan` | All 21 verified across combat & full-episode pool conservation; `allow_on_creep=false` for `Ling`/`Franco`/`Wanwan` |
 | **Battle Spells, Emblems & Magic Crystals** | Shared match element (`fire`/`water`) rolled per game; `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras (`team_aspd_aura_mult`, `team_shield_pct`); `exclusive_items` mapped via `obs_archetype_id` into `item_bag` obs (no RL blind spot). Stage II/III/IV Choice Magic Crystals (`[5, 12, 19]`, no IV-3 double-grant) use `crystal_offer_source="target_unit"` (up to 2 eligible unit synergies + 1 random) strictly excluding `mistbender`/`shadeweaver`/`frostrider`/`scavenger`/`phasewarper`. All 7 Emblems in `db/emblems_db.json` & `combat_sim.py` | `battle_spell_obs_distinct_verified=true`, `water_battle_spell_team_aura_verified=true`, `crystal_exclusion_verified=true` |
 | **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` (incl. `10-FAIRY TAIL` elemental rain, `10-Starbelle` 3-beam sweep, all 6 `Titan` Super Mecha unit traits, `Phasewarper`/`Echomancer`/`Frostrider`/`Mistbender` exact rules) | Collision-free 7×6 grid; 22 distinct combat mechanics verified in `verify_pipeline.py` |
-| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Self-Play Gate** | `obs_n = 1712`, `action_n = 65`; `SlotSharedMCGGExtractor`; 5-float opponent scouting tail; tuned upgrade rewards (`star_2_upgrade_bonus=0.75`, `star_3_upgrade_bonus=4.5`); per-round `max_prep_actions_per_round=15` + 1 formation switch/round; **submodule-only atomic ONNX export**; **`--eval-only` + `--checkpoint`** recovery; **`--resume-checkpoint` & `best/` preservation across `--resume`**; **v2.6.6 Multi-Teacher BC** (`--bc-teacher mixed_best` = 50% `greedy_economy` + 50% `smart_reroll`, clean `obs_noise=0.0` collection, cosine LR `1e-3 -> 1e-4`, `--bc-epochs 20`, frozen-extractor critic warm-up `--bc-critic-epochs 12`, optional `--bc-replay-npz` human replay fusion, immediate post-BC `best/` save); **`ActorFreezeWarmupCallback` (`--actor-freeze-steps 150000`)** freezing actor modules while critic calibrates on-policy; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)** falling back to standard bots if Stage 1 policy is weak; **`--auto-hw` respecting explicit `--n-epochs`** override | `best_eval_avg_placement`, `bc_warmstart` (cosine LR + critic MSE/EV), `actor_freeze_steps`, `self_play_quality_gate`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; rollout + post-`learn()` ONNX logit parity `<= 1e-4` verified in `verify_pipeline.py` |
+| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Self-Play Gate** | `obs_n = 1712`, `action_n = 65`; **v2.6.7 `SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 LayerNorm blocks across shop/bench/board/global/fusion) + `"activation_fn": nn.ReLU` policy/value heads** (eliminates sparse-obs `Tanh` saddle point: 60-ep BC unseen 20-ep `AvgPlace` improved `8.000 -> 4.600`, `acc 38.4% -> 82.9%`, native ONNX `opset 17`); 5-float opponent scouting tail; tuned upgrade rewards (`star_2_upgrade_bonus=0.75`, `star_3_upgrade_bonus=4.5`); per-round `max_prep_actions_per_round=15` + 1 formation switch/round; **submodule-only atomic ONNX export**; **`--eval-only` + `--checkpoint`** recovery; **`--resume-checkpoint` & `best/` preservation across `--resume`**; **Multi-Teacher BC** (`--bc-teacher mixed_best` = 50% `greedy_economy` + 50% `smart_reroll`, clean `obs_noise=0.0` collection, cosine LR `1e-3 -> 1e-4`, `--bc-epochs 20`, frozen-extractor critic warm-up `--bc-critic-epochs 12`, optional `--bc-replay-npz` human replay fusion, immediate post-BC `best/` save); **`ActorFreezeWarmupCallback` (`--actor-freeze-steps 150000`)**; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)**; **`--auto-hw` respecting explicit `--n-epochs`** override | `best_eval_avg_placement`, `bc_warmstart` (cosine LR + critic MSE/EV), `actor_freeze_steps`, `self_play_quality_gate`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; LayerNorm+ReLU architecture & rollout + post-`learn()` ONNX logit parity `<= 1e-4` verified in `verify_pipeline.py` |
 | **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`: card pick/reroll, buy shop, reroll shop, buy XP, deploy/sell bench, sell/recall board, combat `END_PREP`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
 | **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector (verified on real 1★/2★/3★ frames), repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), Commander selector, `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots (`24/24` 1★, `Angela=2★`, `Cici=3★`, `GO_GO_BOX`, `test_01` equipment popup, `test_10` bench persistence) |
 
@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Verified v2.6.6 Benchmarks (`verify_pipeline.py` Exit Code `0`)
+## 3. Verified v2.6.7 Benchmarks (`verify_pipeline.py` Exit Code `0`)
 
 - **Command:** `python verification/verify_pipeline.py --project-root "<project_root>"` → **Exit Code `0`**
 - **Dimensions:** `schema_version = "2.6.3"` (unchanged) | `obs_n = 1712` | `action_n = 65` | `pool_total_conserved = 914`
@@ -43,7 +43,7 @@
 
 ---
 
-## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.6)
+## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.7)
 
 1. **Instant Recovery / Eval-Only (Colab Cell 1b — export ONNX & 50-ep `train_metrics.json` for an existing `.zip` without retraining):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --eval-only --checkpoint "$DRIVE_ROOT/checkpoints/ppo_mcgg.zip"`

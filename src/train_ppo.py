@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.6.6) for MCGGSimEnv with Slot-Shared Extractor, Anti-Forgetting Multi-Teacher BC, Self-Play Quality Gate & ONNX export.
+"""MaskablePPO training script (v2.6.7) for MCGGSimEnv with LayerNorm+ReLU Slot-Shared Extractor, Anti-Forgetting Multi-Teacher BC, Self-Play Quality Gate & ONNX export.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -64,6 +64,7 @@ try:
             tail_offset: int = 1601,
             tail_dim: int = 90,
             slot_hidden: int = 64,
+            use_layer_norm: bool = True,
         ) -> None:
             super().__init__(observation_space, features_dim=features_dim)
             self.base_dim = base_dim
@@ -78,36 +79,34 @@ try:
             self.board_slot_dim = board_slot_dim
             self.tail_offset = tail_offset
             self.tail_dim = tail_dim
+            self.use_layer_norm = bool(use_layer_norm)
 
-            self.shop_enc = nn.Sequential(
-                nn.Linear(shop_slot_dim, slot_hidden),
-                nn.ReLU(),
-                nn.Linear(slot_hidden, slot_hidden),
-                nn.ReLU(),
-            )
+            def _make_slot_enc(in_dim: int) -> nn.Sequential:
+                layers: List[nn.Module] = [nn.Linear(in_dim, slot_hidden)]
+                if self.use_layer_norm:
+                    layers.append(nn.LayerNorm(slot_hidden))
+                layers.append(nn.ReLU())
+                layers.append(nn.Linear(slot_hidden, slot_hidden))
+                if self.use_layer_norm:
+                    layers.append(nn.LayerNorm(slot_hidden))
+                layers.append(nn.ReLU())
+                return nn.Sequential(*layers)
+
+            self.shop_enc = _make_slot_enc(shop_slot_dim)
             self.shop_slot_proj = nn.Linear(slot_hidden, 16)
 
-            self.bench_enc = nn.Sequential(
-                nn.Linear(bench_slot_dim, slot_hidden),
-                nn.ReLU(),
-                nn.Linear(slot_hidden, slot_hidden),
-                nn.ReLU(),
-            )
+            self.bench_enc = _make_slot_enc(bench_slot_dim)
             self.bench_slot_proj = nn.Linear(slot_hidden, 12)
 
-            self.board_enc = nn.Sequential(
-                nn.Linear(board_slot_dim, slot_hidden),
-                nn.ReLU(),
-                nn.Linear(slot_hidden, slot_hidden),
-                nn.ReLU(),
-            )
+            self.board_enc = _make_slot_enc(board_slot_dim)
             self.board_slot_proj = nn.Linear(slot_hidden, 8)
 
             global_in = base_dim + max(0, tail_dim)
-            self.global_enc = nn.Sequential(
-                nn.Linear(global_in, 128),
-                nn.ReLU(),
-            )
+            global_layers: List[nn.Module] = [nn.Linear(global_in, 128)]
+            if self.use_layer_norm:
+                global_layers.append(nn.LayerNorm(128))
+            global_layers.append(nn.ReLU())
+            self.global_enc = nn.Sequential(*global_layers)
 
             fused_dim = (
                 (slot_hidden * 2 + shop_slots * 16)
@@ -115,10 +114,11 @@ try:
                 + (slot_hidden * 2 + max_board_slots * 8)
                 + 128
             )
-            self.fusion = nn.Sequential(
-                nn.Linear(fused_dim, features_dim),
-                nn.ReLU(),
-            )
+            fusion_layers: List[nn.Module] = [nn.Linear(fused_dim, features_dim)]
+            if self.use_layer_norm:
+                fusion_layers.append(nn.LayerNorm(features_dim))
+            fusion_layers.append(nn.ReLU())
+            self.fusion = nn.Sequential(*fusion_layers)
 
         def forward(self, observations: "torch.Tensor") -> "torch.Tensor":
             batch_n = observations.shape[0]
@@ -1386,6 +1386,7 @@ def train_ppo(
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
     try:
         import torch  # type: ignore
+        import torch.nn as nn  # type: ignore
         from sb3_contrib import MaskablePPO  # type: ignore
         from stable_baselines3.common.callbacks import BaseCallback, CallbackList, CheckpointCallback  # type: ignore
         from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv  # type: ignore
@@ -1614,11 +1615,13 @@ def train_ppo(
             "tail_offset": obs_layout["tail_offset"],
             "tail_dim": obs_layout["tail_dim"],
             "slot_hidden": 64,
+            "use_layer_norm": True,
         }
         policy_kwargs: Dict[str, Any] = {
             "features_extractor_class": SlotSharedMCGGExtractor,
             "features_extractor_kwargs": extractor_kwargs,
             "net_arch": {"pi": [256, 128], "vf": [256, 128]},
+            "activation_fn": nn.ReLU,
         }
         model = MaskablePPO(
             policy="MlpPolicy",
@@ -1786,7 +1789,7 @@ def train_ppo(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.6).")
+    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.7).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--timesteps", type=int, default=500_000)
     parser.add_argument("--checkpoint-freq", type=int, default=25_000)

@@ -1570,8 +1570,12 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     bc_sr = bc_mix
 
     # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly
+    #    AND verify v2.6.7 LayerNorm in SlotSharedMCGGExtractor + ReLU activation_fn in train_ppo
     export_src = inspect.getsource(_export_policy_to_onnx)
     _assert("copy.deepcopy(model.policy)" not in export_src, "_export_policy_to_onnx must not deep-copy model.policy")
+    train_ppo_file_src = (project_root / "src" / "train_ppo.py").read_text(encoding="utf-8")
+    _assert("nn.LayerNorm(slot_hidden)" in train_ppo_file_src and "nn.LayerNorm(128)" in train_ppo_file_src and "nn.LayerNorm(features_dim)" in train_ppo_file_src, "SlotSharedMCGGExtractor missing LayerNorm layers")
+    _assert('"activation_fn": nn.ReLU' in train_ppo_file_src, "train_ppo policy_kwargs missing '\"activation_fn\": nn.ReLU'")
 
     # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
     onnx_test_report: Dict[str, Any]
@@ -1612,8 +1616,10 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                     "tail_offset": obs_layout["tail_offset"],
                     "tail_dim": obs_layout["tail_dim"],
                     "slot_hidden": 64,
+                    "use_layer_norm": True,
                 },
                 "net_arch": {"pi": [256, 128], "vf": [256, 128]},
+                "activation_fn": torch.nn.ReLU,
             }
             model = MaskablePPO(
                 policy="MlpPolicy",
@@ -1627,6 +1633,8 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 seed=4242,
                 verbose=0,
             )
+            ln_count = sum(1 for m in model.policy.pi_features_extractor.modules() if isinstance(m, torch.nn.LayerNorm))
+            _assert(ln_count == 8, f"Expected 8 LayerNorm modules in SlotSharedMCGGExtractor, got {ln_count}")
 
             # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
             bc_smoke = _pretrain_behavior_cloning(
@@ -1712,6 +1720,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         "bc_mixed_best_50_50_verified": True,
         "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
         "bc_dataset_returns_verified": True,
+        "slot_shared_layernorm_and_relu_verified": True,
         "onnx_export_submodule_guard_verified": True,
         "onnx_post_learn_export_test": onnx_test_report,
     }
