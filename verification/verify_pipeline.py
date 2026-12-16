@@ -3343,6 +3343,185 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     }
 
 
+def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.7 Dec 16 official balance patch across Commanders, Titan, star-aware Hero skills & Go Go Cards."""
+    from src.card_engine import apply_card_effect, get_card_catalog
+    from src.combat_sim import CombatActor, _build_actors, resolve_spatial_combat_detailed
+    from src.state_schema import encode_observation, get_action_layout
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+    _assert(cfg.schema_version == "2.6.3", f"Schema version drift: {cfg.schema_version}")
+
+    # 1. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
+    gusion_cfg = next(c for c in cfg.raw["commander_archetypes"] if c.get("id") == "gusion")
+    _assert(
+        int(gusion_cfg.get("gold_on_use", 0)) == 8
+        and "Gain 8 Gold when the Sigil is summoned" in str(gusion_cfg.get("description", "")),
+        f"Gusion patch mismatch: {gusion_cfg}",
+    )
+
+    scythe_cfg = next(it for it in cfg.raw.get("exclusive_items", []) if it.get("id") == "item_ruby_scythe")
+    _assert(
+        abs(float(scythe_cfg.get("mark_proc_scale", 0.0)) - 1.9) < 1e-6
+        and abs(float(scythe_cfg.get("on_cloak_revive_atk_pct", 0.0)) - 0.45) < 1e-6,
+        f"Ruby Scythe patch mismatch in config: {scythe_cfg}",
+    )
+    _assert(
+        abs(CombatActor.ruby_scythe_scale - 1.9) < 1e-6
+        and abs(CombatActor.ruby_scythe_revive_atk_pct - 0.45) < 1e-6,
+        f"CombatActor Ruby Scythe defaults mismatch: scale={CombatActor.ruby_scythe_scale}, rev={CombatActor.ruby_scythe_revive_atk_pct}",
+    )
+
+    titan_cfg = next(s for s in cfg.raw["synergies"] if s.get("id") == "titan")
+    t4 = titan_cfg["tier_modifiers"]["4"]["mecha_carry_buff"]
+    t6 = titan_cfg["tier_modifiers"]["6"]["mecha_carry_buff"]
+    _assert(abs(float(t4["mecha_dmg_inc"]) - 0.25) < 1e-6, f"4-Titan mecha_dmg_inc mismatch: {t4}")
+    _assert(
+        abs(float(t6["mecha_dmg_inc"]) - 0.35) < 1e-6 and abs(float(t6["mecha_dmg_red"]) - 0.20) < 1e-6,
+        f"6-Titan mecha_carry_buff mismatch: {t6}",
+    )
+
+    # 2. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe')
+    raw_by_id = {str(u["id"]): u for u in cfg.raw["units"]}
+    karina_se = raw_by_id["karina"]["skill_effect"]
+    aldous_se = raw_by_id["aldous"]["skill_effect"]
+    irithel_se = raw_by_id["rithe"]["skill_effect"]
+    _assert(
+        abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
+        and abs(float(karina_se["scale_by_star"]["3"]) - 6.90) < 1e-6,
+        f"Karina scale_by_star mismatch: {karina_se}",
+    )
+    _assert(
+        abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
+        and abs(float(aldous_se["scale_by_star"]["3"]) - 2.75) < 1e-6
+        and abs(float(aldous_se["shield_pct_by_star"]["3"]) - 1.80) < 1e-6,
+        f"Aldous star scaling mismatch: {aldous_se}",
+    )
+    _assert(
+        abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
+        f"Irithel (rithe) scale_by_star mismatch: {irithel_se}",
+    )
+
+    # Exercise star-aware skill casting in spatial combat (Karina 2★, Aldous 3★, Irithel 3★)
+    res_stars = resolve_spatial_combat_detailed(
+        player_board=[
+            UnitInstance("karina", star=2, row=2, col=2),
+            UnitInstance("aldous", star=3, row=2, col=3),
+            UnitInstance("rithe", star=3, row=0, col=3),
+        ],
+        opponent_board=[
+            UnitInstance("grock", star=3, row=2, col=2),
+            UnitInstance("uranus", star=3, row=2, col=3),
+        ],
+        round_num=12,
+        config=cfg,
+        rng=random.Random(2770),
+        match_bonus_synergies={},
+    )
+    _assert(not res_stars["collision_detected"], "Collision detected in v2.7.7 star-aware combat test")
+
+    # 3. Four Dec 16 Go Go Cards + hero_card_modifiers + exact 914 pool conservation + frozen obs_n/action_n
+    catalog = get_card_catalog(cfg)
+    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis"):
+        _assert(cid in catalog, f"Missing Dec 16 patch card in card_catalog: {cid}")
+
+    env = MCGGSimEnv(config=cfg, seed=2771, obs_noise_dropout_prob=0.0)
+    env.reset(seed=2771)
+    assert env.state is not None
+    _assert(len(encode_observation(env.state, cfg)) == 1712, "obs_n drifted from 1712")
+    _assert(get_action_layout(cfg)["total"] == 65, "action_n drifted from 65")
+
+    atk0 = env.state.team_atk_bonus_pct
+    hp0 = env.state.team_hp_bonus_pct
+    apply_card_effect(
+        entity=env.state,
+        card_id="glacial_charge",
+        rarity="purple",
+        config=cfg,
+        rng=random.Random(1),
+        pool_remaining=env.state.pool_remaining,
+        apply_xp_fn=lambda dx: env._apply_xp_and_level(env.state, dx),
+        grant_items_fn=lambda n: env._grant_random_items(env.state, n),
+        grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
+        merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
+    )
+    _assert(
+        abs((env.state.team_atk_bonus_pct - atk0) - 0.15) < 1e-6
+        and abs((env.state.team_hp_bonus_pct - hp0) - 0.15) < 1e-6,
+        f"Glacial Charge buff mismatch: atk={env.state.team_atk_bonus_pct - atk0}, hp={env.state.team_hp_bonus_pct - hp0}",
+    )
+
+    for cid, expected_uid in (
+        ("strings_attached", "angela"),
+        ("tidal_crush", "grock"),
+        ("vengeful_aegis", "uranus"),
+    ):
+        apply_card_effect(
+            entity=env.state,
+            card_id=cid,
+            rarity=str(catalog[cid]["rarity"]),
+            config=cfg,
+            rng=random.Random(2),
+            pool_remaining=env.state.pool_remaining,
+            apply_xp_fn=lambda dx: env._apply_xp_and_level(env.state, dx),
+            grant_items_fn=lambda n: env._grant_random_items(env.state, n),
+            grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
+            merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
+        )
+        _assert(
+            _total_pool_copies_accounted(env) == expected_pool,
+            f"Pool invariant violated after applying {cid}: {_total_pool_copies_accounted(env)} != {expected_pool}",
+        )
+        _assert(expected_uid in env.state.hero_card_modifiers, f"{cid} did not register hero_card_modifiers[{expected_uid}]")
+
+    _assert(abs(env.state.hero_card_modifiers["angela"].get("atk_pct_2star", 0.0) - 0.30) < 1e-6, "Angela modifier mismatch")
+    _assert(abs(env.state.hero_card_modifiers["grock"].get("shield_pct_3star", 0.0) - 0.10) < 1e-6, "Grock modifier mismatch")
+    _assert(abs(env.state.hero_card_modifiers["uranus"].get("hp_pct_3star", 0.0) - 0.10) < 1e-6, "Uranus modifier mismatch")
+
+    # Verify _build_actors & resolve_spatial_combat_detailed apply hero_card_modifiers at exact star thresholds
+    mech_base: set = set()
+    mech_mod: set = set()
+    test_board = [
+        UnitInstance("angela", star=2, row=0, col=1),
+        UnitInstance("grock", star=3, row=2, col=2),
+        UnitInstance("uranus", star=3, row=2, col=4),
+    ]
+    a_base, _ = _build_actors(test_board, 0, cfg, {}, 0.0, 0.0, 0.0, 0, mech_base)
+    a_mod, _ = _build_actors(
+        test_board, 0, cfg, {}, 0.0, 0.0, 0.0, 0, mech_mod,
+        team_hero_card_mods=env.state.hero_card_modifiers,
+    )
+    _assert(a_mod[0].atk > a_base[0].atk * 1.15, f"2★ Angela atk_pct_2star not applied: {a_mod[0].atk} vs {a_base[0].atk}")
+    _assert(a_mod[1].shield_hp > a_base[1].shield_hp, f"3★ Grock shield_pct_3star not applied: {a_mod[1].shield_hp} vs {a_base[1].shield_hp}")
+    _assert(a_mod[2].max_hp > a_base[2].max_hp * 1.05, f"3★ Uranus hp_pct_3star not applied: {a_mod[2].max_hp} vs {a_base[2].max_hp}")
+    _assert(
+        {"card_hero_mod_angela", "card_hero_mod_grock", "card_hero_mod_uranus"}.issubset(mech_mod),
+        f"Missing card_hero_mod mechanics markers: {mech_mod}",
+    )
+
+    res_mod = resolve_spatial_combat_detailed(
+        player_board=test_board,
+        opponent_board=[UnitInstance("grock", star=2, row=2, col=3)],
+        round_num=10,
+        config=cfg,
+        rng=random.Random(2772),
+        match_bonus_synergies={},
+        player_hero_card_mods=env.state.hero_card_modifiers,
+    )
+    _assert("card_hero_mod_angela" in res_mod["mechanics_triggered"], "hero_card_modifiers not wired in resolve_spatial_combat_detailed")
+
+    return {
+        "status": "passed",
+        "ruby_scythe_1_9_and_revive_0_45_verified": True,
+        "titan_4_and_6_nerfs_verified": True,
+        "star_aware_karina_aldous_irithel_verified": True,
+        "dec16_cards_and_hero_modifiers_pool_914_verified": True,
+        "card_catalog_size": len(catalog),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -3364,6 +3543,7 @@ def main() -> None:
         "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
         "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
+        "v277_dec16_balance_patch": verify_v277_dec16_balance_patch(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

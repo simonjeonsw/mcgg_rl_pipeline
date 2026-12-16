@@ -108,12 +108,12 @@
         "trigger": "Passive"
       },
       {
-        "title": "Synergy. The Sigil then expires, granting 8 Gold. You",
+        "title": "Synergy. Gain 8 Gold when the Sigil is summoned. You",
         "description": "have 3 chance(s) to refresh the Role Synergy. When other players inherit Heroes from Gusion, Synergies granted by the Light Sigil will not be inherited. Sigil Resonance After Stage II, the Sigil can be used one additional time.",
         "trigger": "Passive"
       }
     ],
-    "raw_ocr": "Light Sigil\nGusion summons a Light Sigil displaying a random Role\nSynergy. Drag a Hero onto the Sigil to grant that Hero the\nPassive\nSynergy. The Sigil then expires, granting 8 Gold. You\nhave 3 chance(s) to refresh the Role Synergy.\nWhen other players inherit Heroes from Gusion,\nSynergies granted by the Light Sigil will not be inherited.\nSigil Resonance\nAfter Stage II, the Sigil can be used one additional time.\nPassive",
+    "raw_ocr": "Light Sigil\nGusion summons a Light Sigil displaying a random Role\nSynergy. Drag a Hero onto the Sigil to grant that Hero the\nPassive\nSynergy. Gain 8 Gold when the Sigil is summoned. You\nhave 3 chance(s) to refresh the Role Synergy.\nWhen other players inherit Heroes from Gusion,\nSynergies granted by the Light Sigil will not be inherited.\nSigil Resonance\nAfter Stage II, the Sigil can be used one additional time.\nPassive",
     "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Gusion.png",
     "needs_manual_check": false
   },
@@ -303,16 +303,16 @@
       },
       {
         "title": "to the current target. When the marked enemy dies, the",
-        "description": "carrier restores 10% HP. (Only 1 Rage Mark can exist at a time. It transfers to a new target when the carrier switches targets.) Scythe: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Life from Death Cloak and Scythe both gain additional Passive effects: Cloak: upon death, the Cloak carrier resurrects with 30%",
+        "description": "carrier restores 10% HP. (Only 1 Rage Mark can exist at a time. It transfers to a new target when the carrier switches targets.) Scythe: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Life from Death Cloak and Scythe both gain additional Passive effects: Cloak: upon death, the Cloak carrier resurrects with 30%",
         "trigger": "Passive"
       },
       {
         "title": "HP (once per round).",
-        "description": "Scythe: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid AT K.",
+        "description": "Scythe: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
         "trigger": "unknown"
       }
     ],
-    "raw_ocr": "Red Hood's Rage\nObtain 2 pieces of Equipment: Cloak and Scythe.\nCloak: The Cloak carrier's Basic ATKs apply a Rage Mark\nPassive\nto the current target. When the marked enemy dies, the\ncarrier restores 10% HP. (Only 1 Rage Mark can exist at a\ntime. It transfers to a new target when the carrier\nswitches targets.)\nScythe: Deal 260% Physical DMG based on Adaptive ATK\nto the enemy with the Rage Mark every 2s.\nLife from Death\nCloak and Scythe both gain additional Passive effects:\nCloak: upon death, the Cloak carrier resurrects with 30%\nPassive\nHP (once per round).\nScythe: After the Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid AT K.",
+    "raw_ocr": "Red Hood's Rage\nObtain 2 pieces of Equipment: Cloak and Scythe.\nCloak: The Cloak carrier's Basic ATKs apply a Rage Mark\nPassive\nto the current target. When the marked enemy dies, the\ncarrier restores 10% HP. (Only 1 Rage Mark can exist at a\ntime. It transfers to a new target when the carrier\nswitches targets.)\nScythe: Deal 190% Physical DMG based on Adaptive ATK\nto the enemy with the Rage Mark every 2s.\nLife from Death\nCloak and Scythe both gain additional Passive effects:\nCloak: upon death, the Cloak carrier resurrects with 30%\nPassive\nHP (once per round).\nScythe: After the Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Ruby.png",
     "needs_manual_check": false
   },

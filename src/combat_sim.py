@@ -72,8 +72,8 @@ class CombatActor:
     ruby_cloak_revived: bool = False
     has_ruby_scythe: bool = False
     ruby_scythe_interval_s: float = 2.0
-    ruby_scythe_scale: float = 2.6
-    ruby_scythe_revive_atk_pct: float = 0.55
+    ruby_scythe_scale: float = 1.9
+    ruby_scythe_revive_atk_pct: float = 0.45
     ruby_scythe_timer: float = 0.0
     ruby_marked_by_team: int = -1
     # v2.6.2 Battle Spell & Commander Emblem hooks
@@ -194,6 +194,7 @@ def _build_actors(
     team_emblem_cfg: Optional[Dict[str, Any]] = None,
     team_lifesteal_buff: float = 0.0,
     team_shield_buff: float = 0.0,
+    team_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Tuple[List[CombatActor], Dict[str, Dict[str, Any]]]:
     unit_map = config.unit_by_id
     raw_units_by_id = {str(u["id"]): u for u in config.raw.get("units", [])}
@@ -413,8 +414,8 @@ def _build_actors(
         ruby_cloak_revive = 0.0
         has_ruby_scythe = False
         ruby_scythe_int = 2.0
-        ruby_scythe_scale = 2.6
-        ruby_scythe_rev_atk = 0.55
+        ruby_scythe_scale = 1.9
+        ruby_scythe_rev_atk = 0.45
         cc_immune = False
         hp_regen_per_sec = 0.0
         low_hp_regen_pct = 0.0
@@ -461,8 +462,8 @@ def _build_actors(
                     elif stag == "ruby_scythe":
                         has_ruby_scythe = True
                         ruby_scythe_int = float(it.get("mark_proc_interval_s", 2.0))
-                        ruby_scythe_scale = float(it.get("mark_proc_scale", 2.60))
-                        ruby_scythe_rev_atk = float(it.get("on_cloak_revive_atk_pct", 0.55))
+                        ruby_scythe_scale = float(it.get("mark_proc_scale", 1.90))
+                        ruby_scythe_rev_atk = float(it.get("on_cloak_revive_atk_pct", 0.45))
                     elif stag == "battle_spell":
                         mechanics_triggered.add("battle_spell_active")
                         sp_aspd = 0.0
@@ -496,6 +497,21 @@ def _build_actors(
             syn_aspd_pct += float(team_emblem_cfg.get("aspd_pct", 0.0))
             lifesteal_pct += float(team_emblem_cfg.get("lifesteal_pct", 0.0))
             mechanics_triggered.add(f"emblem_{team_emblem_cfg.get('id', 'custom')}")
+
+        # Apply optional hero-specific Go Go Card modifiers (v2.7.7)
+        if team_hero_card_mods and inst.unit_id in team_hero_card_mods:
+            hm = team_hero_card_mods[inst.unit_id]
+            if isinstance(hm, dict):
+                hp_pct_bonus += float(hm.get("hp_pct", 0.0))
+                if inst.star >= 3:
+                    hp_pct_bonus += float(hm.get("hp_pct_3star", 0.0))
+                atk_pct_bonus += float(hm.get("atk_pct", 0.0))
+                if inst.star >= 2:
+                    atk_pct_bonus += float(hm.get("atk_pct_2star", 0.0))
+                syn_shield_pct += float(hm.get("shield_pct", 0.0))
+                if inst.star >= 3:
+                    syn_shield_pct += float(hm.get("shield_pct_3star", 0.0))
+                mechanics_triggered.add(f"card_hero_mod_{inst.unit_id}")
 
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
         atk *= (1.0 + team_atk_buff + atk_pct_bonus)
@@ -870,6 +886,8 @@ def resolve_spatial_combat_detailed(
     player_shield_buff: float = 0.0,
     opponent_lifesteal_buff: float = 0.0,
     opponent_shield_buff: float = 0.0,
+    player_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
+    opponent_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Dict[str, Any]:
     """Simulate collision-free 7x6 grid combat and return full outcome details."""
     base_dmg = _round_base_damage(round_num, config)
@@ -942,6 +960,7 @@ def resolve_spatial_combat_detailed(
         team_emblem_cfg=player_emblem_cfg,
         team_lifesteal_buff=player_lifesteal_buff,
         team_shield_buff=player_shield_buff,
+        team_hero_card_mods=player_hero_card_mods,
     )
     e_actors, e_tier_mods = _build_actors(
         opponent_board, 1, config, match_bonus_synergies,
@@ -952,6 +971,7 @@ def resolve_spatial_combat_detailed(
         team_emblem_cfg=opponent_emblem_cfg,
         team_lifesteal_buff=opponent_lifesteal_buff,
         team_shield_buff=opponent_shield_buff,
+        team_hero_card_mods=opponent_hero_card_mods,
     )
     all_actors = p_actors + e_actors
 
@@ -1369,7 +1389,11 @@ def resolve_spatial_combat_detailed(
                         mechanics_triggered.add("cast_resource_economy")
                     eff = act.skill_effect
                     ekind = eff.get("kind", "single_burst")
-                    escale = float(eff.get("scale", skill_mult))
+                    scale_by_star = eff.get("scale_by_star")
+                    if isinstance(scale_by_star, dict) and str(act.star) in scale_by_star:
+                        escale = float(scale_by_star[str(act.star)])
+                    else:
+                        escale = float(eff.get("scale", skill_mult))
 
                     # Mark skill amplification (e.g., Fairy Tail)
                     if act.mark_amp_cfg and target.marks_on_self > 0:
@@ -1385,7 +1409,12 @@ def resolve_spatial_combat_detailed(
                         mechanics_triggered.add("mecha_bonus_skill_dmg")
 
                     if ekind == "shield":
-                        act.shield_hp += act.max_hp * float(eff.get("shield_pct", 0.22))
+                        shield_by_star = eff.get("shield_pct_by_star")
+                        if isinstance(shield_by_star, dict) and str(act.star) in shield_by_star:
+                            sh_pct = float(shield_by_star[str(act.star)])
+                        else:
+                            sh_pct = float(eff.get("shield_pct", 0.22))
+                        act.shield_hp += act.max_hp * sh_pct
                     elif ekind == "heal":
                         _heal_actor(act, act.max_hp * float(eff.get("heal_pct", 0.18)))
                     elif ekind == "atk_buff":

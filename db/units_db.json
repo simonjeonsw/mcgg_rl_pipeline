@@ -1486,7 +1486,7 @@
       "Physical Bonus",
       "375%",
       "375%",
-      "490%"
+      "430%"
     ],
     "initial_mana": 40
   },
@@ -1568,12 +1568,12 @@
       "130%",
       "100%",
       "170%",
+      "195%",
       "150%",
-      "100%",
+      "230%",
+      "225%",
       "180%",
-      "2000/0",
-      "150%",
-      "295%"
+      "325%"
     ],
     "initial_mana": 30
   },
@@ -2172,9 +2172,9 @@
     "skill_description": "Karina uses Dance of Death to deal (+440% Total Magic ATK) Magic DMG to nearby enemies. Enemies hit take 10% increased DMG for the next IOS. Upon first cast, she dashes to the furthest enemy within 3 tile(s). (DMG decreases with the number of enemies hit.)",
     "skill_attributes_raw": [
       "Magic Bonus",
-      "4400/0",
-      "500%",
-      "600%"
+      "440%",
+      "610%",
+      "690%"
     ],
     "initial_mana": 60,
     "stats_by_star": {

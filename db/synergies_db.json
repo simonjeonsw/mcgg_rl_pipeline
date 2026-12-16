@@ -39,8 +39,8 @@
     "description": "Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At battle start, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase; Super Mecha gains DMG Increase and DMG Reduction.",
     "tier_effects": {
       "2": "Titan +5% DMG, Super Mecha +15% DMG / 5% DMG Reduction",
-      "4": "Titan +15% DMG, Super Mecha +30% DMG / 10% DMG Reduction",
-      "6": "Titan +30% DMG, Super Mecha +45% DMG / 25% DMG Reduction",
+      "4": "Titan +15% DMG, Super Mecha +25% DMG / 10% DMG Reduction",
+      "6": "Titan +30% DMG, Super Mecha +35% DMG / 20% DMG Reduction",
       "10": "All Titan Heroes suit up in fully equipped Super Mecha, +50% Hybrid ATK and +300% HP"
     },
     "units": [

@@ -852,6 +852,8 @@ class MCGGSimEnv(_BaseEnv):
                 player_shield_buff=state.team_shield_bonus_pct,
                 opponent_lifesteal_buff=opp_ls_buff,
                 opponent_shield_buff=opp_sh_buff,
+                player_hero_card_mods=state.hero_card_modifiers,
+                opponent_hero_card_mods=(paired_bot.hero_card_modifiers if paired_bot is not None else None),
             )
             return (
                 bool(res["player_won"]),

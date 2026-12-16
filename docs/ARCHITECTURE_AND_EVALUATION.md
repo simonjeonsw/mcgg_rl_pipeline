@@ -1,6 +1,6 @@
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.6)
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.7)
 
-> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.6`), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
+> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.7`, 2026-12-16 공식 밸런스 패치 반영), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
 
 ---
 
@@ -18,7 +18,7 @@
 ## 2. 시스템 구성 (파일별 최신 현황, v2.7.5)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터, 25종 모듈러 Go Go Card 카탈로그, 6종 아이템 아키타입 + 4대 코어 아이템 패시브(`anti_heal`, `armor_shred`, `max_hp_burn`, `revive_once`), 불/물 배틀스펠, 20종 시너지 구간 보너스 및 특수 메커니즘, `max_prep_actions_per_round = 22`, 배치-정렬 보상(`1st=+32 .. 8th=-28`) 저장.
+* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), 29종 모듈러 Go Go Card 카탈로그(`Glacial Charge`, `Strings Attached`, `Tidal Crush`, `Vengeful Aegis` 포함), 성급별 영웅 스킬 계수(`Karina`, `Aldous`, `Irithel`), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종(핵심/플렉스 유닛, 목표 시너지, 메인 캐리, 권장 배치). `MetaCompBot`과 실시간 오버레이 목표 덱 가이드가 공유.
 * **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표(상점 5칸, 벤치 8칸, 보드, 라운드 필, 골드/HP/레벨, 장비 선택 팝업, 지휘관 스킬 버튼).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ 실측, 53/53 마나 실측, 공식 영문 명칭), `synergies_db.json`(20종), `commanders_db.json`(21명, Ling 포함), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`.

@@ -295,25 +295,25 @@
   {
     "category": "item",
     "item_name": "Raging Scythe",
-    "stat_or_effect_text": "2-Star Ruby's Scythe +20% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.",
+    "stat_or_effect_text": "2-Star Ruby's Scythe +20% Hybrid ATK Unique Passive - Hunt: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
     "parsed_modifiers": [
       "+20% Hybrid ATK",
-      "55% Hybrid ATK"
+      "45% Hybrid ATK"
     ],
     "source_image": "Items\\K-074.png",
-    "raw_ocr": "Basic\nEnhanced\nRaging Scythe\n2-Star Ruby's Scythe\n+20% Hybrid ATK\nUnique Passive - Hunt: Deal 260%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid ATK.",
+    "raw_ocr": "Basic\nEnhanced\nRaging Scythe\n2-Star Ruby's Scythe\n+20% Hybrid ATK\nUnique Passive - Hunt: Deal 190%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "needs_manual_check": false
   },
   {
     "category": "item",
     "item_name": "Enhanced Raging Scythe",
-    "stat_or_effect_text": "2-Star Ruby's Scythe +40% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.",
+    "stat_or_effect_text": "2-Star Ruby's Scythe +40% Hybrid ATK Unique Passive - Hunt: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
     "parsed_modifiers": [
       "+40% Hybrid ATK",
-      "55% Hybrid ATK"
+      "45% Hybrid ATK"
     ],
     "source_image": "Items\\K-075.png",
-    "raw_ocr": "Basic\nEnhanced\nEnhanced Raging Scythe\n2-Star Ruby's Scythe\n+40% Hybrid ATK\nUnique Passive - Hunt: Deal 260%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid ATK.",
+    "raw_ocr": "Basic\nEnhanced\nEnhanced Raging Scythe\n2-Star Ruby's Scythe\n+40% Hybrid ATK\nUnique Passive - Hunt: Deal 190%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "needs_manual_check": false
   },
   {

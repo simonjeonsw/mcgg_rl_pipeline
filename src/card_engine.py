@@ -256,6 +256,56 @@ def _grant_mirror_clones(
     return reward_delta
 
 
+def _grant_specific_pool_conserved_hero(
+    entity: Any,
+    unit_id: str,
+    pool_remaining: Dict[str, int],
+    config: MCGGConfig,
+    merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
+) -> float:
+    """Draw 1 copy of a specific `unit_id` strictly from `pool_remaining` (or refund cost gold if unavailable/full)."""
+    unit_map = config.unit_by_id
+    if not unit_id or unit_id not in unit_map:
+        return 0.0
+    actual_cost = int(unit_map[unit_id].cost)
+    if pool_remaining.get(unit_id, 0) <= 0:
+        entity.gold += actual_cost
+        return 0.0
+
+    has_bench_space = any(b is None for b in entity.bench)
+    can_merge_now = False
+    if not has_bench_space:
+        proxy_state = (
+            entity
+            if isinstance(entity, GameState)
+            else GameState(
+                round_num=1,
+                hp=int(getattr(entity, "hp", 100)),
+                gold=int(getattr(entity, "gold", 0)),
+                level=int(getattr(entity, "level", 3)),
+                xp=int(getattr(entity, "xp", 0)),
+                shop=[],
+                bench=entity.bench,
+                board=entity.board,
+                pool_remaining=pool_remaining,
+            )
+        )
+        can_merge_now = can_buy_and_merge(proxy_state, unit_id, config)
+
+    if has_bench_space:
+        pool_remaining[unit_id] -= 1
+        entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=unit_id, star=1)
+        if merge_fn is not None:
+            return float(merge_fn(None) or 0.0)
+        return 0.0
+    if can_merge_now and merge_fn is not None:
+        pool_remaining[unit_id] -= 1
+        return float(merge_fn(UnitInstance(unit_id=unit_id, star=1)) or 0.0)
+
+    entity.gold += actual_cost
+    return 0.0
+
+
 def apply_card_effect(
     entity: Any,
     card_id: str,
@@ -334,6 +384,26 @@ def apply_card_effect(
             config=config,
             merge_fn=merge_fn,
         )
+
+    specific_uid = str(eff.get("grant_specific_unit_id", "")).strip()
+    if specific_uid:
+        reward_delta += _grant_specific_pool_conserved_hero(
+            entity=entity,
+            unit_id=specific_uid,
+            pool_remaining=pool_remaining,
+            config=config,
+            merge_fn=merge_fn,
+        )
+
+    hero_mod = eff.get("hero_modifier")
+    if isinstance(hero_mod, dict) and hero_mod.get("unit_id"):
+        target_uid = str(hero_mod["unit_id"])
+        mods = getattr(entity, "hero_card_modifiers", None)
+        if isinstance(mods, dict):
+            cur = mods.setdefault(target_uid, {})
+            for mk, mv in hero_mod.items():
+                if mk != "unit_id" and isinstance(mv, (int, float)):
+                    cur[mk] = float(mv)
 
     # 2. Persistent economy & reroll modifiers
     inst_rerolls = int(eff.get("instant_free_rerolls", 0))

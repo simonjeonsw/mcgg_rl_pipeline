@@ -1,51 +1,51 @@
-# MCGG RL Pipeline v2.7.6 (Confidence-Gated Priors + Alice 1★ Merge-Lock + Kagura Cmd-DMG Umbrella + Commander-/Tempo-Aware Lookahead & Stack-Aware Board Power) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T12:46:18.159787+00:00
+# MCGG RL Pipeline v2.7.7 (2026-12-16 Official Balance Patch: Gusion/Ruby/Titan, Star-Aware Karina/Aldous/Irithel, 4 Patch Go Go Cards & hero_card_modifiers) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T13:31:34.879036+00:00
 # Root: C:\Users\User\Documents\mcgg_rl_pipeline
-# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
+# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | card_catalog: 29 | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION & ABLATION TELEMETRY (v2.7.5~v2.7.6, 21 Commanders x 30 Same-Seed Episodes = 630 Games Each, Seeds 5000..5029)
-- v2.7.5 Run A (Base ONNX, k=1, prior=0.0): AvgPlace=2.662 | Top4=84.1% | Win1=31.9% | Avg2★=9.15 | Avg3★=0.078 | AvgRew=+26.668 (Alice 3.533 -> 2.667, +0.866)
-- v2.7.5 Run B (LA Only, k=3, m=0.65, prior=0.0): AvgPlace=2.622 (+0.040) | Top4=85.4% | Win1=30.5% | Avg2★=9.54 | Avg3★=0.143 (+83%) | AvgRew=+27.660
-- v2.7.5 Run C (LA + Gated Prior, k=3, m=0.65, prior=0.55): AvgPlace=2.618 (+0.044) | Top4=84.6% | Win1=32.1% | Avg2★=9.63 | Avg3★=0.141 | AvgRew=+27.751 (10/21 ungated: 0.000 B->C delta)
-- v2.7.6 Run D (Commander-/Tempo-Aware LA Only, k=3, m=0.50, prior=0.0): AvgPlace=2.659 | Top4=84.0% | Win1=31.6% | Avg2★=9.47 | Avg3★=0.110 | AvgRew=+27.135 (Wanwan +0.533->2.367, Minotaur +0.634->2.533, Alice +0.467->3.033, Lancelot +0.166->2.467; ready for Colab Stage 3 adaptation)
+## LATEST VERIFICATION & PATCH SUMMARY (v2.7.7)
+- Commanders & Synergies: Gusion 8G-on-summon description synced; Ruby Scythe 2.6->1.9 / Revive ATK 0.55->0.45; Titan 4-tier 0.30->0.25 & 6-tier 0.45/0.25 -> 0.35/0.20
+- Star-Aware Hero Skills: scale_by_star & shield_pct_by_star in combat_sim.py (Karina 6.10/6.90, Aldous 2.125/2.75 + 1.80 shield, Irithel/rithe 4.30)
+- Dec 16 Go Go Cards (card_catalog=29) & hero_card_modifiers: glacial_charge (+15%/+15%), strings_attached (angela 2★ +30% ATK), tidal_crush (grock 3★ 10% shield), vengeful_aegis (uranus 3★ +10% HP)
+- Frozen Invariants Verified: obs_n=1712, action_n=65, pool=914, verify_pipeline.py Exit Code 0
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
 - src/config_loader.py (212 lines, 7475 bytes)
-- src/state_schema.py (822 lines, 35366 bytes)
+- src/state_schema.py (823 lines, 35449 bytes)
 - src/synergy_experiment.py (949 lines, 39399 bytes)
-- src/card_engine.py (379 lines, 15286 bytes)
+- src/card_engine.py (449 lines, 17814 bytes)
 - src/commander_engine.py (650 lines, 29239 bytes)
 - src/meta_comps.py (403 lines, 17973 bytes)
-- src/combat_sim.py (1494 lines, 71185 bytes)
-- src/lobby_bots.py (1624 lines, 83675 bytes)
-- src/sim_env.py (1532 lines, 77736 bytes)
+- src/combat_sim.py (1523 lines, 72895 bytes)
+- src/lobby_bots.py (1625 lines, 83758 bytes)
+- src/sim_env.py (1534 lines, 77911 bytes)
 - src/train_ppo.py (2304 lines, 106015 bytes)
-- src/local_infer_runner.py (1779 lines, 78617 bytes)
+- src/local_infer_runner.py (1780 lines, 78705 bytes)
 - src/cv_stub_and_guard.py (134 lines, 6281 bytes)
 - src/cv_adapter.py (1548 lines, 72943 bytes)
 - src/replay_extractor.py (570 lines, 23934 bytes)
 - src/overlay_advisor.py (796 lines, 34667 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- verification/verify_pipeline.py (3374 lines, 180913 bytes)
+- verification/verify_pipeline.py (3554 lines, 189794 bytes)
 - colab_bootstrap.ipynb (261 lines, 12061 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (6020 lines, 160250 bytes)
+- configs/mcgg_config.json (6083 lines, 155905 bytes)
 - configs/meta_comps.json (176 lines, 8419 bytes)
 - configs/cv_rois.json (100 lines, 4653 bytes)
-- db/units_db.json (4216 lines, 130712 bytes)
-- db/synergies_db.json (628 lines, 27711 bytes)
-- db/commanders_db.json (376 lines, 22204 bytes)
+- db/units_db.json (4216 lines, 126494 bytes)
+- db/synergies_db.json (628 lines, 27085 bytes)
+- db/commanders_db.json (376 lines, 21826 bytes)
 - db/emblems_db.json (51 lines, 1407 bytes)
-- db/cards_db.json (2122 lines, 96024 bytes)
-- db/items_db.json (1324 lines, 83031 bytes)
+- db/cards_db.json (2122 lines, 93994 bytes)
+- db/items_db.json (1324 lines, 81709 bytes)
 - db/unmapped_stat_tables.json (317 lines, 18451 bytes)
 - db/encyclopedia_rules.yaml (64 lines, 1518 bytes)
 - db/shop_odds.csv (11 lines, 607 bytes)
 - db/db_manifest.xml (16 lines, 2018 bytes)
 - db/db_status.ini (13 lines, 345 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (78 lines, 20985 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (82 lines, 22633 bytes)
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
@@ -269,7 +269,7 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
     )
 
 ================================================================================
-FILE: src/state_schema.py (822 lines)
+FILE: src/state_schema.py (823 lines)
 ================================================================================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
 
@@ -315,6 +315,7 @@ class GameState:
     item_bag: List[str] = field(default_factory=list)
     crystal_bag: int = 0
     active_cards: List[str] = field(default_factory=list)
+    hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     card_phase_active: bool = False
     card_offers: List[str] = field(default_factory=list)
     card_rerolls_left: int = 0
@@ -2048,7 +2049,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/card_engine.py (379 lines)
+FILE: src/card_engine.py (449 lines)
 ================================================================================
 """Modular config-driven Go Go Card engine shared by MCGGSimEnv and LobbyManager (v2.7.0).
 
@@ -2308,6 +2309,56 @@ def _grant_mirror_clones(
     return reward_delta
 
 
+def _grant_specific_pool_conserved_hero(
+    entity: Any,
+    unit_id: str,
+    pool_remaining: Dict[str, int],
+    config: MCGGConfig,
+    merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
+) -> float:
+    """Draw 1 copy of a specific `unit_id` strictly from `pool_remaining` (or refund cost gold if unavailable/full)."""
+    unit_map = config.unit_by_id
+    if not unit_id or unit_id not in unit_map:
+        return 0.0
+    actual_cost = int(unit_map[unit_id].cost)
+    if pool_remaining.get(unit_id, 0) <= 0:
+        entity.gold += actual_cost
+        return 0.0
+
+    has_bench_space = any(b is None for b in entity.bench)
+    can_merge_now = False
+    if not has_bench_space:
+        proxy_state = (
+            entity
+            if isinstance(entity, GameState)
+            else GameState(
+                round_num=1,
+                hp=int(getattr(entity, "hp", 100)),
+                gold=int(getattr(entity, "gold", 0)),
+                level=int(getattr(entity, "level", 3)),
+                xp=int(getattr(entity, "xp", 0)),
+                shop=[],
+                bench=entity.bench,
+                board=entity.board,
+                pool_remaining=pool_remaining,
+            )
+        )
+        can_merge_now = can_buy_and_merge(proxy_state, unit_id, config)
+
+    if has_bench_space:
+        pool_remaining[unit_id] -= 1
+        entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=unit_id, star=1)
+        if merge_fn is not None:
+            return float(merge_fn(None) or 0.0)
+        return 0.0
+    if can_merge_now and merge_fn is not None:
+        pool_remaining[unit_id] -= 1
+        return float(merge_fn(UnitInstance(unit_id=unit_id, star=1)) or 0.0)
+
+    entity.gold += actual_cost
+    return 0.0
+
+
 def apply_card_effect(
     entity: Any,
     card_id: str,
@@ -2386,6 +2437,26 @@ def apply_card_effect(
             config=config,
             merge_fn=merge_fn,
         )
+
+    specific_uid = str(eff.get("grant_specific_unit_id", "")).strip()
+    if specific_uid:
+        reward_delta += _grant_specific_pool_conserved_hero(
+            entity=entity,
+            unit_id=specific_uid,
+            pool_remaining=pool_remaining,
+            config=config,
+            merge_fn=merge_fn,
+        )
+
+    hero_mod = eff.get("hero_modifier")
+    if isinstance(hero_mod, dict) and hero_mod.get("unit_id"):
+        target_uid = str(hero_mod["unit_id"])
+        mods = getattr(entity, "hero_card_modifiers", None)
+        if isinstance(mods, dict):
+            cur = mods.setdefault(target_uid, {})
+            for mk, mv in hero_mod.items():
+                if mk != "unit_id" and isinstance(mv, (int, float)):
+                    cur[mk] = float(mv)
 
     # 2. Persistent economy & reroll modifiers
     inst_rerolls = int(eff.get("instant_free_rerolls", 0))
@@ -3492,7 +3563,7 @@ def meta_comp_bot_action(
     return 0
 
 ================================================================================
-FILE: src/combat_sim.py (1494 lines)
+FILE: src/combat_sim.py (1523 lines)
 ================================================================================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
 
@@ -3568,8 +3639,8 @@ class CombatActor:
     ruby_cloak_revived: bool = False
     has_ruby_scythe: bool = False
     ruby_scythe_interval_s: float = 2.0
-    ruby_scythe_scale: float = 2.6
-    ruby_scythe_revive_atk_pct: float = 0.55
+    ruby_scythe_scale: float = 1.9
+    ruby_scythe_revive_atk_pct: float = 0.45
     ruby_scythe_timer: float = 0.0
     ruby_marked_by_team: int = -1
     # v2.6.2 Battle Spell & Commander Emblem hooks
@@ -3690,6 +3761,7 @@ def _build_actors(
     team_emblem_cfg: Optional[Dict[str, Any]] = None,
     team_lifesteal_buff: float = 0.0,
     team_shield_buff: float = 0.0,
+    team_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Tuple[List[CombatActor], Dict[str, Dict[str, Any]]]:
     unit_map = config.unit_by_id
     raw_units_by_id = {str(u["id"]): u for u in config.raw.get("units", [])}
@@ -3909,8 +3981,8 @@ def _build_actors(
         ruby_cloak_revive = 0.0
         has_ruby_scythe = False
         ruby_scythe_int = 2.0
-        ruby_scythe_scale = 2.6
-        ruby_scythe_rev_atk = 0.55
+        ruby_scythe_scale = 1.9
+        ruby_scythe_rev_atk = 0.45
         cc_immune = False
         hp_regen_per_sec = 0.0
         low_hp_regen_pct = 0.0
@@ -3957,8 +4029,8 @@ def _build_actors(
                     elif stag == "ruby_scythe":
                         has_ruby_scythe = True
                         ruby_scythe_int = float(it.get("mark_proc_interval_s", 2.0))
-                        ruby_scythe_scale = float(it.get("mark_proc_scale", 2.60))
-                        ruby_scythe_rev_atk = float(it.get("on_cloak_revive_atk_pct", 0.55))
+                        ruby_scythe_scale = float(it.get("mark_proc_scale", 1.90))
+                        ruby_scythe_rev_atk = float(it.get("on_cloak_revive_atk_pct", 0.45))
                     elif stag == "battle_spell":
                         mechanics_triggered.add("battle_spell_active")
                         sp_aspd = 0.0
@@ -3992,6 +4064,21 @@ def _build_actors(
             syn_aspd_pct += float(team_emblem_cfg.get("aspd_pct", 0.0))
             lifesteal_pct += float(team_emblem_cfg.get("lifesteal_pct", 0.0))
             mechanics_triggered.add(f"emblem_{team_emblem_cfg.get('id', 'custom')}")
+
+        # Apply optional hero-specific Go Go Card modifiers (v2.7.7)
+        if team_hero_card_mods and inst.unit_id in team_hero_card_mods:
+            hm = team_hero_card_mods[inst.unit_id]
+            if isinstance(hm, dict):
+                hp_pct_bonus += float(hm.get("hp_pct", 0.0))
+                if inst.star >= 3:
+                    hp_pct_bonus += float(hm.get("hp_pct_3star", 0.0))
+                atk_pct_bonus += float(hm.get("atk_pct", 0.0))
+                if inst.star >= 2:
+                    atk_pct_bonus += float(hm.get("atk_pct_2star", 0.0))
+                syn_shield_pct += float(hm.get("shield_pct", 0.0))
+                if inst.star >= 3:
+                    syn_shield_pct += float(hm.get("shield_pct_3star", 0.0))
+                mechanics_triggered.add(f"card_hero_mod_{inst.unit_id}")
 
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
         atk *= (1.0 + team_atk_buff + atk_pct_bonus)
@@ -4366,6 +4453,8 @@ def resolve_spatial_combat_detailed(
     player_shield_buff: float = 0.0,
     opponent_lifesteal_buff: float = 0.0,
     opponent_shield_buff: float = 0.0,
+    player_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
+    opponent_hero_card_mods: Optional[Dict[str, Dict[str, float]]] = None,
 ) -> Dict[str, Any]:
     """Simulate collision-free 7x6 grid combat and return full outcome details."""
     base_dmg = _round_base_damage(round_num, config)
@@ -4438,6 +4527,7 @@ def resolve_spatial_combat_detailed(
         team_emblem_cfg=player_emblem_cfg,
         team_lifesteal_buff=player_lifesteal_buff,
         team_shield_buff=player_shield_buff,
+        team_hero_card_mods=player_hero_card_mods,
     )
     e_actors, e_tier_mods = _build_actors(
         opponent_board, 1, config, match_bonus_synergies,
@@ -4448,6 +4538,7 @@ def resolve_spatial_combat_detailed(
         team_emblem_cfg=opponent_emblem_cfg,
         team_lifesteal_buff=opponent_lifesteal_buff,
         team_shield_buff=opponent_shield_buff,
+        team_hero_card_mods=opponent_hero_card_mods,
     )
     all_actors = p_actors + e_actors
 
@@ -4865,7 +4956,11 @@ def resolve_spatial_combat_detailed(
                         mechanics_triggered.add("cast_resource_economy")
                     eff = act.skill_effect
                     ekind = eff.get("kind", "single_burst")
-                    escale = float(eff.get("scale", skill_mult))
+                    scale_by_star = eff.get("scale_by_star")
+                    if isinstance(scale_by_star, dict) and str(act.star) in scale_by_star:
+                        escale = float(scale_by_star[str(act.star)])
+                    else:
+                        escale = float(eff.get("scale", skill_mult))
 
                     # Mark skill amplification (e.g., Fairy Tail)
                     if act.mark_amp_cfg and target.marks_on_self > 0:
@@ -4881,7 +4976,12 @@ def resolve_spatial_combat_detailed(
                         mechanics_triggered.add("mecha_bonus_skill_dmg")
 
                     if ekind == "shield":
-                        act.shield_hp += act.max_hp * float(eff.get("shield_pct", 0.22))
+                        shield_by_star = eff.get("shield_pct_by_star")
+                        if isinstance(shield_by_star, dict) and str(act.star) in shield_by_star:
+                            sh_pct = float(shield_by_star[str(act.star)])
+                        else:
+                            sh_pct = float(eff.get("shield_pct", 0.22))
+                        act.shield_hp += act.max_hp * sh_pct
                     elif ekind == "heal":
                         _heal_actor(act, act.max_hp * float(eff.get("heal_pct", 0.18)))
                     elif ekind == "atk_buff":
@@ -4990,7 +5090,7 @@ def resolve_spatial_combat(
     return bool(res["player_won"]), int(res["player_damage"])
 
 ================================================================================
-FILE: src/lobby_bots.py (1624 lines)
+FILE: src/lobby_bots.py (1625 lines)
 ================================================================================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
 
@@ -5062,6 +5162,7 @@ class BotPlayer:
     max_interest_bonus: int = 0
     gold_per_round_bonus: int = 0
     active_cards: List[str] = field(default_factory=list)
+    hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     commander_id: str = ""
     emblem_id: str = ""
     minted_clone_copies: int = 0
@@ -6618,7 +6719,7 @@ class LobbyManager:
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
 
 ================================================================================
-FILE: src/sim_env.py (1532 lines)
+FILE: src/sim_env.py (1534 lines)
 ================================================================================
 """Config-driven MCGG simulation environment v2 (Gymnasium-compatible).
 
@@ -7474,6 +7575,8 @@ class MCGGSimEnv(_BaseEnv):
                 player_shield_buff=state.team_shield_bonus_pct,
                 opponent_lifesteal_buff=opp_ls_buff,
                 opponent_shield_buff=opp_sh_buff,
+                player_hero_card_mods=state.hero_card_modifiers,
+                opponent_hero_card_mods=(paired_bot.hero_card_modifiers if paired_bot is not None else None),
             )
             return (
                 bool(res["player_won"]),
@@ -10462,7 +10565,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/local_infer_runner.py (1779 lines)
+FILE: src/local_infer_runner.py (1780 lines)
 ================================================================================
 """Advisory-only local inference runner for MCGG RL pipeline (v2)."""
 
@@ -11331,6 +11434,7 @@ def _fast_clone_prep_state(state: GameState) -> GameState:
         free_shop_buys_left=state.free_shop_buys_left,
         item_bag=list(state.item_bag),
         crystal_bag=state.crystal_bag,
+        hero_card_modifiers={k: dict(v) for k, v in state.hero_card_modifiers.items()},
         card_phase_active=state.card_phase_active,
         card_offers=list(state.card_offers),
         card_rerolls_left=state.card_rerolls_left,
@@ -15622,7 +15726,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: verification/verify_pipeline.py (3374 lines)
+FILE: verification/verify_pipeline.py (3554 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -18969,6 +19073,185 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     }
 
 
+def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.7 Dec 16 official balance patch across Commanders, Titan, star-aware Hero skills & Go Go Cards."""
+    from src.card_engine import apply_card_effect, get_card_catalog
+    from src.combat_sim import CombatActor, _build_actors, resolve_spatial_combat_detailed
+    from src.state_schema import encode_observation, get_action_layout
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+    _assert(cfg.schema_version == "2.6.3", f"Schema version drift: {cfg.schema_version}")
+
+    # 1. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
+    gusion_cfg = next(c for c in cfg.raw["commander_archetypes"] if c.get("id") == "gusion")
+    _assert(
+        int(gusion_cfg.get("gold_on_use", 0)) == 8
+        and "Gain 8 Gold when the Sigil is summoned" in str(gusion_cfg.get("description", "")),
+        f"Gusion patch mismatch: {gusion_cfg}",
+    )
+
+    scythe_cfg = next(it for it in cfg.raw.get("exclusive_items", []) if it.get("id") == "item_ruby_scythe")
+    _assert(
+        abs(float(scythe_cfg.get("mark_proc_scale", 0.0)) - 1.9) < 1e-6
+        and abs(float(scythe_cfg.get("on_cloak_revive_atk_pct", 0.0)) - 0.45) < 1e-6,
+        f"Ruby Scythe patch mismatch in config: {scythe_cfg}",
+    )
+    _assert(
+        abs(CombatActor.ruby_scythe_scale - 1.9) < 1e-6
+        and abs(CombatActor.ruby_scythe_revive_atk_pct - 0.45) < 1e-6,
+        f"CombatActor Ruby Scythe defaults mismatch: scale={CombatActor.ruby_scythe_scale}, rev={CombatActor.ruby_scythe_revive_atk_pct}",
+    )
+
+    titan_cfg = next(s for s in cfg.raw["synergies"] if s.get("id") == "titan")
+    t4 = titan_cfg["tier_modifiers"]["4"]["mecha_carry_buff"]
+    t6 = titan_cfg["tier_modifiers"]["6"]["mecha_carry_buff"]
+    _assert(abs(float(t4["mecha_dmg_inc"]) - 0.25) < 1e-6, f"4-Titan mecha_dmg_inc mismatch: {t4}")
+    _assert(
+        abs(float(t6["mecha_dmg_inc"]) - 0.35) < 1e-6 and abs(float(t6["mecha_dmg_red"]) - 0.20) < 1e-6,
+        f"6-Titan mecha_carry_buff mismatch: {t6}",
+    )
+
+    # 2. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe')
+    raw_by_id = {str(u["id"]): u for u in cfg.raw["units"]}
+    karina_se = raw_by_id["karina"]["skill_effect"]
+    aldous_se = raw_by_id["aldous"]["skill_effect"]
+    irithel_se = raw_by_id["rithe"]["skill_effect"]
+    _assert(
+        abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
+        and abs(float(karina_se["scale_by_star"]["3"]) - 6.90) < 1e-6,
+        f"Karina scale_by_star mismatch: {karina_se}",
+    )
+    _assert(
+        abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
+        and abs(float(aldous_se["scale_by_star"]["3"]) - 2.75) < 1e-6
+        and abs(float(aldous_se["shield_pct_by_star"]["3"]) - 1.80) < 1e-6,
+        f"Aldous star scaling mismatch: {aldous_se}",
+    )
+    _assert(
+        abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
+        f"Irithel (rithe) scale_by_star mismatch: {irithel_se}",
+    )
+
+    # Exercise star-aware skill casting in spatial combat (Karina 2★, Aldous 3★, Irithel 3★)
+    res_stars = resolve_spatial_combat_detailed(
+        player_board=[
+            UnitInstance("karina", star=2, row=2, col=2),
+            UnitInstance("aldous", star=3, row=2, col=3),
+            UnitInstance("rithe", star=3, row=0, col=3),
+        ],
+        opponent_board=[
+            UnitInstance("grock", star=3, row=2, col=2),
+            UnitInstance("uranus", star=3, row=2, col=3),
+        ],
+        round_num=12,
+        config=cfg,
+        rng=random.Random(2770),
+        match_bonus_synergies={},
+    )
+    _assert(not res_stars["collision_detected"], "Collision detected in v2.7.7 star-aware combat test")
+
+    # 3. Four Dec 16 Go Go Cards + hero_card_modifiers + exact 914 pool conservation + frozen obs_n/action_n
+    catalog = get_card_catalog(cfg)
+    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis"):
+        _assert(cid in catalog, f"Missing Dec 16 patch card in card_catalog: {cid}")
+
+    env = MCGGSimEnv(config=cfg, seed=2771, obs_noise_dropout_prob=0.0)
+    env.reset(seed=2771)
+    assert env.state is not None
+    _assert(len(encode_observation(env.state, cfg)) == 1712, "obs_n drifted from 1712")
+    _assert(get_action_layout(cfg)["total"] == 65, "action_n drifted from 65")
+
+    atk0 = env.state.team_atk_bonus_pct
+    hp0 = env.state.team_hp_bonus_pct
+    apply_card_effect(
+        entity=env.state,
+        card_id="glacial_charge",
+        rarity="purple",
+        config=cfg,
+        rng=random.Random(1),
+        pool_remaining=env.state.pool_remaining,
+        apply_xp_fn=lambda dx: env._apply_xp_and_level(env.state, dx),
+        grant_items_fn=lambda n: env._grant_random_items(env.state, n),
+        grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
+        merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
+    )
+    _assert(
+        abs((env.state.team_atk_bonus_pct - atk0) - 0.15) < 1e-6
+        and abs((env.state.team_hp_bonus_pct - hp0) - 0.15) < 1e-6,
+        f"Glacial Charge buff mismatch: atk={env.state.team_atk_bonus_pct - atk0}, hp={env.state.team_hp_bonus_pct - hp0}",
+    )
+
+    for cid, expected_uid in (
+        ("strings_attached", "angela"),
+        ("tidal_crush", "grock"),
+        ("vengeful_aegis", "uranus"),
+    ):
+        apply_card_effect(
+            entity=env.state,
+            card_id=cid,
+            rarity=str(catalog[cid]["rarity"]),
+            config=cfg,
+            rng=random.Random(2),
+            pool_remaining=env.state.pool_remaining,
+            apply_xp_fn=lambda dx: env._apply_xp_and_level(env.state, dx),
+            grant_items_fn=lambda n: env._grant_random_items(env.state, n),
+            grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
+            merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
+        )
+        _assert(
+            _total_pool_copies_accounted(env) == expected_pool,
+            f"Pool invariant violated after applying {cid}: {_total_pool_copies_accounted(env)} != {expected_pool}",
+        )
+        _assert(expected_uid in env.state.hero_card_modifiers, f"{cid} did not register hero_card_modifiers[{expected_uid}]")
+
+    _assert(abs(env.state.hero_card_modifiers["angela"].get("atk_pct_2star", 0.0) - 0.30) < 1e-6, "Angela modifier mismatch")
+    _assert(abs(env.state.hero_card_modifiers["grock"].get("shield_pct_3star", 0.0) - 0.10) < 1e-6, "Grock modifier mismatch")
+    _assert(abs(env.state.hero_card_modifiers["uranus"].get("hp_pct_3star", 0.0) - 0.10) < 1e-6, "Uranus modifier mismatch")
+
+    # Verify _build_actors & resolve_spatial_combat_detailed apply hero_card_modifiers at exact star thresholds
+    mech_base: set = set()
+    mech_mod: set = set()
+    test_board = [
+        UnitInstance("angela", star=2, row=0, col=1),
+        UnitInstance("grock", star=3, row=2, col=2),
+        UnitInstance("uranus", star=3, row=2, col=4),
+    ]
+    a_base, _ = _build_actors(test_board, 0, cfg, {}, 0.0, 0.0, 0.0, 0, mech_base)
+    a_mod, _ = _build_actors(
+        test_board, 0, cfg, {}, 0.0, 0.0, 0.0, 0, mech_mod,
+        team_hero_card_mods=env.state.hero_card_modifiers,
+    )
+    _assert(a_mod[0].atk > a_base[0].atk * 1.15, f"2★ Angela atk_pct_2star not applied: {a_mod[0].atk} vs {a_base[0].atk}")
+    _assert(a_mod[1].shield_hp > a_base[1].shield_hp, f"3★ Grock shield_pct_3star not applied: {a_mod[1].shield_hp} vs {a_base[1].shield_hp}")
+    _assert(a_mod[2].max_hp > a_base[2].max_hp * 1.05, f"3★ Uranus hp_pct_3star not applied: {a_mod[2].max_hp} vs {a_base[2].max_hp}")
+    _assert(
+        {"card_hero_mod_angela", "card_hero_mod_grock", "card_hero_mod_uranus"}.issubset(mech_mod),
+        f"Missing card_hero_mod mechanics markers: {mech_mod}",
+    )
+
+    res_mod = resolve_spatial_combat_detailed(
+        player_board=test_board,
+        opponent_board=[UnitInstance("grock", star=2, row=2, col=3)],
+        round_num=10,
+        config=cfg,
+        rng=random.Random(2772),
+        match_bonus_synergies={},
+        player_hero_card_mods=env.state.hero_card_modifiers,
+    )
+    _assert("card_hero_mod_angela" in res_mod["mechanics_triggered"], "hero_card_modifiers not wired in resolve_spatial_combat_detailed")
+
+    return {
+        "status": "passed",
+        "ruby_scythe_1_9_and_revive_0_45_verified": True,
+        "titan_4_and_6_nerfs_verified": True,
+        "star_aware_karina_aldous_irithel_verified": True,
+        "dec16_cards_and_hero_modifiers_pool_914_verified": True,
+        "card_catalog_size": len(catalog),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -18990,6 +19273,7 @@ def main() -> None:
         "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
         "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
+        "v277_dec16_balance_patch": verify_v277_dec16_balance_patch(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
@@ -19275,7 +19559,7 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ================================================================================
-FILE: configs/mcgg_config.json (6020 lines)
+FILE: configs/mcgg_config.json (6083 lines)
 ================================================================================
 {
   "schema_version": "2.6.3",
@@ -19761,8 +20045,8 @@ FILE: configs/mcgg_config.json (6020 lines)
       "description": "Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At battle start, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase; Super Mecha gains DMG Increase and DMG Reduction.",
       "tier_effects": {
         "2": "Titan +5% DMG, Super Mecha +15% DMG / 5% DMG Reduction",
-        "4": "Titan +15% DMG, Super Mecha +30% DMG / 10% DMG Reduction",
-        "6": "Titan +30% DMG, Super Mecha +45% DMG / 25% DMG Reduction",
+        "4": "Titan +15% DMG, Super Mecha +25% DMG / 10% DMG Reduction",
+        "6": "Titan +30% DMG, Super Mecha +35% DMG / 20% DMG Reduction",
         "10": "All Titan Heroes suit up in fully equipped Super Mecha, +50% Hybrid ATK and +300% HP"
       },
       "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mecha.png",
@@ -19780,15 +20064,15 @@ FILE: configs/mcgg_config.json (6020 lines)
         "4": {
           "mecha_carry_buff": {
             "team_dmg_inc": 0.15,
-            "mecha_dmg_inc": 0.3,
+            "mecha_dmg_inc": 0.25,
             "mecha_dmg_red": 0.1
           }
         },
         "6": {
           "mecha_carry_buff": {
             "team_dmg_inc": 0.3,
-            "mecha_dmg_inc": 0.45,
-            "mecha_dmg_red": 0.25
+            "mecha_dmg_inc": 0.35,
+            "mecha_dmg_red": 0.2
           }
         },
         "10": {
@@ -21847,7 +22131,12 @@ FILE: configs/mcgg_config.json (6020 lines)
       "skill_effect": {
         "kind": "atk_buff",
         "scale": 2.8,
-        "aspd_boost": 0.25
+        "aspd_boost": 0.25,
+        "scale_by_star": {
+          "1": 2.8,
+          "2": 2.8,
+          "3": 4.3
+        }
       },
       "base_def": 24.0,
       "initial_mana": 40
@@ -21911,7 +22200,17 @@ FILE: configs/mcgg_config.json (6020 lines)
       "skill_effect": {
         "kind": "shield",
         "scale": 1.3,
-        "shield_pct": 0.22
+        "shield_pct": 0.22,
+        "scale_by_star": {
+          "1": 1.3,
+          "2": 2.125,
+          "3": 2.75
+        },
+        "shield_pct_by_star": {
+          "1": 1.2,
+          "2": 1.5,
+          "3": 1.8
+        }
       },
       "base_def": 36.0,
       "initial_mana": 30
@@ -22396,7 +22695,12 @@ FILE: configs/mcgg_config.json (6020 lines)
       "skill_effect": {
         "kind": "aoe_dmg",
         "scale": 2.8,
-        "max_targets": 3
+        "max_targets": 3,
+        "scale_by_star": {
+          "1": 2.8,
+          "2": 6.1,
+          "3": 6.9
+        }
       },
       "base_def": 36.0,
       "stats_by_star": {
@@ -24546,7 +24850,8 @@ FILE: configs/mcgg_config.json (6020 lines)
       "unlock_round": 1,
       "initial_charges": 1,
       "bonus_charge_round": 12,
-      "gold_on_use": 8
+      "gold_on_use": 8,
+      "description": "Gain 8 Gold when the Sigil is summoned."
     },
     {
       "id": "harley",
@@ -24672,7 +24977,8 @@ FILE: configs/mcgg_config.json (6020 lines)
       "starting_exclusive_items": [
         "item_ruby_cloak",
         "item_ruby_scythe"
-      ]
+      ],
+      "description": "Obtain Cloak and Scythe. Scythe deals 190% ATK Physical DMG to the Rage-Marked enemy every 2s; after Cloak resurrection, Scythe carrier gains +45% Hybrid ATK."
     },
     {
       "id": "vale",
@@ -24784,8 +25090,8 @@ FILE: configs/mcgg_config.json (6020 lines)
       ],
       "special_tag": "ruby_scythe",
       "mark_proc_interval_s": 2.0,
-      "mark_proc_scale": 2.6,
-      "on_cloak_revive_atk_pct": 0.55,
+      "mark_proc_scale": 1.9,
+      "on_cloak_revive_atk_pct": 0.45,
       "obs_archetype_id": "item_phys_atk"
     },
     {
@@ -25280,6 +25586,47 @@ FILE: configs/mcgg_config.json (6020 lines)
       "obs_archetype_id": "hero_recruit",
       "mirror_clone_count": 2,
       "gold_gain": 4
+    },
+    {
+      "id": "glacial_charge",
+      "name": "Glacial Charge",
+      "rarity": "purple",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.15,
+      "team_hp_bonus_pct": 0.15
+    },
+    {
+      "id": "strings_attached",
+      "name": "Strings Attached",
+      "rarity": "blue",
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "angela",
+      "hero_modifier": {
+        "unit_id": "angela",
+        "atk_pct_2star": 0.3
+      }
+    },
+    {
+      "id": "tidal_crush",
+      "name": "Tidal Crush",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "grock",
+      "hero_modifier": {
+        "unit_id": "grock",
+        "shield_pct_3star": 0.1
+      }
+    },
+    {
+      "id": "vengeful_aegis",
+      "name": "Vengeful Aegis",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "uranus",
+      "hero_modifier": {
+        "unit_id": "uranus",
+        "hp_pct_3star": 0.1
+      }
     }
   ],
   "item_targeting": {
@@ -27073,7 +27420,7 @@ FILE: db/units_db.json (4216 lines)
       "Physical Bonus",
       "375%",
       "375%",
-      "490%"
+      "430%"
     ],
     "initial_mana": 40
   },
@@ -27155,12 +27502,12 @@ FILE: db/units_db.json (4216 lines)
       "130%",
       "100%",
       "170%",
+      "195%",
       "150%",
-      "100%",
+      "230%",
+      "225%",
       "180%",
-      "2000/0",
-      "150%",
-      "295%"
+      "325%"
     ],
     "initial_mana": 30
   },
@@ -27759,9 +28106,9 @@ FILE: db/units_db.json (4216 lines)
     "skill_description": "Karina uses Dance of Death to deal (+440% Total Magic ATK) Magic DMG to nearby enemies. Enemies hit take 10% increased DMG for the next IOS. Upon first cast, she dashes to the furthest enemy within 3 tile(s). (DMG decreases with the number of enemies hit.)",
     "skill_attributes_raw": [
       "Magic Bonus",
-      "4400/0",
-      "500%",
-      "600%"
+      "440%",
+      "610%",
+      "690%"
     ],
     "initial_mana": 60,
     "stats_by_star": {
@@ -29846,8 +30193,8 @@ FILE: db/synergies_db.json (628 lines)
     "description": "Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At battle start, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase; Super Mecha gains DMG Increase and DMG Reduction.",
     "tier_effects": {
       "2": "Titan +5% DMG, Super Mecha +15% DMG / 5% DMG Reduction",
-      "4": "Titan +15% DMG, Super Mecha +30% DMG / 10% DMG Reduction",
-      "6": "Titan +30% DMG, Super Mecha +45% DMG / 25% DMG Reduction",
+      "4": "Titan +15% DMG, Super Mecha +25% DMG / 10% DMG Reduction",
+      "6": "Titan +30% DMG, Super Mecha +35% DMG / 20% DMG Reduction",
       "10": "All Titan Heroes suit up in fully equipped Super Mecha, +50% Hybrid ATK and +300% HP"
     },
     "units": [
@@ -30547,12 +30894,12 @@ FILE: db/commanders_db.json (376 lines)
         "trigger": "Passive"
       },
       {
-        "title": "Synergy. The Sigil then expires, granting 8 Gold. You",
+        "title": "Synergy. Gain 8 Gold when the Sigil is summoned. You",
         "description": "have 3 chance(s) to refresh the Role Synergy. When other players inherit Heroes from Gusion, Synergies granted by the Light Sigil will not be inherited. Sigil Resonance After Stage II, the Sigil can be used one additional time.",
         "trigger": "Passive"
       }
     ],
-    "raw_ocr": "Light Sigil\nGusion summons a Light Sigil displaying a random Role\nSynergy. Drag a Hero onto the Sigil to grant that Hero the\nPassive\nSynergy. The Sigil then expires, granting 8 Gold. You\nhave 3 chance(s) to refresh the Role Synergy.\nWhen other players inherit Heroes from Gusion,\nSynergies granted by the Light Sigil will not be inherited.\nSigil Resonance\nAfter Stage II, the Sigil can be used one additional time.\nPassive",
+    "raw_ocr": "Light Sigil\nGusion summons a Light Sigil displaying a random Role\nSynergy. Drag a Hero onto the Sigil to grant that Hero the\nPassive\nSynergy. Gain 8 Gold when the Sigil is summoned. You\nhave 3 chance(s) to refresh the Role Synergy.\nWhen other players inherit Heroes from Gusion,\nSynergies granted by the Light Sigil will not be inherited.\nSigil Resonance\nAfter Stage II, the Sigil can be used one additional time.\nPassive",
     "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Gusion.png",
     "needs_manual_check": false
   },
@@ -30742,16 +31089,16 @@ FILE: db/commanders_db.json (376 lines)
       },
       {
         "title": "to the current target. When the marked enemy dies, the",
-        "description": "carrier restores 10% HP. (Only 1 Rage Mark can exist at a time. It transfers to a new target when the carrier switches targets.) Scythe: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Life from Death Cloak and Scythe both gain additional Passive effects: Cloak: upon death, the Cloak carrier resurrects with 30%",
+        "description": "carrier restores 10% HP. (Only 1 Rage Mark can exist at a time. It transfers to a new target when the carrier switches targets.) Scythe: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Life from Death Cloak and Scythe both gain additional Passive effects: Cloak: upon death, the Cloak carrier resurrects with 30%",
         "trigger": "Passive"
       },
       {
         "title": "HP (once per round).",
-        "description": "Scythe: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid AT K.",
+        "description": "Scythe: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
         "trigger": "unknown"
       }
     ],
-    "raw_ocr": "Red Hood's Rage\nObtain 2 pieces of Equipment: Cloak and Scythe.\nCloak: The Cloak carrier's Basic ATKs apply a Rage Mark\nPassive\nto the current target. When the marked enemy dies, the\ncarrier restores 10% HP. (Only 1 Rage Mark can exist at a\ntime. It transfers to a new target when the carrier\nswitches targets.)\nScythe: Deal 260% Physical DMG based on Adaptive ATK\nto the enemy with the Rage Mark every 2s.\nLife from Death\nCloak and Scythe both gain additional Passive effects:\nCloak: upon death, the Cloak carrier resurrects with 30%\nPassive\nHP (once per round).\nScythe: After the Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid AT K.",
+    "raw_ocr": "Red Hood's Rage\nObtain 2 pieces of Equipment: Cloak and Scythe.\nCloak: The Cloak carrier's Basic ATKs apply a Rage Mark\nPassive\nto the current target. When the marked enemy dies, the\ncarrier restores 10% HP. (Only 1 Rage Mark can exist at a\ntime. It transfers to a new target when the carrier\nswitches targets.)\nScythe: Deal 190% Physical DMG based on Adaptive ATK\nto the enemy with the Rage Mark every 2s.\nLife from Death\nCloak and Scythe both gain additional Passive effects:\nCloak: upon death, the Cloak carrier resurrects with 30%\nPassive\nHP (once per round).\nScythe: After the Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Ruby.png",
     "needs_manual_check": false
   },
@@ -31096,7 +31443,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "blue",
     "card_name": "Strings Attached",
-    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes.",
+    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes (2-Star Love Energy Magic Bonus: 330%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
     "column_index": 3,
@@ -32916,11 +33263,11 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Glacial Charge",
-    "effect_text": "After combining with a Mount, Frostriders gain 10% DMG Increase and 5% Max HP.",
+    "effect_text": "After combining with a Mount, Frostriders gain 15% DMG Increase and 15% Max HP.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
     "column_index": 3,
-    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n10% DMG Increase and\n5% Max HP.",
+    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n15% DMG Increase and\n15% Max HP.",
     "needs_manual_check": false
   },
   {
@@ -32956,7 +33303,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Vengeful Aegis",
-    "effect_text": "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes.",
+    "effect_text": "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes (3-Star Max HP Increase: 10%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
     "column_index": 3,
@@ -32976,7 +33323,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Tidal Crush",
-    "effect_text": "Obtain a 3-Star Grock and enhance your Grock's skill and t attributes.",
+    "effect_text": "Obtain a 3-Star Grock and enhance your Grock's skill and attributes (3-Star Shield: 10%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-048.png",
     "column_index": 1,
@@ -33295,25 +33642,25 @@ FILE: db/items_db.json (1324 lines)
   {
     "category": "item",
     "item_name": "Raging Scythe",
-    "stat_or_effect_text": "2-Star Ruby's Scythe +20% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.",
+    "stat_or_effect_text": "2-Star Ruby's Scythe +20% Hybrid ATK Unique Passive - Hunt: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
     "parsed_modifiers": [
       "+20% Hybrid ATK",
-      "55% Hybrid ATK"
+      "45% Hybrid ATK"
     ],
     "source_image": "Items\\K-074.png",
-    "raw_ocr": "Basic\nEnhanced\nRaging Scythe\n2-Star Ruby's Scythe\n+20% Hybrid ATK\nUnique Passive - Hunt: Deal 260%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid ATK.",
+    "raw_ocr": "Basic\nEnhanced\nRaging Scythe\n2-Star Ruby's Scythe\n+20% Hybrid ATK\nUnique Passive - Hunt: Deal 190%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "needs_manual_check": false
   },
   {
     "category": "item",
     "item_name": "Enhanced Raging Scythe",
-    "stat_or_effect_text": "2-Star Ruby's Scythe +40% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.",
+    "stat_or_effect_text": "2-Star Ruby's Scythe +40% Hybrid ATK Unique Passive - Hunt: Deal 190% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 45% Hybrid ATK.",
     "parsed_modifiers": [
       "+40% Hybrid ATK",
-      "55% Hybrid ATK"
+      "45% Hybrid ATK"
     ],
     "source_image": "Items\\K-075.png",
-    "raw_ocr": "Basic\nEnhanced\nEnhanced Raging Scythe\n2-Star Ruby's Scythe\n+40% Hybrid ATK\nUnique Passive - Hunt: Deal 260%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid ATK.",
+    "raw_ocr": "Basic\nEnhanced\nEnhanced Raging Scythe\n2-Star Ruby's Scythe\n+40% Hybrid ATK\nUnique Passive - Hunt: Deal 190%\nPhysical DMG based on Adaptive ATK to\nthe enemy with the Rage Mark every 2s.\nUnique Passive - Life from Death: After\nthe Cloak carrier resurrects, the Scythe\ncarrier gains 45% Hybrid ATK.",
     "needs_manual_check": false
   },
   {
@@ -34765,7 +35112,7 @@ commanders_needs_manual_check = 0
 unmapped_stat_tables_records = 35
 
 ================================================================================
-FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (78 lines)
+FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (82 lines)
 ================================================================================
 # MCGG RL Pipeline v2.7.1 (Final Simulator Freeze: Carry 3-Item Stacking, 4 Core Item Passives, Mirror Clone Pool-Overflow & CLI Parity) — System Audit & Training Readiness
 
@@ -34845,3 +35192,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (78 lines)
      - Overall: `AvgPlace 2.659 | Top4 84.0% | Win1 31.6% | Avg2★ 9.47 | Avg3★ 0.110 | AvgRew +27.135` (beats `v2.7.5 Base 2.662`, recovers `Win1% +1.1%` over `v2.7.5 LA 30.5%`, and strongly lifts target commanders vs `v2.7.5 LA`: `Wanwan +0.533 → 2.367`, `Minotaur +0.634 → 2.533`, `Alice +0.467 → 3.033`, `Lancelot +0.166 → 2.467`, `Ling +0.100 → 2.533`; however, tighter `margin=0.50` + hard `cmd_skill_idx` protection reduced `Avg3★ 0.143→0.110` and regressed stale-policy active commanders `Aamon 2.833→3.800`, `Dyrroth 2.900→3.400`, `Franco 2.733→3.000`, underscoring that Stage 3 Colab adaptation on the upgraded `v2.7.6` lobby is the highest-leverage next step).
    - **Stage 3 Colab Adaptation Command (`+400k` steps resuming from Stage 2 peak `best/ppo_mcgg_best.zip`):**
      `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 400000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 3e-5 --lr-schedule cosine --clip-range 0.12 --ent-coef 0.004 --target-kl 0.012 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
+10. **v2.7.7 Official 2026-12-16 Balance Patch (`obs_n=1712`, `action_n=65`, `914` pool frozen):**
+    - **Commanders & Synergies (`mcgg_config.json`, `commanders_db.json`, `items_db.json`, `synergies_db.json`, `combat_sim.py`):** Synced `Gusion` description (`"Gain 8 Gold when the Sigil is summoned"`, `gold_on_use=8`); nerfed `Ruby` Scythe (`mark_proc_scale: 2.6 -> 1.9`, `on_cloak_revive_atk_pct: 0.55 -> 0.45` across config, DBs, and `CombatActor` defaults); nerfed `Titan` 4-tier `mecha_dmg_inc` (`0.30 -> 0.25`) and 6-tier `mecha_dmg_inc` / `mecha_dmg_red` (`0.45 -> 0.35`, `0.25 -> 0.20`).
+    - **Star-Aware Hero Skill Scaling (`combat_sim.py`, `mcgg_config.json`, `units_db.json`):** Added `scale_by_star` and `shield_pct_by_star` dispatch in `resolve_spatial_combat_detailed`; updated `Karina` (`2★/3★: 6.10/6.90`), `Aldous` (`2★/3★: 2.125/2.75`, `shield_pct_by_star: 1.20/1.50/1.80`), and `Irithel` (`rithe`, `3★: 4.30`).
+    - **4 Dec 16 Go Go Cards & `hero_card_modifiers` (`state_schema.py`, `lobby_bots.py`, `card_engine.py`, `combat_sim.py`, `sim_env.py`, `mcgg_config.json`, `cards_db.json`):** Added `hero_card_modifiers` on `GameState` & `BotPlayer` (wired into `_build_actors` without changing `obs_n=1712` / `action_n=65`), pool-conserved `grant_specific_unit_id` support in `card_engine.py`, and added `glacial_charge` (`+15%` ATK / `+15%` HP), `strings_attached` (`angela` + `atk_pct_2star=0.30`), `tidal_crush` (`grock` + `shield_pct_3star=0.10`), and `vengeful_aegis` (`uranus` + `hp_pct_3star=0.10`) (`card_catalog_size=29`). Verified via `verify_v277_dec16_balance_patch` (`verify_pipeline.py` Exit Code `0`).

@@ -222,7 +222,7 @@
   {
     "rarity": "blue",
     "card_name": "Strings Attached",
-    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes.",
+    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes (2-Star Love Energy Magic Bonus: 330%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
     "column_index": 3,
@@ -2042,11 +2042,11 @@
   {
     "rarity": "purple",
     "card_name": "Glacial Charge",
-    "effect_text": "After combining with a Mount, Frostriders gain 10% DMG Increase and 5% Max HP.",
+    "effect_text": "After combining with a Mount, Frostriders gain 15% DMG Increase and 15% Max HP.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
     "column_index": 3,
-    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n10% DMG Increase and\n5% Max HP.",
+    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n15% DMG Increase and\n15% Max HP.",
     "needs_manual_check": false
   },
   {
@@ -2082,7 +2082,7 @@
   {
     "rarity": "purple",
     "card_name": "Vengeful Aegis",
-    "effect_text": "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes.",
+    "effect_text": "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes (3-Star Max HP Increase: 10%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
     "column_index": 3,
@@ -2102,7 +2102,7 @@
   {
     "rarity": "purple",
     "card_name": "Tidal Crush",
-    "effect_text": "Obtain a 3-Star Grock and enhance your Grock's skill and t attributes.",
+    "effect_text": "Obtain a 3-Star Grock and enhance your Grock's skill and attributes (3-Star Shield: 10%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-048.png",
     "column_index": 1,

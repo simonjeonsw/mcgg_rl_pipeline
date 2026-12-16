@@ -68,6 +68,7 @@ class BotPlayer:
     max_interest_bonus: int = 0
     gold_per_round_bonus: int = 0
     active_cards: List[str] = field(default_factory=list)
+    hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     commander_id: str = ""
     emblem_id: str = ""
     minted_clone_copies: int = 0
