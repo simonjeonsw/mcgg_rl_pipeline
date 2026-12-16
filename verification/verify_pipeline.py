@@ -1356,14 +1356,17 @@ def verify_cv_adapter_and_overlay(project_root: Path) -> Dict[str, Any]:
 
 
 def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.6.6 L4/A100 auto-hw tuning, explicit --n-epochs override, mixed_best BC, ActorFreezeWarmupCallback, Self-Play gate, resume best/ preservation, and post-learn ONNX export parity <= 1e-4."""
+    """Verify v2.6.8 occupancy-masked LayerNorm+ReLU, decoupled extractors, LR schedule, BC gate/category metrics, ActorFreezeWarmupCallback, Self-Play gate, and post-learn ONNX export parity <= 1e-4."""
     import inspect
     from types import SimpleNamespace
     from src.train_ppo import (
         ActorFreezeWarmupCallback,
         SlotSharedMCGGExtractor,
+        _build_lr_schedule,
+        _check_bc_quality_gate,
         _check_self_play_quality_gate,
         _collect_bc_dataset,
+        _compute_bc_category_accuracies,
         _export_policy_to_onnx,
         _load_existing_best_state,
         _resolve_effective_hw_params,
@@ -1374,9 +1377,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     obs_n = get_observation_size(cfg)
     act_n = get_action_space_size(cfg)
-    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.6 dims: obs_n={obs_n}, action_n={act_n}")
+    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.8 dims: obs_n={obs_n}, action_n={act_n}")
 
-    # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-epochs override preservation
+    # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-steps / --batch-size / --n-epochs overrides
     l4_prof = _select_hw_tier_defaults("NVIDIA L4", 22.03, 12, True, "auto")
     _assert(
         l4_prof["tier"] == "L4/G4"
@@ -1386,10 +1389,36 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and l4_prof["n_epochs"] == 8,
         f"L4/G4 auto-hw tuning mismatch: {l4_prof}",
     )
-    eff_default = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, None)
-    eff_override = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, 4)
-    _assert(eff_default["n_epochs"] == 8, f"Expected auto-hw default n_epochs=8, got {eff_default}")
-    _assert(eff_override["n_epochs"] == 4 and eff_override["n_steps"] == 512, f"auto-hw failed to respect explicit --n-epochs=4: {eff_override}")
+    eff_default = _resolve_effective_hw_params(l4_prof, True, "auto", 4, None, None, None)
+    eff_override = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 256, 256, 4)
+    _assert(eff_default["n_epochs"] == 8 and eff_default["n_steps"] == 512, f"Expected auto-hw defaults, got {eff_default}")
+    _assert(
+        eff_override["n_epochs"] == 4 and eff_override["n_steps"] == 256 and eff_override["batch_size"] == 256,
+        f"auto-hw failed to respect explicit CLI overrides: {eff_override}",
+    )
+
+    # 1b. Verify _build_lr_schedule ("constant" & "cosine": 1.0*lr -> 0.1*lr)
+    cos_fn = _build_lr_schedule(1e-4, "cosine")
+    _assert(abs(cos_fn(1.0) - 1e-4) < 1e-9, f"Cosine start LR mismatch: {cos_fn(1.0)}")
+    _assert(abs(cos_fn(0.5) - 5.5e-5) < 1e-9, f"Cosine mid LR mismatch: {cos_fn(0.5)}")
+    _assert(abs(cos_fn(0.0) - 1e-5) < 1e-9, f"Cosine end LR mismatch: {cos_fn(0.0)}")
+    const_fn = _build_lr_schedule(2e-4, "constant")
+    _assert(abs(const_fn(0.0) - 2e-4) < 1e-9 and abs(const_fn(1.0) - 2e-4) < 1e-9, "Constant LR schedule mismatch")
+
+    # 1c. Verify BC category accuracy diagnostics & Pre-PPO BC quality gate
+    cat_accs = _compute_bc_category_accuracies([0, 1, 6, 8, 61, 0], [0, 2, 6, 8, 61, 3])
+    _assert(
+        cat_accs["end_prep_acc"] == 1.0
+        and cat_accs["buy_shop_acc"] == 0.0
+        and cat_accs["reroll_xp_acc"] == 1.0
+        and cat_accs["deploy_sell_acc"] == 1.0
+        and cat_accs["utility_acc"] == 1.0,
+        f"Unexpected BC category accuracies: {cat_accs}",
+    )
+    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.8)
+    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.8)
+    gate_off = _check_bc_quality_gate({"avg_placement": 7.9}, 0.0)
+    _assert(gate_pass["passed"] is True and gate_fail["passed"] is False and gate_off["passed"] is True, f"BC quality gate mismatch: {gate_pass}, {gate_fail}, {gate_off}")
 
     a100_prof = _select_hw_tier_defaults("NVIDIA A100-SXM4-40GB", 40.0, 12, True, "auto")
     _assert(
@@ -1403,18 +1432,25 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     t4_prof = _select_hw_tier_defaults("Tesla T4", 15.0, 4, True, "auto")
     _assert(t4_prof["tier"] == "T4/CUDA" and t4_prof["n_steps"] == 1024, f"T4 auto-hw mismatch: {t4_prof}")
 
-    # 2. Verify CLI flags (--eval-only, --checkpoint, --resume-checkpoint, --bc-*, --actor-freeze-steps, --self-play-min-avg-place)
+    # 2. Verify CLI flags (--eval-only, --checkpoint, --resume-checkpoint, --share-features-extractor, --lr-schedule, --clip-range, --bc-*, --actor-freeze-steps, --self-play-min-avg-place)
     parser = build_arg_parser()
     defaults = parser.parse_args([])
     _assert(
         defaults.eval_only is False
         and defaults.checkpoint is None
         and defaults.resume_checkpoint is None
+        and defaults.n_steps is None
+        and defaults.batch_size is None
         and defaults.n_epochs is None
+        and defaults.share_features_extractor is False
+        and defaults.lr_schedule == "constant"
+        and abs(defaults.clip_range - 0.2) < 1e-9
         and defaults.actor_freeze_steps == 0
         and defaults.bc_replay_npz is None
+        and abs(defaults.bc_end_prep_weight - 1.0) < 1e-9
+        and abs(defaults.bc_min_avg_place - 5.8) < 1e-9
         and abs(defaults.self_play_min_avg_place - 4.8) < 1e-9,
-        f"Unexpected v2.6.6 CLI defaults: {defaults}",
+        f"Unexpected v2.6.8 CLI defaults: {defaults}",
     )
     _assert(
         defaults.bc_episodes == 0
@@ -1432,6 +1468,11 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             "checkpoints/ppo_mcgg.zip",
             "--resume-checkpoint",
             "checkpoints/best/ppo_mcgg_best.zip",
+            "--share-features-extractor",
+            "--lr-schedule",
+            "cosine",
+            "--clip-range",
+            "0.15",
             "--bc-episodes",
             "600",
             "--bc-critic-epochs",
@@ -1440,10 +1481,18 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             "mixed_best",
             "--bc-replay-npz",
             "data/replay_traces/match_bc.npz",
+            "--bc-end-prep-weight",
+            "0.65",
+            "--bc-min-avg-place",
+            "5.5",
             "--actor-freeze-steps",
             "150000",
             "--self-play-min-avg-place",
             "4.5",
+            "--n-steps",
+            "512",
+            "--batch-size",
+            "256",
             "--n-epochs",
             "4",
         ]
@@ -1452,12 +1501,19 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         parsed.eval_only is True
         and parsed.checkpoint == "checkpoints/ppo_mcgg.zip"
         and parsed.resume_checkpoint == "checkpoints/best/ppo_mcgg_best.zip"
+        and parsed.share_features_extractor is True
+        and parsed.lr_schedule == "cosine"
+        and abs(parsed.clip_range - 0.15) < 1e-9
         and parsed.bc_episodes == 600
         and parsed.bc_critic_epochs == 12
         and parsed.bc_teacher == "mixed_best"
         and parsed.bc_replay_npz == "data/replay_traces/match_bc.npz"
+        and abs(parsed.bc_end_prep_weight - 0.65) < 1e-9
+        and abs(parsed.bc_min_avg_place - 5.5) < 1e-9
         and parsed.actor_freeze_steps == 150000
         and abs(parsed.self_play_min_avg_place - 4.5) < 1e-9
+        and parsed.n_steps == 512
+        and parsed.batch_size == 256
         and parsed.n_epochs == 4,
         f"CLI parse mismatch: {parsed}",
     )
@@ -1575,6 +1631,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     _assert("copy.deepcopy(model.policy)" not in export_src, "_export_policy_to_onnx must not deep-copy model.policy")
     train_ppo_file_src = (project_root / "src" / "train_ppo.py").read_text(encoding="utf-8")
     _assert("nn.LayerNorm(slot_hidden)" in train_ppo_file_src and "nn.LayerNorm(128)" in train_ppo_file_src and "nn.LayerNorm(features_dim)" in train_ppo_file_src, "SlotSharedMCGGExtractor missing LayerNorm layers")
+    _assert("mask_empty_slots" in train_ppo_file_src and '"share_features_extractor": bool(share_features_extractor)' in train_ppo_file_src, "Missing v2.6.8 occupancy masking or decoupled extractor wiring")
     _assert('"activation_fn": nn.ReLU' in train_ppo_file_src, "train_ppo policy_kwargs missing '\"activation_fn\": nn.ReLU'")
 
     # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
@@ -1617,7 +1674,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                     "tail_dim": obs_layout["tail_dim"],
                     "slot_hidden": 64,
                     "use_layer_norm": True,
+                    "mask_empty_slots": True,
                 },
+                "share_features_extractor": False,
                 "net_arch": {"pi": [256, 128], "vf": [256, 128]},
                 "activation_fn": torch.nn.ReLU,
             }
@@ -1627,7 +1686,8 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 n_steps=16,
                 batch_size=8,
                 n_epochs=2,
-                learning_rate=3e-4,
+                learning_rate=_build_lr_schedule(3e-4, "cosine"),
+                clip_range=0.15,
                 policy_kwargs=policy_kwargs,
                 device="cpu",
                 seed=4242,
@@ -1635,6 +1695,21 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             )
             ln_count = sum(1 for m in model.policy.pi_features_extractor.modules() if isinstance(m, torch.nn.LayerNorm))
             _assert(ln_count == 8, f"Expected 8 LayerNorm modules in SlotSharedMCGGExtractor, got {ln_count}")
+            _assert(
+                model.policy.pi_features_extractor is not model.policy.vf_features_extractor,
+                "share_features_extractor=False failed to decouple pi and vf feature extractors",
+            )
+            # Verify empty-slot invariance: perturbing non-occupied payload of an empty slot (occ=0) must NOT change output
+            with torch.no_grad():
+                model.policy.set_training_mode(False)
+                z_a = torch.zeros((2, obs_n), dtype=torch.float32)
+                z_b = z_a.clone()
+                # Corrupt payload (indices 1..) of empty shop slot 0 (occ=0) & empty board slot 0 (occ=0)
+                z_b[:, obs_layout["shop_offset"] + 1 : obs_layout["shop_offset"] + 10] = 0.77
+                z_b[:, obs_layout["board_offset"] + 1 : obs_layout["board_offset"] + 10] = 0.55
+                f_a = model.policy.pi_features_extractor(z_a)
+                f_b = model.policy.pi_features_extractor(z_b)
+                _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
 
             # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
             bc_smoke = _pretrain_behavior_cloning(
@@ -1688,8 +1763,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             post_res = _export_policy_to_onnx(model, obs_n, post_onnx)
             _assert(post_res is not None and post_onnx.exists(), "Post-learn ONNX export failed")
 
-            # Numerical parity check: ONNX Runtime logits vs PyTorch model.policy logits within 1e-4
-            sample_batch = np.asarray(bc_sr["obs"][:4], dtype=np.float32)
+            # Numerical parity check on BOTH real (partially empty) and completely empty slot observations within 1e-4
+            empty_obs = np.zeros((1, obs_n), dtype=np.float32)
+            sample_batch = np.concatenate([np.asarray(bc_sr["obs"][:3], dtype=np.float32), empty_obs], axis=0)
             with torch.no_grad():
                 model.policy.set_training_mode(False)
                 obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
@@ -1712,15 +1788,17 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
-        "auto_hw_l4_a100_512x8_and_n_epochs_override_verified": True,
-        "cli_v266_flags_verified": True,
+        "auto_hw_l4_a100_512x8_and_cli_overrides_verified": True,
+        "cli_v268_flags_verified": True,
+        "lr_schedule_cosine_verified": True,
+        "bc_category_acc_and_quality_gate_verified": True,
         "resume_best_preservation_verified": True,
         "self_play_quality_gate_verified": True,
         "actor_freeze_warmup_callback_verified": True,
         "bc_mixed_best_50_50_verified": True,
         "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
         "bc_dataset_returns_verified": True,
-        "slot_shared_layernorm_and_relu_verified": True,
+        "slot_shared_layernorm_occupancy_mask_and_relu_verified": True,
         "onnx_export_submodule_guard_verified": True,
         "onnx_post_learn_export_test": onnx_test_report,
     }

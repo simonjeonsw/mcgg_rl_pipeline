@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.6.7) for MCGGSimEnv with LayerNorm+ReLU Slot-Shared Extractor, Anti-Forgetting Multi-Teacher BC, Self-Play Quality Gate & ONNX export.
+"""MaskablePPO training script (v2.6.8) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Multi-Teacher BC + Quality Gates & ONNX export.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -19,6 +19,7 @@ import argparse
 import copy
 import inspect
 import json
+import math
 import os
 import re
 import shutil
@@ -65,6 +66,7 @@ try:
             tail_dim: int = 90,
             slot_hidden: int = 64,
             use_layer_norm: bool = True,
+            mask_empty_slots: bool = True,
         ) -> None:
             super().__init__(observation_space, features_dim=features_dim)
             self.base_dim = base_dim
@@ -80,6 +82,7 @@ try:
             self.tail_offset = tail_offset
             self.tail_dim = tail_dim
             self.use_layer_norm = bool(use_layer_norm)
+            self.mask_empty_slots = bool(mask_empty_slots)
 
             def _make_slot_enc(in_dim: int) -> nn.Sequential:
                 layers: List[nn.Module] = [nn.Linear(in_dim, slot_hidden)]
@@ -128,35 +131,32 @@ try:
             board = observations[:, self.board_offset : self.board_offset + self.max_board_slots * self.board_slot_dim]
             tail = observations[:, self.tail_offset : self.tail_offset + self.tail_dim]
 
-            shop_h = self.shop_enc(shop.reshape(batch_n, self.shop_slots, self.shop_slot_dim))
-            shop_feat = torch.cat(
-                [
-                    shop_h.mean(dim=1),
-                    shop_h.amax(dim=1),
-                    self.shop_slot_proj(shop_h).reshape(batch_n, self.shop_slots * 16),
-                ],
-                dim=1,
-            )
+            def _encode_slot_group(
+                raw_flat: "torch.Tensor",
+                n_slots: int,
+                slot_dim: int,
+                enc: nn.Module,
+                proj: nn.Module,
+                proj_dim: int,
+            ) -> "torch.Tensor":
+                raw = raw_flat.reshape(batch_n, n_slots, slot_dim)
+                h = enc(raw)
+                if self.mask_empty_slots:
+                    occ = (raw[:, :, :1] > 0.5).to(h.dtype)
+                    h_masked = h * occ
+                    s_mean = h_masked.sum(dim=1) / occ.sum(dim=1).clamp_min(1.0)
+                    neg_inf = torch.full_like(h, -1e9)
+                    s_max = torch.where(occ > 0.5, h, neg_inf).amax(dim=1).clamp_min(0.0)
+                    s_proj = proj(h_masked) * occ
+                else:
+                    s_mean = h.mean(dim=1)
+                    s_max = h.amax(dim=1)
+                    s_proj = proj(h)
+                return torch.cat([s_mean, s_max, s_proj.reshape(batch_n, n_slots * proj_dim)], dim=1)
 
-            bench_h = self.bench_enc(bench.reshape(batch_n, self.bench_size, self.bench_slot_dim))
-            bench_feat = torch.cat(
-                [
-                    bench_h.mean(dim=1),
-                    bench_h.amax(dim=1),
-                    self.bench_slot_proj(bench_h).reshape(batch_n, self.bench_size * 12),
-                ],
-                dim=1,
-            )
-
-            board_h = self.board_enc(board.reshape(batch_n, self.max_board_slots, self.board_slot_dim))
-            board_feat = torch.cat(
-                [
-                    board_h.mean(dim=1),
-                    board_h.amax(dim=1),
-                    self.board_slot_proj(board_h).reshape(batch_n, self.max_board_slots * 8),
-                ],
-                dim=1,
-            )
+            shop_feat = _encode_slot_group(shop, self.shop_slots, self.shop_slot_dim, self.shop_enc, self.shop_slot_proj, 16)
+            bench_feat = _encode_slot_group(bench, self.bench_size, self.bench_slot_dim, self.bench_enc, self.bench_slot_proj, 12)
+            board_feat = _encode_slot_group(board, self.max_board_slots, self.board_slot_dim, self.board_enc, self.board_slot_proj, 8)
 
             glob_in = torch.cat([base, tail], dim=1) if self.tail_dim > 0 else base
             glob_feat = self.global_enc(glob_in)
@@ -364,17 +364,39 @@ def _load_existing_best_state(
     }
 
 
+def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Callable[[float], float]:
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or `cosine` to 0.1x)."""
+    lr_f = float(base_lr)
+    if schedule_type == "constant":
+        return lambda _progress_remaining: lr_f
+    if schedule_type == "cosine":
+        eta_min = lr_f * 0.1
+
+        def _cos_lr(progress_remaining: float) -> float:
+            done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
+            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * done))
+
+        return _cos_lr
+    raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
+
+
 def _apply_resume_hyperparams(
     model: Any,
     learning_rate: float,
     ent_coef: float,
     target_kl: Optional[float],
+    lr_schedule_type: str = "constant",
+    clip_range: Optional[float] = None,
 ) -> None:
     """Explicitly apply CLI hyperparameters onto a resumed MaskablePPO model."""
+    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type)
     model.ent_coef = float(ent_coef)
     model.target_kl = target_kl
     model.learning_rate = float(learning_rate)
-    model.lr_schedule = lambda _: float(learning_rate)
+    model.lr_schedule = lr_fn
+    if clip_range is not None:
+        cr_f = float(clip_range)
+        model.clip_range = lambda _progress_remaining: cr_f
 
 
 def _find_latest_checkpoint(ckpt_dir: Path) -> Optional[Path]:
@@ -759,22 +781,22 @@ def _resolve_effective_hw_params(
     auto_hw: bool,
     device: str,
     n_envs: int,
-    n_steps: int,
-    batch_size: int,
+    n_steps: Optional[int],
+    batch_size: Optional[int],
     n_epochs: Optional[int],
 ) -> Dict[str, Any]:
-    """Resolve effective hardware & PPO rollout parameters while preserving explicit --n-epochs overrides."""
+    """Resolve effective hardware & PPO rollout parameters while preserving explicit CLI overrides."""
     if auto_hw:
         eff_device = str(hw_profile["resolved_device"])
         eff_n_envs = int(hw_profile["n_envs"])
-        eff_n_steps = int(hw_profile["n_steps"])
-        eff_batch_size = int(hw_profile["batch_size"])
+        eff_n_steps = int(n_steps) if n_steps is not None else int(hw_profile["n_steps"])
+        eff_batch_size = int(batch_size) if batch_size is not None else int(hw_profile["batch_size"])
         eff_n_epochs = int(n_epochs) if n_epochs is not None else int(hw_profile["n_epochs"])
     else:
         eff_device = device
         eff_n_envs = int(n_envs)
-        eff_n_steps = int(n_steps)
-        eff_batch_size = int(batch_size)
+        eff_n_steps = int(n_steps) if n_steps is not None else 1024
+        eff_batch_size = int(batch_size) if batch_size is not None else 512
         eff_n_epochs = int(n_epochs) if n_epochs is not None else 5
     return {
         "device": eff_device,
@@ -782,6 +804,44 @@ def _resolve_effective_hw_params(
         "n_steps": eff_n_steps,
         "batch_size": eff_batch_size,
         "n_epochs": eff_n_epochs,
+    }
+
+
+def _compute_bc_category_accuracies(preds: Any, targets: Any) -> Dict[str, Optional[float]]:
+    """Compute per-action-category masked BC accuracies for diagnostic visibility."""
+    import numpy as np  # type: ignore
+
+    p_arr = np.asarray(preds, dtype=np.int64)
+    t_arr = np.asarray(targets, dtype=np.int64)
+    cats = {
+        "end_prep_acc": t_arr == 0,
+        "buy_shop_acc": (t_arr >= 1) & (t_arr <= 5),
+        "reroll_xp_acc": (t_arr == 6) | (t_arr == 7),
+        "deploy_sell_acc": (t_arr >= 8) & (t_arr <= 51),
+        "utility_acc": t_arr >= 52,
+    }
+    out: Dict[str, Optional[float]] = {}
+    for k, sel in cats.items():
+        if bool(sel.any()):
+            out[k] = round(float(np.mean(p_arr[sel] == t_arr[sel])), 5)
+        else:
+            out[k] = None
+    return out
+
+
+def _check_bc_quality_gate(
+    pre_ppo_eval: Optional[Dict[str, Any]],
+    bc_min_avg_place: float,
+) -> Dict[str, Any]:
+    """Evaluate Pre-PPO BC quality gate so Stage 2 PPO aborts early if BC collapsed."""
+    enabled = float(bc_min_avg_place) > 0.0 and isinstance(pre_ppo_eval, dict)
+    obs_p = float(pre_ppo_eval["avg_placement"]) if isinstance(pre_ppo_eval, dict) and "avg_placement" in pre_ppo_eval else None
+    passed = (not enabled) or (obs_p is not None and obs_p <= float(bc_min_avg_place))
+    return {
+        "enabled": enabled,
+        "passed": passed,
+        "threshold": float(bc_min_avg_place),
+        "observed_avg_placement": obs_p,
     }
 
 
@@ -971,6 +1031,7 @@ def _pretrain_behavior_cloning(
     bc_batch_size: int = 512,
     bc_teacher: str = "mixed_best",
     bc_replay_npz: Optional[str] = None,
+    bc_end_prep_weight: float = 1.0,
     obs_noise: float = 0.0,
     seed: int = 42,
     eval_episodes: int = 20,
@@ -1072,6 +1133,7 @@ def _pretrain_behavior_cloning(
     final_loss = 0.0
     final_acc = 0.0
 
+    end_prep_w = max(0.05, float(bc_end_prep_weight))
     model.policy.set_training_mode(True)
     for ep in range(1, n_actor_epochs + 1):
         cur_lr = float(optimizer.param_groups[0]["lr"])
@@ -1088,7 +1150,16 @@ def _pretrain_behavior_cloning(
             latent_pi = model.policy.mlp_extractor.forward_actor(features)
             logits = model.policy.action_net(latent_pi)
             masked_logits = logits.masked_fill(~mask_b, -1e8)
-            loss = F.cross_entropy(masked_logits, act_b)
+            if abs(end_prep_w - 1.0) > 1e-6:
+                per_sample = F.cross_entropy(masked_logits, act_b, reduction="none")
+                weights = torch.where(
+                    act_b == 0,
+                    torch.full_like(per_sample, end_prep_w),
+                    torch.ones_like(per_sample),
+                )
+                loss = (per_sample * weights).sum() / weights.sum().clamp_min(1e-6)
+            else:
+                loss = F.cross_entropy(masked_logits, act_b)
 
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -1111,7 +1182,33 @@ def _pretrain_behavior_cloning(
 
     model.policy.zero_grad(set_to_none=True)
 
-    # Pretrain Critic (value_net) with frozen shared feature extractor to prevent BC->PPO value shock
+    # Evaluate per-category BC accuracy diagnostics on clean full dataset
+    model.policy.set_training_mode(False)
+    all_preds_list: List[Any] = []
+    with torch.no_grad():
+        for st in range(0, n_samples, bs):
+            ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
+            mb = torch.as_tensor(mask_arr[st : st + bs], dtype=torch.bool, device=device)
+            feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
+            l_pi = model.policy.mlp_extractor.forward_actor(feats)
+            lg = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
+            all_preds_list.append(lg.argmax(dim=-1).cpu().numpy())
+    category_accuracies = _compute_bc_category_accuracies(np.concatenate(all_preds_list, axis=0), act_arr)
+    if verbose:
+        print(f"[train_ppo] BC Category Accuracies: {json.dumps(category_accuracies)}")
+
+    # When critic uses a decoupled feature extractor, initialize it from the BC-trained actor extractor
+    # so critic warm-up starts from rich slot representations instead of random weights.
+    extractors_shared = model.policy.vf_features_extractor is model.policy.pi_features_extractor
+    if not extractors_shared:
+        model.policy.vf_features_extractor.load_state_dict(
+            copy.deepcopy(model.policy.pi_features_extractor.state_dict())
+        )
+        if verbose:
+            print("[train_ppo] Initialized decoupled vf_features_extractor from BC-pretrained pi_features_extractor.")
+
+    # Pretrain Critic (value_net) against discounted returns.
+    # Freeze pi_features_extractor always; if vf_features_extractor is decoupled, allow it to adapt cleanly!
     critic_init_mse: Optional[float] = None
     critic_final_mse: Optional[float] = None
     critic_init_ev: Optional[float] = None
@@ -1136,19 +1233,20 @@ def _pretrain_behavior_cloning(
         model.policy.set_training_mode(False)
         critic_init_mse, critic_init_ev = _eval_critic_metrics()
 
-        frozen_modules = [model.policy.pi_features_extractor]
-        if model.policy.vf_features_extractor is not model.policy.pi_features_extractor:
-            frozen_modules.append(model.policy.vf_features_extractor)
         saved_grad_flags: List[Tuple[Any, bool]] = []
         try:
-            for mod in frozen_modules:
-                for p in mod.parameters():
-                    saved_grad_flags.append((p, bool(p.requires_grad)))
-                    p.requires_grad = False
+            # Always freeze pi_features_extractor (which also freezes vf_features_extractor if shared)
+            for p in model.policy.pi_features_extractor.parameters():
+                saved_grad_flags.append((p, bool(p.requires_grad)))
+                p.requires_grad = False
+
+            critic_mods: List[Any] = [model.policy.mlp_extractor.value_net, model.policy.value_net]
+            if not extractors_shared:
+                critic_mods.insert(0, model.policy.vf_features_extractor)
 
             critic_params: List[Any] = []
             c_seen: set[int] = set()
-            for mod in (model.policy.mlp_extractor.value_net, model.policy.value_net):
+            for mod in critic_mods:
                 for p in mod.parameters():
                     if p.requires_grad and id(p) not in c_seen:
                         critic_params.append(p)
@@ -1163,7 +1261,10 @@ def _pretrain_behavior_cloning(
                     obs_b = torch.as_tensor(obs_arr[idx], dtype=torch.float32, device=device)
                     ret_b = torch.as_tensor(ret_arr[idx], dtype=torch.float32, device=device)
 
-                    with torch.no_grad():
+                    if extractors_shared:
+                        with torch.no_grad():
+                            vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
+                    else:
                         vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
                     lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
                     vals = model.policy.value_net(lat_vf).squeeze(-1)
@@ -1177,8 +1278,9 @@ def _pretrain_behavior_cloning(
             model.policy.set_training_mode(False)
             critic_final_mse, critic_final_ev = _eval_critic_metrics()
             if verbose:
+                mode_lbl = "frozen shared extractor" if extractors_shared else "decoupled vf_extractor"
                 print(
-                    f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, frozen extractor): "
+                    f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, {mode_lbl}): "
                     f"mse {critic_init_mse:.4f} -> {critic_final_mse:.4f}, "
                     f"explained_var {critic_init_ev:.3f} -> {critic_final_ev:.3f}"
                 )
@@ -1217,6 +1319,8 @@ def _pretrain_behavior_cloning(
         "teacher_avg_3star": dataset.get("teacher_avg_3star"),
         "final_loss": round(final_loss, 5),
         "final_accuracy": round(final_acc, 5),
+        "bc_end_prep_weight": round(end_prep_w, 4),
+        "category_accuracies": category_accuracies,
         "critic_initial_mse": round(critic_init_mse, 5) if critic_init_mse is not None else None,
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
@@ -1354,10 +1458,12 @@ def train_ppo(
     total_timesteps: int = 500_000,
     seed: int = 42,
     learning_rate: float = 3e-4,
+    lr_schedule: str = "constant",
+    clip_range: float = 0.2,
     checkpoint_freq: int = 25_000,
     n_envs: int = 4,
-    n_steps: int = 1024,
-    batch_size: int = 512,
+    n_steps: Optional[int] = None,
+    batch_size: Optional[int] = None,
     n_epochs: Optional[int] = None,
     ent_coef: float = 0.015,
     target_kl: Optional[float] = 0.03,
@@ -1374,6 +1480,7 @@ def train_ppo(
     eval_episodes: int = 20,
     auto_unassign: bool = False,
     auto_hw: bool = False,
+    share_features_extractor: bool = False,
     bc_episodes: int = 0,
     bc_epochs: int = 20,
     bc_critic_epochs: int = 12,
@@ -1381,6 +1488,8 @@ def train_ppo(
     bc_batch_size: int = 512,
     bc_teacher: str = "mixed_best",
     bc_replay_npz: Optional[str] = None,
+    bc_end_prep_weight: float = 1.0,
+    bc_min_avg_place: float = 5.8,
     actor_freeze_steps: int = 0,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
@@ -1414,15 +1523,20 @@ def train_ppo(
     )
     device = str(eff_hw["device"])
     n_envs = int(eff_hw["n_envs"])
-    n_steps = int(eff_hw["n_steps"])
-    batch_size = int(eff_hw["batch_size"])
+    resolved_n_steps = int(eff_hw["n_steps"])
+    resolved_batch_size = int(eff_hw["batch_size"])
     resolved_n_epochs = int(eff_hw["n_epochs"])
     if auto_hw:
-        override_note = f" (explicit --n-epochs={n_epochs})" if n_epochs is not None else ""
+        overrides = [
+            f"{k}={v}"
+            for k, v in (("--n-steps", n_steps), ("--batch-size", batch_size), ("--n-epochs", n_epochs))
+            if v is not None
+        ]
+        override_note = f" (explicit {', '.join(overrides)})" if overrides else ""
         print(
             f"[train_ppo] Auto-HW ({hw_profile['tier']}): gpu={hw_profile['gpu_name']} "
             f"({hw_profile['vram_gb']} GB), vCPU={hw_profile['cpu_count']} -> "
-            f"device={device}, n_envs={n_envs}, n_steps={n_steps}, batch_size={batch_size}, "
+            f"device={device}, n_envs={n_envs}, n_steps={resolved_n_steps}, batch_size={resolved_batch_size}, "
             f"n_epochs={resolved_n_epochs}{override_note}"
         )
 
@@ -1562,22 +1676,33 @@ def train_ppo(
         if latest_ckpt is not None:
             print(
                 f"[train_ppo] Resuming from checkpoint: {latest_ckpt} "
-                f"(device={device}, lr={learning_rate}, ent_coef={ent_coef}, target_kl={target_kl})"
+                f"(device={device}, lr={learning_rate}, lr_schedule={lr_schedule}, clip_range={clip_range}, "
+                f"ent_coef={ent_coef}, target_kl={target_kl})"
             )
+            lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule)
+            cr_f = float(clip_range)
             custom_objects: Dict[str, Any] = {
                 "learning_rate": float(learning_rate),
-                "lr_schedule": lambda _: float(learning_rate),
+                "lr_schedule": lr_fn,
+                "clip_range": lambda _progress_remaining: cr_f,
                 "ent_coef": float(ent_coef),
                 "target_kl": target_kl,
             }
-            if auto_hw:
-                custom_objects["n_steps"] = int(n_steps)
-                custom_objects["batch_size"] = int(batch_size)
-                custom_objects["n_epochs"] = int(resolved_n_epochs)
-            elif n_epochs is not None:
+            if auto_hw or n_steps is not None:
+                custom_objects["n_steps"] = int(resolved_n_steps)
+            if auto_hw or batch_size is not None:
+                custom_objects["batch_size"] = int(resolved_batch_size)
+            if auto_hw or n_epochs is not None:
                 custom_objects["n_epochs"] = int(resolved_n_epochs)
             model = MaskablePPO.load(str(latest_ckpt), env=vec_env, device=device, custom_objects=custom_objects)
-            _apply_resume_hyperparams(model, learning_rate=learning_rate, ent_coef=ent_coef, target_kl=target_kl)
+            _apply_resume_hyperparams(
+                model,
+                learning_rate=learning_rate,
+                ent_coef=ent_coef,
+                target_kl=target_kl,
+                lr_schedule_type=lr_schedule,
+                clip_range=clip_range,
+            )
             resumed_from = str(latest_ckpt)
         else:
             print("[train_ppo] --resume requested, but no existing checkpoint found. Starting fresh.")
@@ -1616,21 +1741,24 @@ def train_ppo(
             "tail_dim": obs_layout["tail_dim"],
             "slot_hidden": 64,
             "use_layer_norm": True,
+            "mask_empty_slots": True,
         }
         policy_kwargs: Dict[str, Any] = {
             "features_extractor_class": SlotSharedMCGGExtractor,
             "features_extractor_kwargs": extractor_kwargs,
+            "share_features_extractor": bool(share_features_extractor),
             "net_arch": {"pi": [256, 128], "vf": [256, 128]},
             "activation_fn": nn.ReLU,
         }
         model = MaskablePPO(
             policy="MlpPolicy",
             env=vec_env,
-            learning_rate=learning_rate,
-            n_steps=n_steps,
-            batch_size=batch_size,
+            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule),
+            n_steps=resolved_n_steps,
+            batch_size=resolved_batch_size,
             n_epochs=resolved_n_epochs,
             gamma=0.99,
+            clip_range=float(clip_range),
             ent_coef=ent_coef,
             target_kl=target_kl,
             policy_kwargs=policy_kwargs,
@@ -1640,6 +1768,7 @@ def train_ppo(
         )
 
     bc_summary: Optional[Dict[str, Any]] = None
+    bc_gate_info: Optional[Dict[str, Any]] = None
     if bc_episodes > 0 or bc_replay_npz:
         if resumed_from is None:
             bc_summary = _pretrain_behavior_cloning(
@@ -1652,6 +1781,7 @@ def train_ppo(
                 bc_batch_size=bc_batch_size,
                 bc_teacher=bc_teacher,
                 bc_replay_npz=bc_replay_npz,
+                bc_end_prep_weight=bc_end_prep_weight,
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
@@ -1678,15 +1808,40 @@ def train_ppo(
                         f"[train_ppo] Initial BC BEST @ 0 steps: "
                         f"avg_place={bc_p:.3f}, avg_rew={bc_r:.3f} -> saved {b_zip}"
                     )
+
+                bc_gate_info = _check_bc_quality_gate(pre_ev, bc_min_avg_place)
+                bc_summary["quality_gate"] = bc_gate_info
+                if not bc_gate_info["passed"]:
+                    vec_env.close()
+                    abort_metrics: Dict[str, Any] = {
+                        "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "aborted_by_bc_quality_gate": True,
+                        "bc_quality_gate": bc_gate_info,
+                        "bc_warmstart": bc_summary,
+                        "obs_n": sample_env_dims.obs_n,
+                        "action_n": sample_env_dims.action_n,
+                        "schema_version": config.schema_version,
+                        "share_features_extractor": bool(share_features_extractor),
+                        "best_eval_avg_placement": round(eval_refresh_cb.best_avg_placement, 3),
+                        "best_model_path": eval_refresh_cb.best_model_path,
+                        "best_onnx_path": eval_refresh_cb.best_onnx_path,
+                    }
+                    with (ckpt_dir / "train_metrics.json").open("w", encoding="utf-8") as f:
+                        json.dump(abort_metrics, f, indent=2)
+                    raise RuntimeError(
+                        f"[train_ppo] Pre-PPO BC Quality Gate FAILED: "
+                        f"pre_ppo_eval avg_placement={bc_p:.3f} > --bc-min-avg-place={bc_min_avg_place:.3f}. "
+                        f"Saved diagnostics to {ckpt_dir / 'train_metrics.json'} and aborted before PPO rollouts."
+                    )
         else:
             print("[train_ppo] Skipping BC warm-start because --resume loaded an existing checkpoint.")
 
     print(
-        f"[train_ppo] device={model.device}, extractor=SlotSharedMCGGExtractor, "
+        f"[train_ppo] device={model.device}, extractor=SlotSharedMCGGExtractor(ln=True,mask_empty=True,share={share_features_extractor}), "
         f"vec_env={'SubprocVecEnv' if use_subproc else 'DummyVecEnv'}, "
-        f"n_envs={n_envs}, n_steps={n_steps}, batch_size={batch_size}, n_epochs={resolved_n_epochs}, "
-        f"ent_coef={ent_coef}, target_kl={target_kl}, obs_noise={obs_noise}, "
-        f"actor_freeze_steps={actor_freeze_cb.freeze_steps}, "
+        f"n_envs={n_envs}, n_steps={resolved_n_steps}, batch_size={resolved_batch_size}, n_epochs={resolved_n_epochs}, "
+        f"lr={learning_rate} ({lr_schedule}), clip_range={clip_range}, ent_coef={ent_coef}, target_kl={target_kl}, "
+        f"obs_noise={obs_noise}, actor_freeze_steps={actor_freeze_cb.freeze_steps}, "
         f"self_play={bool(effective_sp_model and effective_sp_ratio > 0.0)}"
     )
     try:
@@ -1744,9 +1899,10 @@ def train_ppo(
         "obs_n": sample_env.obs_n,
         "action_n": sample_env.action_n,
         "n_envs": n_envs,
-        "n_steps": n_steps,
-        "batch_size": batch_size,
+        "n_steps": resolved_n_steps,
+        "batch_size": resolved_batch_size,
         "n_epochs": resolved_n_epochs,
+        "share_features_extractor": bool(share_features_extractor),
         "actor_freeze_steps": actor_freeze_cb.freeze_steps,
         "auto_hw": auto_hw,
         "hardware_profile": hw_profile,
@@ -1755,6 +1911,8 @@ def train_ppo(
         "checkpoint_freq": checkpoint_freq,
         "seed": seed,
         "learning_rate": learning_rate,
+        "lr_schedule": lr_schedule,
+        "clip_range": clip_range,
         "ent_coef": ent_coef,
         "target_kl": target_kl,
         "schema_version": config.schema_version,
@@ -1789,21 +1947,24 @@ def train_ppo(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.7).")
+    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.8).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--timesteps", type=int, default=500_000)
     parser.add_argument("--checkpoint-freq", type=int, default=25_000)
     parser.add_argument("--n-envs", type=int, default=4)
-    parser.add_argument("--n-steps", type=int, default=1024)
-    parser.add_argument("--batch-size", type=int, default=512)
+    parser.add_argument("--n-steps", type=int, default=None, help="Rollout steps per env (default 1024, or auto-tuned by --auto-hw unless explicitly set).")
+    parser.add_argument("--batch-size", type=int, default=None, help="Minibatch size (default 512, or auto-tuned by --auto-hw unless explicitly set).")
     parser.add_argument("--n-epochs", type=int, default=None, help="PPO optimization epochs per rollout (default 5, or auto-tuned by --auto-hw unless explicitly set).")
     parser.add_argument("--ent-coef", type=float, default=0.015, help="Entropy bonus coefficient to prevent policy collapse.")
     parser.add_argument("--target-kl", type=float, default=0.03, help="Target KL divergence for early-stopping unstable PPO updates.")
+    parser.add_argument("--clip-range", type=float, default=0.2, help="PPO policy ratio clip range (default 0.2; recommended 0.15 for BC fine-tuning).")
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"])
     parser.add_argument("--vec-env", type=str, default="auto", choices=["auto", "subproc", "dummy"])
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or 'cosine' annealing lr -> 0.1*lr).")
+    parser.add_argument("--share-features-extractor", action=argparse.BooleanOptionalAction, default=False, help="Share SlotSharedMCGGExtractor between actor and critic (default False to prevent critic gradients from corrupting actor features).")
     parser.add_argument("--resume", action="store_true", help="Resume from latest periodic or final checkpoint (or --resume-checkpoint if provided).")
     parser.add_argument("--resume-checkpoint", type=str, default=None, help="Explicit .zip checkpoint path to load when --resume is set (e.g. checkpoints/best/ppo_mcgg_best.zip).")
     parser.add_argument("--eval-only", action="store_true", help="Load existing .zip checkpoint, export ONNX, run 50-ep PPO + Baseline evals, write train_metrics.json, and exit.")
@@ -1816,14 +1977,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=20, help="Behavior Cloning actor pretraining epochs with cosine LR schedule (default 20).")
-    parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs with frozen feature extractor (default 12; 0 to disable).")
+    parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
     parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial Adam learning rate (cosine-annealed to 0.1x).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
     parser.add_argument("--bc-teacher", type=str, default="mixed_best", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default mixed_best = 50/50 greedy_economy + smart_reroll).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
+    parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
+    parser.add_argument("--bc-min-avg-place", type=float, default=5.8, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
     parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 150000 with BC).")
     parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics.")
-    parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit --n-epochs).")
+    parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
     return parser
 
 
@@ -1848,6 +2011,8 @@ def main() -> None:
         total_timesteps=args.timesteps,
         seed=args.seed,
         learning_rate=args.lr,
+        lr_schedule=args.lr_schedule,
+        clip_range=args.clip_range,
         checkpoint_freq=args.checkpoint_freq,
         n_envs=args.n_envs,
         n_steps=args.n_steps,
@@ -1868,6 +2033,7 @@ def main() -> None:
         eval_episodes=args.eval_episodes,
         auto_unassign=args.auto_unassign,
         auto_hw=args.auto_hw,
+        share_features_extractor=args.share_features_extractor,
         bc_episodes=args.bc_episodes,
         bc_epochs=args.bc_epochs,
         bc_critic_epochs=args.bc_critic_epochs,
@@ -1875,6 +2041,8 @@ def main() -> None:
         bc_batch_size=args.bc_batch_size,
         bc_teacher=args.bc_teacher,
         bc_replay_npz=args.bc_replay_npz,
+        bc_end_prep_weight=args.bc_end_prep_weight,
+        bc_min_avg_place=args.bc_min_avg_place,
         actor_freeze_steps=args.actor_freeze_steps,
     )
 

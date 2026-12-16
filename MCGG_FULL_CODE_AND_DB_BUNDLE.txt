@@ -1,10 +1,10 @@
-# MCGG RL Pipeline v2.6.7 (SlotSharedMCGGExtractor LayerNorm + ReLU Policy Head Fix + Anti-Forgetting BC-to-PPO + Self-Play Gate + Offline Replay Extractor) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T03:52:23.273676+00:00
+# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates + Offline Replay Extractor) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T04:03:36.146866+00:00
 # Root: C:\Users\Simon\Downloads\mcgg_rl_pipeline-20261216T002804Z-1-001\mcgg_rl_pipeline
 # Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION BENCHMARK (30 Episodes Mixed smart_bot_ratio=0.6 + 60 Episodes Symmetric smart_bot_ratio=1.0, v2.6.7)
+## LATEST VERIFICATION BENCHMARK (30 Episodes Mixed smart_bot_ratio=0.6 + 60 Episodes Symmetric smart_bot_ratio=1.0, v2.6.8)
 - RandomMaskedPolicy:         AvgPlace=7.933 | Top4=0.0%  | 1st=0.0%  | Avg3★=0.000 | Avg2★=0.267  | AvgRnd=13.43 | AvgRew=-15.007
 - GreedyEconomyMergeBaseline: AvgPlace=4.400 | Top4=56.7% | 1st=10.0% | Avg3★=0.000 | Avg2★=6.300  | AvgRnd=20.67 | AvgRew=13.158
 - SmartRerollMergeBaseline:   AvgPlace=3.833 | Top4=66.7% | 1st=23.3% | Avg3★=1.033 | Avg2★=12.567 | AvgRnd=21.57 | AvgRew=26.188
@@ -18,15 +18,15 @@
 - src/combat_sim.py (1346 lines, 63,607 bytes)
 - src/lobby_bots.py (1389 lines, 71,841 bytes)
 - src/sim_env.py (1412 lines, 71,917 bytes)
-- src/train_ppo.py (1883 lines, 82,606 bytes)
+- src/train_ppo.py (2051 lines, 92,503 bytes)
 - src/local_infer_runner.py (499 lines, 22,430 bytes)
 - src/cv_stub_and_guard.py (134 lines, 6,281 bytes)
 - src/cv_adapter.py (1548 lines, 72,943 bytes)
 - src/replay_extractor.py (570 lines, 23,934 bytes)
 - src/overlay_advisor.py (657 lines, 28,388 bytes)
 - src/safe_data_extractor.py (309 lines, 10,891 bytes)
-- verification/verify_pipeline.py (1864 lines, 100,386 bytes)
-- colab_bootstrap.ipynb (179 lines, 8,021 bytes)
+- verification/verify_pipeline.py (1942 lines, 104,746 bytes)
+- colab_bootstrap.ipynb (179 lines, 8,176 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
 - configs/mcgg_config.json (5734 lines, 152,621 bytes)
 - configs/cv_rois.json (100 lines, 4,653 bytes)
@@ -41,9 +41,9 @@
 - db/shop_odds.csv (11 lines, 607 bytes)
 - db/db_manifest.xml (16 lines, 2,018 bytes)
 - db/db_status.ini (13 lines, 345 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines, 10,510 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines, 10,638 bytes)
 
-Total included files: 31, Total lines: 28,275
+Total included files: 31, Total lines: 28,521
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
@@ -5679,9 +5679,9 @@ class MCGGSimEnv(_BaseEnv):
 
 
 ================================================================================
-FILE: src/train_ppo.py (1883 lines)
+FILE: src/train_ppo.py (2051 lines)
 ================================================================================
-"""MaskablePPO training script (v2.6.7) for MCGGSimEnv with LayerNorm+ReLU Slot-Shared Extractor, Anti-Forgetting Multi-Teacher BC, Self-Play Quality Gate & ONNX export.
+"""MaskablePPO training script (v2.6.8) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Multi-Teacher BC + Quality Gates & ONNX export.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -5702,6 +5702,7 @@ import argparse
 import copy
 import inspect
 import json
+import math
 import os
 import re
 import shutil
@@ -5748,6 +5749,7 @@ try:
             tail_dim: int = 90,
             slot_hidden: int = 64,
             use_layer_norm: bool = True,
+            mask_empty_slots: bool = True,
         ) -> None:
             super().__init__(observation_space, features_dim=features_dim)
             self.base_dim = base_dim
@@ -5763,6 +5765,7 @@ try:
             self.tail_offset = tail_offset
             self.tail_dim = tail_dim
             self.use_layer_norm = bool(use_layer_norm)
+            self.mask_empty_slots = bool(mask_empty_slots)
 
             def _make_slot_enc(in_dim: int) -> nn.Sequential:
                 layers: List[nn.Module] = [nn.Linear(in_dim, slot_hidden)]
@@ -5811,35 +5814,32 @@ try:
             board = observations[:, self.board_offset : self.board_offset + self.max_board_slots * self.board_slot_dim]
             tail = observations[:, self.tail_offset : self.tail_offset + self.tail_dim]
 
-            shop_h = self.shop_enc(shop.reshape(batch_n, self.shop_slots, self.shop_slot_dim))
-            shop_feat = torch.cat(
-                [
-                    shop_h.mean(dim=1),
-                    shop_h.amax(dim=1),
-                    self.shop_slot_proj(shop_h).reshape(batch_n, self.shop_slots * 16),
-                ],
-                dim=1,
-            )
+            def _encode_slot_group(
+                raw_flat: "torch.Tensor",
+                n_slots: int,
+                slot_dim: int,
+                enc: nn.Module,
+                proj: nn.Module,
+                proj_dim: int,
+            ) -> "torch.Tensor":
+                raw = raw_flat.reshape(batch_n, n_slots, slot_dim)
+                h = enc(raw)
+                if self.mask_empty_slots:
+                    occ = (raw[:, :, :1] > 0.5).to(h.dtype)
+                    h_masked = h * occ
+                    s_mean = h_masked.sum(dim=1) / occ.sum(dim=1).clamp_min(1.0)
+                    neg_inf = torch.full_like(h, -1e9)
+                    s_max = torch.where(occ > 0.5, h, neg_inf).amax(dim=1).clamp_min(0.0)
+                    s_proj = proj(h_masked) * occ
+                else:
+                    s_mean = h.mean(dim=1)
+                    s_max = h.amax(dim=1)
+                    s_proj = proj(h)
+                return torch.cat([s_mean, s_max, s_proj.reshape(batch_n, n_slots * proj_dim)], dim=1)
 
-            bench_h = self.bench_enc(bench.reshape(batch_n, self.bench_size, self.bench_slot_dim))
-            bench_feat = torch.cat(
-                [
-                    bench_h.mean(dim=1),
-                    bench_h.amax(dim=1),
-                    self.bench_slot_proj(bench_h).reshape(batch_n, self.bench_size * 12),
-                ],
-                dim=1,
-            )
-
-            board_h = self.board_enc(board.reshape(batch_n, self.max_board_slots, self.board_slot_dim))
-            board_feat = torch.cat(
-                [
-                    board_h.mean(dim=1),
-                    board_h.amax(dim=1),
-                    self.board_slot_proj(board_h).reshape(batch_n, self.max_board_slots * 8),
-                ],
-                dim=1,
-            )
+            shop_feat = _encode_slot_group(shop, self.shop_slots, self.shop_slot_dim, self.shop_enc, self.shop_slot_proj, 16)
+            bench_feat = _encode_slot_group(bench, self.bench_size, self.bench_slot_dim, self.bench_enc, self.bench_slot_proj, 12)
+            board_feat = _encode_slot_group(board, self.max_board_slots, self.board_slot_dim, self.board_enc, self.board_slot_proj, 8)
 
             glob_in = torch.cat([base, tail], dim=1) if self.tail_dim > 0 else base
             glob_feat = self.global_enc(glob_in)
@@ -6047,17 +6047,39 @@ def _load_existing_best_state(
     }
 
 
+def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Callable[[float], float]:
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or `cosine` to 0.1x)."""
+    lr_f = float(base_lr)
+    if schedule_type == "constant":
+        return lambda _progress_remaining: lr_f
+    if schedule_type == "cosine":
+        eta_min = lr_f * 0.1
+
+        def _cos_lr(progress_remaining: float) -> float:
+            done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
+            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * done))
+
+        return _cos_lr
+    raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
+
+
 def _apply_resume_hyperparams(
     model: Any,
     learning_rate: float,
     ent_coef: float,
     target_kl: Optional[float],
+    lr_schedule_type: str = "constant",
+    clip_range: Optional[float] = None,
 ) -> None:
     """Explicitly apply CLI hyperparameters onto a resumed MaskablePPO model."""
+    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type)
     model.ent_coef = float(ent_coef)
     model.target_kl = target_kl
     model.learning_rate = float(learning_rate)
-    model.lr_schedule = lambda _: float(learning_rate)
+    model.lr_schedule = lr_fn
+    if clip_range is not None:
+        cr_f = float(clip_range)
+        model.clip_range = lambda _progress_remaining: cr_f
 
 
 def _find_latest_checkpoint(ckpt_dir: Path) -> Optional[Path]:
@@ -6442,22 +6464,22 @@ def _resolve_effective_hw_params(
     auto_hw: bool,
     device: str,
     n_envs: int,
-    n_steps: int,
-    batch_size: int,
+    n_steps: Optional[int],
+    batch_size: Optional[int],
     n_epochs: Optional[int],
 ) -> Dict[str, Any]:
-    """Resolve effective hardware & PPO rollout parameters while preserving explicit --n-epochs overrides."""
+    """Resolve effective hardware & PPO rollout parameters while preserving explicit CLI overrides."""
     if auto_hw:
         eff_device = str(hw_profile["resolved_device"])
         eff_n_envs = int(hw_profile["n_envs"])
-        eff_n_steps = int(hw_profile["n_steps"])
-        eff_batch_size = int(hw_profile["batch_size"])
+        eff_n_steps = int(n_steps) if n_steps is not None else int(hw_profile["n_steps"])
+        eff_batch_size = int(batch_size) if batch_size is not None else int(hw_profile["batch_size"])
         eff_n_epochs = int(n_epochs) if n_epochs is not None else int(hw_profile["n_epochs"])
     else:
         eff_device = device
         eff_n_envs = int(n_envs)
-        eff_n_steps = int(n_steps)
-        eff_batch_size = int(batch_size)
+        eff_n_steps = int(n_steps) if n_steps is not None else 1024
+        eff_batch_size = int(batch_size) if batch_size is not None else 512
         eff_n_epochs = int(n_epochs) if n_epochs is not None else 5
     return {
         "device": eff_device,
@@ -6465,6 +6487,44 @@ def _resolve_effective_hw_params(
         "n_steps": eff_n_steps,
         "batch_size": eff_batch_size,
         "n_epochs": eff_n_epochs,
+    }
+
+
+def _compute_bc_category_accuracies(preds: Any, targets: Any) -> Dict[str, Optional[float]]:
+    """Compute per-action-category masked BC accuracies for diagnostic visibility."""
+    import numpy as np  # type: ignore
+
+    p_arr = np.asarray(preds, dtype=np.int64)
+    t_arr = np.asarray(targets, dtype=np.int64)
+    cats = {
+        "end_prep_acc": t_arr == 0,
+        "buy_shop_acc": (t_arr >= 1) & (t_arr <= 5),
+        "reroll_xp_acc": (t_arr == 6) | (t_arr == 7),
+        "deploy_sell_acc": (t_arr >= 8) & (t_arr <= 51),
+        "utility_acc": t_arr >= 52,
+    }
+    out: Dict[str, Optional[float]] = {}
+    for k, sel in cats.items():
+        if bool(sel.any()):
+            out[k] = round(float(np.mean(p_arr[sel] == t_arr[sel])), 5)
+        else:
+            out[k] = None
+    return out
+
+
+def _check_bc_quality_gate(
+    pre_ppo_eval: Optional[Dict[str, Any]],
+    bc_min_avg_place: float,
+) -> Dict[str, Any]:
+    """Evaluate Pre-PPO BC quality gate so Stage 2 PPO aborts early if BC collapsed."""
+    enabled = float(bc_min_avg_place) > 0.0 and isinstance(pre_ppo_eval, dict)
+    obs_p = float(pre_ppo_eval["avg_placement"]) if isinstance(pre_ppo_eval, dict) and "avg_placement" in pre_ppo_eval else None
+    passed = (not enabled) or (obs_p is not None and obs_p <= float(bc_min_avg_place))
+    return {
+        "enabled": enabled,
+        "passed": passed,
+        "threshold": float(bc_min_avg_place),
+        "observed_avg_placement": obs_p,
     }
 
 
@@ -6654,6 +6714,7 @@ def _pretrain_behavior_cloning(
     bc_batch_size: int = 512,
     bc_teacher: str = "mixed_best",
     bc_replay_npz: Optional[str] = None,
+    bc_end_prep_weight: float = 1.0,
     obs_noise: float = 0.0,
     seed: int = 42,
     eval_episodes: int = 20,
@@ -6755,6 +6816,7 @@ def _pretrain_behavior_cloning(
     final_loss = 0.0
     final_acc = 0.0
 
+    end_prep_w = max(0.05, float(bc_end_prep_weight))
     model.policy.set_training_mode(True)
     for ep in range(1, n_actor_epochs + 1):
         cur_lr = float(optimizer.param_groups[0]["lr"])
@@ -6771,7 +6833,16 @@ def _pretrain_behavior_cloning(
             latent_pi = model.policy.mlp_extractor.forward_actor(features)
             logits = model.policy.action_net(latent_pi)
             masked_logits = logits.masked_fill(~mask_b, -1e8)
-            loss = F.cross_entropy(masked_logits, act_b)
+            if abs(end_prep_w - 1.0) > 1e-6:
+                per_sample = F.cross_entropy(masked_logits, act_b, reduction="none")
+                weights = torch.where(
+                    act_b == 0,
+                    torch.full_like(per_sample, end_prep_w),
+                    torch.ones_like(per_sample),
+                )
+                loss = (per_sample * weights).sum() / weights.sum().clamp_min(1e-6)
+            else:
+                loss = F.cross_entropy(masked_logits, act_b)
 
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -6794,7 +6865,33 @@ def _pretrain_behavior_cloning(
 
     model.policy.zero_grad(set_to_none=True)
 
-    # Pretrain Critic (value_net) with frozen shared feature extractor to prevent BC->PPO value shock
+    # Evaluate per-category BC accuracy diagnostics on clean full dataset
+    model.policy.set_training_mode(False)
+    all_preds_list: List[Any] = []
+    with torch.no_grad():
+        for st in range(0, n_samples, bs):
+            ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
+            mb = torch.as_tensor(mask_arr[st : st + bs], dtype=torch.bool, device=device)
+            feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
+            l_pi = model.policy.mlp_extractor.forward_actor(feats)
+            lg = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
+            all_preds_list.append(lg.argmax(dim=-1).cpu().numpy())
+    category_accuracies = _compute_bc_category_accuracies(np.concatenate(all_preds_list, axis=0), act_arr)
+    if verbose:
+        print(f"[train_ppo] BC Category Accuracies: {json.dumps(category_accuracies)}")
+
+    # When critic uses a decoupled feature extractor, initialize it from the BC-trained actor extractor
+    # so critic warm-up starts from rich slot representations instead of random weights.
+    extractors_shared = model.policy.vf_features_extractor is model.policy.pi_features_extractor
+    if not extractors_shared:
+        model.policy.vf_features_extractor.load_state_dict(
+            copy.deepcopy(model.policy.pi_features_extractor.state_dict())
+        )
+        if verbose:
+            print("[train_ppo] Initialized decoupled vf_features_extractor from BC-pretrained pi_features_extractor.")
+
+    # Pretrain Critic (value_net) against discounted returns.
+    # Freeze pi_features_extractor always; if vf_features_extractor is decoupled, allow it to adapt cleanly!
     critic_init_mse: Optional[float] = None
     critic_final_mse: Optional[float] = None
     critic_init_ev: Optional[float] = None
@@ -6819,19 +6916,20 @@ def _pretrain_behavior_cloning(
         model.policy.set_training_mode(False)
         critic_init_mse, critic_init_ev = _eval_critic_metrics()
 
-        frozen_modules = [model.policy.pi_features_extractor]
-        if model.policy.vf_features_extractor is not model.policy.pi_features_extractor:
-            frozen_modules.append(model.policy.vf_features_extractor)
         saved_grad_flags: List[Tuple[Any, bool]] = []
         try:
-            for mod in frozen_modules:
-                for p in mod.parameters():
-                    saved_grad_flags.append((p, bool(p.requires_grad)))
-                    p.requires_grad = False
+            # Always freeze pi_features_extractor (which also freezes vf_features_extractor if shared)
+            for p in model.policy.pi_features_extractor.parameters():
+                saved_grad_flags.append((p, bool(p.requires_grad)))
+                p.requires_grad = False
+
+            critic_mods: List[Any] = [model.policy.mlp_extractor.value_net, model.policy.value_net]
+            if not extractors_shared:
+                critic_mods.insert(0, model.policy.vf_features_extractor)
 
             critic_params: List[Any] = []
             c_seen: set[int] = set()
-            for mod in (model.policy.mlp_extractor.value_net, model.policy.value_net):
+            for mod in critic_mods:
                 for p in mod.parameters():
                     if p.requires_grad and id(p) not in c_seen:
                         critic_params.append(p)
@@ -6846,7 +6944,10 @@ def _pretrain_behavior_cloning(
                     obs_b = torch.as_tensor(obs_arr[idx], dtype=torch.float32, device=device)
                     ret_b = torch.as_tensor(ret_arr[idx], dtype=torch.float32, device=device)
 
-                    with torch.no_grad():
+                    if extractors_shared:
+                        with torch.no_grad():
+                            vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
+                    else:
                         vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
                     lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
                     vals = model.policy.value_net(lat_vf).squeeze(-1)
@@ -6860,8 +6961,9 @@ def _pretrain_behavior_cloning(
             model.policy.set_training_mode(False)
             critic_final_mse, critic_final_ev = _eval_critic_metrics()
             if verbose:
+                mode_lbl = "frozen shared extractor" if extractors_shared else "decoupled vf_extractor"
                 print(
-                    f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, frozen extractor): "
+                    f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, {mode_lbl}): "
                     f"mse {critic_init_mse:.4f} -> {critic_final_mse:.4f}, "
                     f"explained_var {critic_init_ev:.3f} -> {critic_final_ev:.3f}"
                 )
@@ -6900,6 +7002,8 @@ def _pretrain_behavior_cloning(
         "teacher_avg_3star": dataset.get("teacher_avg_3star"),
         "final_loss": round(final_loss, 5),
         "final_accuracy": round(final_acc, 5),
+        "bc_end_prep_weight": round(end_prep_w, 4),
+        "category_accuracies": category_accuracies,
         "critic_initial_mse": round(critic_init_mse, 5) if critic_init_mse is not None else None,
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
@@ -7037,10 +7141,12 @@ def train_ppo(
     total_timesteps: int = 500_000,
     seed: int = 42,
     learning_rate: float = 3e-4,
+    lr_schedule: str = "constant",
+    clip_range: float = 0.2,
     checkpoint_freq: int = 25_000,
     n_envs: int = 4,
-    n_steps: int = 1024,
-    batch_size: int = 512,
+    n_steps: Optional[int] = None,
+    batch_size: Optional[int] = None,
     n_epochs: Optional[int] = None,
     ent_coef: float = 0.015,
     target_kl: Optional[float] = 0.03,
@@ -7057,6 +7163,7 @@ def train_ppo(
     eval_episodes: int = 20,
     auto_unassign: bool = False,
     auto_hw: bool = False,
+    share_features_extractor: bool = False,
     bc_episodes: int = 0,
     bc_epochs: int = 20,
     bc_critic_epochs: int = 12,
@@ -7064,6 +7171,8 @@ def train_ppo(
     bc_batch_size: int = 512,
     bc_teacher: str = "mixed_best",
     bc_replay_npz: Optional[str] = None,
+    bc_end_prep_weight: float = 1.0,
+    bc_min_avg_place: float = 5.8,
     actor_freeze_steps: int = 0,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
@@ -7097,15 +7206,20 @@ def train_ppo(
     )
     device = str(eff_hw["device"])
     n_envs = int(eff_hw["n_envs"])
-    n_steps = int(eff_hw["n_steps"])
-    batch_size = int(eff_hw["batch_size"])
+    resolved_n_steps = int(eff_hw["n_steps"])
+    resolved_batch_size = int(eff_hw["batch_size"])
     resolved_n_epochs = int(eff_hw["n_epochs"])
     if auto_hw:
-        override_note = f" (explicit --n-epochs={n_epochs})" if n_epochs is not None else ""
+        overrides = [
+            f"{k}={v}"
+            for k, v in (("--n-steps", n_steps), ("--batch-size", batch_size), ("--n-epochs", n_epochs))
+            if v is not None
+        ]
+        override_note = f" (explicit {', '.join(overrides)})" if overrides else ""
         print(
             f"[train_ppo] Auto-HW ({hw_profile['tier']}): gpu={hw_profile['gpu_name']} "
             f"({hw_profile['vram_gb']} GB), vCPU={hw_profile['cpu_count']} -> "
-            f"device={device}, n_envs={n_envs}, n_steps={n_steps}, batch_size={batch_size}, "
+            f"device={device}, n_envs={n_envs}, n_steps={resolved_n_steps}, batch_size={resolved_batch_size}, "
             f"n_epochs={resolved_n_epochs}{override_note}"
         )
 
@@ -7245,22 +7359,33 @@ def train_ppo(
         if latest_ckpt is not None:
             print(
                 f"[train_ppo] Resuming from checkpoint: {latest_ckpt} "
-                f"(device={device}, lr={learning_rate}, ent_coef={ent_coef}, target_kl={target_kl})"
+                f"(device={device}, lr={learning_rate}, lr_schedule={lr_schedule}, clip_range={clip_range}, "
+                f"ent_coef={ent_coef}, target_kl={target_kl})"
             )
+            lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule)
+            cr_f = float(clip_range)
             custom_objects: Dict[str, Any] = {
                 "learning_rate": float(learning_rate),
-                "lr_schedule": lambda _: float(learning_rate),
+                "lr_schedule": lr_fn,
+                "clip_range": lambda _progress_remaining: cr_f,
                 "ent_coef": float(ent_coef),
                 "target_kl": target_kl,
             }
-            if auto_hw:
-                custom_objects["n_steps"] = int(n_steps)
-                custom_objects["batch_size"] = int(batch_size)
-                custom_objects["n_epochs"] = int(resolved_n_epochs)
-            elif n_epochs is not None:
+            if auto_hw or n_steps is not None:
+                custom_objects["n_steps"] = int(resolved_n_steps)
+            if auto_hw or batch_size is not None:
+                custom_objects["batch_size"] = int(resolved_batch_size)
+            if auto_hw or n_epochs is not None:
                 custom_objects["n_epochs"] = int(resolved_n_epochs)
             model = MaskablePPO.load(str(latest_ckpt), env=vec_env, device=device, custom_objects=custom_objects)
-            _apply_resume_hyperparams(model, learning_rate=learning_rate, ent_coef=ent_coef, target_kl=target_kl)
+            _apply_resume_hyperparams(
+                model,
+                learning_rate=learning_rate,
+                ent_coef=ent_coef,
+                target_kl=target_kl,
+                lr_schedule_type=lr_schedule,
+                clip_range=clip_range,
+            )
             resumed_from = str(latest_ckpt)
         else:
             print("[train_ppo] --resume requested, but no existing checkpoint found. Starting fresh.")
@@ -7299,21 +7424,24 @@ def train_ppo(
             "tail_dim": obs_layout["tail_dim"],
             "slot_hidden": 64,
             "use_layer_norm": True,
+            "mask_empty_slots": True,
         }
         policy_kwargs: Dict[str, Any] = {
             "features_extractor_class": SlotSharedMCGGExtractor,
             "features_extractor_kwargs": extractor_kwargs,
+            "share_features_extractor": bool(share_features_extractor),
             "net_arch": {"pi": [256, 128], "vf": [256, 128]},
             "activation_fn": nn.ReLU,
         }
         model = MaskablePPO(
             policy="MlpPolicy",
             env=vec_env,
-            learning_rate=learning_rate,
-            n_steps=n_steps,
-            batch_size=batch_size,
+            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule),
+            n_steps=resolved_n_steps,
+            batch_size=resolved_batch_size,
             n_epochs=resolved_n_epochs,
             gamma=0.99,
+            clip_range=float(clip_range),
             ent_coef=ent_coef,
             target_kl=target_kl,
             policy_kwargs=policy_kwargs,
@@ -7323,6 +7451,7 @@ def train_ppo(
         )
 
     bc_summary: Optional[Dict[str, Any]] = None
+    bc_gate_info: Optional[Dict[str, Any]] = None
     if bc_episodes > 0 or bc_replay_npz:
         if resumed_from is None:
             bc_summary = _pretrain_behavior_cloning(
@@ -7335,6 +7464,7 @@ def train_ppo(
                 bc_batch_size=bc_batch_size,
                 bc_teacher=bc_teacher,
                 bc_replay_npz=bc_replay_npz,
+                bc_end_prep_weight=bc_end_prep_weight,
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
@@ -7361,15 +7491,40 @@ def train_ppo(
                         f"[train_ppo] Initial BC BEST @ 0 steps: "
                         f"avg_place={bc_p:.3f}, avg_rew={bc_r:.3f} -> saved {b_zip}"
                     )
+
+                bc_gate_info = _check_bc_quality_gate(pre_ev, bc_min_avg_place)
+                bc_summary["quality_gate"] = bc_gate_info
+                if not bc_gate_info["passed"]:
+                    vec_env.close()
+                    abort_metrics: Dict[str, Any] = {
+                        "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "aborted_by_bc_quality_gate": True,
+                        "bc_quality_gate": bc_gate_info,
+                        "bc_warmstart": bc_summary,
+                        "obs_n": sample_env_dims.obs_n,
+                        "action_n": sample_env_dims.action_n,
+                        "schema_version": config.schema_version,
+                        "share_features_extractor": bool(share_features_extractor),
+                        "best_eval_avg_placement": round(eval_refresh_cb.best_avg_placement, 3),
+                        "best_model_path": eval_refresh_cb.best_model_path,
+                        "best_onnx_path": eval_refresh_cb.best_onnx_path,
+                    }
+                    with (ckpt_dir / "train_metrics.json").open("w", encoding="utf-8") as f:
+                        json.dump(abort_metrics, f, indent=2)
+                    raise RuntimeError(
+                        f"[train_ppo] Pre-PPO BC Quality Gate FAILED: "
+                        f"pre_ppo_eval avg_placement={bc_p:.3f} > --bc-min-avg-place={bc_min_avg_place:.3f}. "
+                        f"Saved diagnostics to {ckpt_dir / 'train_metrics.json'} and aborted before PPO rollouts."
+                    )
         else:
             print("[train_ppo] Skipping BC warm-start because --resume loaded an existing checkpoint.")
 
     print(
-        f"[train_ppo] device={model.device}, extractor=SlotSharedMCGGExtractor, "
+        f"[train_ppo] device={model.device}, extractor=SlotSharedMCGGExtractor(ln=True,mask_empty=True,share={share_features_extractor}), "
         f"vec_env={'SubprocVecEnv' if use_subproc else 'DummyVecEnv'}, "
-        f"n_envs={n_envs}, n_steps={n_steps}, batch_size={batch_size}, n_epochs={resolved_n_epochs}, "
-        f"ent_coef={ent_coef}, target_kl={target_kl}, obs_noise={obs_noise}, "
-        f"actor_freeze_steps={actor_freeze_cb.freeze_steps}, "
+        f"n_envs={n_envs}, n_steps={resolved_n_steps}, batch_size={resolved_batch_size}, n_epochs={resolved_n_epochs}, "
+        f"lr={learning_rate} ({lr_schedule}), clip_range={clip_range}, ent_coef={ent_coef}, target_kl={target_kl}, "
+        f"obs_noise={obs_noise}, actor_freeze_steps={actor_freeze_cb.freeze_steps}, "
         f"self_play={bool(effective_sp_model and effective_sp_ratio > 0.0)}"
     )
     try:
@@ -7427,9 +7582,10 @@ def train_ppo(
         "obs_n": sample_env.obs_n,
         "action_n": sample_env.action_n,
         "n_envs": n_envs,
-        "n_steps": n_steps,
-        "batch_size": batch_size,
+        "n_steps": resolved_n_steps,
+        "batch_size": resolved_batch_size,
         "n_epochs": resolved_n_epochs,
+        "share_features_extractor": bool(share_features_extractor),
         "actor_freeze_steps": actor_freeze_cb.freeze_steps,
         "auto_hw": auto_hw,
         "hardware_profile": hw_profile,
@@ -7438,6 +7594,8 @@ def train_ppo(
         "checkpoint_freq": checkpoint_freq,
         "seed": seed,
         "learning_rate": learning_rate,
+        "lr_schedule": lr_schedule,
+        "clip_range": clip_range,
         "ent_coef": ent_coef,
         "target_kl": target_kl,
         "schema_version": config.schema_version,
@@ -7472,21 +7630,24 @@ def train_ppo(
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.7).")
+    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.8).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--timesteps", type=int, default=500_000)
     parser.add_argument("--checkpoint-freq", type=int, default=25_000)
     parser.add_argument("--n-envs", type=int, default=4)
-    parser.add_argument("--n-steps", type=int, default=1024)
-    parser.add_argument("--batch-size", type=int, default=512)
+    parser.add_argument("--n-steps", type=int, default=None, help="Rollout steps per env (default 1024, or auto-tuned by --auto-hw unless explicitly set).")
+    parser.add_argument("--batch-size", type=int, default=None, help="Minibatch size (default 512, or auto-tuned by --auto-hw unless explicitly set).")
     parser.add_argument("--n-epochs", type=int, default=None, help="PPO optimization epochs per rollout (default 5, or auto-tuned by --auto-hw unless explicitly set).")
     parser.add_argument("--ent-coef", type=float, default=0.015, help="Entropy bonus coefficient to prevent policy collapse.")
     parser.add_argument("--target-kl", type=float, default=0.03, help="Target KL divergence for early-stopping unstable PPO updates.")
+    parser.add_argument("--clip-range", type=float, default=0.2, help="PPO policy ratio clip range (default 0.2; recommended 0.15 for BC fine-tuning).")
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"])
     parser.add_argument("--vec-env", type=str, default="auto", choices=["auto", "subproc", "dummy"])
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
+    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or 'cosine' annealing lr -> 0.1*lr).")
+    parser.add_argument("--share-features-extractor", action=argparse.BooleanOptionalAction, default=False, help="Share SlotSharedMCGGExtractor between actor and critic (default False to prevent critic gradients from corrupting actor features).")
     parser.add_argument("--resume", action="store_true", help="Resume from latest periodic or final checkpoint (or --resume-checkpoint if provided).")
     parser.add_argument("--resume-checkpoint", type=str, default=None, help="Explicit .zip checkpoint path to load when --resume is set (e.g. checkpoints/best/ppo_mcgg_best.zip).")
     parser.add_argument("--eval-only", action="store_true", help="Load existing .zip checkpoint, export ONNX, run 50-ep PPO + Baseline evals, write train_metrics.json, and exit.")
@@ -7499,14 +7660,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=20, help="Behavior Cloning actor pretraining epochs with cosine LR schedule (default 20).")
-    parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs with frozen feature extractor (default 12; 0 to disable).")
+    parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
     parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial Adam learning rate (cosine-annealed to 0.1x).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
     parser.add_argument("--bc-teacher", type=str, default="mixed_best", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default mixed_best = 50/50 greedy_economy + smart_reroll).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
+    parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
+    parser.add_argument("--bc-min-avg-place", type=float, default=5.8, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
     parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 150000 with BC).")
     parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics.")
-    parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit --n-epochs).")
+    parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
     return parser
 
 
@@ -7531,6 +7694,8 @@ def main() -> None:
         total_timesteps=args.timesteps,
         seed=args.seed,
         learning_rate=args.lr,
+        lr_schedule=args.lr_schedule,
+        clip_range=args.clip_range,
         checkpoint_freq=args.checkpoint_freq,
         n_envs=args.n_envs,
         n_steps=args.n_steps,
@@ -7551,6 +7716,7 @@ def main() -> None:
         eval_episodes=args.eval_episodes,
         auto_unassign=args.auto_unassign,
         auto_hw=args.auto_hw,
+        share_features_extractor=args.share_features_extractor,
         bc_episodes=args.bc_episodes,
         bc_epochs=args.bc_epochs,
         bc_critic_epochs=args.bc_critic_epochs,
@@ -7558,6 +7724,8 @@ def main() -> None:
         bc_batch_size=args.bc_batch_size,
         bc_teacher=args.bc_teacher,
         bc_replay_npz=args.bc_replay_npz,
+        bc_end_prep_weight=args.bc_end_prep_weight,
+        bc_min_avg_place=args.bc_min_avg_place,
         actor_freeze_steps=args.actor_freeze_steps,
     )
 
@@ -11314,7 +11482,7 @@ if __name__ == "__main__":
 
 
 ================================================================================
-FILE: verification/verify_pipeline.py (1864 lines)
+FILE: verification/verify_pipeline.py (1942 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -12674,14 +12842,17 @@ def verify_cv_adapter_and_overlay(project_root: Path) -> Dict[str, Any]:
 
 
 def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.6.6 L4/A100 auto-hw tuning, explicit --n-epochs override, mixed_best BC, ActorFreezeWarmupCallback, Self-Play gate, resume best/ preservation, and post-learn ONNX export parity <= 1e-4."""
+    """Verify v2.6.8 occupancy-masked LayerNorm+ReLU, decoupled extractors, LR schedule, BC gate/category metrics, ActorFreezeWarmupCallback, Self-Play gate, and post-learn ONNX export parity <= 1e-4."""
     import inspect
     from types import SimpleNamespace
     from src.train_ppo import (
         ActorFreezeWarmupCallback,
         SlotSharedMCGGExtractor,
+        _build_lr_schedule,
+        _check_bc_quality_gate,
         _check_self_play_quality_gate,
         _collect_bc_dataset,
+        _compute_bc_category_accuracies,
         _export_policy_to_onnx,
         _load_existing_best_state,
         _resolve_effective_hw_params,
@@ -12692,9 +12863,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     obs_n = get_observation_size(cfg)
     act_n = get_action_space_size(cfg)
-    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.6 dims: obs_n={obs_n}, action_n={act_n}")
+    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.8 dims: obs_n={obs_n}, action_n={act_n}")
 
-    # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-epochs override preservation
+    # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-steps / --batch-size / --n-epochs overrides
     l4_prof = _select_hw_tier_defaults("NVIDIA L4", 22.03, 12, True, "auto")
     _assert(
         l4_prof["tier"] == "L4/G4"
@@ -12704,10 +12875,36 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and l4_prof["n_epochs"] == 8,
         f"L4/G4 auto-hw tuning mismatch: {l4_prof}",
     )
-    eff_default = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, None)
-    eff_override = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, 4)
-    _assert(eff_default["n_epochs"] == 8, f"Expected auto-hw default n_epochs=8, got {eff_default}")
-    _assert(eff_override["n_epochs"] == 4 and eff_override["n_steps"] == 512, f"auto-hw failed to respect explicit --n-epochs=4: {eff_override}")
+    eff_default = _resolve_effective_hw_params(l4_prof, True, "auto", 4, None, None, None)
+    eff_override = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 256, 256, 4)
+    _assert(eff_default["n_epochs"] == 8 and eff_default["n_steps"] == 512, f"Expected auto-hw defaults, got {eff_default}")
+    _assert(
+        eff_override["n_epochs"] == 4 and eff_override["n_steps"] == 256 and eff_override["batch_size"] == 256,
+        f"auto-hw failed to respect explicit CLI overrides: {eff_override}",
+    )
+
+    # 1b. Verify _build_lr_schedule ("constant" & "cosine": 1.0*lr -> 0.1*lr)
+    cos_fn = _build_lr_schedule(1e-4, "cosine")
+    _assert(abs(cos_fn(1.0) - 1e-4) < 1e-9, f"Cosine start LR mismatch: {cos_fn(1.0)}")
+    _assert(abs(cos_fn(0.5) - 5.5e-5) < 1e-9, f"Cosine mid LR mismatch: {cos_fn(0.5)}")
+    _assert(abs(cos_fn(0.0) - 1e-5) < 1e-9, f"Cosine end LR mismatch: {cos_fn(0.0)}")
+    const_fn = _build_lr_schedule(2e-4, "constant")
+    _assert(abs(const_fn(0.0) - 2e-4) < 1e-9 and abs(const_fn(1.0) - 2e-4) < 1e-9, "Constant LR schedule mismatch")
+
+    # 1c. Verify BC category accuracy diagnostics & Pre-PPO BC quality gate
+    cat_accs = _compute_bc_category_accuracies([0, 1, 6, 8, 61, 0], [0, 2, 6, 8, 61, 3])
+    _assert(
+        cat_accs["end_prep_acc"] == 1.0
+        and cat_accs["buy_shop_acc"] == 0.0
+        and cat_accs["reroll_xp_acc"] == 1.0
+        and cat_accs["deploy_sell_acc"] == 1.0
+        and cat_accs["utility_acc"] == 1.0,
+        f"Unexpected BC category accuracies: {cat_accs}",
+    )
+    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.8)
+    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.8)
+    gate_off = _check_bc_quality_gate({"avg_placement": 7.9}, 0.0)
+    _assert(gate_pass["passed"] is True and gate_fail["passed"] is False and gate_off["passed"] is True, f"BC quality gate mismatch: {gate_pass}, {gate_fail}, {gate_off}")
 
     a100_prof = _select_hw_tier_defaults("NVIDIA A100-SXM4-40GB", 40.0, 12, True, "auto")
     _assert(
@@ -12721,18 +12918,25 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     t4_prof = _select_hw_tier_defaults("Tesla T4", 15.0, 4, True, "auto")
     _assert(t4_prof["tier"] == "T4/CUDA" and t4_prof["n_steps"] == 1024, f"T4 auto-hw mismatch: {t4_prof}")
 
-    # 2. Verify CLI flags (--eval-only, --checkpoint, --resume-checkpoint, --bc-*, --actor-freeze-steps, --self-play-min-avg-place)
+    # 2. Verify CLI flags (--eval-only, --checkpoint, --resume-checkpoint, --share-features-extractor, --lr-schedule, --clip-range, --bc-*, --actor-freeze-steps, --self-play-min-avg-place)
     parser = build_arg_parser()
     defaults = parser.parse_args([])
     _assert(
         defaults.eval_only is False
         and defaults.checkpoint is None
         and defaults.resume_checkpoint is None
+        and defaults.n_steps is None
+        and defaults.batch_size is None
         and defaults.n_epochs is None
+        and defaults.share_features_extractor is False
+        and defaults.lr_schedule == "constant"
+        and abs(defaults.clip_range - 0.2) < 1e-9
         and defaults.actor_freeze_steps == 0
         and defaults.bc_replay_npz is None
+        and abs(defaults.bc_end_prep_weight - 1.0) < 1e-9
+        and abs(defaults.bc_min_avg_place - 5.8) < 1e-9
         and abs(defaults.self_play_min_avg_place - 4.8) < 1e-9,
-        f"Unexpected v2.6.6 CLI defaults: {defaults}",
+        f"Unexpected v2.6.8 CLI defaults: {defaults}",
     )
     _assert(
         defaults.bc_episodes == 0
@@ -12750,6 +12954,11 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             "checkpoints/ppo_mcgg.zip",
             "--resume-checkpoint",
             "checkpoints/best/ppo_mcgg_best.zip",
+            "--share-features-extractor",
+            "--lr-schedule",
+            "cosine",
+            "--clip-range",
+            "0.15",
             "--bc-episodes",
             "600",
             "--bc-critic-epochs",
@@ -12758,10 +12967,18 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             "mixed_best",
             "--bc-replay-npz",
             "data/replay_traces/match_bc.npz",
+            "--bc-end-prep-weight",
+            "0.65",
+            "--bc-min-avg-place",
+            "5.5",
             "--actor-freeze-steps",
             "150000",
             "--self-play-min-avg-place",
             "4.5",
+            "--n-steps",
+            "512",
+            "--batch-size",
+            "256",
             "--n-epochs",
             "4",
         ]
@@ -12770,12 +12987,19 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         parsed.eval_only is True
         and parsed.checkpoint == "checkpoints/ppo_mcgg.zip"
         and parsed.resume_checkpoint == "checkpoints/best/ppo_mcgg_best.zip"
+        and parsed.share_features_extractor is True
+        and parsed.lr_schedule == "cosine"
+        and abs(parsed.clip_range - 0.15) < 1e-9
         and parsed.bc_episodes == 600
         and parsed.bc_critic_epochs == 12
         and parsed.bc_teacher == "mixed_best"
         and parsed.bc_replay_npz == "data/replay_traces/match_bc.npz"
+        and abs(parsed.bc_end_prep_weight - 0.65) < 1e-9
+        and abs(parsed.bc_min_avg_place - 5.5) < 1e-9
         and parsed.actor_freeze_steps == 150000
         and abs(parsed.self_play_min_avg_place - 4.5) < 1e-9
+        and parsed.n_steps == 512
+        and parsed.batch_size == 256
         and parsed.n_epochs == 4,
         f"CLI parse mismatch: {parsed}",
     )
@@ -12893,6 +13117,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     _assert("copy.deepcopy(model.policy)" not in export_src, "_export_policy_to_onnx must not deep-copy model.policy")
     train_ppo_file_src = (project_root / "src" / "train_ppo.py").read_text(encoding="utf-8")
     _assert("nn.LayerNorm(slot_hidden)" in train_ppo_file_src and "nn.LayerNorm(128)" in train_ppo_file_src and "nn.LayerNorm(features_dim)" in train_ppo_file_src, "SlotSharedMCGGExtractor missing LayerNorm layers")
+    _assert("mask_empty_slots" in train_ppo_file_src and '"share_features_extractor": bool(share_features_extractor)' in train_ppo_file_src, "Missing v2.6.8 occupancy masking or decoupled extractor wiring")
     _assert('"activation_fn": nn.ReLU' in train_ppo_file_src, "train_ppo policy_kwargs missing '\"activation_fn\": nn.ReLU'")
 
     # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
@@ -12935,7 +13160,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                     "tail_dim": obs_layout["tail_dim"],
                     "slot_hidden": 64,
                     "use_layer_norm": True,
+                    "mask_empty_slots": True,
                 },
+                "share_features_extractor": False,
                 "net_arch": {"pi": [256, 128], "vf": [256, 128]},
                 "activation_fn": torch.nn.ReLU,
             }
@@ -12945,7 +13172,8 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 n_steps=16,
                 batch_size=8,
                 n_epochs=2,
-                learning_rate=3e-4,
+                learning_rate=_build_lr_schedule(3e-4, "cosine"),
+                clip_range=0.15,
                 policy_kwargs=policy_kwargs,
                 device="cpu",
                 seed=4242,
@@ -12953,6 +13181,21 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             )
             ln_count = sum(1 for m in model.policy.pi_features_extractor.modules() if isinstance(m, torch.nn.LayerNorm))
             _assert(ln_count == 8, f"Expected 8 LayerNorm modules in SlotSharedMCGGExtractor, got {ln_count}")
+            _assert(
+                model.policy.pi_features_extractor is not model.policy.vf_features_extractor,
+                "share_features_extractor=False failed to decouple pi and vf feature extractors",
+            )
+            # Verify empty-slot invariance: perturbing non-occupied payload of an empty slot (occ=0) must NOT change output
+            with torch.no_grad():
+                model.policy.set_training_mode(False)
+                z_a = torch.zeros((2, obs_n), dtype=torch.float32)
+                z_b = z_a.clone()
+                # Corrupt payload (indices 1..) of empty shop slot 0 (occ=0) & empty board slot 0 (occ=0)
+                z_b[:, obs_layout["shop_offset"] + 1 : obs_layout["shop_offset"] + 10] = 0.77
+                z_b[:, obs_layout["board_offset"] + 1 : obs_layout["board_offset"] + 10] = 0.55
+                f_a = model.policy.pi_features_extractor(z_a)
+                f_b = model.policy.pi_features_extractor(z_b)
+                _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
 
             # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
             bc_smoke = _pretrain_behavior_cloning(
@@ -13006,8 +13249,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             post_res = _export_policy_to_onnx(model, obs_n, post_onnx)
             _assert(post_res is not None and post_onnx.exists(), "Post-learn ONNX export failed")
 
-            # Numerical parity check: ONNX Runtime logits vs PyTorch model.policy logits within 1e-4
-            sample_batch = np.asarray(bc_sr["obs"][:4], dtype=np.float32)
+            # Numerical parity check on BOTH real (partially empty) and completely empty slot observations within 1e-4
+            empty_obs = np.zeros((1, obs_n), dtype=np.float32)
+            sample_batch = np.concatenate([np.asarray(bc_sr["obs"][:3], dtype=np.float32), empty_obs], axis=0)
             with torch.no_grad():
                 model.policy.set_training_mode(False)
                 obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
@@ -13030,15 +13274,17 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
-        "auto_hw_l4_a100_512x8_and_n_epochs_override_verified": True,
-        "cli_v266_flags_verified": True,
+        "auto_hw_l4_a100_512x8_and_cli_overrides_verified": True,
+        "cli_v268_flags_verified": True,
+        "lr_schedule_cosine_verified": True,
+        "bc_category_acc_and_quality_gate_verified": True,
         "resume_best_preservation_verified": True,
         "self_play_quality_gate_verified": True,
         "actor_freeze_warmup_callback_verified": True,
         "bc_mixed_best_50_50_verified": True,
         "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
         "bc_dataset_returns_verified": True,
-        "slot_shared_layernorm_and_relu_verified": True,
+        "slot_shared_layernorm_occupancy_mask_and_relu_verified": True,
         "onnx_export_submodule_guard_verified": True,
         "onnx_post_learn_export_test": onnx_test_report,
     }
@@ -13194,7 +13440,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
         "id": "6XC6oFz7Db43"
       },
       "source": [
-        "# MCGG RL Pipeline v2.6.7 (LayerNorm+ReLU SlotShared Fix + Anti-Forgetting BC-to-PPO + Multi-Teacher BC + Self-Play Gate) — Google Colab Bootstrap\n",
+        "# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates) — Google Colab Bootstrap\n",
         "\n",
         "Mounts Google Drive, installs RL dependencies, runs independent verification (`obs_n=1712`, `action_n=65`, 21 Commanders, Fire/Water Battle Spells, exact Crystal rules, post-`learn()` ONNX export check, offline replay extractor, anti-forgetting actor-freeze & self-play gate), provides an instant `--eval-only` recovery cell, trains **Stage 1** hands-free (auto-archive prior checkpoints + `--bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12` with cosine LR & clean obs + `--actor-freeze-steps 150000` + conservative PPO `--lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01` + auto-backup Stage 1 best), upgrades via **Stage 2 Iterative ONNX Self-Play** with `--self-play-min-avg-place 4.8` quality gate and `--auto-unassign`, and inspects same-seed 50-episode metrics in `checkpoints/train_metrics.json`."
       ]
@@ -13269,7 +13515,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
       },
       "outputs": [],
       "source": [
-        "# 2. Stage 1 Fresh v2.6.7 training (100% hands-free): Auto-Archive + LayerNorm/ReLU Multi-Teacher BC (mixed_best 600 eps, cosine LR, 20 actor + 12 critic epochs) + 150k Actor-Freeze On-Policy Critic Calibration + 1M Conservative PPO + Auto-Backup Stage 1 Best\n",
+        "# 2. Stage 1 Fresh v2.6.8 training (100% hands-free): Auto-Archive + Occupancy-Masked LayerNorm/ReLU + Decoupled Critic Extractor + Multi-Teacher BC (mixed_best 600 eps) + Pre-PPO BC Gate + 150k Actor-Freeze + Cosine PPO + Auto-Backup Stage 1 Best\n",
         "import os, shutil\n",
         "from datetime import datetime, timezone\n",
         "from pathlib import Path\n",
@@ -13282,7 +13528,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
         "    print(f'[Stage 1] Archived previous checkpoints -> {_backup}')\n",
         "_ckpt.mkdir(parents=True, exist_ok=True)\n",
         "\n",
-        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --actor-freeze-steps 150000 --lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42\n",
+        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --no-share-features-extractor --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.8 --actor-freeze-steps 150000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42\n",
         "\n",
         "_best_src = _ckpt / 'best'\n",
         "_metrics_src = _ckpt / 'train_metrics.json'\n",
@@ -13306,7 +13552,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
       "outputs": [],
       "source": [
         "# 3. Stage 2 Iterative ONNX Self-Play (+500,000 steps from Stage 1 peak best/ppo_mcgg_best.zip; guarded by --self-play-min-avg-place 4.8 quality gate; auto-releases GPU on finish)\n",
-        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --resume --resume-checkpoint \"$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip\" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model \"$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx\" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42"
+        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --resume --resume-checkpoint \"$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip\" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model \"$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx\" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42"
       ]
     },
     {
@@ -28417,13 +28663,13 @@ unmapped_stat_tables_records = 35
 ================================================================================
 FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 ================================================================================
-# MCGG RL Pipeline v2.6.7 (LayerNorm+ReLU SlotShared Fix + Anti-Forgetting BC-to-PPO + Multi-Teacher BC + Self-Play Quality Gate + Offline Replay Extractor) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.7** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and LayerNorm+ReLU anti-forgetting multi-teacher BC→PPO training pipeline.
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.8** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and hardened Occupancy-Masked LayerNorm+ReLU decoupled-extractor BC→PPO training pipeline.
 
 ---
 
-## 1. Verified Subsystems in v2.6.7
+## 1. Verified Subsystems in v2.6.8
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
@@ -28432,7 +28678,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 | **All 21 Commanders (`commander_engine.py`)** | 10 Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice` (exact charges `[1,5,12]`), `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Lunox`, `Minotaur`, `Paquito`, `Vale`. 11 Passive/Combat: `Chou`, `Guinevere`, `Kagura`, `Lancelot`, `Layla`, `Ling` (PvP win-only stacking, skips Creep/losses), `Moskov`, `Nana`, `Ruby` (Cloak+Scythe), `Valir` (II-3 double card + rarity EXP), `Wanwan` | All 21 verified across combat & full-episode pool conservation; `allow_on_creep=false` for `Ling`/`Franco`/`Wanwan` |
 | **Battle Spells, Emblems & Magic Crystals** | Shared match element (`fire`/`water`) rolled per game; `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras (`team_aspd_aura_mult`, `team_shield_pct`); `exclusive_items` mapped via `obs_archetype_id` into `item_bag` obs (no RL blind spot). Stage II/III/IV Choice Magic Crystals (`[5, 12, 19]`, no IV-3 double-grant) use `crystal_offer_source="target_unit"` (up to 2 eligible unit synergies + 1 random) strictly excluding `mistbender`/`shadeweaver`/`frostrider`/`scavenger`/`phasewarper`. All 7 Emblems in `db/emblems_db.json` & `combat_sim.py` | `battle_spell_obs_distinct_verified=true`, `water_battle_spell_team_aura_verified=true`, `crystal_exclusion_verified=true` |
 | **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` (incl. `10-FAIRY TAIL` elemental rain, `10-Starbelle` 3-beam sweep, all 6 `Titan` Super Mecha unit traits, `Phasewarper`/`Echomancer`/`Frostrider`/`Mistbender` exact rules) | Collision-free 7×6 grid; 22 distinct combat mechanics verified in `verify_pipeline.py` |
-| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Self-Play Gate** | `obs_n = 1712`, `action_n = 65`; **v2.6.7 `SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 LayerNorm blocks across shop/bench/board/global/fusion) + `"activation_fn": nn.ReLU` policy/value heads** (eliminates sparse-obs `Tanh` saddle point: 60-ep BC unseen 20-ep `AvgPlace` improved `8.000 -> 4.600`, `acc 38.4% -> 82.9%`, native ONNX `opset 17`); 5-float opponent scouting tail; tuned upgrade rewards (`star_2_upgrade_bonus=0.75`, `star_3_upgrade_bonus=4.5`); per-round `max_prep_actions_per_round=15` + 1 formation switch/round; **submodule-only atomic ONNX export**; **`--eval-only` + `--checkpoint`** recovery; **`--resume-checkpoint` & `best/` preservation across `--resume`**; **Multi-Teacher BC** (`--bc-teacher mixed_best` = 50% `greedy_economy` + 50% `smart_reroll`, clean `obs_noise=0.0` collection, cosine LR `1e-3 -> 1e-4`, `--bc-epochs 20`, frozen-extractor critic warm-up `--bc-critic-epochs 12`, optional `--bc-replay-npz` human replay fusion, immediate post-BC `best/` save); **`ActorFreezeWarmupCallback` (`--actor-freeze-steps 150000`)**; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)**; **`--auto-hw` respecting explicit `--n-epochs`** override | `best_eval_avg_placement`, `bc_warmstart` (cosine LR + critic MSE/EV), `actor_freeze_steps`, `self_play_quality_gate`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; LayerNorm+ReLU architecture & rollout + post-`learn()` ONNX logit parity `<= 1e-4` verified in `verify_pipeline.py` |
+| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Quality Gates** | `obs_n = 1712`, `action_n = 65`; **v2.6.8 `SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 blocks) + Occupancy-Masked Pooling (`mask_empty_slots=True`, zeroing empty-slot LayerNorm bias leakage across `mean`/`amax`/`slot_proj`) + `"activation_fn": nn.ReLU`**; **Decoupled Actor/Critic Feature Extractors (`--no-share-features-extractor`, default `False`)** initialized from BC-pretrained `pi_features_extractor` so critic gradients never overwrite actor features; **Multi-Teacher BC** (`--bc-teacher mixed_best`, clean `obs_noise=0.0`, cosine LR `1e-3 -> 1e-4`, per-category accuracy diagnostics, optional `--bc-end-prep-weight` default `1.0` unbiased, optional `--bc-replay-npz`, Pre-PPO BC Quality Gate `--bc-min-avg-place 5.8`); **`ActorFreezeWarmupCallback` (`--actor-freeze-steps 150000`)**; **Cosine/Constant PPO LR schedule (`--lr-schedule`) & `--clip-range`**; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)**; **`--auto-hw` & `--resume` respecting explicit `--n-steps`/`--batch-size`/`--n-epochs`** overrides | `best_eval_avg_placement`, `bc_warmstart` (per-category accuracies + critic MSE/EV + BC quality gate), `share_features_extractor`, `lr_schedule`, `clip_range`, `actor_freeze_steps`, `self_play_quality_gate`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; occupancy-masked empty-slot invariance & ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
 | **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`: card pick/reroll, buy shop, reroll shop, buy XP, deploy/sell bench, sell/recall board, combat `END_PREP`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
 | **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector (verified on real 1★/2★/3★ frames), repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), Commander selector, `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots (`24/24` 1★, `Angela=2★`, `Cici=3★`, `GO_GO_BOX`, `test_01` equipment popup, `test_10` bench persistence) |
 
@@ -28446,7 +28692,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 
 ---
 
-## 3. Verified v2.6.7 Benchmarks (`verify_pipeline.py` Exit Code `0`)
+## 3. Verified v2.6.8 Benchmarks (`verify_pipeline.py` Exit Code `0`)
 
 - **Command:** `python verification/verify_pipeline.py --project-root "<project_root>"` → **Exit Code `0`**
 - **Dimensions:** `schema_version = "2.6.3"` (unchanged) | `obs_n = 1712` | `action_n = 65` | `pool_total_conserved = 914`
@@ -28462,14 +28708,14 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 
 ---
 
-## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.7)
+## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.8)
 
 1. **Instant Recovery / Eval-Only (Colab Cell 1b — export ONNX & 50-ep `train_metrics.json` for an existing `.zip` without retraining):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --eval-only --checkpoint "$DRIVE_ROOT/checkpoints/ppo_mcgg.zip"`
-2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + Multi-Teacher `mixed_best` BC 600-ep Warm-Start + 150k Actor-Freeze + `1,000,000` steps Conservative PPO + Auto-Backup `checkpoints_stage1_best` via `colab_bootstrap.ipynb` Cell 2):**
-   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --actor-freeze-steps 150000 --lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
+2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + Decoupled Occupancy-Masked LayerNorm/ReLU + Multi-Teacher `mixed_best` BC 600-ep + Pre-PPO Gate + 150k Actor-Freeze + `1,000,000` steps Cosine PPO + Auto-Backup `checkpoints_stage1_best` via `colab_bootstrap.ipynb` Cell 2):**
+   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --no-share-features-extractor --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.8 --actor-freeze-steps 150000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
 3. **Stage 2 (Iterative ONNX Self-Play, `+500,000` steps resuming directly from Stage 1 peak `best/ppo_mcgg_best.zip` guarded by `--self-play-min-avg-place 4.8` via `colab_bootstrap.ipynb` Cell 3):**
-   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
+   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
 4. **Offline Replay Video Extraction (optional local BC data augmentation):**
    `python -m src.replay_extractor --video path/to/match.mp4 --sample-fps 2.0 --output-jsonl data/replay_traces/match1.jsonl --output-bc-npz data/replay_traces/match1_bc.npz`
 5. **Local Advisory Overlay:** Copy `checkpoints/best/ppo_mcgg_best.onnx` (as `ppo_mcgg.onnx`, `obs_n=1712`, `action_n=65`) into `<project_root>\checkpoints\` and launch `launch_advisor.bat` (`python -m src.overlay_advisor`).
