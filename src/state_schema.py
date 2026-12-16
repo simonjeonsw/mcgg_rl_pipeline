@@ -145,6 +145,9 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
         for c in config.raw.get("card_catalog", [])
         if isinstance(c, dict) and c.get("id") and c.get("obs_archetype_id")
     }
+    for lid, ldef in (config.raw.get("card_legacy_aliases") or {}).items():
+        if isinstance(ldef, dict) and ldef.get("obs_archetype_id"):
+            card_to_obs_archetype.setdefault(str(lid), str(ldef["obs_archetype_id"]))
     item_keys = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
     exclusive_to_obs_archetype: Dict[str, str] = {
         str(ex["id"]): str(ex.get("obs_archetype_id", ""))

@@ -16,7 +16,7 @@ import random
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from src.config_loader import MCGGConfig
-from src.state_schema import GameState, UnitInstance, can_buy_and_merge
+from src.state_schema import GameState, UnitInstance, can_buy_and_merge, get_merge_count_for_unit
 
 
 def get_card_catalog(config: MCGGConfig) -> Dict[str, Dict[str, Any]]:
@@ -33,11 +33,15 @@ def get_card_catalog(config: MCGGConfig) -> Dict[str, Dict[str, Any]]:
 
 
 def resolve_card_obs_archetype(card_id: str, config: MCGGConfig) -> str:
-    """Resolve a card_id (or legacy archetype key) to one of the 6 canonical obs_archetype_id keys."""
+    """Resolve a card_id (or legacy alias / archetype key) to one of the 6 canonical obs_archetype_id keys."""
     archetypes = config.raw.get("card_effect_archetypes", {})
     if card_id in archetypes:
         return card_id
     entry = get_card_catalog(config).get(card_id)
+    if entry is None:
+        legacy = config.raw.get("card_legacy_aliases", {})
+        if isinstance(legacy, dict) and card_id in legacy:
+            entry = legacy[card_id]
     if entry is not None:
         obs_arch = str(entry.get("obs_archetype_id", ""))
         if obs_arch in archetypes:
@@ -52,17 +56,19 @@ def roll_card_offers(
     count: int = 2,
     exclude_ids: Optional[Sequence[str]] = None,
 ) -> List[str]:
-    """Roll `count` distinct Go Go Card IDs for the given rarity from config['card_catalog']."""
+    """Roll `count` distinct sim-enabled Go Go Card IDs for the given rarity from config['card_catalog']."""
     catalog = get_card_catalog(config)
     excl = set(exclude_ids or [])
     if catalog:
+        enabled = {cid: cdef for cid, cdef in catalog.items() if bool(cdef.get("sim_enabled", True))}
+        pool_src = enabled if enabled else catalog
         rarity_pool = [
-            cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
+            cid for cid, cdef in pool_src.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
         ]
         if len(rarity_pool) < count:
-            rarity_pool = [cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity]
+            rarity_pool = [cid for cid, cdef in pool_src.items() if str(cdef.get("rarity", "blue")) == rarity]
         if len(rarity_pool) < count:
-            rarity_pool = [cid for cid in catalog.keys() if cid not in excl] or list(catalog.keys())
+            rarity_pool = [cid for cid in pool_src.keys() if cid not in excl] or list(pool_src.keys())
         if len(rarity_pool) >= count:
             return rng.sample(rarity_pool, k=count)
         return [rng.choice(rarity_pool) for _ in range(count)]
@@ -256,53 +262,46 @@ def _grant_mirror_clones(
     return reward_delta
 
 
-def _grant_specific_pool_conserved_hero(
+def _grant_specific_star_unit(
     entity: Any,
     unit_id: str,
+    star: int,
     pool_remaining: Dict[str, int],
     config: MCGGConfig,
     merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
 ) -> float:
-    """Draw 1 copy of a specific `unit_id` strictly from `pool_remaining` (or refund cost gold if unavailable/full)."""
-    unit_map = config.unit_by_id
-    if not unit_id or unit_id not in unit_map:
+    """Grant a specific hero at `star` (e.g., 2★ or 3★ 1-cost augment) while preserving the 914 pool invariant.
+
+    Draws available copies from `pool_remaining` first, tracks any contested remainder as
+    `UnitInstance.cloned_copies` + `entity.minted_clone_copies`, or refunds `udef.cost * copies_needed`
+    gold if the bench has no open slot.
+    """
+    udef = config.unit_by_id.get(unit_id)
+    if udef is None:
+        entity.gold += 8
         return 0.0
-    actual_cost = int(unit_map[unit_id].cost)
-    if pool_remaining.get(unit_id, 0) <= 0:
-        entity.gold += actual_cost
-        return 0.0
+
+    target_star = max(1, min(3, int(star)))
+    mc = get_merge_count_for_unit(unit_id, config)
+    copies_needed = mc ** (target_star - 1)
 
     has_bench_space = any(b is None for b in entity.bench)
-    can_merge_now = False
     if not has_bench_space:
-        proxy_state = (
-            entity
-            if isinstance(entity, GameState)
-            else GameState(
-                round_num=1,
-                hp=int(getattr(entity, "hp", 100)),
-                gold=int(getattr(entity, "gold", 0)),
-                level=int(getattr(entity, "level", 3)),
-                xp=int(getattr(entity, "xp", 0)),
-                shop=[],
-                bench=entity.bench,
-                board=entity.board,
-                pool_remaining=pool_remaining,
-            )
-        )
-        can_merge_now = can_buy_and_merge(proxy_state, unit_id, config)
-
-    if has_bench_space:
-        pool_remaining[unit_id] -= 1
-        entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=unit_id, star=1)
-        if merge_fn is not None:
-            return float(merge_fn(None) or 0.0)
+        entity.gold += int(udef.cost) * copies_needed
         return 0.0
-    if can_merge_now and merge_fn is not None:
-        pool_remaining[unit_id] -= 1
-        return float(merge_fn(UnitInstance(unit_id=unit_id, star=1)) or 0.0)
 
-    entity.gold += actual_cost
+    avail = max(0, int(pool_remaining.get(unit_id, 0)))
+    from_pool = min(copies_needed, avail)
+    pool_remaining[unit_id] = avail - from_pool
+    overflow = copies_needed - from_pool
+
+    new_inst = UnitInstance(unit_id=unit_id, star=target_star, cloned_copies=overflow)
+    if overflow > 0 and hasattr(entity, "minted_clone_copies"):
+        entity.minted_clone_copies = int(getattr(entity, "minted_clone_copies", 0)) + overflow
+
+    entity.bench[entity.bench.index(None)] = new_inst
+    if merge_fn is not None:
+        return float(merge_fn(None) or 0.0)
     return 0.0
 
 
@@ -318,15 +317,19 @@ def apply_card_effect(
     grant_crystals_fn: Callable[[int], None],
     merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
 ) -> float:
-    """Apply a Go Go Card (from `card_catalog` or legacy `card_effect_archetypes`) to GameState or BotPlayer.
+    """Apply a Go Go Card (from `card_catalog`, `card_legacy_aliases`, or `card_effect_archetypes`).
 
     Returns any merge reward delta produced when card-granted heroes trigger merges.
     """
     catalog = get_card_catalog(config)
+    legacy = config.raw.get("card_legacy_aliases", {})
     archetypes = config.raw.get("card_effect_archetypes", {})
     if card_id in catalog:
         eff = catalog[card_id]
         r_mult = 1.0  # Catalog entries carry explicit rarity-calibrated values
+    elif isinstance(legacy, dict) and card_id in legacy:
+        eff = legacy[card_id]
+        r_mult = 1.0
     else:
         eff = archetypes.get(card_id, {})
         rar_mults = config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
@@ -387,9 +390,11 @@ def apply_card_effect(
 
     specific_uid = str(eff.get("grant_specific_unit_id", "")).strip()
     if specific_uid:
-        reward_delta += _grant_specific_pool_conserved_hero(
+        specific_star = int(eff.get("grant_specific_unit_star", 3))
+        reward_delta += _grant_specific_star_unit(
             entity=entity,
             unit_id=specific_uid,
+            star=specific_star,
             pool_remaining=pool_remaining,
             config=config,
             merge_fn=merge_fn,
@@ -403,7 +408,7 @@ def apply_card_effect(
             cur = mods.setdefault(target_uid, {})
             for mk, mv in hero_mod.items():
                 if mk != "unit_id" and isinstance(mv, (int, float)):
-                    cur[mk] = float(mv)
+                    cur[mk] = max(float(cur.get(mk, 0.0)), float(mv))
 
     # 2. Persistent economy & reroll modifiers
     inst_rerolls = int(eff.get("instant_free_rerolls", 0))

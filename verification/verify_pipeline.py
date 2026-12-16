@@ -3343,8 +3343,8 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     }
 
 
-def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.7.7 Dec 16 official balance patch across Commanders, Titan, star-aware Hero skills & Go Go Cards."""
+def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.7 Dec 16 official balance patch + full 212-card catalog & 3★ Hero Augment pool conservation."""
     from src.card_engine import apply_card_effect, get_card_catalog
     from src.combat_sim import CombatActor, _build_actors, resolve_spatial_combat_detailed
     from src.state_schema import encode_observation, get_action_layout
@@ -3354,7 +3354,19 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
     _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
     _assert(cfg.schema_version == "2.6.3", f"Schema version drift: {cfg.schema_version}")
 
-    # 1. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
+    # 1. Full 212-card catalog invariant & canonical obs_archetype_id mapping
+    raw_catalog = cfg.raw.get("card_catalog", [])
+    _assert(len(raw_catalog) == 212, f"Expected exact 212 cards in card_catalog, got {len(raw_catalog)}")
+    catalog = get_card_catalog(cfg)
+    _assert(len(catalog) == 212, f"Expected 212 unique card IDs in card_catalog, got {len(catalog)}")
+    canon_archs = set(cfg.raw.get("card_effect_archetypes", {}).keys())
+    for cdef in raw_catalog:
+        _assert(
+            str(cdef.get("obs_archetype_id", "")) in canon_archs,
+            f"Card {cdef.get('id')} has invalid obs_archetype_id={cdef.get('obs_archetype_id')}",
+        )
+
+    # 2. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
     gusion_cfg = next(c for c in cfg.raw["commander_archetypes"] if c.get("id") == "gusion")
     _assert(
         int(gusion_cfg.get("gold_on_use", 0)) == 8
@@ -3383,28 +3395,32 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         f"6-Titan mecha_carry_buff mismatch: {t6}",
     )
 
-    # 2. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe')
+    # 3. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe') — 1-Star left untouched
     raw_by_id = {str(u["id"]): u for u in cfg.raw["units"]}
     karina_se = raw_by_id["karina"]["skill_effect"]
     aldous_se = raw_by_id["aldous"]["skill_effect"]
     irithel_se = raw_by_id["rithe"]["skill_effect"]
     _assert(
-        abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
+        "1" not in karina_se["scale_by_star"]
+        and abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
         and abs(float(karina_se["scale_by_star"]["3"]) - 6.90) < 1e-6,
         f"Karina scale_by_star mismatch: {karina_se}",
     )
     _assert(
-        abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
+        "1" not in aldous_se["scale_by_star"]
+        and "1" not in aldous_se["shield_pct_by_star"]
+        and abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
         and abs(float(aldous_se["scale_by_star"]["3"]) - 2.75) < 1e-6
         and abs(float(aldous_se["shield_pct_by_star"]["3"]) - 1.80) < 1e-6,
         f"Aldous star scaling mismatch: {aldous_se}",
     )
     _assert(
-        abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
+        "1" not in irithel_se["scale_by_star"]
+        and "2" not in irithel_se["scale_by_star"]
+        and abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
         f"Irithel (rithe) scale_by_star mismatch: {irithel_se}",
     )
 
-    # Exercise star-aware skill casting in spatial combat (Karina 2★, Aldous 3★, Irithel 3★)
     res_stars = resolve_spatial_combat_detailed(
         player_board=[
             UnitInstance("karina", star=2, row=2, col=2),
@@ -3422,16 +3438,19 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
     )
     _assert(not res_stars["collision_detected"], "Collision detected in v2.7.7 star-aware combat test")
 
-    # 3. Four Dec 16 Go Go Cards + hero_card_modifiers + exact 914 pool conservation + frozen obs_n/action_n
-    catalog = get_card_catalog(cfg)
-    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis"):
-        _assert(cid in catalog, f"Missing Dec 16 patch card in card_catalog: {cid}")
+    # 4. Purple Dec 16 Patch Cards + Yo-yo Virtuoso: 3★ hero grant, contested pool (<9 copies) overflow, sell release & 914 conservation
+    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis", "yo_yo_virtuoso"):
+        _assert(
+            cid in catalog and str(catalog[cid].get("rarity")) == "purple",
+            f"Missing or non-purple Dec 16 patch card in card_catalog: {cid} -> {catalog.get(cid)}",
+        )
 
     env = MCGGSimEnv(config=cfg, seed=2771, obs_noise_dropout_prob=0.0)
     env.reset(seed=2771)
     assert env.state is not None
+    layout = get_action_layout(cfg)
     _assert(len(encode_observation(env.state, cfg)) == 1712, "obs_n drifted from 1712")
-    _assert(get_action_layout(cfg)["total"] == 65, "action_n drifted from 65")
+    _assert(layout["total"] == 65, "action_n drifted from 65")
 
     atk0 = env.state.team_atk_bonus_pct
     hp0 = env.state.team_hp_bonus_pct
@@ -3453,6 +3472,15 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         f"Glacial Charge buff mismatch: atk={env.state.team_atk_bonus_pct - atk0}, hp={env.state.team_hp_bonus_pct - hp0}",
     )
 
+    # Force contested pool (< 9 copies left) for Angela before picking Strings Attached (Purple -> 3★ Angela)
+    ang_cur = int(env.state.pool_remaining.get("angela", 0))
+    if ang_cur > 4 and env.lobby is not None and env.lobby.bots:
+        diff = ang_cur - 4
+        env.state.pool_remaining["angela"] = 4
+        for _ in range(diff):
+            env.lobby.bots[0].board.append(UnitInstance("angela", star=1))
+    _assert(_total_pool_copies_accounted(env) == expected_pool, "Setup contested Angela pool violated 914")
+
     for cid, expected_uid in (
         ("strings_attached", "angela"),
         ("tidal_crush", "grock"),
@@ -3461,7 +3489,7 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         apply_card_effect(
             entity=env.state,
             card_id=cid,
-            rarity=str(catalog[cid]["rarity"]),
+            rarity="purple",
             config=cfg,
             rng=random.Random(2),
             pool_remaining=env.state.pool_remaining,
@@ -3474,7 +3502,24 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
             _total_pool_copies_accounted(env) == expected_pool,
             f"Pool invariant violated after applying {cid}: {_total_pool_copies_accounted(env)} != {expected_pool}",
         )
+        granted = next((b for b in env.state.bench if b is not None and b.unit_id == expected_uid and b.star == 3), None)
+        _assert(granted is not None, f"{cid} did not grant a 3★ {expected_uid} onto bench")
         _assert(expected_uid in env.state.hero_card_modifiers, f"{cid} did not register hero_card_modifiers[{expected_uid}]")
+
+    # Verify contested Angela 3★ tracked overflow clones (5 cloned copies from 4 remaining in pool) & exact release on sell
+    ang_slot = next(i for i, b in enumerate(env.state.bench) if b is not None and b.unit_id == "angela" and b.star == 3)
+    ang_inst = env.state.bench[ang_slot]
+    assert ang_inst is not None
+    _assert(
+        env.state.pool_remaining["angela"] == 0 and ang_inst.cloned_copies == 5 and env.state.minted_clone_copies >= 5,
+        f"Contested 3★ Angela overflow tracking mismatch: pool={env.state.pool_remaining['angela']}, cloned={ang_inst.cloned_copies}, minted={env.state.minted_clone_copies}",
+    )
+    env.state.card_phase_active = False
+    env.step(layout["sell_offset"] + ang_slot)
+    _assert(
+        _total_pool_copies_accounted(env) == expected_pool and env.state.pool_remaining["angela"] == 4,
+        f"Selling contested 3★ Angela failed pool conservation: total={_total_pool_copies_accounted(env)}, angela_pool={env.state.pool_remaining['angela']}",
+    )
 
     _assert(abs(env.state.hero_card_modifiers["angela"].get("atk_pct_2star", 0.0) - 0.30) < 1e-6, "Angela modifier mismatch")
     _assert(abs(env.state.hero_card_modifiers["grock"].get("shield_pct_3star", 0.0) - 0.10) < 1e-6, "Grock modifier mismatch")
@@ -3514,11 +3559,11 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
+        "card_catalog_size": len(raw_catalog),
         "ruby_scythe_1_9_and_revive_0_45_verified": True,
         "titan_4_and_6_nerfs_verified": True,
-        "star_aware_karina_aldous_irithel_verified": True,
-        "dec16_cards_and_hero_modifiers_pool_914_verified": True,
-        "card_catalog_size": len(catalog),
+        "star_aware_karina_aldous_irithel_1star_untouched_verified": True,
+        "purple_3star_augments_contested_overflow_and_sell_pool_914_verified": True,
     }
 
 
@@ -3543,7 +3588,7 @@ def main() -> None:
         "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
         "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
-        "v277_dec16_balance_patch": verify_v277_dec16_balance_patch(project_root),
+        "v277_dec16_patch_and_full_cards_db": verify_v277_dec16_patch_and_full_cards_db(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

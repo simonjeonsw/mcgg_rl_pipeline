@@ -96,10 +96,10 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
   * **v2.7.5 핵심 수정**:
     * **Alice 1★ Merge-Lock 해제**: `alice_fav_uid` 상점 구매 가로채기(`alice_stacks += 1`)를 `star >= 2`로 제한 → 1★ 축복 유닛이 스택을 보존한 채 2★ 합체 후 스택 누적.
     * **Kagura 지휘관 피해 우산 보호**: `_apply_commander_damage`에서 Layla 레이저 등 치명적 지휘관 피해에도 우산 실드(`hp=1.0` 생존)가 정상 발동.
-  * **v2.7.7 공식 12/16 밸런스 패치**:
+  * **v2.7.7 공식 12/16 밸런스 패치 & 전체 212장 Go Go Card 카탈로그 확장**:
     * **지휘관/시너지**: `Gusion` 설명 동기화(`8G` 즉시 획득), `Ruby` 낫(`190%` / 부활 공증 `+45%`) 하향, `Titan` 4티어(`+25%`)·6티어(`+35% DMG / 20% 피해감소`) 하향.
-    * **성급별 스킬 계수 (`scale_by_star` / `shield_pct_by_star`)**: `Karina`(`6.10/6.90`), `Aldous`(`2.125/2.75`, 3★ 실드 `1.80`), `Irithel`(`rithe`, 3★ `4.30`) 반영.
-    * **Go Go Card 4종 & `hero_card_modifiers`** (`card_catalog` 29종): `Glacial Charge`(+15%/+15%), `Strings Attached`(Angela 2★ +30% ATK), `Tidal Crush`(Grock 3★ 10% 실드), `Vengeful Aegis`(Uranus 3★ +10% HP) 및 풀 보존 `grant_specific_unit_id` 추가.
+    * **성급별 스킬 계수 (`scale_by_star` / `shield_pct_by_star`, 1★ 무변경)**: `Karina`(`2★/3★: 6.10/6.90`), `Aldous`(`2★/3★: 2.125/2.75`, 3★ 실드 `1.80`), `Irithel`(`rithe`, 3★ `4.30`) 반영.
+    * **전체 212장 Go Go Card & 3★ 영웅 증강 (`scripts/sync_cards_catalog.py`)**: `db/cards_db.json` 전체 212장을 `card_catalog`에 1:1 반영(`blue:25 / purple:78 / orange:109`, `sim_enabled:212`, 6대 표준 `obs_archetype_id` 매핑, `obs_n=1712` 동결). `_grant_specific_star_unit`(경합 풀 오버플로우 추적 + 판매 시 914 복구) 및 `Glacial Charge`(+15%/+15%), `Strings Attached`(3★ Angela + 2★+ `+30%` ATK), `Tidal Crush`(3★ Grock + 3★ `10%` 실드), `Vengeful Aegis`(3★ Uranus + 3★ `+10%` HP), `Yo-yo Virtuoso`(3★ Cici) 구현.
 * **무재학습 추론 부스트 (`local_infer_runner.py` v2.7.5~v2.7.6)**:
   * **1-Step Prep Lookahead (`--lookahead-k 3`, `--lookahead-margin 0.65`)**: 상위 로짓 격차가 작을 때 결정론적 1스텝 준비 단계 시뮬레이션으로 타이브레이크.
   * **3중 게이트 신뢰도 시너지 프라이어 (`--synergy-prior-weight 0.55`)**: `checkpoints/synergy_experiment.json`의 `phase2_full_matrix`에서 `target_active_rate >= 0.40`, `delta_vs_free >= 0.15`, `t_stat_vs_free >= 1.50` 통과 조합만 `conf_scale = min(1.0, t_stat / 2.5)`로 스케일링 적용 + 벤치/보드 매도 스래싱 가드(`-0.5 * eff_w`). 미통과 10명 지휘관은 정확히 `0.0` 적용.

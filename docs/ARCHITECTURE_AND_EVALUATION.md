@@ -18,7 +18,7 @@
 ## 2. 시스템 구성 (파일별 최신 현황, v2.7.5)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), 29종 모듈러 Go Go Card 카탈로그(`Glacial Charge`, `Strings Attached`, `Tidal Crush`, `Vengeful Aegis` 포함), 성급별 영웅 스킬 계수(`Karina`, `Aldous`, `Irithel`), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
+* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), **전체 212장 Go Go Card 카탈로그**(`scripts/sync_cards_catalog.py` 생성, Purple 3★ 영웅 증강 `Strings Attached`/`Tidal Crush`/`Vengeful Aegis`/`Yo-yo Virtuoso` 및 `Glacial Charge` 포함), 성급별 영웅 스킬 계수(`Karina`, `Aldous`, `Irithel`, 1★ 무변경), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종(핵심/플렉스 유닛, 목표 시너지, 메인 캐리, 권장 배치). `MetaCompBot`과 실시간 오버레이 목표 덱 가이드가 공유.
 * **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표(상점 5칸, 벤치 8칸, 보드, 라운드 필, 골드/HP/레벨, 장비 선택 팝업, 지휘관 스킬 버튼).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ 실측, 53/53 마나 실측, 공식 영문 명칭), `synergies_db.json`(20종), `commanders_db.json`(21명, Ling 포함), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`.
@@ -74,7 +74,7 @@
 | 영역 | 완성도 | 구현 완료 및 검증 사항 | 남은 근사 / 보완 과제 |
 | :--- | :---: | :--- | :--- |
 | **정적 게임 DB (`db/`, `configs/`)** | **95%** | 53유닛(52/52 1/2/3★ + 53/53 마나), 20시너지, 21지휘관, 7엠블럼, 212카드, 155아이템, 시즌 8 메타 덱 10종 구축 완료. | 일부 특수 카드 세부 수치 및 패치 변동 시 주기적 갱신 필요. |
-| **경제·풀·지휘관·카드 (`sim_env`, `commander_engine`, `card_engine`)** | **92%** | Lv.3 시작, 914 공유풀 + 4G/5G 미러 오버플로우, 본인 3★ 상점 제외, 21명 전 지휘관(Alice 1★ 합체 우선 포함), 25종 모듈러 카드, 7엠블럼, 불/물 배틀스펠, 초이스 크리스탈 구현. | 212개 개별 Go Go Card를 25종 모듈러 카탈로그(6 관측 아키타입 매핑)로 압축 근사; 7엠블럼은 전투 반영하되 `obs_n=1712` 동결을 위해 관측 벡터 제외. |
+| **경제·풀·지휘관·카드 (`sim_env`, `commander_engine`, `card_engine`)** | **95%** | Lv.3 시작, 914 공유풀 + 4G/5G·3★ 영웅증강 미러 오버플로우, 본인 3★ 상점 제외, 21명 전 지휘관(Alice 1★ 합체 우선 포함), **전체 212장 Go Go Card 카탈로그** + `hero_card_modifiers`, 7엠블럼, 불/물 배틀스펠, 초이스 크리스탈 구현. | 212장 전체 카드를 6대 표준 `obs_archetype_id`로 매핑해 `obs_n=1712` 동결; 일부 특수 지휘관 전용 카드는 동급 골드/스탯 파라미터로 근사; 7엠블럼은 전투 반영하되 관측 벡터 제외. |
 | **전투 시뮬레이션 (`combat_sim.py`)** | **85%** | `7×6` 공간 틱, `DEF/(DEF+120)`, `>=20s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 우산 생존, 22+ 메커니즘 검증. | 53유닛 개별 투사체/범위 기하 대신 6종 스킬 템플릿(`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) + `0.5s` 틱 근사. |
 | **상대 모델 (`lobby_bots.py`, `meta_comps.py`)** | **88%** | 8인 공유 풀, EconomyBot(페어/대-암살자 스카우팅) + MetaCompBot(시즌 8 10덱) + ONNX Self-Play 봇 패리티 구현. | 인간 상위 티어의 실시간 상대 보드 역스카우팅/후반 배치 심리전은 2종 포메이션(기본/대-암살자) 수준으로 근사. |
 | **학습·추론·실험 (`train_ppo`, `local_infer_runner`, `synergy_experiment`)** | **95%** | Colab L4 Stage 1+2 완료(`ppo_mcgg.onnx`), 14,910판 CRN 실험, 1-Step Lookahead + 3중 게이트 신뢰도 프라이어 + 3-Way Ablation 검증 완료. | 현재 체크포인트(`ppo_mcgg.onnx`)는 v2.7.1 환경 학습본 → v2.7.5 환경 재학습 및 Lookahead의 `Alice`/`Franco`/`Wanwan` 평가 가중치 보정 여지 존재. |

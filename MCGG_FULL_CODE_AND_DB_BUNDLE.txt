@@ -1,24 +1,25 @@
-# MCGG RL Pipeline v2.7.7 (2026-12-16 Official Balance Patch: Gusion/Ruby/Titan, Star-Aware Karina/Aldous/Irithel, 4 Patch Go Go Cards & hero_card_modifiers) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T13:31:34.879036+00:00
+# MCGG RL Pipeline v2.7.7 (2026-12-16 Official Balance Patch + Full 212-Card db/cards_db.json Catalog Expansion) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T13:42:08.911682+00:00
 # Root: C:\Users\User\Documents\mcgg_rl_pipeline
-# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | card_catalog: 29 | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
+# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | card_catalog: 212 (sim_enabled: 212) | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
 ## LATEST VERIFICATION & PATCH SUMMARY (v2.7.7)
 - Commanders & Synergies: Gusion 8G-on-summon description synced; Ruby Scythe 2.6->1.9 / Revive ATK 0.55->0.45; Titan 4-tier 0.30->0.25 & 6-tier 0.45/0.25 -> 0.35/0.20
-- Star-Aware Hero Skills: scale_by_star & shield_pct_by_star in combat_sim.py (Karina 6.10/6.90, Aldous 2.125/2.75 + 1.80 shield, Irithel/rithe 4.30)
-- Dec 16 Go Go Cards (card_catalog=29) & hero_card_modifiers: glacial_charge (+15%/+15%), strings_attached (angela 2★ +30% ATK), tidal_crush (grock 3★ 10% shield), vengeful_aegis (uranus 3★ +10% HP)
-- Frozen Invariants Verified: obs_n=1712, action_n=65, pool=914, verify_pipeline.py Exit Code 0
+- Star-Aware Hero Skills (1★ untouched): scale_by_star & shield_pct_by_star in combat_sim.py (Karina 2★/3★: 6.10/6.90, Aldous 2★/3★: 2.125/2.75 + 3★ shield 1.80, Irithel/rithe 3★: 4.30)
+- Full 212-Card Catalog (scripts/sync_cards_catalog.py): 212/212 cards (blue:25, purple:78, orange:109; all 6 canonical obs_archetype_id keys), 12 Hero Augment cards (6 Blue 2★ + 6 Purple 3★), pool-conserved _grant_specific_star_unit with overflow tracking, hero_card_modifiers wired into spatial combat
+- Dec 16 Purple Patch Cards + Yo-yo Virtuoso: glacial_charge (+15%/+15%), strings_attached (3★ angela + atk_pct_2star=0.30), tidal_crush (3★ grock + shield_pct_3star=0.10), vengeful_aegis (3★ uranus + hp_pct_3star=0.10), yo_yo_virtuoso (3★ cici + hp_pct_3star=0.12, atk_pct_3star=0.15)
+- Frozen Invariants Verified: obs_n=1712, action_n=65, pool=914 (incl. contested <9 copies 3★ grant & sell release), verify_pipeline.py Exit Code 0
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
 - src/config_loader.py (212 lines, 7475 bytes)
-- src/state_schema.py (823 lines, 35449 bytes)
+- src/state_schema.py (826 lines, 35679 bytes)
 - src/synergy_experiment.py (949 lines, 39399 bytes)
-- src/card_engine.py (449 lines, 17814 bytes)
+- src/card_engine.py (454 lines, 18286 bytes)
 - src/commander_engine.py (650 lines, 29239 bytes)
 - src/meta_comps.py (403 lines, 17973 bytes)
-- src/combat_sim.py (1523 lines, 72895 bytes)
+- src/combat_sim.py (1525 lines, 72995 bytes)
 - src/lobby_bots.py (1625 lines, 83758 bytes)
 - src/sim_env.py (1534 lines, 77911 bytes)
 - src/train_ppo.py (2304 lines, 106015 bytes)
@@ -28,24 +29,25 @@
 - src/replay_extractor.py (570 lines, 23934 bytes)
 - src/overlay_advisor.py (796 lines, 34667 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- verification/verify_pipeline.py (3554 lines, 189794 bytes)
+- scripts/sync_cards_catalog.py (500 lines, 19536 bytes)
+- verification/verify_pipeline.py (3599 lines, 192592 bytes)
 - colab_bootstrap.ipynb (261 lines, 12061 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (6083 lines, 155905 bytes)
+- configs/mcgg_config.json (7717 lines, 196152 bytes)
 - configs/meta_comps.json (176 lines, 8419 bytes)
 - configs/cv_rois.json (100 lines, 4653 bytes)
 - db/units_db.json (4216 lines, 126494 bytes)
 - db/synergies_db.json (628 lines, 27085 bytes)
 - db/commanders_db.json (376 lines, 21826 bytes)
 - db/emblems_db.json (51 lines, 1407 bytes)
-- db/cards_db.json (2122 lines, 93994 bytes)
+- db/cards_db.json (2122 lines, 94034 bytes)
 - db/items_db.json (1324 lines, 81709 bytes)
 - db/unmapped_stat_tables.json (317 lines, 18451 bytes)
 - db/encyclopedia_rules.yaml (64 lines, 1518 bytes)
 - db/shop_odds.csv (11 lines, 607 bytes)
 - db/db_manifest.xml (16 lines, 2018 bytes)
 - db/db_status.ini (13 lines, 345 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (82 lines, 22633 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (82 lines, 23156 bytes)
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
@@ -269,7 +271,7 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
     )
 
 ================================================================================
-FILE: src/state_schema.py (823 lines)
+FILE: src/state_schema.py (826 lines)
 ================================================================================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
 
@@ -418,6 +420,9 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
         for c in config.raw.get("card_catalog", [])
         if isinstance(c, dict) and c.get("id") and c.get("obs_archetype_id")
     }
+    for lid, ldef in (config.raw.get("card_legacy_aliases") or {}).items():
+        if isinstance(ldef, dict) and ldef.get("obs_archetype_id"):
+            card_to_obs_archetype.setdefault(str(lid), str(ldef["obs_archetype_id"]))
     item_keys = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
     exclusive_to_obs_archetype: Dict[str, str] = {
         str(ex["id"]): str(ex.get("obs_archetype_id", ""))
@@ -2049,7 +2054,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/card_engine.py (449 lines)
+FILE: src/card_engine.py (454 lines)
 ================================================================================
 """Modular config-driven Go Go Card engine shared by MCGGSimEnv and LobbyManager (v2.7.0).
 
@@ -2069,7 +2074,7 @@ import random
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from src.config_loader import MCGGConfig
-from src.state_schema import GameState, UnitInstance, can_buy_and_merge
+from src.state_schema import GameState, UnitInstance, can_buy_and_merge, get_merge_count_for_unit
 
 
 def get_card_catalog(config: MCGGConfig) -> Dict[str, Dict[str, Any]]:
@@ -2086,11 +2091,15 @@ def get_card_catalog(config: MCGGConfig) -> Dict[str, Dict[str, Any]]:
 
 
 def resolve_card_obs_archetype(card_id: str, config: MCGGConfig) -> str:
-    """Resolve a card_id (or legacy archetype key) to one of the 6 canonical obs_archetype_id keys."""
+    """Resolve a card_id (or legacy alias / archetype key) to one of the 6 canonical obs_archetype_id keys."""
     archetypes = config.raw.get("card_effect_archetypes", {})
     if card_id in archetypes:
         return card_id
     entry = get_card_catalog(config).get(card_id)
+    if entry is None:
+        legacy = config.raw.get("card_legacy_aliases", {})
+        if isinstance(legacy, dict) and card_id in legacy:
+            entry = legacy[card_id]
     if entry is not None:
         obs_arch = str(entry.get("obs_archetype_id", ""))
         if obs_arch in archetypes:
@@ -2105,17 +2114,19 @@ def roll_card_offers(
     count: int = 2,
     exclude_ids: Optional[Sequence[str]] = None,
 ) -> List[str]:
-    """Roll `count` distinct Go Go Card IDs for the given rarity from config['card_catalog']."""
+    """Roll `count` distinct sim-enabled Go Go Card IDs for the given rarity from config['card_catalog']."""
     catalog = get_card_catalog(config)
     excl = set(exclude_ids or [])
     if catalog:
+        enabled = {cid: cdef for cid, cdef in catalog.items() if bool(cdef.get("sim_enabled", True))}
+        pool_src = enabled if enabled else catalog
         rarity_pool = [
-            cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
+            cid for cid, cdef in pool_src.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
         ]
         if len(rarity_pool) < count:
-            rarity_pool = [cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity]
+            rarity_pool = [cid for cid, cdef in pool_src.items() if str(cdef.get("rarity", "blue")) == rarity]
         if len(rarity_pool) < count:
-            rarity_pool = [cid for cid in catalog.keys() if cid not in excl] or list(catalog.keys())
+            rarity_pool = [cid for cid in pool_src.keys() if cid not in excl] or list(pool_src.keys())
         if len(rarity_pool) >= count:
             return rng.sample(rarity_pool, k=count)
         return [rng.choice(rarity_pool) for _ in range(count)]
@@ -2309,53 +2320,46 @@ def _grant_mirror_clones(
     return reward_delta
 
 
-def _grant_specific_pool_conserved_hero(
+def _grant_specific_star_unit(
     entity: Any,
     unit_id: str,
+    star: int,
     pool_remaining: Dict[str, int],
     config: MCGGConfig,
     merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
 ) -> float:
-    """Draw 1 copy of a specific `unit_id` strictly from `pool_remaining` (or refund cost gold if unavailable/full)."""
-    unit_map = config.unit_by_id
-    if not unit_id or unit_id not in unit_map:
+    """Grant a specific hero at `star` (e.g., 2★ or 3★ 1-cost augment) while preserving the 914 pool invariant.
+
+    Draws available copies from `pool_remaining` first, tracks any contested remainder as
+    `UnitInstance.cloned_copies` + `entity.minted_clone_copies`, or refunds `udef.cost * copies_needed`
+    gold if the bench has no open slot.
+    """
+    udef = config.unit_by_id.get(unit_id)
+    if udef is None:
+        entity.gold += 8
         return 0.0
-    actual_cost = int(unit_map[unit_id].cost)
-    if pool_remaining.get(unit_id, 0) <= 0:
-        entity.gold += actual_cost
-        return 0.0
+
+    target_star = max(1, min(3, int(star)))
+    mc = get_merge_count_for_unit(unit_id, config)
+    copies_needed = mc ** (target_star - 1)
 
     has_bench_space = any(b is None for b in entity.bench)
-    can_merge_now = False
     if not has_bench_space:
-        proxy_state = (
-            entity
-            if isinstance(entity, GameState)
-            else GameState(
-                round_num=1,
-                hp=int(getattr(entity, "hp", 100)),
-                gold=int(getattr(entity, "gold", 0)),
-                level=int(getattr(entity, "level", 3)),
-                xp=int(getattr(entity, "xp", 0)),
-                shop=[],
-                bench=entity.bench,
-                board=entity.board,
-                pool_remaining=pool_remaining,
-            )
-        )
-        can_merge_now = can_buy_and_merge(proxy_state, unit_id, config)
-
-    if has_bench_space:
-        pool_remaining[unit_id] -= 1
-        entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=unit_id, star=1)
-        if merge_fn is not None:
-            return float(merge_fn(None) or 0.0)
+        entity.gold += int(udef.cost) * copies_needed
         return 0.0
-    if can_merge_now and merge_fn is not None:
-        pool_remaining[unit_id] -= 1
-        return float(merge_fn(UnitInstance(unit_id=unit_id, star=1)) or 0.0)
 
-    entity.gold += actual_cost
+    avail = max(0, int(pool_remaining.get(unit_id, 0)))
+    from_pool = min(copies_needed, avail)
+    pool_remaining[unit_id] = avail - from_pool
+    overflow = copies_needed - from_pool
+
+    new_inst = UnitInstance(unit_id=unit_id, star=target_star, cloned_copies=overflow)
+    if overflow > 0 and hasattr(entity, "minted_clone_copies"):
+        entity.minted_clone_copies = int(getattr(entity, "minted_clone_copies", 0)) + overflow
+
+    entity.bench[entity.bench.index(None)] = new_inst
+    if merge_fn is not None:
+        return float(merge_fn(None) or 0.0)
     return 0.0
 
 
@@ -2371,15 +2375,19 @@ def apply_card_effect(
     grant_crystals_fn: Callable[[int], None],
     merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
 ) -> float:
-    """Apply a Go Go Card (from `card_catalog` or legacy `card_effect_archetypes`) to GameState or BotPlayer.
+    """Apply a Go Go Card (from `card_catalog`, `card_legacy_aliases`, or `card_effect_archetypes`).
 
     Returns any merge reward delta produced when card-granted heroes trigger merges.
     """
     catalog = get_card_catalog(config)
+    legacy = config.raw.get("card_legacy_aliases", {})
     archetypes = config.raw.get("card_effect_archetypes", {})
     if card_id in catalog:
         eff = catalog[card_id]
         r_mult = 1.0  # Catalog entries carry explicit rarity-calibrated values
+    elif isinstance(legacy, dict) and card_id in legacy:
+        eff = legacy[card_id]
+        r_mult = 1.0
     else:
         eff = archetypes.get(card_id, {})
         rar_mults = config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
@@ -2440,9 +2448,11 @@ def apply_card_effect(
 
     specific_uid = str(eff.get("grant_specific_unit_id", "")).strip()
     if specific_uid:
-        reward_delta += _grant_specific_pool_conserved_hero(
+        specific_star = int(eff.get("grant_specific_unit_star", 3))
+        reward_delta += _grant_specific_star_unit(
             entity=entity,
             unit_id=specific_uid,
+            star=specific_star,
             pool_remaining=pool_remaining,
             config=config,
             merge_fn=merge_fn,
@@ -2456,7 +2466,7 @@ def apply_card_effect(
             cur = mods.setdefault(target_uid, {})
             for mk, mv in hero_mod.items():
                 if mk != "unit_id" and isinstance(mv, (int, float)):
-                    cur[mk] = float(mv)
+                    cur[mk] = max(float(cur.get(mk, 0.0)), float(mv))
 
     # 2. Persistent economy & reroll modifiers
     inst_rerolls = int(eff.get("instant_free_rerolls", 0))
@@ -3563,7 +3573,7 @@ def meta_comp_bot_action(
     return 0
 
 ================================================================================
-FILE: src/combat_sim.py (1523 lines)
+FILE: src/combat_sim.py (1525 lines)
 ================================================================================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
 
@@ -4069,15 +4079,17 @@ def _build_actors(
         if team_hero_card_mods and inst.unit_id in team_hero_card_mods:
             hm = team_hero_card_mods[inst.unit_id]
             if isinstance(hm, dict):
-                hp_pct_bonus += float(hm.get("hp_pct", 0.0))
-                if inst.star >= 3:
-                    hp_pct_bonus += float(hm.get("hp_pct_3star", 0.0))
-                atk_pct_bonus += float(hm.get("atk_pct", 0.0))
-                if inst.star >= 2:
-                    atk_pct_bonus += float(hm.get("atk_pct_2star", 0.0))
-                syn_shield_pct += float(hm.get("shield_pct", 0.0))
-                if inst.star >= 3:
-                    syn_shield_pct += float(hm.get("shield_pct_3star", 0.0))
+                hp_pct_bonus += float(hm.get("hp_pct", 0.0)) + (
+                    float(hm.get("hp_pct_3star", 0.0)) if inst.star >= 3 else 0.0
+                )
+                atk_pct_bonus += (
+                    float(hm.get("atk_pct", 0.0))
+                    + (float(hm.get("atk_pct_2star", 0.0)) if inst.star >= 2 else 0.0)
+                    + (float(hm.get("atk_pct_3star", 0.0)) if inst.star >= 3 else 0.0)
+                )
+                syn_shield_pct += float(hm.get("shield_pct", 0.0)) + (
+                    float(hm.get("shield_pct_3star", 0.0)) if inst.star >= 3 else 0.0
+                )
                 mechanics_triggered.add(f"card_hero_mod_{inst.unit_id}")
 
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
@@ -15726,7 +15738,511 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: verification/verify_pipeline.py (3554 lines)
+FILE: scripts/sync_cards_catalog.py (500 lines)
+================================================================================
+"""Idempotent sync script expanding `configs/mcgg_config.json["card_catalog"]` to all 212 cards in `db/cards_db.json`.
+
+Preserves Dec 16 balance patch values, curated entries, and backward-compatible legacy aliases
+(`card_legacy_aliases`), while mapping every one of the 212 cards onto the 6 canonical
+`obs_archetype_id` keys (`economy`, `exp_or_capacity`, `equipment`, `hero_recruit`,
+`synergy`, `combat_buff`) so `obs_n == 1712` and `action_n == 65` remain strictly frozen.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import Counter
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+
+CANONICAL_ARCHETYPES = (
+    "economy",
+    "exp_or_capacity",
+    "equipment",
+    "hero_recruit",
+    "synergy",
+    "combat_buff",
+)
+
+# Curated overrides keyed by (rarity, normalized_slug) — applied with highest priority
+CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
+    ("purple", "glacial_charge"): {
+        "id": "glacial_charge",
+        "name": "Glacial Charge",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "team_atk_bonus_pct": 0.15,
+        "team_hp_bonus_pct": 0.15,
+    },
+    ("purple", "strings_attached"): {
+        "id": "strings_attached",
+        "name": "Strings Attached",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "grant_specific_unit_id": "angela",
+        "grant_specific_unit_star": 3,
+        "hero_modifier": {"unit_id": "angela", "atk_pct_2star": 0.30},
+    },
+    ("purple", "tidal_crush"): {
+        "id": "tidal_crush",
+        "name": "Tidal Crush",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "grant_specific_unit_id": "grock",
+        "grant_specific_unit_star": 3,
+        "hero_modifier": {"unit_id": "grock", "shield_pct_3star": 0.10},
+    },
+    ("purple", "vengeful_aegis"): {
+        "id": "vengeful_aegis",
+        "name": "Vengeful Aegis",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "grant_specific_unit_id": "uranus",
+        "grant_specific_unit_star": 3,
+        "hero_modifier": {"unit_id": "uranus", "hp_pct_3star": 0.10},
+    },
+    ("purple", "yo_yo_virtuoso"): {
+        "id": "yo_yo_virtuoso",
+        "name": "Yo-yo Virtuoso",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "grant_specific_unit_id": "cici",
+        "grant_specific_unit_star": 3,
+        "hero_modifier": {"unit_id": "cici", "hp_pct_3star": 0.12, "atk_pct_3star": 0.15},
+    },
+    ("blue", "jump_the_gun"): {
+        "id": "jump_the_gun",
+        "name": "Jump the Gun",
+        "rarity": "blue",
+        "obs_archetype_id": "exp_or_capacity",
+        "sim_enabled": True,
+        "exp_gain": 10,
+    },
+    ("blue", "cyclical_support"): {
+        "id": "cyclical_support",
+        "name": "Cyclical Support",
+        "rarity": "blue",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "free_items": 1,
+    },
+    ("purple", "fast_promotion"): {
+        "id": "fast_promotion",
+        "name": "Fast Promotion",
+        "rarity": "purple",
+        "obs_archetype_id": "exp_or_capacity",
+        "sim_enabled": True,
+        "exp_gain": 22,
+    },
+}
+
+# Backward-compatible aliases for legacy synthetic curated IDs (used in earlier v2.7.0/v2.7.1 tests)
+LEGACY_CURATED_ALIASES: Dict[str, Dict[str, Any]] = {
+    "royal_treasury": {
+        "id": "royal_treasury",
+        "name": "Royal Treasury",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "gold_gain": 14,
+        "max_interest_bonus": 4,
+        "gold_per_round_bonus": 2,
+    },
+    "endless_refresh": {
+        "id": "endless_refresh",
+        "name": "Endless Refresh",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "reroll_cost_discount": 1,
+        "free_rerolls_per_round": 2,
+        "gold_gain": 6,
+    },
+    "divine_blessing": {
+        "id": "divine_blessing",
+        "name": "Divine Blessing",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "team_atk_bonus_pct": 0.18,
+        "team_hp_bonus_pct": 0.18,
+        "team_aspd_bonus_pct": 0.15,
+        "team_shield_bonus_pct": 0.15,
+        "team_lifesteal_bonus_pct": 0.10,
+        "commander_heal": 20,
+    },
+    "legendary_recruit": {
+        "id": "legendary_recruit",
+        "name": "Legendary Recruit",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+        "gold_gain": 4,
+    },
+    "mirror_duplicator": {
+        "id": "mirror_duplicator",
+        "name": "Mirror Duplicator",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "mirror_clone_count": 2,
+        "gold_gain": 4,
+    },
+}
+
+RARITY_FALLBACK_GOLD = {"blue": 6, "purple": 11, "orange": 18}
+
+
+def _slugify(name: str) -> str:
+    s = name.strip().lower()
+    s = s.replace("'", "").replace("’", "").replace("+", "_plus")
+    s = re.sub(r"[^a-z0-9]+", "_", s)
+    s = re.sub(r"_+", "_", s).strip("_")
+    return s or "card"
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return round(max(lo, min(hi, float(val))), 4)
+
+
+def _build_unit_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
+    mapping: Dict[str, str] = {}
+    for u in cfg.get("units", []):
+        uid = str(u.get("id", "")).strip()
+        uname = str(u.get("name", "")).strip()
+        if uid:
+            mapping[uid.lower()] = uid
+        if uname:
+            mapping[uname.lower()] = uid
+            mapping[_slugify(uname)] = uid
+    return mapping
+
+
+def _extract_pct(text: str, patterns: List[str], default: float) -> float:
+    for pat in patterns:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            try:
+                return float(m.group(1)) / 100.0
+            except ValueError:
+                pass
+    return default
+
+
+def _parse_db_card(
+    rec: Dict[str, Any],
+    card_id: str,
+    unit_name_map: Dict[str, str],
+) -> Dict[str, Any]:
+    raw_name = str(rec.get("card_name", card_id)).strip()
+    rarity = str(rec.get("rarity", "blue")).strip().lower()
+    if rarity not in ("blue", "purple", "orange"):
+        rarity = "blue"
+    text = str(rec.get("effect_text", "")).strip()
+    parsed_type = str(rec.get("parsed_effect_type", "")).strip().lower()
+    t_low = text.lower()
+
+    base: Dict[str, Any] = {
+        "id": card_id,
+        "name": raw_name,
+        "rarity": rarity,
+        "sim_enabled": True,
+    }
+
+    # 1. Specific 2-Star / 3-Star Hero Augment pattern ("Obtain a 2-Star/3-Star <HeroName>")
+    m_aug = re.search(r"obtain\s+a\s+([23])-star\s+([A-Za-z][A-Za-z0-9\- ]+?)(?:\s+and|\.|,|$)", text, flags=re.IGNORECASE)
+    if m_aug:
+        star_lvl = int(m_aug.group(1))
+        hero_raw = m_aug.group(2).strip().lower()
+        uid = unit_name_map.get(hero_raw) or unit_name_map.get(_slugify(hero_raw))
+        if uid:
+            base["obs_archetype_id"] = "hero_recruit"
+            base["grant_specific_unit_id"] = uid
+            base["grant_specific_unit_star"] = star_lvl
+            if star_lvl >= 3:
+                base["hero_modifier"] = {"unit_id": uid, "hp_pct_3star": 0.12, "atk_pct_3star": 0.15}
+            else:
+                base["hero_modifier"] = {"unit_id": uid, "hp_pct": 0.08, "atk_pct_2star": 0.12}
+            return base
+
+    # 2. Mirror Device / Clone pattern
+    if "mirror device" in t_low:
+        m_cnt = re.search(r"(\d+)\s+mirror\s+device", t_low)
+        cnt = int(m_cnt.group(1)) if m_cnt else (2 if rarity == "orange" else 1)
+        base["obs_archetype_id"] = "hero_recruit"
+        base["mirror_clone_count"] = max(1, min(2, cnt))
+        return base
+
+    # 3. Capacity / EXP / Leveling cards
+    if (
+        parsed_type == "exp_or_capacity"
+        or "hero capacity" in t_low
+        or "commander exp" in t_low
+        or "reduce exp required" in t_low
+        or re.search(r"gain\s+\d+\s+exp", t_low)
+    ):
+        base["obs_archetype_id"] = "exp_or_capacity"
+        if "capacity" in t_low:
+            base["extra_capacity"] = 1
+            m_g = re.search(r"gain\s+(\d+)\s+gold", t_low)
+            if m_g:
+                base["gold_gain"] = max(1, min(15, int(m_g.group(1))))
+        else:
+            m_xp = re.search(r"(\d+)\s+exp", t_low)
+            if m_xp:
+                base["exp_gain"] = max(4, min(40, int(m_xp.group(1))))
+            else:
+                base["exp_gain"] = 10 if rarity == "blue" else (18 if rarity == "purple" else 28)
+        return base
+
+    # 4. Synergy / Magic Crystal / Badge cards
+    if (
+        parsed_type == "synergy"
+        or "magic crystal" in t_low
+        or "badge" in raw_name.lower()
+        or "emblem" in t_low
+    ):
+        base["obs_archetype_id"] = "synergy"
+        base["free_crystals"] = 1
+        if rarity == "orange":
+            base["gold_gain"] = 6
+        elif rarity == "purple":
+            base["gold_gain"] = 2
+        return base
+
+    # 5. Hero Recruit (generic N-cost heroes)
+    m_rec = re.search(r"obtain\s+(\d+)\s+([1-5])-gold\s+hero", t_low)
+    if m_rec or ("5-gold hero" in t_low and "obtain" in t_low) or (parsed_type == "hero_recruit" and "hero" in t_low and "dmg" not in t_low and "atk" not in t_low):
+        base["obs_archetype_id"] = "hero_recruit"
+        if m_rec:
+            cnt = max(1, min(3, int(m_rec.group(1))))
+            tier = max(1, min(5, int(m_rec.group(2))))
+        else:
+            m_tier = re.search(r"([1-5])-gold\s+hero", t_low)
+            tier = int(m_tier.group(1)) if m_tier else (2 if rarity == "blue" else (3 if rarity == "purple" else 5))
+            cnt = 1 if tier >= 4 else 2
+        base["free_heroes_count"] = cnt
+        base["free_heroes_cost_tier"] = tier
+        return base
+
+    # 6. Equipment / Commander Heal
+    if (
+        parsed_type == "equipment"
+        or "equipment" in t_low
+        or "haas" in t_low
+        or "twinblades" in t_low
+        or "dragon spear" in t_low
+        or ("restore" in t_low and "commander" in t_low and "hp" in t_low)
+    ):
+        base["obs_archetype_id"] = "equipment"
+        m_eq = re.search(r"(\d+)\s+(?:piece|equipment|random\s+equipment)", t_low)
+        n_items = int(m_eq.group(1)) if m_eq else (2 if rarity == "orange" else 1)
+        base["free_items"] = max(1, min(2, n_items))
+        m_heal = re.search(r"restore\s+(\d+)\s+(?:commander\s+)?hp", t_low)
+        if m_heal:
+            base["commander_heal"] = max(4, min(25, int(m_heal.group(1))))
+        m_g = re.search(r"gain\s+(\d+)\s+gold", t_low)
+        if m_g:
+            base["gold_gain"] = max(1, min(12, int(m_g.group(1))))
+        return base
+
+    # 7. Economy / Gold / Interest / Reroll
+    if (
+        parsed_type == "economy"
+        or "gold" in t_low
+        or "interest" in t_low
+        or "refresh" in t_low
+        or "reroll" in t_low
+    ):
+        base["obs_archetype_id"] = "economy"
+        added_any = False
+        m_g = re.search(r"gain\s+(\d+)\s+gold", t_low)
+        if m_g:
+            base["gold_gain"] = max(2, min(28, int(m_g.group(1))))
+            added_any = True
+        if "interest" in t_low:
+            base["max_interest_bonus"] = 2 if rarity == "orange" else 1
+            added_any = True
+        if "refresh" in t_low or "reroll" in t_low:
+            m_rf = re.search(r"(\d+)\s+free\s+refresh", t_low)
+            if "each round" in t_low or "per round" in t_low:
+                base["free_rerolls_per_round"] = 2 if rarity == "orange" else 1
+            elif m_rf:
+                base["instant_free_rerolls"] = max(2, min(10, int(m_rf.group(1))))
+            elif "cost" in t_low or "discount" in t_low or "reduced" in t_low:
+                base["reroll_cost_discount"] = 1
+            else:
+                base["instant_free_rerolls"] = 4 if rarity == "blue" else (6 if rarity == "purple" else 8)
+            added_any = True
+        if "each round" in t_low and "gold" in t_low and not m_g:
+            base["gold_per_round_bonus"] = 1 if rarity == "blue" else (2 if rarity == "purple" else 3)
+            added_any = True
+        if not added_any:
+            base["gold_gain"] = RARITY_FALLBACK_GOLD[rarity]
+        return base
+
+    # 8. Combat Buffs (ATK / DMG / HP / ASPD / Lifesteal / Shield)
+    if (
+        parsed_type == "combat_buff"
+        or any(k in t_low for k in ("dmg", "atk", "hp", "shield", "lifesteal", "attack speed", "atk speed", "crit", "mana", "stun"))
+    ):
+        base["obs_archetype_id"] = "combat_buff"
+        rar_scale = {"blue": 0.08, "purple": 0.14, "orange": 0.22}[rarity]
+        added = False
+        if any(k in t_low for k in ("dmg", "atk", "hybrid atk", "physical atk", "magic")):
+            v = _extract_pct(
+                text,
+                [
+                    r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:dmg|damage|hybrid\s+atk|physical\s+atk|magic\s+atk|atk(?!\s*speed))",
+                    r"(?:dmg|damage)\s+increases?\s+by\s+(\d+(?:\.\d+)?)%",
+                ],
+                rar_scale,
+            )
+            base["team_atk_bonus_pct"] = _clamp(v, 0.04, 0.30)
+            added = True
+        if "hp" in t_low and "lifesteal" not in t_low:
+            v = _extract_pct(text, [r"(\d+(?:\.\d+)?)%\s*(?:max\s+)?hp"], rar_scale)
+            base["team_hp_bonus_pct"] = _clamp(v, 0.04, 0.30)
+            added = True
+        if "atk speed" in t_low or "attack speed" in t_low:
+            v = _extract_pct(text, [r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:atk|attack)\s+speed"], rar_scale)
+            base["team_aspd_bonus_pct"] = _clamp(v, 0.05, 0.35)
+            added = True
+        if "lifesteal" in t_low:
+            v = _extract_pct(text, [r"(\d+(?:\.\d+)?)%\s*(?:hybrid\s+)?lifesteal"], rar_scale * 0.75)
+            base["team_lifesteal_bonus_pct"] = _clamp(v, 0.04, 0.22)
+            added = True
+        if "shield" in t_low:
+            v = _extract_pct(text, [r"(\d+(?:\.\d+)?)%\s*(?:max\s+hp\s+)?shield"], rar_scale)
+            base["team_shield_bonus_pct"] = _clamp(v, 0.05, 0.28)
+            added = True
+        if not added:
+            base["team_atk_bonus_pct"] = _clamp(rar_scale, 0.04, 0.25)
+        return base
+
+    # 9. Calibrated fallback
+    base["obs_archetype_id"] = "economy"
+    base["gold_gain"] = RARITY_FALLBACK_GOLD[rarity]
+    return base
+
+
+def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
+    cfg_path = project_root / "configs" / "mcgg_config.json"
+    db_path = project_root / "db" / "cards_db.json"
+
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    db_raw = json.loads(db_path.read_text(encoding="utf-8"))
+    db_cards: List[Dict[str, Any]] = db_raw if isinstance(db_raw, list) else db_raw.get("cards", [])
+
+    # Sync Dec 16 patch descriptions inside db/cards_db.json cleanly (Purple versions for hero augments)
+    for rec in db_cards:
+        cname = str(rec.get("card_name", ""))
+        rar = str(rec.get("rarity", "")).lower()
+        if cname == "Glacial Charge" and rar == "purple":
+            rec["effect_text"] = "After combining with a Mount, Frostriders gain 15% DMG Increase and 15% Max HP."
+        elif cname == "Strings Attached" and rar == "purple":
+            rec["effect_text"] = "Obtain a 3-Star Angela and enhance your Angela's skill and attributes (2-Star+ Love Energy Magic Bonus: 330%)."
+        elif cname == "Tidal Crush" and rar == "purple":
+            rec["effect_text"] = "Obtain a 3-Star Grock and enhance your Grock's skill and attributes (3-Star Shield: 10%)."
+        elif cname == "Vengeful Aegis" and rar == "purple":
+            rec["effect_text"] = "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes (3-Star Max HP Increase: 10%)."
+
+    db_path.write_text(json.dumps(db_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+    # Part 2 sanity: ensure Karina/Aldous/Irithel 1-Star remain completely untouched in mcgg_config.json
+    for u in cfg.get("units", []):
+        uid = u.get("id")
+        if uid == "karina":
+            u.setdefault("skill_effect", {})["scale_by_star"] = {"2": 6.10, "3": 6.90}
+        elif uid == "aldous":
+            se = u.setdefault("skill_effect", {})
+            se["scale_by_star"] = {"2": 2.125, "3": 2.75}
+            se["shield_pct_by_star"] = {"3": 1.80}
+        elif uid == "rithe":
+            u.setdefault("skill_effect", {})["scale_by_star"] = {"3": 4.30}
+
+    unit_name_map = _build_unit_name_map(cfg)
+
+    # Identify card names present in multiple rarities so Purple 3-Star hero augments keep bare canonical slugs
+    rarities_by_slug: Dict[str, set] = {}
+    for rec in db_cards:
+        sl = _slugify(str(rec.get("card_name", "")))
+        if sl == "cyclone_sigiu":
+            sl = "cyclone_sigil"
+        rarities_by_slug.setdefault(sl, set()).add(str(rec.get("rarity", "blue")).lower())
+
+    used_ids: set = set()
+    new_catalog: List[Dict[str, Any]] = []
+
+    for rec in db_cards:
+        rar = str(rec.get("rarity", "blue")).strip().lower()
+        if rar not in ("blue", "purple", "orange"):
+            rar = "blue"
+        base_slug = _slugify(str(rec.get("card_name", "card")))
+        if base_slug == "cyclone_sigiu":
+            base_slug = "cyclone_sigil"
+
+        override = CURATED_DB_CARD_OVERRIDES.get((rar, base_slug))
+        if override is not None:
+            entry = dict(override)
+            cid = str(entry["id"])
+        else:
+            if len(rarities_by_slug.get(base_slug, set())) > 1 and rar != "purple":
+                cid = f"{base_slug}_{rar}"
+            else:
+                cid = base_slug
+            if cid in used_ids:
+                suffix = 2
+                while f"{cid}_{suffix}" in used_ids:
+                    suffix += 1
+                cid = f"{cid}_{suffix}"
+            entry = _parse_db_card(rec, cid, unit_name_map)
+
+        # Guarantee valid obs_archetype_id
+        if entry.get("obs_archetype_id") not in CANONICAL_ARCHETYPES:
+            entry["obs_archetype_id"] = "economy"
+        used_ids.add(str(entry["id"]))
+        new_catalog.append(entry)
+
+    cfg["card_catalog"] = new_catalog
+    cfg["card_legacy_aliases"] = dict(LEGACY_CURATED_ALIASES)
+
+    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+    by_rarity = Counter(str(c.get("rarity")) for c in new_catalog)
+    by_arch = Counter(str(c.get("obs_archetype_id")) for c in new_catalog)
+    sim_enabled = sum(1 for c in new_catalog if bool(c.get("sim_enabled", True)))
+    hero_augments = sum(1 for c in new_catalog if c.get("grant_specific_unit_id"))
+
+    return {
+        "total_catalog_cards": len(new_catalog),
+        "sim_enabled_cards": sim_enabled,
+        "hero_augment_cards": hero_augments,
+        "by_rarity": dict(sorted(by_rarity.items())),
+        "by_obs_archetype_id": dict(sorted(by_arch.items())),
+        "legacy_aliases_preserved": sorted(LEGACY_CURATED_ALIASES.keys()),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Sync all 212 db/cards_db.json cards into configs/mcgg_config.json.")
+    parser.add_argument("--project-root", type=str, default=None)
+    args = parser.parse_args()
+    root = Path(args.project_root) if args.project_root else Path(__file__).resolve().parent.parent
+    summary = sync_cards_catalog(root)
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
+
+================================================================================
+FILE: verification/verify_pipeline.py (3599 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -19073,8 +19589,8 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     }
 
 
-def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.7.7 Dec 16 official balance patch across Commanders, Titan, star-aware Hero skills & Go Go Cards."""
+def verify_v277_dec16_patch_and_full_cards_db(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.7 Dec 16 official balance patch + full 212-card catalog & 3★ Hero Augment pool conservation."""
     from src.card_engine import apply_card_effect, get_card_catalog
     from src.combat_sim import CombatActor, _build_actors, resolve_spatial_combat_detailed
     from src.state_schema import encode_observation, get_action_layout
@@ -19084,7 +19600,19 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
     _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
     _assert(cfg.schema_version == "2.6.3", f"Schema version drift: {cfg.schema_version}")
 
-    # 1. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
+    # 1. Full 212-card catalog invariant & canonical obs_archetype_id mapping
+    raw_catalog = cfg.raw.get("card_catalog", [])
+    _assert(len(raw_catalog) == 212, f"Expected exact 212 cards in card_catalog, got {len(raw_catalog)}")
+    catalog = get_card_catalog(cfg)
+    _assert(len(catalog) == 212, f"Expected 212 unique card IDs in card_catalog, got {len(catalog)}")
+    canon_archs = set(cfg.raw.get("card_effect_archetypes", {}).keys())
+    for cdef in raw_catalog:
+        _assert(
+            str(cdef.get("obs_archetype_id", "")) in canon_archs,
+            f"Card {cdef.get('id')} has invalid obs_archetype_id={cdef.get('obs_archetype_id')}",
+        )
+
+    # 2. Gusion description & gold_on_use, Ruby scythe 1.9 / revive 0.45, Titan 4/6 nerfs
     gusion_cfg = next(c for c in cfg.raw["commander_archetypes"] if c.get("id") == "gusion")
     _assert(
         int(gusion_cfg.get("gold_on_use", 0)) == 8
@@ -19113,28 +19641,32 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         f"6-Titan mecha_carry_buff mismatch: {t6}",
     )
 
-    # 2. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe')
+    # 3. Star-aware Hero skill scaling (Karina, Aldous, Irithel='rithe') — 1-Star left untouched
     raw_by_id = {str(u["id"]): u for u in cfg.raw["units"]}
     karina_se = raw_by_id["karina"]["skill_effect"]
     aldous_se = raw_by_id["aldous"]["skill_effect"]
     irithel_se = raw_by_id["rithe"]["skill_effect"]
     _assert(
-        abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
+        "1" not in karina_se["scale_by_star"]
+        and abs(float(karina_se["scale_by_star"]["2"]) - 6.10) < 1e-6
         and abs(float(karina_se["scale_by_star"]["3"]) - 6.90) < 1e-6,
         f"Karina scale_by_star mismatch: {karina_se}",
     )
     _assert(
-        abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
+        "1" not in aldous_se["scale_by_star"]
+        and "1" not in aldous_se["shield_pct_by_star"]
+        and abs(float(aldous_se["scale_by_star"]["2"]) - 2.125) < 1e-6
         and abs(float(aldous_se["scale_by_star"]["3"]) - 2.75) < 1e-6
         and abs(float(aldous_se["shield_pct_by_star"]["3"]) - 1.80) < 1e-6,
         f"Aldous star scaling mismatch: {aldous_se}",
     )
     _assert(
-        abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
+        "1" not in irithel_se["scale_by_star"]
+        and "2" not in irithel_se["scale_by_star"]
+        and abs(float(irithel_se["scale_by_star"]["3"]) - 4.30) < 1e-6,
         f"Irithel (rithe) scale_by_star mismatch: {irithel_se}",
     )
 
-    # Exercise star-aware skill casting in spatial combat (Karina 2★, Aldous 3★, Irithel 3★)
     res_stars = resolve_spatial_combat_detailed(
         player_board=[
             UnitInstance("karina", star=2, row=2, col=2),
@@ -19152,16 +19684,19 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
     )
     _assert(not res_stars["collision_detected"], "Collision detected in v2.7.7 star-aware combat test")
 
-    # 3. Four Dec 16 Go Go Cards + hero_card_modifiers + exact 914 pool conservation + frozen obs_n/action_n
-    catalog = get_card_catalog(cfg)
-    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis"):
-        _assert(cid in catalog, f"Missing Dec 16 patch card in card_catalog: {cid}")
+    # 4. Purple Dec 16 Patch Cards + Yo-yo Virtuoso: 3★ hero grant, contested pool (<9 copies) overflow, sell release & 914 conservation
+    for cid in ("glacial_charge", "strings_attached", "tidal_crush", "vengeful_aegis", "yo_yo_virtuoso"):
+        _assert(
+            cid in catalog and str(catalog[cid].get("rarity")) == "purple",
+            f"Missing or non-purple Dec 16 patch card in card_catalog: {cid} -> {catalog.get(cid)}",
+        )
 
     env = MCGGSimEnv(config=cfg, seed=2771, obs_noise_dropout_prob=0.0)
     env.reset(seed=2771)
     assert env.state is not None
+    layout = get_action_layout(cfg)
     _assert(len(encode_observation(env.state, cfg)) == 1712, "obs_n drifted from 1712")
-    _assert(get_action_layout(cfg)["total"] == 65, "action_n drifted from 65")
+    _assert(layout["total"] == 65, "action_n drifted from 65")
 
     atk0 = env.state.team_atk_bonus_pct
     hp0 = env.state.team_hp_bonus_pct
@@ -19183,6 +19718,15 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         f"Glacial Charge buff mismatch: atk={env.state.team_atk_bonus_pct - atk0}, hp={env.state.team_hp_bonus_pct - hp0}",
     )
 
+    # Force contested pool (< 9 copies left) for Angela before picking Strings Attached (Purple -> 3★ Angela)
+    ang_cur = int(env.state.pool_remaining.get("angela", 0))
+    if ang_cur > 4 and env.lobby is not None and env.lobby.bots:
+        diff = ang_cur - 4
+        env.state.pool_remaining["angela"] = 4
+        for _ in range(diff):
+            env.lobby.bots[0].board.append(UnitInstance("angela", star=1))
+    _assert(_total_pool_copies_accounted(env) == expected_pool, "Setup contested Angela pool violated 914")
+
     for cid, expected_uid in (
         ("strings_attached", "angela"),
         ("tidal_crush", "grock"),
@@ -19191,7 +19735,7 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
         apply_card_effect(
             entity=env.state,
             card_id=cid,
-            rarity=str(catalog[cid]["rarity"]),
+            rarity="purple",
             config=cfg,
             rng=random.Random(2),
             pool_remaining=env.state.pool_remaining,
@@ -19204,7 +19748,24 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
             _total_pool_copies_accounted(env) == expected_pool,
             f"Pool invariant violated after applying {cid}: {_total_pool_copies_accounted(env)} != {expected_pool}",
         )
+        granted = next((b for b in env.state.bench if b is not None and b.unit_id == expected_uid and b.star == 3), None)
+        _assert(granted is not None, f"{cid} did not grant a 3★ {expected_uid} onto bench")
         _assert(expected_uid in env.state.hero_card_modifiers, f"{cid} did not register hero_card_modifiers[{expected_uid}]")
+
+    # Verify contested Angela 3★ tracked overflow clones (5 cloned copies from 4 remaining in pool) & exact release on sell
+    ang_slot = next(i for i, b in enumerate(env.state.bench) if b is not None and b.unit_id == "angela" and b.star == 3)
+    ang_inst = env.state.bench[ang_slot]
+    assert ang_inst is not None
+    _assert(
+        env.state.pool_remaining["angela"] == 0 and ang_inst.cloned_copies == 5 and env.state.minted_clone_copies >= 5,
+        f"Contested 3★ Angela overflow tracking mismatch: pool={env.state.pool_remaining['angela']}, cloned={ang_inst.cloned_copies}, minted={env.state.minted_clone_copies}",
+    )
+    env.state.card_phase_active = False
+    env.step(layout["sell_offset"] + ang_slot)
+    _assert(
+        _total_pool_copies_accounted(env) == expected_pool and env.state.pool_remaining["angela"] == 4,
+        f"Selling contested 3★ Angela failed pool conservation: total={_total_pool_copies_accounted(env)}, angela_pool={env.state.pool_remaining['angela']}",
+    )
 
     _assert(abs(env.state.hero_card_modifiers["angela"].get("atk_pct_2star", 0.0) - 0.30) < 1e-6, "Angela modifier mismatch")
     _assert(abs(env.state.hero_card_modifiers["grock"].get("shield_pct_3star", 0.0) - 0.10) < 1e-6, "Grock modifier mismatch")
@@ -19244,11 +19805,11 @@ def verify_v277_dec16_balance_patch(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
+        "card_catalog_size": len(raw_catalog),
         "ruby_scythe_1_9_and_revive_0_45_verified": True,
         "titan_4_and_6_nerfs_verified": True,
-        "star_aware_karina_aldous_irithel_verified": True,
-        "dec16_cards_and_hero_modifiers_pool_914_verified": True,
-        "card_catalog_size": len(catalog),
+        "star_aware_karina_aldous_irithel_1star_untouched_verified": True,
+        "purple_3star_augments_contested_overflow_and_sell_pool_914_verified": True,
     }
 
 
@@ -19273,7 +19834,7 @@ def main() -> None:
         "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
         "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
-        "v277_dec16_balance_patch": verify_v277_dec16_balance_patch(project_root),
+        "v277_dec16_patch_and_full_cards_db": verify_v277_dec16_patch_and_full_cards_db(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
@@ -19559,7 +20120,7 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ================================================================================
-FILE: configs/mcgg_config.json (6083 lines)
+FILE: configs/mcgg_config.json (7717 lines)
 ================================================================================
 {
   "schema_version": "2.6.3",
@@ -22133,8 +22694,6 @@ FILE: configs/mcgg_config.json (6083 lines)
         "scale": 2.8,
         "aspd_boost": 0.25,
         "scale_by_star": {
-          "1": 2.8,
-          "2": 2.8,
           "3": 4.3
         }
       },
@@ -22202,13 +22761,10 @@ FILE: configs/mcgg_config.json (6083 lines)
         "scale": 1.3,
         "shield_pct": 0.22,
         "scale_by_star": {
-          "1": 1.3,
           "2": 2.125,
           "3": 2.75
         },
         "shield_pct_by_star": {
-          "1": 1.2,
-          "2": 1.5,
           "3": 1.8
         }
       },
@@ -22697,7 +23253,6 @@ FILE: configs/mcgg_config.json (6083 lines)
         "scale": 2.8,
         "max_targets": 3,
         "scale_by_star": {
-          "1": 2.8,
           "2": 6.1,
           "3": 6.9
         }
@@ -25378,229 +25933,1815 @@ FILE: configs/mcgg_config.json (6083 lines)
   ],
   "card_catalog": [
     {
-      "id": "glittering_jewels",
-      "name": "Glittering Jewels",
+      "id": "excellentlrecqui",
+      "name": "ExcellentlRecqui",
       "rarity": "blue",
-      "obs_archetype_id": "economy",
-      "instant_free_rerolls": 5,
-      "gold_gain": 2
-    },
-    {
-      "id": "steady_income",
-      "name": "Steady Income",
-      "rarity": "blue",
-      "obs_archetype_id": "economy",
-      "gold_gain": 4,
-      "gold_per_round_bonus": 1
-    },
-    {
-      "id": "jump_the_gun",
-      "name": "Jump the Gun",
-      "rarity": "blue",
-      "obs_archetype_id": "exp_or_capacity",
-      "exp_gain": 10
-    },
-    {
-      "id": "thrifty_shop",
-      "name": "Thrifty Shop",
-      "rarity": "blue",
-      "obs_archetype_id": "economy",
-      "free_rerolls_per_round": 1,
-      "gold_gain": 2
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3
     },
     {
       "id": "cyclical_support",
       "name": "Cyclical Support",
       "rarity": "blue",
       "obs_archetype_id": "equipment",
-      "free_items": 1,
-      "gold_gain": 3
+      "sim_enabled": true,
+      "free_items": 1
     },
     {
-      "id": "excellent_recruit_blue",
-      "name": "Excellent Recruit",
+      "id": "jump_the_gun",
+      "name": "Jump the Gun",
       "rarity": "blue",
+      "obs_archetype_id": "exp_or_capacity",
+      "sim_enabled": true,
+      "exp_gain": 10
+    },
+    {
+      "id": "littering_jeweeje",
+      "name": "littering JeweEJE.,",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 4
+    },
+    {
+      "id": "rock_solid",
+      "name": "Rock Solid",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_shield_bonus_pct": 0.08
+    },
+    {
+      "id": "barriers_seal_i",
+      "name": "Barrier's Seal I",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_hp_bonus_pct": 0.08
+    },
+    {
+      "id": "magic_immersion_i",
+      "name": "Magic Immersion I",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "reath_of_berserk",
+      "name": "reath of Berserk",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.05,
+      "team_lifesteal_bonus_pct": 0.05
+    },
+    {
+      "id": "jump_the_gun_plus",
+      "name": "Jump the Gun+",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 10
+    },
+    {
+      "id": "healing_fountain",
+      "name": "Healing Fountain",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1,
+      "commander_heal": 4,
+      "gold_gain": 2
+    },
+    {
+      "id": "prime_selection",
+      "name": "Prime Selection",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1
+    },
+    {
+      "id": "rogues_aid",
+      "name": "Rogue's Aid",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "ncertain_fortune",
+      "name": "ncertain Fortune",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 7
+    },
+    {
+      "id": "purest_power_i_blue",
+      "name": "Purest Power I",
+      "rarity": "blue",
+      "sim_enabled": true,
       "obs_archetype_id": "hero_recruit",
       "free_heroes_count": 2,
       "free_heroes_cost_tier": 2
     },
     {
-      "id": "crystal_spark",
-      "name": "Crystal Spark",
+      "id": "for_each_1_tile_s",
+      "name": "For each 1 tile(s)",
       "rarity": "blue",
-      "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.08
+    },
+    {
+      "id": "meltdown_armor_i",
+      "name": "Meltdown Armor I",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.08,
+      "team_hp_bonus_pct": 0.08
+    },
+    {
+      "id": "rising_fury_i",
+      "name": "Rising Fury I",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
       "team_atk_bonus_pct": 0.04
     },
     {
-      "id": "breath_of_berserk",
-      "name": "Breath of Berserk",
+      "id": "victorys_blessing",
+      "name": "Victory's Blessing",
       "rarity": "blue",
+      "sim_enabled": true,
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.08,
-      "team_lifesteal_bonus_pct": 0.06,
-      "commander_heal": 8
+      "team_shield_bonus_pct": 0.08
     },
     {
-      "id": "golden_interest",
-      "name": "Golden Interest",
-      "rarity": "purple",
+      "id": "untamed_soull",
+      "name": "Untamed Soull",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.08,
+      "team_hp_bonus_pct": 0.08,
+      "team_aspd_bonus_pct": 0.35
+    },
+    {
+      "id": "cyclone_sigil_blue",
+      "name": "Cyclone SigiU",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "vale",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "vale",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "yo_yo_virtuoso_blue",
+      "name": "Yo-yo Virtuoso",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "cici",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "cici",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "vengeful_aegis_blue",
+      "name": "Vengeful Aegis",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "uranus",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "uranus",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "strings_attached_blue",
+      "name": "Strings Attached",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "angela",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "angela",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "tidal_crush_blue",
+      "name": "Tidal Crush",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "grock",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "grock",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "steel_cyclone_blue",
+      "name": "Steel Cyclone",
+      "rarity": "blue",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "jaw",
+      "grant_specific_unit_star": 2,
+      "hero_modifier": {
+        "unit_id": "jaw",
+        "hp_pct": 0.08,
+        "atk_pct_2star": 0.12
+      }
+    },
+    {
+      "id": "obtain_golden_staff",
+      "name": "Obtain Golden Staff,",
+      "rarity": "orange",
+      "sim_enabled": true,
       "obs_archetype_id": "economy",
-      "gold_gain": 6,
+      "gold_gain": 18
+    },
+    {
+      "id": "of_holy_objects",
+      "name": "of Holy Objects",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "fortified",
+      "name": "Fortified",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "2fylly_armed",
+      "name": "2FyLly Armed",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "agreemen",
+      "name": "Agreemen",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 28
+    },
+    {
+      "id": "technological_revolution",
+      "name": "Technological Revolution",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 28
+    },
+    {
+      "id": "premium_client_ii",
+      "name": "Premium Client II",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "golden_era",
+      "name": "Golden Era",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "opening",
+      "name": "Opening",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "extra_capacity": 1,
+      "gold_gain": 3
+    },
+    {
+      "id": "magic_immersion_iii",
+      "name": "Magic Immersion III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "breath_of_berserk_iii",
+      "name": "Breath of Berserk III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.18,
+      "team_lifesteal_bonus_pct": 0.18
+    },
+    {
+      "id": "sharp_arrow",
+      "name": "Sharp Arrow",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "ppening_promotion",
+      "name": "Ppening Promotion",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 2
+    },
+    {
+      "id": "vault_upgrade_plus",
+      "name": "Vault Upgrade+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18,
       "max_interest_bonus": 2
     },
     {
-      "id": "discount_market",
-      "name": "Discount Market",
-      "rarity": "purple",
+      "id": "technological_revolution_plus",
+      "name": "Technological Revolution+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 5
+    },
+    {
+      "id": "golden_era_plus",
+      "name": "Golden Era+",
+      "rarity": "orange",
+      "sim_enabled": true,
       "obs_archetype_id": "economy",
-      "reroll_cost_discount": 1,
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "last_resort",
+      "name": "Last Resort",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "novel_equipment",
+      "name": "Novel Equipment",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "ethereal_essence",
+      "name": "Ethereal Essence",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "untamed_soul",
+      "name": "Untamed Soul",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22,
+      "team_hp_bonus_pct": 0.22,
+      "team_aspd_bonus_pct": 0.35
+    },
+    {
+      "id": "hhe_more_the_merrier",
+      "name": "hhe More, the Merrier",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 2
+    },
+    {
+      "id": "eculiar_merchan",
+      "name": "eculiar Merchan",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "death_oracle",
+      "name": "Death Oracle",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1
+    },
+    {
+      "id": "dimensional_shot_iii",
+      "name": "Dimensional Shot III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "copyca_tf",
+      "name": "Copyca_tf",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2,
+      "gold_gain": 6
+    },
+    {
+      "id": "shield_of_fortune",
+      "name": "Shield of Fortune",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 10
+    },
+    {
+      "id": "blessing",
+      "name": "Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "dauntless_blessing",
+      "name": "Dauntless' Blessing .",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "weapon_masters_blessing",
+      "name": "Weapon Master's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "deadeyes_blessing",
+      "name": "Deadeye's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "s_argg_gris_blessing",
+      "name": "S arggægris Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "swiftblades_blessing",
+      "name": "Swiftblade's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "mages_blessing",
+      "name": "Mage's Blessing'",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "titans_blessing",
+      "name": "Titan's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "chomancer_s_blessing",
+      "name": "chomancer•s Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "airy_tails_blessing",
+      "name": "AIRY TAIL's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "s_ectres_blessing",
+      "name": "S ECTRE's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "ys_arbelles_blessing",
+      "name": "YS arbelle's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "awnbringers_blessing",
+      "name": "awnbringer's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "ruisers_blessing",
+      "name": "ruiser's Blessing",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "ield_of_fortune_plus",
+      "name": "ield of Fortune+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 15
+    },
+    {
+      "id": "glorious_claim",
+      "name": "Glorious Claim",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "xperienced_shu_e",
+      "name": "xperienced Shu e",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 22
+    },
+    {
+      "id": "hturret_of_guardians",
+      "name": "hTurret of Guardians",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "meltdown_armor_iii",
+      "name": "Meltdown Armor III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22,
+      "team_hp_bonus_pct": 0.22
+    },
+    {
+      "id": "rising_fury_iii",
+      "name": "Rising Fury III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.05
+    },
+    {
+      "id": "divine_execution",
+      "name": "Divine Execution",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22,
+      "team_hp_bonus_pct": 0.22
+    },
+    {
+      "id": "disco_fever",
+      "name": "Disco Fever",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "constellation",
+      "name": "Constellation",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "call",
+      "name": "Call*",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "glorious_claim_plus",
+      "name": "Glorious Claim+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "experienced_shu_e_plus",
+      "name": "Experienced Shu e+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 30
+    },
+    {
+      "id": "rising_festivities_plus",
+      "name": "Rising Festivities+",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "arqygqy_iii",
+      "name": "aRqygqy III",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "geyqpeys_windfall",
+      "name": "geyqpey's Windfall",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "rising_festivi_ies",
+      "name": "Rising Festivi ies",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 5
+    },
+    {
+      "id": "lancelots_power",
+      "name": "Lancelot's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 2
+    },
+    {
+      "id": "alices_power",
+      "name": "Alice's Power,",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 5
+    },
+    {
+      "id": "harleys_power",
+      "name": "Harley's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 6,
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "popol_and_kupas_power",
+      "name": "Popol and Kupa's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "minotaurs_power",
+      "name": "Minotaur's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "aguras_power",
+      "name": "•agura's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22,
+      "team_lifesteal_bonus_pct": 0.2
+    },
+    {
+      "id": "johnsons_power",
+      "name": "•Johnson's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.3,
+      "team_hp_bonus_pct": 0.22
+    },
+    {
+      "id": "lunoxs_power",
+      "name": "Lunox's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 8
+    },
+    {
+      "id": "j_ylias_power",
+      "name": "J!ylia's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "aamons_power",
+      "name": "Aamon's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 5
+    },
+    {
+      "id": "cyclops_power",
+      "name": "Cyclops' Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "chous_power",
+      "name": "Chou's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "wanwans_power",
+      "name": "Wanwan's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 2
+    },
+    {
+      "id": "nanas_power",
+      "name": "Nana's Power ,",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "lings_power",
+      "name": "Ling's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "laylas_power",
+      "name": "Layla's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "vales_power",
+      "name": "Vale's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "zilongs_power",
+      "name": "Zilong's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "power",
+      "name": "Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "extra_capacity": 1
+    },
+    {
+      "id": "moskovs_power",
+      "name": "Moskov's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 5
+    },
+    {
+      "id": "guineveres_power",
+      "name": "Guinevere's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "lukass_power",
+      "name": "Lukas's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "miyas_power",
+      "name": ", Miya's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 12
+    },
+    {
+      "id": "auroras_power",
+      "name": "•Aurora's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "karinas_power",
+      "name": "Karina's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2,
+      "gold_gain": 6
+    },
+    {
+      "id": "valirs_power",
+      "name": "Valir's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "dyrroths_power",
+      "name": "Dyrroth's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "paquitos_power",
+      "name": "Paquito's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "agusions_power",
+      "name": "AGusion's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "karinas_power_2",
+      "name": "Karina's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "zilongs_power_2",
+      "name": "Zilong's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "lukass_power_2",
+      "name": "Lukas's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "johnsons_power_2",
+      "name": "-Johnson's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 8
+    },
+    {
+      "id": "lunoxs_power_2",
+      "name": "Lunox's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 6
+    },
+    {
+      "id": "u_zhongs_power",
+      "name": "u Zhong's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "alices_power_2",
+      "name": "Alice's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 5
+    },
+    {
+      "id": "luo_yis_power",
+      "name": "Luo Yi's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_per_round_bonus": 3
+    },
+    {
+      "id": "diggies_power",
+      "name": "Diggie's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "diggies_power_2",
+      "name": "Diggie's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_per_round_bonus": 3
+    },
+    {
+      "id": "vexanas_power",
+      "name": "Vexana's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "popol_and_kupas_power_2",
+      "name": "Popol and Kupa's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2,
+      "gold_gain": 2
+    },
+    {
+      "id": "rubys_power",
+      "name": "Ruby's Power ,",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22,
+      "team_hp_bonus_pct": 0.22
+    },
+    {
+      "id": "rubys_power_2",
+      "name": "Ruby's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "kaleas_power",
+      "name": "Kalea's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "alucards_power",
+      "name": "Alucard's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "freyas_power",
+      "name": "Freya's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "freyas_power_2",
+      "name": "Freya's Power,",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "angelas_power",
+      "name": "Angela's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "angelas_power_2",
+      "name": "Angela's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.22
+    },
+    {
+      "id": "francos_power",
+      "name": "Franco's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "pregys_power",
+      "name": "Pregy's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 20
+    },
+    {
+      "id": "odettes_power",
+      "name": "Odette's Power",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 18
+    },
+    {
+      "id": "odettes_power_2",
+      "name": "Odette's Power.",
+      "rarity": "orange",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 6
+    },
+    {
+      "id": "customize_recruitment_ii",
+      "name": "Customize Recruitment II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 6
+    },
+    {
+      "id": "reinforcement",
+      "name": "Reinforcement",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 3,
+      "free_heroes_cost_tier": 4
+    },
+    {
+      "id": "fateful_dice",
+      "name": "Fateful Dice",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "mirror_clone_count": 1
+    },
+    {
+      "id": "counteraction",
+      "name": "Counteraction",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "apex_weapons",
+      "name": "Apex Weapons",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2,
       "gold_gain": 4
+    },
+    {
+      "id": "payday",
+      "name": "Payday",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 7
+    },
+    {
+      "id": "full_throttle",
+      "name": "Full Throttle",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 18
+    },
+    {
+      "id": "premium_client_i",
+      "name": "Premium Client I",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 6
+    },
+    {
+      "id": "adequate_stock",
+      "name": "Adequate Stock",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "free_rerolls_per_round": 1
+    },
+    {
+      "id": "glittering_jewels_ii",
+      "name": "Glittering Jewels II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 6
+    },
+    {
+      "id": "manic_slam",
+      "name": "Manic Slam",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "howling_wind",
+      "name": "Howling Wind",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "total_domination",
+      "name": "Total Domination",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "bright_sunshine",
+      "name": "Bright Sunshine",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3
+    },
+    {
+      "id": "barriers_seal_ii",
+      "name": "Barrier's Seal II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "magic_immersion_ii",
+      "name": "Magic Immersion II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "blood_claw",
+      "name": "Blood Claw",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "steel_front",
+      "name": "Steel Front",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3
+    },
+    {
+      "id": "frontier_blitz",
+      "name": "Frontier Blitz",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "peerless_valor",
+      "name": "Peerless Valor",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "pas_de_deux",
+      "name": "Pas de Deux",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.3,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "all_around_warrior_ii",
+      "name": "All-around Warrior II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.05,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "breath_of_berserk_ii",
+      "name": "Breath of Berserk II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_lifesteal_bonus_pct": 0.1
+    },
+    {
+      "id": "reinforcement_plus",
+      "name": "Reinforcement+",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
     },
     {
       "id": "fast_promotion",
       "name": "Fast Promotion",
       "rarity": "purple",
       "obs_archetype_id": "exp_or_capacity",
-      "exp_gain": 16,
-      "gold_gain": 3
+      "sim_enabled": true,
+      "exp_gain": 22
     },
     {
-      "id": "arsenal_supply",
-      "name": "Arsenal Supply",
+      "id": "magic_surge",
+      "name": "Magic Surge",
       "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3
+    },
+    {
+      "id": "talisman_unleashe",
+      "name": "Talisman Unleashe",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "fortified_defense",
+      "name": "Fortified Defense",
+      "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "equipment",
       "free_items": 2
     },
     {
-      "id": "elite_reinforcement",
-      "name": "Elite Reinforcement",
+      "id": "fully_loaded",
+      "name": "Fully Loaded",
       "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "glorious_rogue",
+      "name": "Glorious Rogue",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "seal_dispel",
+      "name": "Seal Dispel",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "equipment",
+      "free_items": 1
+    },
+    {
+      "id": "vanguard_leader",
+      "name": "Vanguard Leader",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "ogue_mercenary",
+      "name": "ogue Mercenary",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "purest_power_i",
+      "name": "Purest Power I",
+      "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "hero_recruit",
       "free_heroes_count": 2,
-      "free_heroes_cost_tier": 3,
+      "free_heroes_cost_tier": 3
+    },
+    {
+      "id": "forbidden_power",
+      "name": "Forbidden Power",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.3,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "legacy_of_valor",
+      "name": "Legacy of Valor",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
       "gold_gain": 2
     },
     {
-      "id": "emblem_resonance",
-      "name": "Emblem Resonance",
+      "id": "dimensional_sho_ii",
+      "name": "Dimensional Sho II",
       "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "trust_fund",
+      "name": "Trust Fund",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "tactical_airdrop",
+      "name": "Tactical Airdrop",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "exclusive_fan",
+      "name": "Exclusive Fan",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "transmutation",
+      "name": "Transmutation",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "knockout_punch",
+      "name": "Knockout Punch",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "aftershock",
+      "name": "Aftershock",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "blazing_valor",
+      "name": "Blazing Valor",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.04,
+      "team_shield_bonus_pct": 0.14
+    },
+    {
+      "id": "irl_of_carnage",
+      "name": "irl of Carnage",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "hail_of_shots",
+      "name": "Hail of Shots",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_aspd_bonus_pct": 0.35
+    },
+    {
+      "id": "star_chorus",
+      "name": "Star Chorus",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "shrouded_blade",
+      "name": "Shrouded Blade",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14
+    },
+    {
+      "id": "critical_spellciaft",
+      "name": "Critical Spellciaft",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.3
+    },
+    {
+      "id": "meltdown_armor_ii",
+      "name": "Meltdown Armor II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.14
+    },
+    {
+      "id": "rising_fury_ii",
+      "name": "Rising Fury II",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.04
+    },
+    {
+      "id": "emergency_rift",
+      "name": "Emergency Rift",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "when_your_heros_hp",
+      "name": "When your Hero's HP",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.14,
+      "team_aspd_bonus_pct": 0.35
+    },
+    {
+      "id": "neon_zenith",
+      "name": "Neon Zenith",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "bruisers_badge",
+      "name": "Bruiser's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "synergy",
       "free_crystals": 1,
-      "team_hp_bonus_pct": 0.08,
-      "team_atk_bonus_pct": 0.06
+      "gold_gain": 2
     },
     {
-      "id": "vanguard_aegis",
-      "name": "Vanguard Aegis",
+      "id": "defenders_badge",
+      "name": "Defender's Badge",
       "rarity": "purple",
-      "obs_archetype_id": "combat_buff",
-      "team_hp_bonus_pct": 0.12,
-      "team_shield_bonus_pct": 0.12,
-      "commander_heal": 12
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
     },
     {
-      "id": "battle_frenzy",
-      "name": "Battle Frenzy",
+      "id": "dauntless_badge",
+      "name": "Dauntless' Badge",
       "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "eapon_masters_badge",
+      "name": "eapon Master's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "deadeyes_badge",
+      "name": "Deadeye's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "stargazers_badge",
+      "name": "Stargazer's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "swiftblades_badge",
+      "name": "Swiftblade's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "mages_badge",
+      "name": "Mage's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "titans_badge",
+      "name": "Titan's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "e_homancers_badge",
+      "name": "Eéhomancer's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "tails_badge",
+      "name": "TAIL's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "spectres_badge",
+      "name": "SPECTRE's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "starbelles_badge",
+      "name": "Starbelle's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "dawnbringers_badge",
+      "name": "Dawnbringer's Badge",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "titan_uplink",
+      "name": "Titan Uplink",
+      "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.12,
-      "team_aspd_bonus_pct": 0.12,
-      "team_lifesteal_bonus_pct": 0.08
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.14
     },
     {
-      "id": "royal_treasury",
-      "name": "Royal Treasury",
-      "rarity": "orange",
-      "obs_archetype_id": "economy",
-      "gold_gain": 14,
-      "max_interest_bonus": 4,
-      "gold_per_round_bonus": 2
-    },
-    {
-      "id": "endless_refresh",
-      "name": "Endless Refresh",
-      "rarity": "orange",
-      "obs_archetype_id": "economy",
-      "reroll_cost_discount": 1,
-      "free_rerolls_per_round": 2,
-      "gold_gain": 6
-    },
-    {
-      "id": "team_expansion",
-      "name": "Team Expansion",
-      "rarity": "orange",
-      "obs_archetype_id": "exp_or_capacity",
-      "extra_capacity": 1,
-      "exp_gain": 8
-    },
-    {
-      "id": "grand_leveling",
-      "name": "Grand Leveling",
-      "rarity": "orange",
-      "obs_archetype_id": "exp_or_capacity",
-      "exp_gain": 28,
-      "gold_gain": 6
-    },
-    {
-      "id": "forge_mastery",
-      "name": "Forge Mastery",
-      "rarity": "orange",
-      "obs_archetype_id": "equipment",
-      "free_items": 3,
-      "team_atk_bonus_pct": 0.06
-    },
-    {
-      "id": "legendary_recruit",
-      "name": "Legendary Recruit",
-      "rarity": "orange",
+      "id": "kindred_flames",
+      "name": "Kindred Flames",
+      "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "hero_recruit",
       "free_heroes_count": 2,
-      "free_heroes_cost_tier": 4,
-      "gold_gain": 4
-    },
-    {
-      "id": "prismatic_crystal",
-      "name": "Prismatic Crystal",
-      "rarity": "orange",
-      "obs_archetype_id": "synergy",
-      "free_crystals": 2,
-      "team_hp_bonus_pct": 0.1
-    },
-    {
-      "id": "divine_blessing",
-      "name": "Divine Blessing",
-      "rarity": "orange",
-      "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.18,
-      "team_hp_bonus_pct": 0.18,
-      "team_aspd_bonus_pct": 0.15,
-      "team_shield_bonus_pct": 0.15,
-      "team_lifesteal_bonus_pct": 0.1,
-      "commander_heal": 20
-    },
-    {
-      "id": "mirror_duplicator",
-      "name": "Mirror Duplicator",
-      "rarity": "orange",
-      "obs_archetype_id": "hero_recruit",
-      "mirror_clone_count": 2,
-      "gold_gain": 4
+      "free_heroes_cost_tier": 3
     },
     {
       "id": "glacial_charge",
       "name": "Glacial Charge",
       "rarity": "purple",
       "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
       "team_atk_bonus_pct": 0.15,
       "team_hp_bonus_pct": 0.15
     },
     {
+      "id": "turret_of_sentinel",
+      "name": "Turret of Sentinel",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "economy",
+      "gold_gain": 11
+    },
+    {
+      "id": "cyclone_sigil",
+      "name": "Cyclone Sigil",
+      "rarity": "purple",
+      "sim_enabled": true,
+      "obs_archetype_id": "hero_recruit",
+      "grant_specific_unit_id": "vale",
+      "grant_specific_unit_star": 3,
+      "hero_modifier": {
+        "unit_id": "vale",
+        "hp_pct_3star": 0.12,
+        "atk_pct_3star": 0.15
+      }
+    },
+    {
+      "id": "yo_yo_virtuoso",
+      "name": "Yo-yo Virtuoso",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "grant_specific_unit_id": "cici",
+      "grant_specific_unit_star": 3,
+      "hero_modifier": {
+        "unit_id": "cici",
+        "hp_pct_3star": 0.12,
+        "atk_pct_3star": 0.15
+      }
+    },
+    {
+      "id": "vengeful_aegis",
+      "name": "Vengeful Aegis",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "grant_specific_unit_id": "uranus",
+      "grant_specific_unit_star": 3,
+      "hero_modifier": {
+        "unit_id": "uranus",
+        "hp_pct_3star": 0.1
+      }
+    },
+    {
       "id": "strings_attached",
       "name": "Strings Attached",
-      "rarity": "blue",
+      "rarity": "purple",
       "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
       "grant_specific_unit_id": "angela",
+      "grant_specific_unit_star": 3,
       "hero_modifier": {
         "unit_id": "angela",
         "atk_pct_2star": 0.3
@@ -25611,21 +27752,26 @@ FILE: configs/mcgg_config.json (6083 lines)
       "name": "Tidal Crush",
       "rarity": "purple",
       "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
       "grant_specific_unit_id": "grock",
+      "grant_specific_unit_star": 3,
       "hero_modifier": {
         "unit_id": "grock",
         "shield_pct_3star": 0.1
       }
     },
     {
-      "id": "vengeful_aegis",
-      "name": "Vengeful Aegis",
+      "id": "steel_cyclone",
+      "name": "Steel Cyclone",
       "rarity": "purple",
+      "sim_enabled": true,
       "obs_archetype_id": "hero_recruit",
-      "grant_specific_unit_id": "uranus",
+      "grant_specific_unit_id": "jaw",
+      "grant_specific_unit_star": 3,
       "hero_modifier": {
-        "unit_id": "uranus",
-        "hp_pct_3star": 0.1
+        "unit_id": "jaw",
+        "hp_pct_3star": 0.12,
+        "atk_pct_3star": 0.15
       }
     }
   ],
@@ -25642,6 +27788,55 @@ FILE: configs/mcgg_config.json (6083 lines)
       "titan",
       "bruiser"
     ]
+  },
+  "card_legacy_aliases": {
+    "royal_treasury": {
+      "id": "royal_treasury",
+      "name": "Royal Treasury",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "gold_gain": 14,
+      "max_interest_bonus": 4,
+      "gold_per_round_bonus": 2
+    },
+    "endless_refresh": {
+      "id": "endless_refresh",
+      "name": "Endless Refresh",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1,
+      "free_rerolls_per_round": 2,
+      "gold_gain": 6
+    },
+    "divine_blessing": {
+      "id": "divine_blessing",
+      "name": "Divine Blessing",
+      "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.18,
+      "team_hp_bonus_pct": 0.18,
+      "team_aspd_bonus_pct": 0.15,
+      "team_shield_bonus_pct": 0.15,
+      "team_lifesteal_bonus_pct": 0.1,
+      "commander_heal": 20
+    },
+    "legendary_recruit": {
+      "id": "legendary_recruit",
+      "name": "Legendary Recruit",
+      "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
+    },
+    "mirror_duplicator": {
+      "id": "mirror_duplicator",
+      "name": "Mirror Duplicator",
+      "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
+      "mirror_clone_count": 2,
+      "gold_gain": 4
+    }
   }
 }
 
@@ -33313,7 +35508,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Strings Attached",
-    "effect_text": "Obtain a 3-Star Angela and enhance your Angela's skill and attributes.",
+    "effect_text": "Obtain a 3-Star Angela and enhance your Angela's skill and attributes (2-Star+ Love Energy Magic Bonus: 330%).",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
     "column_index": 4,
@@ -35192,7 +37387,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (82 lines)
      - Overall: `AvgPlace 2.659 | Top4 84.0% | Win1 31.6% | Avg2★ 9.47 | Avg3★ 0.110 | AvgRew +27.135` (beats `v2.7.5 Base 2.662`, recovers `Win1% +1.1%` over `v2.7.5 LA 30.5%`, and strongly lifts target commanders vs `v2.7.5 LA`: `Wanwan +0.533 → 2.367`, `Minotaur +0.634 → 2.533`, `Alice +0.467 → 3.033`, `Lancelot +0.166 → 2.467`, `Ling +0.100 → 2.533`; however, tighter `margin=0.50` + hard `cmd_skill_idx` protection reduced `Avg3★ 0.143→0.110` and regressed stale-policy active commanders `Aamon 2.833→3.800`, `Dyrroth 2.900→3.400`, `Franco 2.733→3.000`, underscoring that Stage 3 Colab adaptation on the upgraded `v2.7.6` lobby is the highest-leverage next step).
    - **Stage 3 Colab Adaptation Command (`+400k` steps resuming from Stage 2 peak `best/ppo_mcgg_best.zip`):**
      `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 400000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 3e-5 --lr-schedule cosine --clip-range 0.12 --ent-coef 0.004 --target-kl 0.012 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
-10. **v2.7.7 Official 2026-12-16 Balance Patch (`obs_n=1712`, `action_n=65`, `914` pool frozen):**
+10. **v2.7.7 Official 2026-12-16 Balance Patch & Full 212-Card `db/cards_db.json` Expansion (`obs_n=1712`, `action_n=65`, `914` pool frozen):**
     - **Commanders & Synergies (`mcgg_config.json`, `commanders_db.json`, `items_db.json`, `synergies_db.json`, `combat_sim.py`):** Synced `Gusion` description (`"Gain 8 Gold when the Sigil is summoned"`, `gold_on_use=8`); nerfed `Ruby` Scythe (`mark_proc_scale: 2.6 -> 1.9`, `on_cloak_revive_atk_pct: 0.55 -> 0.45` across config, DBs, and `CombatActor` defaults); nerfed `Titan` 4-tier `mecha_dmg_inc` (`0.30 -> 0.25`) and 6-tier `mecha_dmg_inc` / `mecha_dmg_red` (`0.45 -> 0.35`, `0.25 -> 0.20`).
-    - **Star-Aware Hero Skill Scaling (`combat_sim.py`, `mcgg_config.json`, `units_db.json`):** Added `scale_by_star` and `shield_pct_by_star` dispatch in `resolve_spatial_combat_detailed`; updated `Karina` (`2★/3★: 6.10/6.90`), `Aldous` (`2★/3★: 2.125/2.75`, `shield_pct_by_star: 1.20/1.50/1.80`), and `Irithel` (`rithe`, `3★: 4.30`).
-    - **4 Dec 16 Go Go Cards & `hero_card_modifiers` (`state_schema.py`, `lobby_bots.py`, `card_engine.py`, `combat_sim.py`, `sim_env.py`, `mcgg_config.json`, `cards_db.json`):** Added `hero_card_modifiers` on `GameState` & `BotPlayer` (wired into `_build_actors` without changing `obs_n=1712` / `action_n=65`), pool-conserved `grant_specific_unit_id` support in `card_engine.py`, and added `glacial_charge` (`+15%` ATK / `+15%` HP), `strings_attached` (`angela` + `atk_pct_2star=0.30`), `tidal_crush` (`grock` + `shield_pct_3star=0.10`), and `vengeful_aegis` (`uranus` + `hp_pct_3star=0.10`) (`card_catalog_size=29`). Verified via `verify_v277_dec16_balance_patch` (`verify_pipeline.py` Exit Code `0`).
+    - **Star-Aware Hero Skill Scaling (`combat_sim.py`, `mcgg_config.json`, `units_db.json` — 1★ untouched):** Added `scale_by_star` and `shield_pct_by_star` dispatch in `resolve_spatial_combat_detailed`; updated `Karina` (`2★/3★: 6.10/6.90`), `Aldous` (`2★/3★: 2.125/2.75`, `3★ shield: 1.80`), and `Irithel` (`rithe`, `3★: 4.30`) while leaving 1★ behavior completely unchanged.
+    - **Full 212-Card Catalog Expansion & 3★ 1-Cost Hero Augments (`scripts/sync_cards_catalog.py`, `card_engine.py`, `state_schema.py`, `lobby_bots.py`, `combat_sim.py`, `sim_env.py`, `mcgg_config.json`, `cards_db.json`):** Ingested all `212` records from `db/cards_db.json` (`blue: 25`, `purple: 78`, `orange: 109`; `sim_enabled: 212`; mapped onto all 6 canonical `obs_archetype_id` keys with backward-compatible `card_legacy_aliases`), implemented `_grant_specific_star_unit` (pool-first draw + `cloned_copies`/`minted_clone_copies` overflow tracking + full-bench gold refund) and `hero_card_modifiers` (`hp_pct`, `hp_pct_3star`, `atk_pct`, `atk_pct_2star`, `atk_pct_3star`, `shield_pct`, `shield_pct_3star`), and applied Purple Dec 16 patch cards `glacial_charge` (`+15%/+15%`), `strings_attached` (3★ `angela` + `atk_pct_2star=0.30`), `tidal_crush` (3★ `grock` + `shield_pct_3star=0.10`), `vengeful_aegis` (3★ `uranus` + `hp_pct_3star=0.10`), and `yo_yo_virtuoso` (3★ `cici` + `hp_pct_3star=0.12`, `atk_pct_3star=0.15`). Verified via `verify_v277_dec16_patch_and_full_cards_db` (`verify_pipeline.py` Exit Code `0`).

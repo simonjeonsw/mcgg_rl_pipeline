@@ -502,15 +502,17 @@ def _build_actors(
         if team_hero_card_mods and inst.unit_id in team_hero_card_mods:
             hm = team_hero_card_mods[inst.unit_id]
             if isinstance(hm, dict):
-                hp_pct_bonus += float(hm.get("hp_pct", 0.0))
-                if inst.star >= 3:
-                    hp_pct_bonus += float(hm.get("hp_pct_3star", 0.0))
-                atk_pct_bonus += float(hm.get("atk_pct", 0.0))
-                if inst.star >= 2:
-                    atk_pct_bonus += float(hm.get("atk_pct_2star", 0.0))
-                syn_shield_pct += float(hm.get("shield_pct", 0.0))
-                if inst.star >= 3:
-                    syn_shield_pct += float(hm.get("shield_pct_3star", 0.0))
+                hp_pct_bonus += float(hm.get("hp_pct", 0.0)) + (
+                    float(hm.get("hp_pct_3star", 0.0)) if inst.star >= 3 else 0.0
+                )
+                atk_pct_bonus += (
+                    float(hm.get("atk_pct", 0.0))
+                    + (float(hm.get("atk_pct_2star", 0.0)) if inst.star >= 2 else 0.0)
+                    + (float(hm.get("atk_pct_3star", 0.0)) if inst.star >= 3 else 0.0)
+                )
+                syn_shield_pct += float(hm.get("shield_pct", 0.0)) + (
+                    float(hm.get("shield_pct_3star", 0.0)) if inst.star >= 3 else 0.0
+                )
                 mechanics_triggered.add(f"card_hero_mod_{inst.unit_id}")
 
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
