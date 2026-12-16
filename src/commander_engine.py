@@ -15,6 +15,7 @@ from src.state_schema import (
     UnitInstance,
     can_buy_and_merge,
     compute_active_synergies,
+    get_merge_count_for_unit,
     release_unit_to_pool,
 )
 
@@ -403,7 +404,7 @@ def execute_commander_active_skill(
     shop_slots = int(config.economy["shop_slots"])
     extra_reward = 0.0
 
-    # 1. Aamon: Mirror Device clones highest-star/cost board unit (supports pool overflow when contested)
+    # 1. Aamon: Mirror Device prioritizes 8/9-copy 3★ finisher or 4G/5G carry over 1-cost filler
     allow_overflow = bool(config.economy.get("allow_pool_overflow_on_clone", True))
     if stype == "mirror_shard_economy":
         has_bench_sp = any(b is None for b in entity.bench)
@@ -413,21 +414,39 @@ def execute_commander_active_skill(
             and (has_bench_sp or can_buy_and_merge(entity, u.unit_id, config))
         ]
         if cands:
-            target = max(cands, key=lambda u: (u.star, unit_map[u.unit_id].cost))
+            owned_copies: Dict[str, int] = {}
+            for inst in entity.board:
+                mc_i = get_merge_count_for_unit(inst.unit_id, config)
+                owned_copies[inst.unit_id] = owned_copies.get(inst.unit_id, 0) + (mc_i ** (inst.star - 1))
+            for inst in entity.bench:
+                if inst is not None:
+                    mc_i = get_merge_count_for_unit(inst.unit_id, config)
+                    owned_copies[inst.unit_id] = owned_copies.get(inst.unit_id, 0) + (mc_i ** (inst.star - 1))
+
+            def _aamon_key(u: UnitInstance) -> Tuple[int, int, int, int]:
+                mc_u = get_merge_count_for_unit(u.unit_id, config)
+                completes_3s = 1 if owned_copies.get(u.unit_id, 0) == (mc_u * mc_u - 1) else 0
+                is_high_cost = 1 if unit_map[u.unit_id].cost >= 4 else 0
+                return (completes_3s, is_high_cost, unit_map[u.unit_id].cost, u.star)
+
+            target = max(cands, key=_aamon_key)
             extra_reward += _give_unit_from_pool(
                 target.unit_id, entity, pool_remaining, config, merge_fn, allow_clone_overflow=True
             )
             entity.commander_skill_charges -= 1
 
-    # 2. Alice: Crimson Grace grants 1 stack (+10% ATK/HP) to chosen carry drawing 1 copy from pool
+    # 2. Alice: Crimson Grace prioritizes highest-cost/highest-star carry (+1 bonus stack if 2★+ and pool allows)
     elif stype == "alice_stat_stacking":
         max_st = int(cmd_def.get("max_stacks", 12))
         cands = [u for u in entity.board if u.alice_stacks < max_st and pool_remaining.get(u.unit_id, 0) > 0]
         if cands:
-            target = max(cands, key=lambda u: (u.alice_stacks, unit_map[u.unit_id].cost, u.star))
+            target = max(cands, key=lambda u: (unit_map[u.unit_id].cost, u.star, u.alice_stacks))
             cs["alice_fav_uid"] = target.unit_id
             pool_remaining[target.unit_id] -= 1
             target.alice_stacks += 1
+            if target.star >= 2 and target.alice_stacks < max_st and pool_remaining.get(target.unit_id, 0) > 0:
+                pool_remaining[target.unit_id] -= 1
+                target.alice_stacks += 1
             entity.commander_skill_charges -= 1
             cs["alice_cooldown"] = int(cmd_def.get("cooldown_rounds", 4))
 

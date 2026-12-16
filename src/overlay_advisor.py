@@ -24,7 +24,7 @@ import numpy as np
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
-from src.local_infer_runner import recommend_action
+from src.local_infer_runner import load_commander_synergy_priors, recommend_action
 from src.meta_comps import load_meta_comps, match_best_meta_comps
 from src.state_schema import compute_active_synergies, get_action_space_size, get_observation_size
 
@@ -157,6 +157,7 @@ class MCGGOverlayApp:
         resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
         self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
         self.meta_comps = load_meta_comps(self.config, project_root=self.project_root)
+        self.commander_synergy_priors = load_commander_synergy_priors(self.project_root)
 
         self.interval_s = max(0.15, interval_ms / 1000.0)
         self.preview_image = preview_image
@@ -235,6 +236,17 @@ class MCGGOverlayApp:
         )
         cmd_menu["menu"].config(bg="#1E293B", fg="#E2E8F0", font=("Segoe UI", 8))
         cmd_menu.pack(side="left", padx=(6, 0))
+
+        # Commander empirical Top-3 synergy bar (loaded from checkpoints/synergy_experiment.json if present)
+        self.cmd_syn_lbl = tk.Label(
+            body,
+            text="Best Synergies: Select Commander to view Top-3 CRN synergies",
+            fg="#A7F3D0",
+            bg="#0F172A",
+            font=("Consolas", 8),
+            anchor="w",
+        )
+        self.cmd_syn_lbl.pack(fill="x", pady=(2, 0))
 
         # Telemetry bar
         self.status_lbl = tk.Label(
@@ -370,9 +382,22 @@ class MCGGOverlayApp:
 
         self.root.after(100, self._ui_tick)
 
+    def _format_commander_top_synergies(self, cid: str) -> str:
+        if not cid or cid not in self.commander_synergy_priors:
+            return "Best Synergies: (no CRN data for selected Commander)"
+        top3 = self.commander_synergy_priors.get(cid, [])[:3]
+        if not top3:
+            return "Best Synergies: (none)"
+        parts = [
+            f"{e.get('synergy_name', e.get('target_synergy', '?'))} ({float(e.get('avg_placement', 0.0)):.2f})"
+            for e in top3
+        ]
+        return "Best Synergies: " + " | ".join(parts)
+
     def _on_commander_selected(self, label: str) -> None:
         cid = self._cmd_label_to_id.get(label, "")
         self.tracker.commander_id = cid
+        self.cmd_syn_lbl.config(text=self._format_commander_top_synergies(cid))
         self.footer_note.config(text=f"Commander set: {label} ({cid or 'none'})")
 
     def _start_drag(self, event: Any) -> None:

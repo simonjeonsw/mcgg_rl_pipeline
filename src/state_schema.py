@@ -309,7 +309,14 @@ def select_optimal_item_target(
         udef = unit_map[u.unit_id]
         unit_syns = set(udef.synergies) | set(u.bonus_synergies)
         is_tank = (udef.role == "melee") and (bool(unit_syns & tank_syns) or pref_role == "melee")
-        if is_defensive:
+        special_tag = str(it_def.get("special_tag", ""))
+        if special_tag == "ruby_cloak":
+            role_match = 1.0 if (udef.role == "melee" or bool(unit_syns & tank_syns)) else 0.0
+            stack_w = w_stack_tank
+        elif special_tag == "ruby_scythe":
+            role_match = 1.0 if (udef.role == "ranged" or not is_tank) else 0.0
+            stack_w = w_stack_carry
+        elif is_defensive:
             role_match = 1.0 if (udef.role == "melee" or bool(unit_syns & tank_syns)) else 0.0
             stack_w = w_stack_tank
         else:
@@ -317,7 +324,15 @@ def select_optimal_item_target(
             stack_w = w_stack_carry
         syn_match = 1.0 if (pref_syns and bool(unit_syns & pref_syns)) else 0.0
         stack_bonus = (len(u.items) * stack_w) if len(u.items) < max_items else 0.0
-        total = (u.star * w_star) + (udef.cost * w_cost) + (role_match * w_role) + (syn_match * w_syn) + stack_bonus
+        duel_bonus = int(getattr(u, "ling_duel_stacks", 0)) * 3.0
+        total = (
+            (u.star * w_star)
+            + (udef.cost * w_cost)
+            + (role_match * w_role)
+            + (syn_match * w_syn)
+            + stack_bonus
+            + duel_bonus
+        )
         return (total, u.star, udef.cost, len(u.items))
 
     return max(eligible_units, key=_score)
@@ -452,9 +467,11 @@ def apply_team_formation(board: List[UnitInstance], formation_id: int, config: M
         udef = unit_map.get(inst.unit_id)
         raw_u = raw_units_by_id.get(inst.unit_id, {})
         row_pos = raw_u.get("row_position", "Front Row")
-        if udef is not None and (udef.role == "ranged" or row_pos == "Back Row"):
+        if (udef is not None and udef.attack_range >= 3) or row_pos == "Back Row":
             carries.append(inst)
-        elif row_pos == "Mid Row" and (udef is None or not any(s in tank_syns for s in udef.synergies)):
+        elif (udef is not None and udef.attack_range == 2) or (
+            row_pos == "Mid Row" and (udef is None or not any(s in tank_syns for s in udef.synergies))
+        ):
             mids.append(inst)
         else:
             tanks.append(inst)
@@ -485,30 +502,41 @@ def apply_team_formation(board: List[UnitInstance], formation_id: int, config: M
         u.row, u.col = 2, 0
 
     if formation_id == 1:
-        # ANTI_ASSASSIN: clump carries tightly in back-left corner, wrap with protective off-tanks
+        # ANTI_ASSASSIN: place lowest-value bait at opposite back corner (0, 6),
+        # clump carries in protected left corner [(0,0),(0,1),(1,0),(0,2)], wrap with tanks/mids
+        bait: Optional[UnitInstance] = None
+        if len(board) >= 2:
+            bait = min(
+                board,
+                key=lambda u: (u.star, unit_map[u.unit_id].cost if u.unit_id in unit_map else 1),
+            )
+            carries = [u for u in carries if u is not bait]
+            mids = [u for u in mids if u is not bait]
+            tanks = [u for u in tanks if u is not bait]
+            _place(bait, [(0, cols - 1), (0, max(0, cols - 2))])
+
         carry_tiles = [(0, 0), (0, 1), (1, 0), (0, 2), (1, 1), (0, 3)]
-        guard_tiles = [
-            (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (2, 0), (2, 3), (0, 3),
-            (1, 3), (2, 4), (2, 5), (2, 6), (1, 4), (0, 4), (0, 5), (0, 6),
+        wrap_tiles = [
+            (1, 1), (0, 2), (1, 2), (2, 0), (2, 1), (2, 2), (2, 3), (1, 3),
+            (0, 3), (2, 4), (1, 4), (2, 5), (2, 6), (0, 4), (0, 5),
         ]
-        mid_tiles = [(1, 2), (1, 1), (1, 3), (2, 2), (2, 3), (0, 3), (1, 4)]
         for u in carries:
             _place(u, carry_tiles)
         for u in tanks:
-            _place(u, guard_tiles)
+            _place(u, wrap_tiles)
         for u in mids:
-            _place(u, mid_tiles)
+            _place(u, wrap_tiles)
     else:
-        # STANDARD_PROTECT: frontline tanks across row=2 center-out, carries in safe back corners row=0 {0,6,1,5}
+        # STANDARD_PROTECT: frontline tanks across row=2, mid-range on row=1, carries in back corners row=0
         tank_tiles = [(2, c) for c in (3, 2, 4, 1, 5, 0, 6)] + [(1, c) for c in (3, 2, 4, 1, 5, 0, 6)]
-        carry_tiles = [(0, c) for c in (0, 6, 1, 5, 2, 4, 3)] + [(1, c) for c in (0, 6, 1, 5, 2, 4, 3)]
         mid_tiles = [(1, c) for c in (3, 2, 4, 1, 5, 0, 6)] + [(2, c) for c in (0, 6, 1, 5)]
+        carry_tiles = [(0, c) for c in (0, 6, 1, 5, 2, 4, 3)] + [(1, c) for c in (0, 6, 1, 5, 2, 4, 3)]
         for u in tanks:
             _place(u, tank_tiles)
-        for u in carries:
-            _place(u, carry_tiles)
         for u in mids:
             _place(u, mid_tiles)
+        for u in carries:
+            _place(u, carry_tiles)
 
 
 def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
@@ -731,7 +759,7 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
     mask[0] = 1
 
     # Enforce per-round prep action cap to prevent infinite zero-cost action loops
-    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 22))
     if state.prep_actions_this_round >= max_prep:
         return mask
 

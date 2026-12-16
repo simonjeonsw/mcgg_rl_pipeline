@@ -55,7 +55,7 @@
       "4": 2,
       "5": 3
     },
-    "max_prep_actions_per_round": 15,
+    "max_prep_actions_per_round": 22,
     "sell_refund_full_cost": true,
     "allow_pool_overflow_on_clone": true
   },

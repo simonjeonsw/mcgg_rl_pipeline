@@ -498,9 +498,9 @@ def verify_v2_mechanics_and_baselines(project_root: Path) -> Dict[str, Any]:
     _assert(env.state.formation_id == 0, "Expected formation_id == 0 after FORMATION_STANDARD_PROTECT")
     _assert(env.state.board[0].row == 2 and env.state.board[1].row == 0 and env.state.board[1].col in (0, 6), "STANDARD_PROTECT should place tank at row=2 and carry in back corner row=0")
 
-    # Verify per-round prep_actions_this_round cap enforces END_PREP-only masking after max_prep_actions_per_round (15)
-    max_prep = int(cfg.economy.get("max_prep_actions_per_round", 15))
-    _assert(max_prep == 15, f"Expected max_prep_actions_per_round == 15, got {max_prep}")
+    # Verify per-round prep_actions_this_round cap enforces END_PREP-only masking after max_prep_actions_per_round (22)
+    max_prep = int(cfg.economy.get("max_prep_actions_per_round", 22))
+    _assert(max_prep == 22, f"Expected max_prep_actions_per_round == 22, got {max_prep}")
     env.state.prep_actions_this_round = max_prep
     cap_mask = legal_action_mask(env.state, cfg)
     _assert(cap_mask[0] == 1 and sum(cap_mask) == 1, f"Expected END_PREP-only mask after {max_prep} prep actions, got sum={sum(cap_mask)}")
@@ -2802,6 +2802,234 @@ def verify_v273_realism_parity_and_synergy_exp(project_root: Path) -> Dict[str, 
     }
 
 
+def verify_v274_combat_bots_lookahead_and_rare_search(project_root: Path) -> Dict[str, Any]:
+    """Verify combat target-lock, Kagura lethal-save, Aamon/Alice priority, anti-assassin bait, economy bots, lookahead & rare-synergy search."""
+    import numpy as _np_v4
+
+    from src.combat_sim import CombatActor, resolve_spatial_combat_detailed
+    from src.commander_engine import execute_commander_active_skill
+    from src.local_infer_runner import (
+        meta_hybrid_action,
+        select_action_with_lookahead,
+    )
+    from src.state_schema import apply_team_formation, get_action_layout, select_optimal_item_target
+    from src.synergy_experiment import select_action_with_soft_bias
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+    _assert(
+        int(cfg.economy.get("max_prep_actions_per_round", 0)) == 22,
+        f"Expected economy.max_prep_actions_per_round == 22, got {cfg.economy.get('max_prep_actions_per_round')}",
+    )
+
+    # 1. Target-lock field & focus-fire persistence in combat_sim
+    _assert(hasattr(CombatActor, "locked_target_idx"), "CombatActor missing locked_target_idx field")
+    combat_src = (project_root / "src" / "combat_sim.py").read_text(encoding="utf-8")
+    _assert(
+        "prev_t = all_actors[act.locked_target_idx]" in combat_src and "turn_order = list(all_actors)" in combat_src,
+        "Missing stable-index locked_target_idx focus-fire logic in src/combat_sim.py",
+    )
+
+    # 2. Kagura Shield Umbrella fatal-burst save (1★ ranged carry survives huge lethal burst via umbrella shield)
+    kagura_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "umbrella_low_hp_shield")
+    carry_1s = next(u.id for u in cfg.units if u.shop_rollable and u.role == "ranged" and u.cost == 1)
+    burst_5g = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 5)
+    kag_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(carry_1s, star=1, row=2, col=3)],
+        opponent_board=[UnitInstance(burst_5g, star=3, row=2, col=3)],
+        round_num=10,
+        config=cfg,
+        rng=random.Random(77),
+        match_bonus_synergies={},
+        opponent_atk_buff=3.0,  # single hit exceeds 1★ carry max_hp -> must trigger lethal-burst save!
+        player_cmd_cfg=kagura_cmd,
+    )
+    _assert(
+        "cmd_kagura_umbrella" in kag_res["mechanics_triggered"],
+        f"Kagura fatal-burst umbrella save did not trigger on lethal burst: {kag_res['mechanics_triggered']}",
+    )
+
+    # 3. Aamon smart Mirror Device priority (4G/5G carry > 2★ 1-cost filler; 8/9-copy 3★ finisher > all)
+    aamon_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "mirror_shard_economy")
+    c1_uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 1)
+    c2_uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 2)
+    c5_uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 5)
+
+    aa_env = MCGGSimEnv(config=cfg, seed=2745, obs_noise_dropout_prob=0.0)
+    aa_env.reset(seed=2745, options={"commander_id": aamon_cmd["id"]})
+    assert aa_env.state is not None
+    aa_env.state.board = [
+        UnitInstance(c1_uid, star=2, row=2, col=2),
+        UnitInstance(c5_uid, star=1, row=0, col=0),
+    ]
+    aa_env.state.bench = [None] * 8
+    aa_env.state.commander_skill_charges = 1
+    aa_env.state.pool_remaining[c5_uid] = 5
+    execute_commander_active_skill(
+        cmd_def=aamon_cmd,
+        entity=aa_env.state,
+        shop=aa_env.state.shop,
+        pool_remaining=aa_env.state.pool_remaining,
+        config=cfg,
+        rng=random.Random(1),
+        return_shop_fn=aa_env._return_shop_to_pool,
+        apply_xp_fn=lambda dx: aa_env._apply_xp_and_level(aa_env.state, dx),
+        return_items_fn=lambda its: aa_env._return_items_to_bag(aa_env.state, its),
+        merge_fn=lambda ex: aa_env._try_merge_units(aa_env.state, extra_unit=ex),
+    )
+    _assert(
+        any(b is not None and b.unit_id == c5_uid for b in aa_env.state.bench),
+        f"Aamon failed to prioritize 5G carry '{c5_uid}' over 2★ 1-cost '{c1_uid}': bench={aa_env.state.bench}",
+    )
+
+    # 8/9-copy 3★ finisher beats 1★ 5G carry
+    aa_env.state.board = [
+        UnitInstance(c2_uid, star=2, row=2, col=2),
+        UnitInstance(c5_uid, star=1, row=0, col=0),
+    ]
+    aa_env.state.bench = [
+        UnitInstance(c2_uid, star=2),
+        UnitInstance(c2_uid, star=1),
+        UnitInstance(c2_uid, star=1),
+        None, None, None, None, None,
+    ]
+    aa_env.state.commander_skill_charges = 1
+    aa_env.state.pool_remaining[c2_uid] = 5
+    execute_commander_active_skill(
+        cmd_def=aamon_cmd,
+        entity=aa_env.state,
+        shop=aa_env.state.shop,
+        pool_remaining=aa_env.state.pool_remaining,
+        config=cfg,
+        rng=random.Random(2),
+        return_shop_fn=aa_env._return_shop_to_pool,
+        apply_xp_fn=lambda dx: aa_env._apply_xp_and_level(aa_env.state, dx),
+        return_items_fn=lambda its: aa_env._return_items_to_bag(aa_env.state, its),
+        merge_fn=lambda ex: aa_env._try_merge_units(aa_env.state, extra_unit=ex),
+    )
+    _assert(
+        any(u.unit_id == c2_uid and u.star == 3 for u in aa_env.state.board),
+        f"Aamon failed to prioritize 8/9-copy 3★ finisher '{c2_uid}': board={aa_env.state.board}",
+    )
+
+    # 4. Anti-assassin formation (formation_id == 1) bait at (0, 6) & carry at (0, 0)
+    ranged_4g = next(u.id for u in cfg.units if u.shop_rollable and u.attack_range >= 3 and u.cost >= 3)
+    melee_tank = next(
+        u.id for u in cfg.units
+        if u.shop_rollable and u.role == "melee" and u.cost >= 2 and u.attack_range == 1
+    )
+    bait_u = UnitInstance(c1_uid, star=1)
+    carry_u = UnitInstance(ranged_4g, star=2)
+    tank_u = UnitInstance(melee_tank, star=2)
+    apply_team_formation([bait_u, carry_u, tank_u], formation_id=1, config=cfg)
+    _assert(
+        (bait_u.row, bait_u.col) == (0, 6) and (carry_u.row, carry_u.col) == (0, 0),
+        f"Anti-assassin bait/carry placement mismatch: bait={(bait_u.row, bait_u.col)}, carry={(carry_u.row, carry_u.col)}, tank={(tank_u.row, tank_u.col)}",
+    )
+
+    # Exclusive item role binding (ruby_cloak -> tank) & Ling duel stack bonus
+    ruby_cloak_id = next(
+        (str(it["id"]) for it in cfg.raw.get("exclusive_items", []) if it.get("special_tag") == "ruby_cloak"),
+        "",
+    )
+    if ruby_cloak_id:
+        c_eq = UnitInstance(ranged_4g, star=2)
+        t_eq = UnitInstance(melee_tank, star=2)
+        if cfg.unit_by_id[t_eq.unit_id].cost == cfg.unit_by_id[c_eq.unit_id].cost:
+            picked_rc = select_optimal_item_target(ruby_cloak_id, [c_eq, t_eq], cfg)
+            _assert(picked_rc is t_eq, f"ruby_cloak should prefer tank over same-cost ranged carry: picked={picked_rc.unit_id}")
+    duel_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=5)
+    plain_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=0)
+    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+    _assert(
+        select_optimal_item_target(off_item, [plain_u, duel_u], cfg) is duel_u,
+        "select_optimal_item_target did not prioritize ling_duel_stacks carry",
+    )
+
+    # 5. Full-episode 914 pool conservation with upgraded economy bots & meta_hybrid_action (3 episodes)
+    for ep_s in (2760, 2761, 2762):
+        env_mh = MCGGSimEnv(config=cfg, seed=ep_s, obs_noise_dropout_prob=0.0)
+        _, info = env_mh.reset(seed=ep_s)
+        done = False
+        while not done:
+            assert env_mh.state is not None
+            act = meta_hybrid_action(env_mh.state, info["action_mask"], cfg)
+            _, _, term, trunc, info = env_mh.step(act)
+            done = bool(term or trunc)
+            _assert(
+                _total_pool_copies_accounted(env_mh) == expected_pool,
+                f"Pool invariant violated in v2.7.4 meta_hybrid/economy-bot run (seed={ep_s}, round={env_mh.state.round_num})",
+            )
+            for uid, rem in env_mh.state.pool_remaining.items():
+                max_p = int(cfg.pool_sizes_by_cost.get(cfg.unit_by_id[uid].cost, 10))
+                _assert(0 <= rem <= max_p, f"Pool bounds violated for {uid}: {rem} not in [0, {max_p}]")
+
+    # 6. Part C 1-step lookahead tie-break favors immediate 2★ merge over END_PREP when logits are close
+    la_env = MCGGSimEnv(config=cfg, seed=2770, obs_noise_dropout_prob=0.0)
+    la_env.reset(seed=2770)
+    assert la_env.state is not None
+    la_env.state.card_phase_active = False
+    la_env.state.gold = 10
+    la_env.state.board = [UnitInstance(c2_uid, star=1, row=2, col=3)]
+    la_env.state.bench = [UnitInstance(c2_uid, star=1)] + [None] * 7
+    la_env.state.shop = [c2_uid, None, None, None, None]
+    layout = get_action_layout(cfg)
+    la_mask = [0] * layout["total"]
+    la_mask[0] = 1
+    la_mask[1] = 1
+    close_logits = [0.0] * layout["total"]
+    close_logits[0] = 2.05
+    close_logits[1] = 2.00  # within 0.65 margin -> lookahead sees 2★ merge jump!
+    chosen_la, _ = select_action_with_lookahead(
+        logits=close_logits,
+        mask=la_mask,
+        state=la_env.state,
+        config=cfg,
+        lookahead_k=3,
+        lookahead_margin=0.65,
+    )
+    _assert(chosen_la == 1, f"1-step lookahead failed to prefer immediate 2★ merge (act 1) over END_PREP (act 0): got {chosen_la}")
+
+    # 7. Part D rare-synergy search boosts reroll when gold >= 16 and shop has no rare-synergy unit
+    rare_syn = next(
+        s.id for s in cfg.synergies
+        if len([u for u in cfg.units if s.id in u.synergies]) <= 4
+    )
+    non_rare_uid = next(u.id for u in cfg.units if rare_syn not in u.synergies)
+    la_env.state.gold = 20
+    la_env.state.board = [UnitInstance(non_rare_uid, star=1, row=2, col=3)]
+    la_env.state.shop = [non_rare_uid] * 5
+    la_env.state.match_bonus_synergies = {}
+    rare_mask = [0] * layout["total"]
+    rare_mask[0] = 1
+    rare_mask[layout["reroll_idx"]] = 1
+    eq_logits = _np_v4.zeros(layout["total"], dtype=_np_v4.float32)
+    picked_rare = select_action_with_soft_bias(
+        logits=eq_logits,
+        mask=rare_mask,
+        state=la_env.state,
+        config=cfg,
+        layout=layout,
+        target_synergy=rare_syn,
+        logit_bias=1.8,
+    )
+    _assert(
+        picked_rare == layout["reroll_idx"],
+        f"Rare-synergy search failed to boost reroll for '{rare_syn}' when gold=20 & shop misses target: got {picked_rare}",
+    )
+
+    return {
+        "status": "passed",
+        "max_prep_actions_per_round": 22,
+        "target_lock_and_kagura_lethal_save_verified": True,
+        "aamon_smart_mirror_and_8of9_finisher_verified": True,
+        "anti_assassin_bait_and_exclusive_items_verified": True,
+        "pool_conservation_upgraded_bots_meta_hybrid": expected_pool,
+        "lookahead_tiebreak_and_rare_synergy_reroll_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -2820,6 +3048,7 @@ def main() -> None:
         "v270_emblems_cards_rewards_and_hybrid": verify_v270_emblems_cards_rewards_and_hybrid(project_root),
         "v271_late_game_freeze": verify_v271_late_game_freeze(project_root),
         "v273_realism_parity_and_synergy_exp": verify_v273_realism_parity_and_synergy_exp(project_root),
+        "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

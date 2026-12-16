@@ -185,6 +185,37 @@ def select_action_with_soft_bias(
             if stype in SYNERGY_EXPANDING_SKILL_TYPES:
                 adj[cmd_skill_idx] += 0.8
 
+        # 6. Rare-Synergy Search Upgrade (low-roster <=4 heroes or high-avg-cost >=3.3 synergies):
+        #    boost reroll when gold >= 16 and shop has no target unit; boost XP when avg_cost >= 3.3 and level < 8
+        syn_units = [u for u in config.units if target_synergy in u.synergies]
+        is_rare_roster = len(syn_units) <= 4
+        avg_unit_cost = (sum(u.cost for u in syn_units) / float(len(syn_units))) if syn_units else 0.0
+        sdef = config.synergy_by_id.get(target_synergy)
+        min_threshold = min(sdef.thresholds) if (sdef is not None and sdef.thresholds) else 2
+        if (is_rare_roster or avg_unit_cost >= 3.3) and cur_cnt < min_threshold:
+            has_target_in_shop = any(
+                uid is not None and _unit_matches_synergy(uid, target_synergy, state, config)
+                for uid in state.shop
+            )
+            reroll_idx = layout.get("reroll_idx", -1)
+            if (
+                reroll_idx >= 0
+                and reroll_idx < len(mask)
+                and mask[reroll_idx] == 1
+                and state.gold >= 16
+                and not has_target_in_shop
+            ):
+                adj[reroll_idx] += 0.55 * eff_bias
+            xp_idx = layout.get("xp_idx", -1)
+            if (
+                avg_unit_cost >= 3.3
+                and state.level < 8
+                and xp_idx >= 0
+                and xp_idx < len(mask)
+                and mask[xp_idx] == 1
+            ):
+                adj[xp_idx] += 0.45 * eff_bias
+
     mask_arr = np.asarray(mask, dtype=np.int8)
     adj[mask_arr == 0] = -1e18
     best_act = int(np.argmax(adj))

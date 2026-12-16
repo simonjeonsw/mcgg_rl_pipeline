@@ -22,12 +22,14 @@ from src.cv_stub_and_guard import (
 )
 from src.state_schema import (
     GameState,
+    UnitInstance,
     can_buy_and_merge,
     compute_active_synergies,
     encode_observation,
     get_action_layout,
     get_merge_count_for_unit,
     legal_action_mask,
+    select_optimal_item_target,
 )
 
 
@@ -367,7 +369,12 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     """
     layout = get_action_layout(config)
     unit_map = config.unit_by_id
-    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 22))
+    cmd_def = next(
+        (c for c in config.raw.get("commander_archetypes", []) if str(c.get("id", "")) == state.commander_id),
+        {},
+    )
+    cmd_stype = str(cmd_def.get("skill_type", ""))
 
     # 1. Go Go Card selection (reroll once if both offers are low-value archetypes)
     if layout["card_offset"] >= 0 and state.card_phase_active:
@@ -403,7 +410,17 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
             return layout["equip_offset"] + k
     cmd_idx = layout.get("cmd_skill_idx", -1)
     if cmd_idx >= 0 and mask[cmd_idx] == 1:
-        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+        use_skill_now = True
+        if cmd_stype == "active_loot_hook":
+            use_skill_now = len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40
+        elif cmd_stype == "mirror_shard_economy":
+            has_carry = any(
+                (u.unit_id in unit_map and unit_map[u.unit_id].cost >= 4) or u.star >= 2 for u in state.board
+            )
+            use_skill_now = (len(state.board) >= 4 and has_carry) or state.hp <= 35 or state.round_num >= 14
+        elif cmd_stype in ("active_synergy_shop", "active_blessing_grant"):
+            use_skill_now = len(state.board) >= 4 or state.hp <= 35
+        if use_skill_now:
             return cmd_idx
 
     # 3. Scouting-reactive formation toggle (ANTI_ASSASSIN when facing assassin threat)
@@ -467,11 +484,14 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
             elif u.star == 2:
                 has_2star.add(u.unit_id)
 
-    # 5. Always buy any shop unit that triggers an immediate merge (2★ or 3★)
+    # 5. Always buy any shop unit that triggers an immediate merge (2★/3★) or Alice favorite stack
+    alice_fav_uid = str(state.commander_state.get("alice_fav_uid", "")) if cmd_stype == "alice_stat_stacking" else ""
     for i in range(layout["shop_slots"]):
         act = 1 + i
         if mask[act] == 1:
             uid = state.shop[i]
+            if uid is not None and alice_fav_uid and uid == alice_fav_uid:
+                return act
             if uid is not None and uid not in has_3star and can_buy_and_merge(state, uid, config):
                 return act
 
@@ -517,13 +537,24 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
             clutter_cands.sort(key=lambda item: item[0])
             return clutter_cands[0][1]
 
-    # Interest & tempo leveling parameters
+    # Interest & tempo leveling parameters (Lancelot earns zero interest -> spend aggressively down to 0G)
     interest_step = int(config.economy.get("interest_step", 10))
     max_interest = get_effective_max_interest(state, config)
     interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
     max_interest_gold = (max_interest // interest_per) * interest_step
     low_hp = state.hp <= 38
-    gold_floor = 0 if (low_hp or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
+    no_interest_cmd = bool(cmd_def.get("no_interest", False)) or (cmd_stype == "no_interest_stage_gold_xp")
+    gold_floor = (
+        0
+        if (low_hp or state.round_num <= 3 or no_interest_cmd)
+        else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
+    )
+    chase_3star_uids = {
+        uid
+        for uid, c in copies_by_uid.items()
+        if uid not in has_3star and c >= 6 and uid in unit_map and unit_map[uid].cost >= 3
+    }
+    in_3star_chase_mode = (state.level >= 7) and (state.gold >= 28) and bool(chase_3star_uids)
 
     # 8. Buy high-value shop units (free slots, pairs, high-tier carries, synergy upgrades)
     best_buy: Optional[Tuple[float, int]] = None
@@ -543,6 +574,10 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
 
         if is_free:
             score = 80.0 + udef.cost * 3.0 + owned_copies * 5.0
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif uid in chase_3star_uids and (state.gold - eff_cost >= (0 if no_interest_cmd else 20) or low_hp):
+            score = 90.0 + owned_copies * 8.0 + udef.cost * 4.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif owned_copies >= 2 and (state.gold - eff_cost >= gold_floor or low_hp or udef.cost >= 3):
@@ -595,6 +630,16 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     else:
         target_lvl = min(max_level, 9)
 
+    # 9b. 3★ Carry Chase Mode (Lv.7+, >=28G, >=6 copies of a 3G+ carry): slow-roll above 20G before buying XP
+    if (
+        in_3star_chase_mode
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+        and state.gold - eff_reroll_cost >= (0 if no_interest_cmd else 20)
+    ):
+        return layout["reroll_idx"]
+
     if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
@@ -632,12 +677,487 @@ def _masked_softmax_top_k(logits: List[float], mask: List[int], k: int = 3) -> L
     return probs[:k]
 
 
+def load_commander_synergy_priors(
+    project_root: Optional[Path] = None,
+    experiment_json: Optional[Path] = None,
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Load empirically measured Top-3 commander synergies from `checkpoints/synergy_experiment.json` if present."""
+    candidates: List[Path] = []
+    if experiment_json is not None:
+        candidates.append(Path(experiment_json))
+    if project_root is not None:
+        candidates.append(Path(project_root) / "checkpoints" / "synergy_experiment.json")
+    else:
+        candidates.append(resolve_project_root(None) / "checkpoints" / "synergy_experiment.json")
+    for p in candidates:
+        if p.exists():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                top3 = data.get("phase2_commander_best_synergies_top3")
+                if isinstance(top3, dict):
+                    return top3
+            except Exception:
+                return {}
+    return {}
+
+
+def _apply_commander_synergy_priors(
+    logits: List[float],
+    mask: List[int],
+    state: GameState,
+    config: MCGGConfig,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]],
+    synergy_prior_weight: float = 0.0,
+) -> List[float]:
+    """Add data-driven Top-3 commander-synergy soft priors (+1.0x / +0.7x / +0.4x) to shop buy logits."""
+    adj = [float(x) for x in logits]
+    if synergy_prior_weight <= 0.0 or not commander_synergy_priors or not state.commander_id:
+        return adj
+    top3 = commander_synergy_priors.get(state.commander_id)
+    if not top3:
+        return adj
+
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    rank_weights = (1.0, 0.7, 0.4)
+
+    for r_mult, entry in zip(rank_weights, top3[:3]):
+        sid = str(entry.get("target_synergy", ""))
+        if not sid:
+            continue
+        cur_cnt = syn_counts.get(sid, 0)
+        eff_w = float(synergy_prior_weight) * r_mult * (0.5 if cur_cnt >= 6 else 1.0)
+        for slot in range(layout["shop_slots"]):
+            act = 1 + slot
+            if act < len(mask) and mask[act] == 1 and slot < len(state.shop):
+                uid = state.shop[slot]
+                if uid is None or uid not in unit_map:
+                    continue
+                if sid in unit_map[uid].synergies or sid in state.match_bonus_synergies.get(uid, ()):
+                    adj[act] += eff_w
+    return adj
+
+
+def _clone_unit_instance(u: UnitInstance) -> UnitInstance:
+    return UnitInstance(
+        unit_id=u.unit_id,
+        star=u.star,
+        items=list(u.items),
+        bonus_synergies=list(u.bonus_synergies),
+        row=u.row,
+        col=u.col,
+        enhanced_items=u.enhanced_items,
+        alice_stacks=u.alice_stacks,
+        ling_duel_stacks=u.ling_duel_stacks,
+        cloned_copies=u.cloned_copies,
+        blessed_synergy=u.blessed_synergy,
+        shadow_empowered=u.shadow_empowered,
+    )
+
+
+def _fast_clone_prep_state(state: GameState) -> GameState:
+    """Fast shallow-selective GameState clone for <0.2ms 1-step deterministic prep lookahead."""
+    return GameState(
+        round_num=state.round_num,
+        hp=state.hp,
+        gold=state.gold,
+        level=state.level,
+        xp=state.xp,
+        shop=list(state.shop),
+        bench=[_clone_unit_instance(b) if b is not None else None for b in state.bench],
+        board=[_clone_unit_instance(u) for u in state.board],
+        pool_remaining=dict(state.pool_remaining),
+        match_bonus_synergies=state.match_bonus_synergies,
+        shop_free_slots=list(state.shop_free_slots),
+        free_shop_buys_left=state.free_shop_buys_left,
+        item_bag=list(state.item_bag),
+        crystal_bag=state.crystal_bag,
+        card_phase_active=state.card_phase_active,
+        card_offers=list(state.card_offers),
+        card_rerolls_left=state.card_rerolls_left,
+        current_card_rarity=state.current_card_rarity,
+        extra_card_picks_pending=state.extra_card_picks_pending,
+        bonus_capacity=state.bonus_capacity,
+        team_atk_bonus_pct=state.team_atk_bonus_pct,
+        team_hp_bonus_pct=state.team_hp_bonus_pct,
+        team_aspd_bonus_pct=state.team_aspd_bonus_pct,
+        team_lifesteal_bonus_pct=state.team_lifesteal_bonus_pct,
+        team_shield_bonus_pct=state.team_shield_bonus_pct,
+        free_rerolls_left=state.free_rerolls_left,
+        free_rerolls_per_round=state.free_rerolls_per_round,
+        reroll_cost_discount=state.reroll_cost_discount,
+        max_interest_bonus=state.max_interest_bonus,
+        gold_per_round_bonus=state.gold_per_round_bonus,
+        commander_id=state.commander_id,
+        emblem_id=state.emblem_id,
+        minted_clone_copies=state.minted_clone_copies,
+        commander_shield=state.commander_shield,
+        commander_skill_charges=state.commander_skill_charges,
+        commander_special_progress=state.commander_special_progress,
+        commander_state=dict(state.commander_state),
+        alive_bots_count=state.alive_bots_count,
+        next_opponent_id=state.next_opponent_id,
+        lobby_assassin_threat_ratio=state.lobby_assassin_threat_ratio,
+        next_opp_assassin_count=state.next_opp_assassin_count,
+        next_opp_avg_star=state.next_opp_avg_star,
+        next_opp_board_size=state.next_opp_board_size,
+        formation_id=state.formation_id,
+        prep_actions_this_round=state.prep_actions_this_round,
+        formation_changed_this_round=state.formation_changed_this_round,
+    )
+
+
+def _deterministic_merge_clone(st: GameState, config: MCGGConfig, extra_unit: Optional[UnitInstance] = None) -> None:
+    """Fast deterministic merge resolver for 1-step lookahead clones."""
+    max_items = int(config.board.get("max_items_per_unit", 3))
+    pending_extra = extra_unit
+    merged = True
+    while merged:
+        merged = False
+        by_key: Dict[Tuple[str, int], List[Tuple[str, int]]] = {}
+        for idx, inst in enumerate(st.board):
+            if inst.star < 3:
+                by_key.setdefault((inst.unit_id, inst.star), []).append(("board", idx))
+        for idx, inst in enumerate(st.bench):
+            if inst is not None and inst.star < 3:
+                by_key.setdefault((inst.unit_id, inst.star), []).append(("bench", idx))
+        if pending_extra is not None and pending_extra.star < 3:
+            by_key.setdefault((pending_extra.unit_id, pending_extra.star), []).append(("extra", 0))
+        for (uid, star), locs in by_key.items():
+            mc = get_merge_count_for_unit(uid, config)
+            if len(locs) >= mc:
+                extra_locs = [loc for loc in locs if loc[0] == "extra"]
+                non_extra = [loc for loc in locs if loc[0] != "extra"]
+                if not non_extra:
+                    continue
+                keep_loc = non_extra[0]
+                consume_locs = (extra_locs + non_extra[1 : mc - len(extra_locs)])[: mc - 1]
+                keep_u = st.board[keep_loc[1]] if keep_loc[0] == "board" else st.bench[keep_loc[1]]
+                if keep_u is None:
+                    continue
+                keep_u.star = star + 1
+                for lt, idx in consume_locs:
+                    c_u = st.board[idx] if lt == "board" else (st.bench[idx] if lt == "bench" else pending_extra)
+                    if lt == "extra":
+                        pending_extra = None
+                    if c_u is not None:
+                        for it in c_u.items:
+                            if len(keep_u.items) < max_items:
+                                keep_u.items.append(it)
+                        for syn in c_u.bonus_synergies:
+                            if syn not in keep_u.bonus_synergies:
+                                keep_u.bonus_synergies.append(syn)
+                        keep_u.alice_stacks += c_u.alice_stacks
+                        keep_u.ling_duel_stacks += c_u.ling_duel_stacks
+                for b_idx in sorted([idx for lt, idx in consume_locs if lt == "board"], reverse=True):
+                    st.board.pop(b_idx)
+                for lt, idx in consume_locs:
+                    if lt == "bench":
+                        st.bench[idx] = None
+                merged = True
+                break
+
+
+def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
+    """Fast heuristic board + synergy + star + interest-bracket value for 1-step lookahead."""
+    unit_map = config.unit_by_id
+    board_power = 0.0
+    star2_cnt = 0.0
+    star3_cnt = 0.0
+    for u in state.board:
+        udef = unit_map.get(u.unit_id)
+        if udef is None:
+            continue
+        board_power += (
+            (u.star ** 1.85)
+            * (5.0 + udef.cost * 2.4)
+            * (1.0 + 0.16 * len(u.items))
+            * (1.0 + 0.08 * (int(u.alice_stacks) + int(u.ling_duel_stacks)))
+        )
+        if u.star == 2:
+            star2_cnt += 1.0
+        elif u.star >= 3:
+            star3_cnt += 1.0
+
+    # Mild credit for bench pairs/2★/3★ so building merges isn't penalized vs holding raw gold
+    bench_pair_val = 0.0
+    copies_all: Dict[str, int] = {}
+    for u in state.board:
+        mc = get_merge_count_for_unit(u.unit_id, config)
+        copies_all[u.unit_id] = copies_all.get(u.unit_id, 0) + (mc ** (u.star - 1))
+    for b in state.bench:
+        if b is not None and b.unit_id in unit_map:
+            udef = unit_map[b.unit_id]
+            mc = get_merge_count_for_unit(b.unit_id, config)
+            copies_all[b.unit_id] = copies_all.get(b.unit_id, 0) + (mc ** (b.star - 1))
+            if b.star == 2:
+                star2_cnt += 0.6
+            elif b.star >= 3:
+                star3_cnt += 0.85
+            else:
+                bench_pair_val += 0.55 * udef.cost
+    for uid, cnt in copies_all.items():
+        if cnt >= 2 and uid in unit_map:
+            bench_pair_val += min(8, cnt) * (0.9 + 0.35 * unit_map[uid].cost)
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    reached_tiers = sum(
+        sum(1 for t in s.thresholds if syn_counts.get(s.id, 0) >= t)
+        for s in config.synergies
+    )
+
+    cmd_def = next(
+        (c for c in config.raw.get("commander_archetypes", []) if str(c.get("id", "")) == state.commander_id),
+        {},
+    )
+    no_interest = bool(cmd_def.get("no_interest", False))
+    interest_val = 0.0 if no_interest else (2.5 * min(4, max(0, state.gold // 10)) * 10.0)
+    level_val = float(state.level) * 7.5 + float(state.xp) * 0.25
+
+    return (
+        board_power
+        + 18.0 * reached_tiers
+        + 12.0 * star2_cnt
+        + 45.0 * star3_cnt
+        + interest_val
+        + 0.45 * float(state.gold)
+        + bench_pair_val
+        + level_val
+    )
+
+
+def _simulate_prep_action_value(state: GameState, action: int, config: MCGGConfig) -> float:
+    """Evaluate 1-step deterministic prep outcome value for candidate action `action`."""
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+    shop_slots = layout["shop_slots"]
+    reroll_idx = layout["reroll_idx"]
+    xp_idx = layout["xp_idx"]
+    deploy_offset = layout["deploy_offset"]
+    sell_offset = layout["sell_offset"]
+    recall_board_offset = layout["recall_board_offset"]
+    sell_board_offset = layout["sell_board_offset"]
+    formation_offset = layout["formation_offset"]
+    equip_offset = layout["equip_offset"]
+    crystal_idx = layout["crystal_idx"]
+
+    # Stochastic reroll: estimate expected value cleanly without RNG roll
+    if action == reroll_idx:
+        base_val = _evaluate_prep_board_value(state, config)
+        eff_rc = get_effective_reroll_cost(state, config)
+        st_cost = _fast_clone_prep_state(state)
+        if eff_rc > 0:
+            st_cost.gold = max(0, st_cost.gold - eff_rc)
+        after_cost_val = _evaluate_prep_board_value(st_cost, config)
+        # Mild EV bonus when rerolling is free or chasing pairs at high gold
+        ev_bonus = 6.0 if eff_rc == 0 else (2.0 if state.gold >= 22 else -1.0)
+        return after_cost_val + ev_bonus if base_val >= 0.0 else after_cost_val
+
+    st = _fast_clone_prep_state(state)
+    max_board_slots = layout["max_board_slots"]
+    board_cap = min(max_board_slots, st.level + st.bonus_capacity)
+
+    if action == 0:
+        # END_PREP auto-fills empty board slots from bench just like MCGGSimEnv.step(0)
+        while len(st.board) < board_cap:
+            fb = next((i for i, b in enumerate(st.bench) if b is not None), None)
+            if fb is None:
+                break
+            inst = st.bench[fb]
+            st.bench[fb] = None
+            if inst is not None:
+                st.board.append(inst)
+        return _evaluate_prep_board_value(st, config)
+
+    if 1 <= action <= shop_slots:
+        slot = action - 1
+        uid = st.shop[slot] if slot < len(st.shop) else None
+        if uid is not None and uid in unit_map:
+            used_free = slot < len(st.shop_free_slots) and bool(st.shop_free_slots[slot])
+            if used_free:
+                st.shop_free_slots[slot] = False
+            elif st.free_shop_buys_left > 0:
+                st.free_shop_buys_left -= 1
+            else:
+                st.gold -= unit_map[uid].cost
+            st.shop[slot] = None
+            alice_fav = str(st.commander_state.get("alice_fav_uid", ""))
+            alice_tgt = next((u for u in st.board if u.unit_id == uid), None) if (alice_fav and uid == alice_fav) else None
+            if alice_tgt is not None:
+                alice_tgt.alice_stacks += 1
+            else:
+                new_u = UnitInstance(unit_id=uid, star=1)
+                if any(b is None for b in st.bench):
+                    st.bench[st.bench.index(None)] = new_u
+                    _deterministic_merge_clone(st, config)
+                elif can_buy_and_merge(st, uid, config):
+                    _deterministic_merge_clone(st, config, extra_unit=new_u)
+        return _evaluate_prep_board_value(st, config)
+
+    if action == xp_idx:
+        st.gold -= int(config.economy["xp_buy_cost"])
+        st.xp += int(config.economy["xp_per_buy"])
+        max_lvl = int(config.economy["max_level"])
+        thresholds = {int(k): int(v) for k, v in config.economy["level_xp_thresholds"].items()}
+        while st.level < max_lvl and st.xp >= thresholds.get(st.level + 1, 999999):
+            st.level += 1
+        return _evaluate_prep_board_value(st, config)
+
+    if deploy_offset <= action < sell_offset:
+        j = action - deploy_offset
+        if j < len(st.bench) and st.bench[j] is not None and len(st.board) < board_cap:
+            st.board.append(st.bench[j])
+            st.bench[j] = None
+        return _evaluate_prep_board_value(st, config)
+
+    if sell_offset <= action < recall_board_offset:
+        j = action - sell_offset
+        if j < len(st.bench) and st.bench[j] is not None:
+            inst = st.bench[j]
+            mc = get_merge_count_for_unit(inst.unit_id, config)
+            copies = (mc ** (inst.star - 1)) + int(inst.alice_stacks)
+            st.gold += unit_map[inst.unit_id].cost * copies
+            st.bench[j] = None
+        return _evaluate_prep_board_value(st, config)
+
+    if recall_board_offset <= action < sell_board_offset:
+        k = action - recall_board_offset
+        if k < len(st.board) and any(b is None for b in st.bench):
+            st.bench[st.bench.index(None)] = st.board.pop(k)
+        return _evaluate_prep_board_value(st, config)
+
+    if sell_board_offset <= action < formation_offset:
+        k = action - sell_board_offset
+        if k < len(st.board):
+            inst = st.board.pop(k)
+            mc = get_merge_count_for_unit(inst.unit_id, config)
+            copies = (mc ** (inst.star - 1)) + int(inst.alice_stacks)
+            st.gold += unit_map[inst.unit_id].cost * copies
+        return _evaluate_prep_board_value(st, config)
+
+    if formation_offset <= action < equip_offset:
+        f_id = action - formation_offset
+        st.formation_id = f_id
+        want_anti = (st.next_opp_assassin_count >= 2) or (
+            st.next_opp_assassin_count < 0 and st.lobby_assassin_threat_ratio >= 0.25
+        )
+        form_bonus = 4.0 if ((f_id == 1 and want_anti) or (f_id == 0 and not want_anti)) else -2.0
+        return _evaluate_prep_board_value(st, config) + form_bonus
+
+    if layout["item_bag_size"] > 0 and equip_offset <= action < equip_offset + layout["item_bag_size"]:
+        i_idx = action - equip_offset
+        max_items = int(config.board.get("max_items_per_unit", 3))
+        elig = [u for u in st.board if len(u.items) < max_items]
+        if i_idx < len(st.item_bag) and elig:
+            it_id = st.item_bag.pop(i_idx)
+            select_optimal_item_target(it_id, elig, config).items.append(it_id)
+        return _evaluate_prep_board_value(st, config)
+
+    if crystal_idx >= 0 and action == crystal_idx:
+        elig = [u for u in st.board if len(u.bonus_synergies) == 0]
+        if st.crystal_bag > 0 and elig:
+            syn_counts = compute_active_synergies(st.board, config, st.match_bonus_synergies)
+            excl = set(config.board.get("crystal_excluded_synergies", []))
+            ref_u = max(elig, key=lambda u: (u.star, unit_map[u.unit_id].cost))
+            cand_syns = [
+                sid
+                for sid in (list(unit_map[ref_u.unit_id].synergies) + list(st.match_bonus_synergies.get(ref_u.unit_id, [])))
+                if sid not in excl
+            ]
+            if cand_syns:
+                syn_by_id = config.synergy_by_id
+                best_sid = max(
+                    cand_syns,
+                    key=lambda sid: (
+                        1 if any(sid not in unit_map[u.unit_id].synergies for u in elig) else 0,
+                        1 if (syn_by_id.get(sid) is not None and (syn_counts.get(sid, 0) + 1) in syn_by_id[sid].thresholds) else 0,
+                        syn_counts.get(sid, 0),
+                    ),
+                )
+                non_dup = [u for u in elig if best_sid not in unit_map[u.unit_id].synergies]
+                tgt = max(non_dup or elig, key=lambda u: (u.star, unit_map[u.unit_id].cost))
+                tgt.bonus_synergies.append(best_sid)
+                st.crystal_bag -= 1
+        return _evaluate_prep_board_value(st, config)
+
+    # Commander skill or fallback: give slight positive expected utility over idle
+    return _evaluate_prep_board_value(st, config) + 6.0
+
+
+def select_action_with_lookahead(
+    logits: List[float],
+    mask: List[int],
+    state: GameState,
+    config: MCGGConfig,
+    lookahead_k: int = 1,
+    lookahead_margin: float = 0.65,
+    synergy_prior_weight: float = 0.0,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+) -> Tuple[int, List[Tuple[int, float]]]:
+    """Select action using masked ONNX logits + optional commander synergy priors + 1-step lookahead tie-break."""
+    adj = _apply_commander_synergy_priors(
+        logits=logits,
+        mask=mask,
+        state=state,
+        config=config,
+        commander_synergy_priors=commander_synergy_priors,
+        synergy_prior_weight=synergy_prior_weight,
+    )
+    legal_indices = [i for i, m in enumerate(mask) if m == 1]
+    if not legal_indices:
+        return 0, [(0, 1.0)]
+
+    legal_indices.sort(key=lambda idx: adj[idx], reverse=True)
+    ranked_top3 = _masked_softmax_top_k(adj, mask, k=3)
+    top1_act = legal_indices[0]
+
+    if (
+        lookahead_k <= 1
+        or state.card_phase_active
+        or len(legal_indices) <= 1
+        or (adj[legal_indices[0]] - adj[legal_indices[1]]) >= float(lookahead_margin)
+    ):
+        return top1_act, ranked_top3
+
+    cand_acts = legal_indices[: min(int(lookahead_k), len(legal_indices))]
+    max_l = max(adj[a] for a in cand_acts)
+    exps = [math.exp(max(-50.0, adj[a] - max_l)) for a in cand_acts]
+    sum_e = sum(exps) or 1.0
+    norm_probs = [e / sum_e for e in exps]
+
+    la_vals = [_simulate_prep_action_value(state, a, config) for a in cand_acts]
+    v_min, v_max = min(la_vals), max(la_vals)
+    spread = v_max - v_min
+    norm_vals = [((v - v_min) / spread) if spread > 1e-6 else 0.5 for v in la_vals]
+
+    scored = [
+        (cand_acts[i], 0.65 * norm_probs[i] + 0.35 * norm_vals[i])
+        for i in range(len(cand_acts))
+    ]
+    scored.sort(key=lambda pair: pair[1], reverse=True)
+    best_act = scored[0][0]
+    if best_act != ranked_top3[0][0]:
+        # Reorder top-3 display so the chosen lookahead winner appears first
+        top3_map = dict(ranked_top3)
+        reordered = [(best_act, top3_map.get(best_act, norm_probs[cand_acts.index(best_act)]))]
+        for a, p in ranked_top3:
+            if a != best_act and len(reordered) < 3:
+                reordered.append((a, p))
+        ranked_top3 = reordered
+    return best_act, ranked_top3
+
+
 def recommend_action(
     raw_obs: Dict[str, Any],
     config: MCGGConfig,
     model_path: Optional[Path] = None,
     onnx_path: Optional[Path] = None,
     onnx_session: Optional[Any] = None,
+    lookahead_k: int = 1,
+    lookahead_margin: float = 0.65,
+    synergy_prior_weight: float = 0.0,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
     """Return an advisory-only action recommendation (with top-3 legal actions) for an observation snapshot."""
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
@@ -661,11 +1181,20 @@ def recommend_action(
                 sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
             logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
             if len(logits) == len(mask):
-                ranked = _masked_softmax_top_k([float(x) for x in logits], mask, k=3)
-                if ranked:
-                    chosen_action = ranked[0][0]
-                    top_actions = ranked
-                    backend = "onnxruntime"
+                priors = commander_synergy_priors
+                if priors is None and synergy_prior_weight > 0.0:
+                    priors = load_commander_synergy_priors()
+                chosen_action, top_actions = select_action_with_lookahead(
+                    logits=[float(x) for x in logits],
+                    mask=mask,
+                    state=state,
+                    config=config,
+                    lookahead_k=lookahead_k,
+                    lookahead_margin=lookahead_margin,
+                    synergy_prior_weight=synergy_prior_weight,
+                    commander_synergy_priors=priors,
+                )
+                backend = "onnxruntime_lookahead" if (lookahead_k > 1 or synergy_prior_weight > 0.0) else "onnxruntime"
         except Exception:
             pass
 
@@ -760,6 +1289,10 @@ def benchmark_commanders_onnx(
     commander_ids: Optional[List[str]] = None,
     onnx_session: Optional[Any] = None,
     policy_fn: Optional[Callable[[Any, List[int]], int]] = None,
+    lookahead_k: int = 1,
+    lookahead_margin: float = 0.65,
+    synergy_prior_weight: float = 0.0,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
     """Benchmark an ONNX policy deterministically across Commanders on identical episode seeds.
 
@@ -802,14 +1335,34 @@ def benchmark_commanders_onnx(
             import onnxruntime as ort  # type: ignore
 
             sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        if lookahead_k > 1 or synergy_prior_weight > 0.0:
+            backend = f"onnxruntime(k={lookahead_k},prior={synergy_prior_weight})"
 
-    def _select_action(obs: Any, mask: List[int]) -> int:
+    priors = commander_synergy_priors
+    if priors is None and synergy_prior_weight > 0.0:
+        priors = load_commander_synergy_priors(
+            project_root=Path(onnx_path).parent.parent if onnx_path is not None else None
+        )
+
+    def _select_action(obs: Any, mask: List[int], state_now: GameState) -> int:
         if policy_fn is not None:
             return int(policy_fn(obs, mask))
         import numpy as np  # type: ignore
 
         obs_arr = np.asarray(obs, dtype=np.float32).reshape(1, -1)
         logits = sess.run(["action_logits"], {"obs": obs_arr})[0][0]
+        if lookahead_k > 1 or synergy_prior_weight > 0.0:
+            act, _ = select_action_with_lookahead(
+                logits=[float(x) for x in logits],
+                mask=mask,
+                state=state_now,
+                config=config,
+                lookahead_k=lookahead_k,
+                lookahead_margin=lookahead_margin,
+                synergy_prior_weight=synergy_prior_weight,
+                commander_synergy_priors=priors,
+            )
+            return act
         best_act = 0
         best_val = float("-inf")
         for idx, legal in enumerate(mask):
@@ -841,7 +1394,8 @@ def benchmark_commanders_onnx(
             steps = 0
             while not done and steps < 600:
                 mask = info["action_mask"]
-                act = _select_action(obs, mask)
+                assert env.state is not None
+                act = _select_action(obs, mask, env.state)
                 if act < 0 or act >= len(mask) or mask[act] != 1:
                     legal_list = [i for i, m in enumerate(mask) if m == 1]
                     act = legal_list[0] if legal_list else 0
@@ -888,6 +1442,9 @@ def benchmark_commanders_onnx(
         "schema_version": config.schema_version,
         "backend": backend,
         "onnx_path": str(onnx_path) if onnx_path is not None else None,
+        "lookahead_k": int(lookahead_k),
+        "lookahead_margin": float(lookahead_margin),
+        "synergy_prior_weight": float(synergy_prior_weight),
         "episodes_per_commander": n_eps,
         "base_seed": int(base_seed),
         "commanders_evaluated": len(leaderboard),
@@ -902,6 +1459,24 @@ def main() -> None:
     parser.add_argument("--obs-json", type=str, default=None, help="Path to JSON snapshot.")
     parser.add_argument("--model", type=str, default=None, help="Optional PPO .zip path.")
     parser.add_argument("--onnx", type=str, default=None, help="Optional ONNX model path.")
+    parser.add_argument(
+        "--lookahead-k",
+        type=int,
+        default=1,
+        help="1-step deterministic prep lookahead candidates (default 1 = disabled; e.g. 3 enables lookahead).",
+    )
+    parser.add_argument(
+        "--lookahead-margin",
+        type=float,
+        default=0.65,
+        help="Logit margin threshold below which 1-step lookahead tie-breaking activates (default 0.65).",
+    )
+    parser.add_argument(
+        "--synergy-prior-weight",
+        type=float,
+        default=0.0,
+        help="Soft prior weight for empirical Top-3 commander synergies from checkpoints/synergy_experiment.json (default 0.0).",
+    )
     parser.add_argument(
         "--benchmark-commanders",
         action="store_true",
@@ -943,6 +1518,8 @@ def main() -> None:
         best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
         onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
 
+    priors = load_commander_synergy_priors(root) if args.synergy_prior_weight > 0.0 else None
+
     if args.benchmark_commanders:
         cmd_filter = (
             [c.strip() for c in args.commanders.split(",") if c.strip()]
@@ -955,6 +1532,10 @@ def main() -> None:
             episodes_per_commander=args.episodes_per_commander,
             base_seed=args.base_seed,
             commander_ids=cmd_filter,
+            lookahead_k=args.lookahead_k,
+            lookahead_margin=args.lookahead_margin,
+            synergy_prior_weight=args.synergy_prior_weight,
+            commander_synergy_priors=priors,
         )
         out_path = Path(args.output_json) if args.output_json else (root / "checkpoints" / "commander_benchmark.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -978,7 +1559,16 @@ def main() -> None:
             "board": [],
         }
 
-    result = recommend_action(raw_obs, config, model_path=model_path, onnx_path=onnx_path)
+    result = recommend_action(
+        raw_obs,
+        config,
+        model_path=model_path,
+        onnx_path=onnx_path,
+        lookahead_k=args.lookahead_k,
+        lookahead_margin=args.lookahead_margin,
+        synergy_prior_weight=args.synergy_prior_weight,
+        commander_synergy_priors=priors,
+    )
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
 

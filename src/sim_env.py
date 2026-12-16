@@ -1146,6 +1146,11 @@ class MCGGSimEnv(_BaseEnv):
                         )
                         update_commander_progress(cmd_s, state)
                 state.bench[b_idx] = None
+                fav_uid = str(state.commander_state.get("alice_fav_uid", ""))
+                if fav_uid and not any(u.unit_id == fav_uid for u in state.board) and not any(
+                    b is not None and b.unit_id == fav_uid for b in state.bench
+                ):
+                    state.commander_state.pop("alice_fav_uid", None)
 
         elif recall_board_offset <= action < sell_board_offset:
             k = action - recall_board_offset
@@ -1173,6 +1178,11 @@ class MCGGSimEnv(_BaseEnv):
                             (int(u.ling_duel_stacks) for u in state.board), default=0
                         )
                         update_commander_progress(cmd_s, state)
+                fav_uid = str(state.commander_state.get("alice_fav_uid", ""))
+                if fav_uid and not any(u.unit_id == fav_uid for u in state.board) and not any(
+                    b is not None and b.unit_id == fav_uid for b in state.bench
+                ):
+                    state.commander_state.pop("alice_fav_uid", None)
 
         elif formation_offset <= action < equip_offset:
             state.formation_id = action - formation_offset

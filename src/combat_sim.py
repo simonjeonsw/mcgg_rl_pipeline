@@ -94,6 +94,8 @@ class CombatActor:
     anti_heal_ticks_left: int = 0
     armor_shred_debuff_pct: float = 0.0
     armor_shred_ticks_left: int = 0
+    # v2.7.3 Target-lock focus fire
+    locked_target_idx: int = -1
 
 
 def _assign_default_coords(
@@ -673,7 +675,7 @@ def _build_actors(
     if team_cmd_cfg and actors:
         cmd_st = str(team_cmd_cfg.get("skill_type", ""))
         if cmd_st == "umbrella_low_hp_shield":
-            carrier = max(actors, key=lambda a: (a.star, a.atk, a.max_hp))
+            carrier = max(actors, key=lambda a: (a.star, a.atk, -a.defense))
             carrier.umbrella_hp_thresh = float(team_cmd_cfg.get("combat_umbrella_hp_threshold", 0.50))
             carrier.umbrella_shield_pct = float(team_cmd_cfg.get("combat_umbrella_shield_pct", 1.35))
         elif cmd_st == "combat_dueling_ring":
@@ -1084,16 +1086,20 @@ def resolve_spatial_combat_detailed(
         if attacker.lifesteal_pct > 0.0 and dealt > 0.0:
             _heal_actor(attacker, dealt * attacker.lifesteal_pct)
 
-        # Kagura Shield Umbrella: when protected carry drops < 50% HP, grant 135% Max HP shield once
+        # Kagura Shield Umbrella: trigger at <= 50% HP (including lethal-burst save clamping HP to 1.0)
         if (
-            defender.hp > 0
-            and defender.umbrella_shield_pct > 0.0
+            defender.umbrella_shield_pct > 0.0
             and not defender.umbrella_used
             and (defender.hp / max(1.0, defender.max_hp)) <= defender.umbrella_hp_thresh
         ):
             defender.umbrella_used = True
+            saved_lethal = defender.hp <= 0.0
+            if saved_lethal:
+                defender.hp = 1.0
             defender.shield_hp += defender.max_hp * defender.umbrella_shield_pct
             mechanics_triggered.add("cmd_kagura_umbrella")
+            if saved_lethal:
+                return
 
         # Super Mecha Helcurt trait: reduce attacker ATK when taking DMG
         atk_debuff = float(defender.mecha_traits.get("attacker_atk_debuff_pct", 0.0))
@@ -1265,8 +1271,10 @@ def resolve_spatial_combat_detailed(
                                 _apply_commander_damage(t_idx, lt, laser_dmg, elapsed_s)
                         mechanics_triggered.add("cmd_layla_laser")
 
-        rng.shuffle(all_actors)
-        for act in all_actors:
+        # Keep `all_actors` indices stable for `locked_target_idx` while shuffling turn order each tick
+        turn_order = list(all_actors)
+        rng.shuffle(turn_order)
+        for act in turn_order:
             if act.hp <= 0:
                 continue
             if act.anti_heal_ticks_left > 0:
@@ -1310,7 +1318,22 @@ def resolve_spatial_combat_detailed(
             if not enemies:
                 break
 
-            target = min(enemies, key=lambda e: (abs(e.row - act.row) + abs(e.col - act.col), e.hp))
+            target: Optional[CombatActor] = None
+            if 0 <= act.locked_target_idx < len(all_actors):
+                prev_t = all_actors[act.locked_target_idx]
+                if (
+                    prev_t.team != act.team
+                    and prev_t.hp > 0
+                    and prev_t.invuln_ticks_left <= 0
+                    and max(abs(prev_t.row - act.row), abs(prev_t.col - act.col)) <= act.arange
+                ):
+                    target = prev_t
+            if target is None:
+                target = min(enemies, key=lambda e: (abs(e.row - act.row) + abs(e.col - act.col), e.hp))
+                try:
+                    act.locked_target_idx = all_actors.index(target)
+                except ValueError:
+                    act.locked_target_idx = -1
             dist = max(abs(target.row - act.row), abs(target.col - act.col))
 
             if dist > act.arange:

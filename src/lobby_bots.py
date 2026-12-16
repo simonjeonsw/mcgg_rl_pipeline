@@ -675,7 +675,7 @@ class LobbyManager:
         max_prep_steps = int(
             self.config.raw.get("lobby_bots", {}).get(
                 "self_play_max_prep_steps",
-                int(self.config.economy.get("max_prep_actions_per_round", 15)),
+                int(self.config.economy.get("max_prep_actions_per_round", 22)),
             )
         )
         bot_prep_actions = 0
@@ -841,6 +841,11 @@ class LobbyManager:
                         if len(bot.item_bag) < bag_cap:
                             bot.item_bag.append(it)
                     bot.bench[b_idx] = None
+                    fav_uid = str(bot.commander_state.get("alice_fav_uid", ""))
+                    if fav_uid and not any(u.unit_id == fav_uid for u in bot.board) and not any(
+                        b is not None and b.unit_id == fav_uid for b in bot.bench
+                    ):
+                        bot.commander_state.pop("alice_fav_uid", None)
             elif recall_board_offset <= action < sell_board_offset:
                 k = action - recall_board_offset
                 if k < len(bot.board) and any(b is None for b in bot.bench):
@@ -858,6 +863,11 @@ class LobbyManager:
                     for it in inst.items:
                         if len(bot.item_bag) < bag_cap:
                             bot.item_bag.append(it)
+                    fav_uid = str(bot.commander_state.get("alice_fav_uid", ""))
+                    if fav_uid and not any(u.unit_id == fav_uid for u in bot.board) and not any(
+                        b is not None and b.unit_id == fav_uid for b in bot.bench
+                    ):
+                        bot.commander_state.pop("alice_fav_uid", None)
             elif formation_offset <= action < equip_offset:
                 bot.formation_id = action - formation_offset
                 bot_formation_changed = True
@@ -902,7 +912,7 @@ class LobbyManager:
                 bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
             )
 
-        # Auto-fill empty board slots from bench up to capacity and ensure valid (row, col)
+        # Auto-fill empty board slots from bench up to capacity and apply scouting-reactive formation
         cap = min(max_board_slots, bot.level + bot.bonus_capacity)
         while len(bot.board) < cap:
             first_b = next((i for i, b in enumerate(bot.bench) if b is not None), None)
@@ -912,6 +922,11 @@ class LobbyManager:
             bot.bench[first_b] = None
             if inst is not None:
                 bot.board.append(inst)
+        if not bot_formation_changed and len(bot.board) >= 2:
+            if float(scouting["lobby_assassin_threat_ratio"]) >= 0.25 or int(scouting["next_opp_assassin_count"]) >= 2:
+                bot.formation_id = 1
+            else:
+                bot.formation_id = 0
         apply_team_formation(bot.board, bot.formation_id, self.config)
 
         # Return unbought shop slots back to shared pool
@@ -1234,24 +1249,81 @@ class LobbyManager:
                     cost = 0 if is_free else self.unit_map[uid].cost
                     if cost > bot.gold:
                         continue
-                    owned = sum(1 for inst in bot.board if inst.unit_id == uid)
-                    if len(bot.board) < cap or owned >= 1:
-                        remaining_slots.pop(slot_i, None)
-                        if slot_i < len(bot.shop_free_slots) and bool(bot.shop_free_slots[slot_i]):
-                            bot.shop_free_slots[slot_i] = False
-                        elif bot.free_shop_buys_left > 0:
-                            bot.free_shop_buys_left -= 1
-                        else:
-                            bot.gold -= cost
-                        bot.board.append(UnitInstance(unit_id=uid, star=1))
+                    owned = sum(1 for inst in bot.board if inst.unit_id == uid) + sum(
+                        1 for b in bot.bench if b is not None and b.unit_id == uid
+                    )
+                    want_buy = (
+                        len(bot.board) < cap
+                        or owned >= 1
+                        or (self.unit_map[uid].cost >= 4 and bot.level >= 7)
+                    )
+                    if not want_buy:
+                        continue
+                    has_bench_sp = any(b is None for b in bot.bench)
+                    mc_u = self._merge_count(uid)
+                    owned_1s = sum(1 for u in bot.board if u.unit_id == uid and u.star == 1) + sum(
+                        1 for b in bot.bench if b is not None and b.unit_id == uid and b.star == 1
+                    )
+                    can_direct_merge = owned_1s >= (mc_u - 1)
+                    if not has_bench_sp and not can_direct_merge:
+                        continue
+
+                    remaining_slots.pop(slot_i, None)
+                    if slot_i < len(bot.shop_free_slots) and bool(bot.shop_free_slots[slot_i]):
+                        bot.shop_free_slots[slot_i] = False
+                    elif bot.free_shop_buys_left > 0:
+                        bot.free_shop_buys_left -= 1
+                    else:
+                        bot.gold -= cost
+
+                    new_inst = UnitInstance(unit_id=uid, star=1)
+                    if has_bench_sp:
+                        bot.bench[bot.bench.index(None)] = new_inst
                         self._try_merge_bot(bot, pool_remaining=pool_remaining)
-                        while len(bot.board) > cap:
-                            victim_idx = min(
-                                range(len(bot.board)),
-                                key=lambda i: (bot.board[i].star, self.unit_map[bot.board[i].unit_id].cost),
-                            )
-                            victim = bot.board.pop(victim_idx)
-                            release_unit_to_pool(victim, bot, pool_remaining, self.config)
+                    else:
+                        self._try_merge_bot(bot, extra_unit=new_inst, pool_remaining=pool_remaining)
+
+                    # Deploy strongest bench units up to board capacity
+                    while len(bot.board) < cap:
+                        occ_b = [(i, b) for i, b in enumerate(bot.bench) if b is not None]
+                        if not occ_b:
+                            break
+                        best_bi, best_b = max(occ_b, key=lambda pair: (pair[1].star, self.unit_map[pair[1].unit_id].cost))
+                        bot.bench[best_bi] = None
+                        bot.board.append(best_b)
+
+                    # Keep up to 4 bench slots for pairs & 4G/5G upgrades; clear low-value non-pair clutter when <=2 empty
+                    while sum(1 for b in bot.bench if b is None) <= 2:
+                        copies_map: Dict[str, int] = {}
+                        for u in bot.board:
+                            copies_map[u.unit_id] = copies_map.get(u.unit_id, 0) + 1
+                        for b in bot.bench:
+                            if b is not None:
+                                copies_map[b.unit_id] = copies_map.get(b.unit_id, 0) + 1
+                        sell_cands = [
+                            (i, b)
+                            for i, b in enumerate(bot.bench)
+                            if b is not None and b.star == 1 and copies_map.get(b.unit_id, 0) == 1
+                        ]
+                        if not sell_cands:
+                            break
+                        v_idx, victim = min(
+                            sell_cands,
+                            key=lambda pair: (
+                                1 if self.unit_map[pair[1].unit_id].cost >= 4 else 0,
+                                self.unit_map[pair[1].unit_id].cost,
+                            ),
+                        )
+                        v_cost = self.unit_map[victim.unit_id].cost
+                        v_copies = release_unit_to_pool(victim, bot, pool_remaining, self.config)
+                        full_ref = bool(self.config.economy.get("sell_refund_full_cost", True))
+                        bot.gold += (v_cost * v_copies) if (full_ref or (victim.star == 1 and victim.alice_stacks == 0)) else max(1, v_cost * v_copies - 1)
+                        bot.bench[v_idx] = None
+                        fav_uid = str(bot.commander_state.get("alice_fav_uid", ""))
+                        if fav_uid and not any(u.unit_id == fav_uid for u in bot.board) and not any(
+                            b is not None and b.unit_id == fav_uid for b in bot.bench
+                        ):
+                            bot.commander_state.pop("alice_fav_uid", None)
 
                 for uid in remaining_slots.values():
                     pool_remaining[uid] = pool_remaining.get(uid, 0) + 1
@@ -1263,15 +1335,29 @@ class LobbyManager:
                 else:
                     break
 
-            # Auto-deploy any bench units granted by commander/synergy hooks up to board cap
+            # Auto-deploy strongest bench units up to board cap & swap in strictly stronger 2★/3★ bench units
             while len(bot.board) < cap:
-                first_b = next((i for i, b in enumerate(bot.bench) if b is not None), None)
-                if first_b is None:
+                occ_b = [(i, b) for i, b in enumerate(bot.bench) if b is not None]
+                if not occ_b:
                     break
-                inst = bot.bench[first_b]
-                bot.bench[first_b] = None
-                if inst is not None:
-                    bot.board.append(inst)
+                best_bi, best_b = max(occ_b, key=lambda pair: (pair[1].star, self.unit_map[pair[1].unit_id].cost))
+                bot.bench[best_bi] = None
+                bot.board.append(best_b)
+            if len(bot.board) >= cap:
+                occ_b = [(i, b) for i, b in enumerate(bot.bench) if b is not None]
+                if occ_b and bot.board:
+                    best_bi, best_b = max(occ_b, key=lambda pair: (pair[1].star, self.unit_map[pair[1].unit_id].cost))
+                    weak_i, weak_u = min(
+                        enumerate(bot.board),
+                        key=lambda pair: (pair[1].star, len(pair[1].items), self.unit_map[pair[1].unit_id].cost),
+                    )
+                    if (best_b.star, self.unit_map[best_b.unit_id].cost) > (
+                        weak_u.star,
+                        self.unit_map[weak_u.unit_id].cost + (2 if weak_u.items else 0),
+                    ):
+                        weak_u.row, weak_u.col = -1, -1
+                        bot.board[weak_i] = best_b
+                        bot.bench[best_bi] = weak_u
 
             # Equip any items in item_bag and consume Choice Magic Crystals for economy bots
             while bot.item_bag and bot.board:
@@ -1283,6 +1369,17 @@ class LobbyManager:
             while bot.crystal_bag > 0 and self._consume_bot_crystal(bot):
                 pass
 
+            # Dynamic anti-assassin formation scouting for economy bots
+            other_alive = [b for b in self.bots if b.alive and b is not bot]
+            sampled_opp = self.rng.choice(other_alive) if other_alive else None
+            econ_scouting = self.compute_scouting_summary(sampled_opp, exclude_bot=bot)
+            if (
+                float(econ_scouting["lobby_assassin_threat_ratio"]) >= 0.25
+                or int(econ_scouting["next_opp_assassin_count"]) >= 2
+            ):
+                bot.formation_id = 1
+            else:
+                bot.formation_id = 0
             apply_team_formation(bot.board, bot.formation_id, self.config)
 
     def pair_round(self) -> Dict[str, Any]:
@@ -1330,7 +1427,21 @@ class LobbyManager:
         }
 
     def _bot_strength(self, bot: BotPlayer, round_num: int) -> float:
-        base = sum((u.star ** 1.5) * (1.0 + 0.5 * self.unit_map[u.unit_id].cost) * (1.0 + 0.15 * len(u.items)) for u in bot.board)
+        base = sum(
+            (u.star ** 1.95) * (1.0 + 0.5 * self.unit_map[u.unit_id].cost) * (1.0 + 0.15 * len(u.items))
+            for u in bot.board
+        )
+        syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
+        active_synergy_tiers = sum(
+            sum(1 for t in s.thresholds if syn_counts.get(s.id, 0) >= t)
+            for s in self.config.synergies
+        )
+        stack_mult = (
+            1.0
+            + 0.08 * sum(int(u.alice_stacks) + int(u.ling_duel_stacks) for u in bot.board)
+            + 0.15 * sum(1 for u in bot.board if u.shadow_empowered)
+        )
+        syn_mult = 1.0 + 0.08 * active_synergy_tiers
         hp_b, atk_b, aspd_b = self.get_bot_combat_buffs(bot, round_num)
         ls_b = float(getattr(bot, "team_lifesteal_bonus_pct", 0.0))
         sh_b = float(getattr(bot, "team_shield_bonus_pct", 0.0))
@@ -1347,7 +1458,7 @@ class LobbyManager:
                 + (0.02 if float(emb.get("hp_regen_per_sec", 0.0)) > 0.0 else 0.0)
             )
         buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * 0.6) * (1.0 + aspd_b * 0.5 + ls_b * 0.4) * emb_mult
-        return base * buff * self.rng.uniform(0.9, 1.1)
+        return base * syn_mult * stack_mult * buff * self.rng.uniform(0.9, 1.1)
 
     def resolve_bot_pairs_outcome(
         self,
