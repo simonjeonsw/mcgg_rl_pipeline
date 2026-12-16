@@ -1356,28 +1356,44 @@ def verify_cv_adapter_and_overlay(project_root: Path) -> Dict[str, Any]:
 
 
 def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.6.8 occupancy-masked LayerNorm+ReLU, decoupled extractors, LR schedule, BC gate/category metrics, ActorFreezeWarmupCallback, Self-Play gate, and post-learn ONNX export parity <= 1e-4."""
+    """Verify v2.6.9 SSOT greedy baseline, episode-level AdamW BC split, filtered BC, freeze-aligned cosine LR, freeze-aware eval skip, 50-ep best arbitration, occupancy-masked LayerNorm+ReLU, and post-learn ONNX export parity <= 1e-4."""
     import inspect
     from types import SimpleNamespace
     from src.train_ppo import (
         ActorFreezeWarmupCallback,
         SlotSharedMCGGExtractor,
+        _arbitrate_final_best,
         _build_lr_schedule,
         _check_bc_quality_gate,
         _check_self_play_quality_gate,
         _collect_bc_dataset,
         _compute_bc_category_accuracies,
         _export_policy_to_onnx,
+        _greedy_economy_merge_action,
         _load_existing_best_state,
         _resolve_effective_hw_params,
         _select_hw_tier_defaults,
+        _should_skip_periodic_eval,
+        _split_bc_train_val_indices,
         build_arg_parser,
     )
 
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     obs_n = get_observation_size(cfg)
     act_n = get_action_space_size(cfg)
-    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.8 dims: obs_n={obs_n}, action_n={act_n}")
+    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.9 dims: obs_n={obs_n}, action_n={act_n}")
+
+    # 0. Verify _greedy_economy_merge_action delegates to single-source-of-truth _heuristic_fallback_action
+    ssot_env = MCGGSimEnv(config=cfg, seed=9001)
+    _, ssot_info = ssot_env.reset(seed=9001)
+    for _ in range(15):
+        assert ssot_env.state is not None
+        a_train = _greedy_economy_merge_action(ssot_env.state, ssot_info["action_mask"], cfg)
+        a_infer = _heuristic_fallback_action(ssot_env.state, ssot_info["action_mask"], cfg)
+        _assert(a_train == a_infer, f"SSOT greedy baseline mismatch: {a_train} != {a_infer}")
+        _, _, term_s, trunc_s, ssot_info = ssot_env.step(a_train)
+        if term_s or trunc_s:
+            break
 
     # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-steps / --batch-size / --n-epochs overrides
     l4_prof = _select_hw_tier_defaults("NVIDIA L4", 22.03, 12, True, "auto")
@@ -1397,15 +1413,19 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         f"auto-hw failed to respect explicit CLI overrides: {eff_override}",
     )
 
-    # 1b. Verify _build_lr_schedule ("constant" & "cosine": 1.0*lr -> 0.1*lr)
+    # 1b. Verify _build_lr_schedule ("constant", "cosine", and freeze-aligned "cosine" with freeze_frac=0.3)
     cos_fn = _build_lr_schedule(1e-4, "cosine")
     _assert(abs(cos_fn(1.0) - 1e-4) < 1e-9, f"Cosine start LR mismatch: {cos_fn(1.0)}")
     _assert(abs(cos_fn(0.5) - 5.5e-5) < 1e-9, f"Cosine mid LR mismatch: {cos_fn(0.5)}")
     _assert(abs(cos_fn(0.0) - 1e-5) < 1e-9, f"Cosine end LR mismatch: {cos_fn(0.0)}")
+    cos_frz = _build_lr_schedule(1e-4, "cosine", freeze_frac=0.3)
+    _assert(abs(cos_frz(1.0) - 1e-4) < 1e-9 and abs(cos_frz(0.8) - 1e-4) < 1e-9 and abs(cos_frz(0.7) - 1e-4) < 1e-9, "Freeze-aligned cosine must hold base_lr while done <= 0.3")
+    _assert(abs(cos_frz(0.35) - 5.5e-5) < 1e-9, f"Freeze-aligned cosine midpoint (done=0.65 -> phase=0.5) mismatch: {cos_frz(0.35)}")
+    _assert(abs(cos_frz(0.0) - 1e-5) < 1e-9, f"Freeze-aligned cosine end LR mismatch: {cos_frz(0.0)}")
     const_fn = _build_lr_schedule(2e-4, "constant")
     _assert(abs(const_fn(0.0) - 2e-4) < 1e-9 and abs(const_fn(1.0) - 2e-4) < 1e-9, "Constant LR schedule mismatch")
 
-    # 1c. Verify BC category accuracy diagnostics & Pre-PPO BC quality gate
+    # 1c. Verify BC category accuracy diagnostics, Pre-PPO BC quality gate, freeze-aware eval skip, & 50-ep best arbitration
     cat_accs = _compute_bc_category_accuracies([0, 1, 6, 8, 61, 0], [0, 2, 6, 8, 61, 3])
     _assert(
         cat_accs["end_prep_acc"] == 1.0
@@ -1415,10 +1435,22 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and cat_accs["utility_acc"] == 1.0,
         f"Unexpected BC category accuracies: {cat_accs}",
     )
-    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.8)
-    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.8)
+    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.5)
+    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.5)
     gate_off = _check_bc_quality_gate({"avg_placement": 7.9}, 0.0)
     _assert(gate_pass["passed"] is True and gate_fail["passed"] is False and gate_off["passed"] is True, f"BC quality gate mismatch: {gate_pass}, {gate_fail}, {gate_off}")
+
+    _assert(_should_skip_periodic_eval(SimpleNamespace(is_frozen=True)) is True, "Should skip periodic eval when actor is frozen")
+    _assert(_should_skip_periodic_eval(SimpleNamespace(is_frozen=False)) is False, "Should not skip periodic eval when actor is unfrozen")
+    _assert(_arbitrate_final_best({"avg_placement": 3.8, "avg_reward": 20.0}, {"avg_placement": 4.1, "avg_reward": 18.0}) is True, "Lower placement should win 50-ep arbitration")
+    _assert(_arbitrate_final_best({"avg_placement": 4.3, "avg_reward": 17.0}, {"avg_placement": 3.9, "avg_reward": 21.0}) is False, "Stronger prior best should win 50-ep arbitration")
+    _assert(_arbitrate_final_best({"avg_placement": 4.0, "avg_reward": 22.0}, {"avg_placement": 4.0, "avg_reward": 19.0}) is True, "Higher reward should win tie-break in 50-ep arbitration")
+
+    # 1d. Verify episode-level BC train/val split guarantees zero episode leakage
+    ep_ids_mock = [e for e in range(20) for _ in range(10)]
+    tr_idx, va_idx, tr_eps, va_eps = _split_bc_train_val_indices(ep_ids_mock, val_ratio=0.1, seed=42)
+    _assert(len(tr_idx) == 180 and len(va_idx) == 20, f"Unexpected episode split sizes: {len(tr_idx)} / {len(va_idx)}")
+    _assert(set(tr_eps).isdisjoint(set(va_eps)), f"Episode leakage detected between train and val: {set(tr_eps) & set(va_eps)}")
 
     a100_prof = _select_hw_tier_defaults("NVIDIA A100-SXM4-40GB", 40.0, 12, True, "auto")
     _assert(
@@ -1448,17 +1480,20 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and defaults.actor_freeze_steps == 0
         and defaults.bc_replay_npz is None
         and abs(defaults.bc_end_prep_weight - 1.0) < 1e-9
-        and abs(defaults.bc_min_avg_place - 5.8) < 1e-9
+        and abs(defaults.bc_min_avg_place - 5.5) < 1e-9
+        and abs(defaults.bc_val_ratio - 0.1) < 1e-9
+        and abs(defaults.bc_weight_decay - 1e-4) < 1e-9
+        and defaults.bc_filter_top_placement == 0
         and abs(defaults.self_play_min_avg_place - 4.8) < 1e-9,
-        f"Unexpected v2.6.8 CLI defaults: {defaults}",
+        f"Unexpected v2.6.9 CLI defaults: {defaults}",
     )
     _assert(
         defaults.bc_episodes == 0
-        and defaults.bc_epochs == 20
+        and defaults.bc_epochs == 25
         and defaults.bc_critic_epochs == 12
         and abs(defaults.bc_lr - 1e-3) < 1e-9
         and defaults.bc_batch_size == 512
-        and defaults.bc_teacher == "mixed_best",
+        and defaults.bc_teacher == "smart_reroll",
         f"Unexpected BC CLI defaults: {defaults}",
     )
     parsed = parser.parse_args(
@@ -1602,7 +1637,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     af_cb2._on_training_end()
     _assert(af_cb2.is_frozen is False and all(p.requires_grad for m in (p_ext, p_pi, p_act) for p in m.parameters()), "Early training end left actor frozen")
 
-    # 4. Verify _collect_bc_dataset supports mixed_best (50/50 split), smart_reroll & greedy_economy with finite returns
+    # 4. Verify _collect_bc_dataset supports mixed_best, smart_reroll, episode_ids & --bc-filter-top-placement
     import numpy as _np_bc
 
     bc_mix = _collect_bc_dataset(cfg, episodes=4, teacher="mixed_best", base_seed=11000)
@@ -1615,6 +1650,8 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and bc_mix["obs"].shape[1] == obs_n
         and bc_mix["masks"].shape == (bc_mix["obs"].shape[0], act_n)
         and bc_mix["actions"].shape == (bc_mix["obs"].shape[0],)
+        and "episode_ids" in bc_mix
+        and bc_mix["episode_ids"].shape == (bc_mix["actions"].shape[0],)
         and "returns" in bc_mix
         and bc_mix["returns"].shape == (bc_mix["actions"].shape[0],)
         and bc_mix["returns"].dtype == _np_bc.float32
@@ -1623,6 +1660,14 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     )
     for row_i in range(min(50, int(bc_mix["actions"].shape[0]))):
         _assert(bool(bc_mix["masks"][row_i, int(bc_mix["actions"][row_i])]), f"BC teacher selected illegal action at row {row_i}")
+
+    bc_filt = _collect_bc_dataset(cfg, episodes=8, teacher="smart_reroll", base_seed=13000, filter_top_placement=4)
+    _assert(
+        bc_filt["episodes_collected"] == 8
+        and 0 < bc_filt["episodes_kept"] <= 8
+        and bc_filt["teacher_avg_placement"] <= 4.0,
+        f"Filtered BC (top-4) invariant failed: {bc_filt['episodes_kept']}/{bc_filt['episodes_collected']}, avg_place={bc_filt['teacher_avg_placement']}",
+    )
     bc_sr = bc_mix
 
     # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly
@@ -1711,21 +1756,25 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 f_b = model.policy.pi_features_extractor(z_b)
                 _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
 
-            # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
+            # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO
             bc_smoke = _pretrain_behavior_cloning(
                 model=model,
                 config=cfg,
-                bc_episodes=1,
-                bc_epochs=1,
+                bc_episodes=4,
+                bc_epochs=2,
                 bc_critic_epochs=2,
                 bc_lr=1e-3,
                 bc_batch_size=64,
                 bc_teacher="smart_reroll",
+                bc_val_ratio=0.25,
+                bc_weight_decay=1e-4,
                 seed=4242,
                 eval_episodes=1,
                 verbose=False,
             )
-            _assert(int(bc_smoke.get("samples", 0)) > 0, "BC smoke pretrain had 0 samples")
+            _assert(int(bc_smoke.get("samples", 0)) > 0 and int(bc_smoke.get("val_samples", 0)) > 0, f"BC val split failed: {bc_smoke}")
+            _assert(bc_smoke.get("optimizer") == "AdamW" and bc_smoke.get("best_val_epoch") in (1, 2), f"BC AdamW/best_val metadata missing: {bc_smoke}")
+            _assert(isinstance(bc_smoke.get("val_category_accuracies"), dict), f"Missing val_category_accuracies: {bc_smoke}")
             _assert(
                 bc_smoke.get("critic_final_mse") is not None and math.isfinite(float(bc_smoke["critic_final_mse"])),
                 f"BC critic warm-up missing finite MSE: {bc_smoke}",
@@ -1788,14 +1837,18 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
+        "greedy_baseline_ssot_verified": True,
         "auto_hw_l4_a100_512x8_and_cli_overrides_verified": True,
-        "cli_v268_flags_verified": True,
-        "lr_schedule_cosine_verified": True,
+        "cli_v269_flags_verified": True,
+        "lr_schedule_freeze_aligned_cosine_verified": True,
+        "bc_episode_level_split_and_filtered_bc_verified": True,
         "bc_category_acc_and_quality_gate_verified": True,
+        "freeze_aware_eval_skip_and_50ep_arbitration_verified": True,
         "resume_best_preservation_verified": True,
         "self_play_quality_gate_verified": True,
         "actor_freeze_warmup_callback_verified": True,
         "bc_mixed_best_50_50_verified": True,
+        "bc_filtered_top4_kept": f"{bc_filt['episodes_kept']}/{bc_filt['episodes_collected']}",
         "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
         "bc_dataset_returns_verified": True,
         "slot_shared_layernorm_occupancy_mask_and_relu_verified": True,

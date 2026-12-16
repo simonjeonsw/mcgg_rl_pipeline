@@ -1,10 +1,10 @@
-# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates + Offline Replay Extractor) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T04:03:36.146866+00:00
+# MCGG RL Pipeline v2.6.9 (SSOT Baseline + Filtered Single-Teacher BC + Episode-Level Val/AdamW + Colab Abort Guard + Freeze-Aligned Cosine LR & 50-Ep Best Arbitration) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T05:36:42.538482+00:00
 # Root: C:\Users\Simon\Downloads\mcgg_rl_pipeline-20261216T002804Z-1-001\mcgg_rl_pipeline
 # Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION BENCHMARK (30 Episodes Mixed smart_bot_ratio=0.6 + 60 Episodes Symmetric smart_bot_ratio=1.0, v2.6.8)
+## LATEST VERIFICATION BENCHMARK (30 Episodes Mixed smart_bot_ratio=0.6 + 60 Episodes Symmetric smart_bot_ratio=1.0, v2.6.9)
 - RandomMaskedPolicy:         AvgPlace=7.933 | Top4=0.0%  | 1st=0.0%  | Avg3★=0.000 | Avg2★=0.267  | AvgRnd=13.43 | AvgRew=-15.007
 - GreedyEconomyMergeBaseline: AvgPlace=4.400 | Top4=56.7% | 1st=10.0% | Avg3★=0.000 | Avg2★=6.300  | AvgRnd=20.67 | AvgRew=13.158
 - SmartRerollMergeBaseline:   AvgPlace=3.833 | Top4=66.7% | 1st=23.3% | Avg3★=1.033 | Avg2★=12.567 | AvgRnd=21.57 | AvgRew=26.188
@@ -12,44 +12,41 @@
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
-- src/config_loader.py (210 lines, 7,385 bytes)
-- src/state_schema.py (681 lines, 28,881 bytes)
-- src/commander_engine.py (559 lines, 25,273 bytes)
-- src/combat_sim.py (1346 lines, 63,607 bytes)
-- src/lobby_bots.py (1389 lines, 71,841 bytes)
-- src/sim_env.py (1412 lines, 71,917 bytes)
-- src/train_ppo.py (2051 lines, 92,503 bytes)
-- src/local_infer_runner.py (499 lines, 22,430 bytes)
-- src/cv_stub_and_guard.py (134 lines, 6,281 bytes)
-- src/cv_adapter.py (1548 lines, 72,943 bytes)
-- src/replay_extractor.py (570 lines, 23,934 bytes)
-- src/overlay_advisor.py (657 lines, 28,388 bytes)
-- src/safe_data_extractor.py (309 lines, 10,891 bytes)
-- verification/verify_pipeline.py (1942 lines, 104,746 bytes)
-- colab_bootstrap.ipynb (179 lines, 8,176 bytes)
+- src/config_loader.py (210 lines, 7385 bytes)
+- src/state_schema.py (681 lines, 28881 bytes)
+- src/commander_engine.py (559 lines, 25273 bytes)
+- src/combat_sim.py (1346 lines, 63607 bytes)
+- src/lobby_bots.py (1389 lines, 71841 bytes)
+- src/sim_env.py (1412 lines, 71917 bytes)
+- src/train_ppo.py (2271 lines, 104451 bytes)
+- src/local_infer_runner.py (499 lines, 22430 bytes)
+- src/cv_stub_and_guard.py (134 lines, 6281 bytes)
+- src/cv_adapter.py (1548 lines, 72943 bytes)
+- src/replay_extractor.py (570 lines, 23934 bytes)
+- src/overlay_advisor.py (657 lines, 28388 bytes)
+- src/safe_data_extractor.py (309 lines, 10891 bytes)
+- verification/verify_pipeline.py (1995 lines, 108880 bytes)
+- colab_bootstrap.ipynb (179 lines, 8317 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (5734 lines, 152,621 bytes)
-- configs/cv_rois.json (100 lines, 4,653 bytes)
-- db/units_db.json (4216 lines, 130,712 bytes)
-- db/synergies_db.json (628 lines, 27,711 bytes)
-- db/commanders_db.json (376 lines, 22,204 bytes)
-- db/emblems_db.json (51 lines, 1,407 bytes)
-- db/cards_db.json (2122 lines, 96,024 bytes)
-- db/items_db.json (1324 lines, 83,031 bytes)
-- db/unmapped_stat_tables.json (317 lines, 18,451 bytes)
-- db/encyclopedia_rules.yaml (64 lines, 1,518 bytes)
-- db/shop_odds.csv (11 lines, 607 bytes)
-- db/db_manifest.xml (16 lines, 2,018 bytes)
-- db/db_status.ini (13 lines, 345 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines, 10,638 bytes)
-
-Total included files: 31, Total lines: 28,521
+- configs/mcgg_config.json (5734 lines, 146887 bytes)
+- configs/cv_rois.json (100 lines, 4653 bytes)
+- db/units_db.json (4216 lines, 126497 bytes)
+- db/synergies_db.json (628 lines, 27084 bytes)
+- db/commanders_db.json (376 lines, 21829 bytes)
+- db/emblems_db.json (51 lines, 1357 bytes)
+- db/cards_db.json (2122 lines, 93903 bytes)
+- db/items_db.json (1324 lines, 81708 bytes)
+- db/unmapped_stat_tables.json (317 lines, 18135 bytes)
+- db/encyclopedia_rules.yaml (64 lines, 1454 bytes)
+- db/shop_odds.csv (11 lines, 596 bytes)
+- db/db_manifest.xml (16 lines, 2003 bytes)
+- db/db_status.ini (13 lines, 332 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines, 10883 bytes)
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
 ================================================================================
 """MCGG RL Pipeline package."""
-
 
 ================================================================================
 FILE: src/config_loader.py (210 lines)
@@ -264,7 +261,6 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
         manual_notes_metadata=dict(data.get("manual_notes_metadata", {})),
         raw=data,
     )
-
 
 ================================================================================
 FILE: src/state_schema.py (681 lines)
@@ -951,7 +947,6 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
 
     return mask
 
-
 ================================================================================
 FILE: src/commander_engine.py (559 lines)
 ================================================================================
@@ -1514,7 +1509,6 @@ def execute_commander_active_skill(
 
     update_commander_progress(cmd_def, entity)
     return shop, extra_reward
-
 
 ================================================================================
 FILE: src/combat_sim.py (1346 lines)
@@ -2865,7 +2859,6 @@ def resolve_spatial_combat(
         opponent_aspd_buff=opponent_aspd_buff,
     )
     return bool(res["player_won"]), int(res["player_damage"])
-
 
 ================================================================================
 FILE: src/lobby_bots.py (1389 lines)
@@ -4259,7 +4252,6 @@ class LobbyManager:
         if alive_bots:
             return list(self.rng.choice(alive_bots).board)
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
-
 
 ================================================================================
 FILE: src/sim_env.py (1412 lines)
@@ -5677,11 +5669,10 @@ class MCGGSimEnv(_BaseEnv):
         }
         return obs, reward, terminated, truncated, info
 
-
 ================================================================================
-FILE: src/train_ppo.py (2051 lines)
+FILE: src/train_ppo.py (2271 lines)
 ================================================================================
-"""MaskablePPO training script (v2.6.8) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Multi-Teacher BC + Quality Gates & ONNX export.
+"""MaskablePPO training script (v2.6.9) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -6047,9 +6038,14 @@ def _load_existing_best_state(
     }
 
 
-def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Callable[[float], float]:
-    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or `cosine` to 0.1x)."""
+def _build_lr_schedule(
+    base_lr: float,
+    schedule_type: str = "constant",
+    freeze_frac: float = 0.0,
+) -> Callable[[float], float]:
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or freeze-aligned `cosine` to 0.1x)."""
     lr_f = float(base_lr)
+    ff = max(0.0, min(0.95, float(freeze_frac)))
     if schedule_type == "constant":
         return lambda _progress_remaining: lr_f
     if schedule_type == "cosine":
@@ -6057,10 +6053,29 @@ def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Calla
 
         def _cos_lr(progress_remaining: float) -> float:
             done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
-            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * done))
+            if done <= ff:
+                return lr_f
+            phase = (done - ff) / max(1e-8, 1.0 - ff)
+            phase = max(0.0, min(1.0, phase))
+            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * phase))
 
         return _cos_lr
     raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
+
+
+def _maybe_unassign_colab(auto_unassign: bool, reason: str = "completed") -> bool:
+    """Release Colab GPU runtime safely when `--auto-unassign` is enabled (both on completion and early gate abort)."""
+    if not auto_unassign:
+        return False
+    try:
+        from google.colab import runtime  # type: ignore
+
+        print(f"[train_ppo] --auto-unassign enabled ({reason}): releasing Colab runtime.")
+        runtime.unassign()
+        return True
+    except Exception as exc:
+        print(f"[train_ppo] --auto-unassign skipped ({reason}, non-Colab or unavailable: {exc.__class__.__name__}).")
+        return False
 
 
 def _apply_resume_hyperparams(
@@ -6070,9 +6085,10 @@ def _apply_resume_hyperparams(
     target_kl: Optional[float],
     lr_schedule_type: str = "constant",
     clip_range: Optional[float] = None,
+    freeze_frac: float = 0.0,
 ) -> None:
     """Explicitly apply CLI hyperparameters onto a resumed MaskablePPO model."""
-    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type)
+    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type, freeze_frac=freeze_frac)
     model.ent_coef = float(ent_coef)
     model.target_kl = target_kl
     model.learning_rate = float(learning_rate)
@@ -6266,61 +6282,10 @@ def _evaluate_policy(
 
 
 def _greedy_economy_merge_action(state: Any, mask: List[int], config: MCGGConfig) -> int:
-    """Greedy economy & merge baseline matching verify_pipeline.py for apples-to-apples evaluation."""
-    from src.state_schema import get_action_layout
+    """Single-source-of-truth alias delegating to `_heuristic_fallback_action` in `src/local_infer_runner.py`."""
+    from src.local_infer_runner import _heuristic_fallback_action
 
-    layout = get_action_layout(config)
-    c_off = layout["card_offset"]
-    if c_off >= 0 and (mask[c_off] == 1 or mask[c_off + 1] == 1):
-        pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
-        best_c = c_off
-        best_s = -1
-        for i in (0, 1):
-            if mask[c_off + i] == 1 and i < len(state.card_offers):
-                sc = pref.get(state.card_offers[i], 0)
-                if sc > best_s:
-                    best_s = sc
-                    best_c = c_off + i
-        return best_c
-
-    eq_off = layout["equip_offset"]
-    for i in range(layout["item_bag_size"]):
-        if mask[eq_off + i] == 1:
-            return eq_off + i
-    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
-        return layout["crystal_idx"]
-    if layout["cmd_skill_idx"] >= 0 and mask[layout["cmd_skill_idx"]] == 1:
-        return layout["cmd_skill_idx"]
-
-    dep_off = layout["deploy_offset"]
-    for j in range(layout["bench_size"]):
-        if mask[dep_off + j] == 1:
-            return dep_off + j
-
-    owned_counts: Dict[str, int] = {}
-    for u in state.board:
-        owned_counts[u.unit_id] = owned_counts.get(u.unit_id, 0) + 1
-    for b in state.bench:
-        if b is not None:
-            owned_counts[b.unit_id] = owned_counts.get(b.unit_id, 0) + 1
-    best_buy = -1
-    best_score = -1.0
-    for s in range(layout["shop_slots"]):
-        if mask[1 + s] == 1 and state.shop[s] is not None:
-            uid = state.shop[s]
-            udef = config.unit_by_id[uid]
-            sc = owned_counts.get(uid, 0) * 10.0 + udef.cost
-            if sc > best_score:
-                best_score = sc
-                best_buy = 1 + s
-    if best_buy != -1 and (best_score >= 10.0 or len(state.board) < state.level):
-        return best_buy
-
-    if mask[layout["xp_idx"]] == 1 and state.gold >= 14:
-        return layout["xp_idx"]
-    if best_buy != -1 and state.gold >= 12:
-        return best_buy
-    return 0
+    return int(_heuristic_fallback_action(state, mask, config))
 
 
 def _evaluate_baselines(
@@ -6621,17 +6586,69 @@ def _load_bc_replay_npz(
     }
 
 
+def _split_bc_train_val_indices(
+    episode_ids: Any,
+    val_ratio: float = 0.1,
+    seed: int = 42,
+) -> Tuple[Any, Any, List[int], List[int]]:
+    """Deterministically split transition indices into train/val at episode boundaries (zero trajectory leakage)."""
+    import numpy as np  # type: ignore
+
+    ep_arr = np.asarray(episode_ids, dtype=np.int64)
+    n = int(ep_arr.shape[0])
+    if n == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty, [], []
+
+    vr = max(0.0, min(0.4, float(val_ratio)))
+    unique_eps = np.unique(ep_arr)
+    if vr <= 0.0 or len(unique_eps) < 2:
+        return np.arange(n, dtype=np.int64), np.zeros((0,), dtype=np.int64), [int(x) for x in unique_eps], []
+
+    rng = np.random.default_rng(int(seed) + 7919)
+    perm_eps = rng.permutation(unique_eps)
+    n_val_eps = max(1, min(len(unique_eps) - 1, int(round(len(unique_eps) * vr))))
+    val_eps_arr = perm_eps[:n_val_eps]
+    train_eps_arr = perm_eps[n_val_eps:]
+
+    val_mask = np.isin(ep_arr, val_eps_arr)
+    val_idx = np.nonzero(val_mask)[0].astype(np.int64)
+    train_idx = np.nonzero(~val_mask)[0].astype(np.int64)
+    return train_idx, val_idx, [int(x) for x in train_eps_arr], [int(x) for x in val_eps_arr]
+
+
+def _should_skip_periodic_eval(actor_freeze_cb: Optional[Any]) -> bool:
+    """Return True if periodic policy evaluation should be skipped because the actor is currently frozen."""
+    return bool(actor_freeze_cb is not None and getattr(actor_freeze_cb, "is_frozen", False))
+
+
+def _arbitrate_final_best(
+    final_eval_50: Dict[str, Any],
+    prior_best_eval_50: Optional[Dict[str, Any]],
+) -> bool:
+    """Return True if final_eval_50 beats (or replaces missing) prior_best_eval_50 on the exact same 50 seeds."""
+    if prior_best_eval_50 is None:
+        return True
+    fp = float(final_eval_50["avg_placement"])
+    fr = float(final_eval_50["avg_reward"])
+    bp = float(prior_best_eval_50["avg_placement"])
+    br = float(prior_best_eval_50["avg_reward"])
+    return (fp < bp) or (abs(fp - bp) < 1e-6 and fr > br)
+
+
 def _collect_bc_dataset(
     config: MCGGConfig,
     episodes: int,
-    teacher: str = "mixed_best",
+    teacher: str = "smart_reroll",
     base_seed: int = 10_000,
     obs_noise_dropout_prob: float = 0.0,
     gamma: float = 0.99,
+    filter_top_placement: int = 0,
 ) -> Dict[str, Any]:
-    """Collect (obs, action_mask, teacher_action, discounted_return) transitions from heuristic teacher(s).
+    """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
-    Supports `smart_reroll`, `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    Supports `smart_reroll` (default), `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    When `filter_top_placement > 0` (e.g. 4), keeps only episodes finishing `<= filter_top_placement`.
     """
     import numpy as np  # type: ignore
     from src.local_infer_runner import smart_reroll_merge_action
@@ -6644,23 +6661,30 @@ def _collect_bc_dataset(
     mask_list: List[Any] = []
     act_list: List[int] = []
     ret_list: List[float] = []
+    ep_id_list: List[int] = []
 
-    tot_placement = 0
-    tot_2star = 0
-    tot_3star = 0
+    tot_placement_all = 0
+    tot_placement_kept = 0
+    tot_2star_kept = 0
+    tot_3star_kept = 0
+    episodes_collected = max(0, int(episodes))
+    episodes_kept = 0
     teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    max_rank = int(filter_top_placement)
 
-    for ep in range(max(0, int(episodes))):
+    for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
         else:
             ep_teacher = teacher
-        teacher_counts[ep_teacher] += 1
         teacher_fn = _greedy_economy_merge_action if ep_teacher == "greedy_economy" else smart_reroll_merge_action
 
         obs, info = env.reset(seed=base_seed + ep)
         done = False
         steps = 0
+        ep_obs: List[Any] = []
+        ep_masks: List[Any] = []
+        ep_acts: List[int] = []
         ep_rewards: List[float] = []
         while not done and steps < 600:
             mask = info["action_mask"]
@@ -6668,13 +6692,18 @@ def _collect_bc_dataset(
             if act < 0 or act >= len(mask) or mask[act] != 1:
                 legal = [i for i, m in enumerate(mask) if m == 1]
                 act = legal[0] if legal else 0
-            obs_list.append(np.asarray(obs, dtype=np.float32))
-            mask_list.append(np.asarray(mask, dtype=bool))
-            act_list.append(act)
+            ep_obs.append(np.asarray(obs, dtype=np.float32))
+            ep_masks.append(np.asarray(mask, dtype=bool))
+            ep_acts.append(act)
             obs, rew, term, trunc, info = env.step(act)
             ep_rewards.append(float(rew))
             done = term or trunc
             steps += 1
+
+        rank = int(info.get("placement", 0)) or 8
+        tot_placement_all += rank
+        if max_rank > 0 and rank > max_rank:
+            continue
 
         # Compute discounted Monte-Carlo returns G_t matching PPO gamma
         running_g = 0.0
@@ -6682,25 +6711,36 @@ def _collect_bc_dataset(
         for t in range(len(ep_rewards) - 1, -1, -1):
             running_g = ep_rewards[t] + float(gamma) * running_g
             ep_returns[t] = running_g
+
+        obs_list.extend(ep_obs)
+        mask_list.extend(ep_masks)
+        act_list.extend(ep_acts)
         ret_list.extend(ep_returns)
+        ep_id_list.extend([ep] * len(ep_acts))
+        teacher_counts[ep_teacher] += 1
+        episodes_kept += 1
+        tot_placement_kept += rank
+        tot_2star_kept += int(info.get("star_2_upgrades", 0))
+        tot_3star_kept += int(info.get("star_3_upgrades", 0))
 
-        rank = int(info.get("placement", 0)) or 8
-        tot_placement += rank
-        tot_2star += int(info.get("star_2_upgrades", 0))
-        tot_3star += int(info.get("star_3_upgrades", 0))
-
-    denom = max(1, int(episodes))
+    kept_denom = max(1, episodes_kept)
+    all_denom = max(1, episodes_collected)
     return {
         "obs": np.stack(obs_list, axis=0) if obs_list else np.zeros((0, env.obs_n), dtype=np.float32),
         "masks": np.stack(mask_list, axis=0) if mask_list else np.zeros((0, env.action_n), dtype=bool),
         "actions": np.asarray(act_list, dtype=np.int64),
         "returns": np.asarray(ret_list, dtype=np.float32),
+        "episode_ids": np.asarray(ep_id_list, dtype=np.int64),
         "teacher": teacher,
         "teacher_episode_counts": teacher_counts,
-        "episodes": int(episodes),
-        "teacher_avg_placement": round(tot_placement / denom, 3),
-        "teacher_avg_2star": round(tot_2star / denom, 3),
-        "teacher_avg_3star": round(tot_3star / denom, 3),
+        "episodes": episodes_collected,
+        "episodes_collected": episodes_collected,
+        "episodes_kept": episodes_kept,
+        "filter_top_placement": max_rank,
+        "teacher_avg_placement_all": round(tot_placement_all / all_denom, 3),
+        "teacher_avg_placement": round(tot_placement_kept / kept_denom, 3),
+        "teacher_avg_2star": round(tot_2star_kept / kept_denom, 3),
+        "teacher_avg_3star": round(tot_3star_kept / kept_denom, 3),
     }
 
 
@@ -6708,20 +6748,23 @@ def _pretrain_behavior_cloning(
     model: Any,
     config: MCGGConfig,
     bc_episodes: int,
-    bc_epochs: int = 20,
+    bc_epochs: int = 25,
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "mixed_best",
+    bc_teacher: str = "smart_reroll",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
+    bc_filter_top_placement: int = 0,
+    bc_val_ratio: float = 0.1,
+    bc_weight_decay: float = 1e-4,
     obs_noise: float = 0.0,
     seed: int = 42,
-    eval_episodes: int = 20,
+    eval_episodes: int = 30,
     gamma: float = 0.99,
     verbose: bool = True,
 ) -> Dict[str, Any]:
-    """Warm-start MaskablePPO actor head (cosine LR, clean obs) + frozen-extractor critic head.
+    """Warm-start MaskablePPO actor head (episode-level val split, AdamW, cosine LR, best-val restore) + critic head.
 
     Always collects synthetic teacher rollouts with `obs_noise_dropout_prob=0.0` so the actor
     learns clean decision boundaries before noisy PPO rollouts. Optionally concatenates offline
@@ -6737,18 +6780,24 @@ def _pretrain_behavior_cloning(
     mask_parts: List[Any] = []
     act_parts: List[Any] = []
     ret_parts: List[Any] = []
+    ep_id_parts: List[Any] = []
 
     dataset: Dict[str, Any] = {
         "teacher_episode_counts": {"greedy_economy": 0, "smart_reroll": 0},
+        "episodes_collected": 0,
+        "episodes_kept": 0,
+        "filter_top_placement": int(bc_filter_top_placement),
+        "teacher_avg_placement_all": None,
         "teacher_avg_placement": None,
         "teacher_avg_2star": None,
         "teacher_avg_3star": None,
     }
+    next_ep_id = 0
     if int(bc_episodes) > 0:
         if verbose:
             print(
                 f"[train_ppo] Collecting clean BC dataset: teacher={bc_teacher}, episodes={bc_episodes}, "
-                f"obs_noise=0.0..."
+                f"filter_top_placement={bc_filter_top_placement}, obs_noise=0.0..."
             )
         dataset = _collect_bc_dataset(
             config=config,
@@ -6757,20 +6806,26 @@ def _pretrain_behavior_cloning(
             base_seed=seed + 10_000,
             obs_noise_dropout_prob=0.0,
             gamma=gamma,
+            filter_top_placement=bc_filter_top_placement,
         )
         if int(dataset["obs"].shape[0]) > 0:
             obs_parts.append(dataset["obs"])
             mask_parts.append(dataset["masks"])
             act_parts.append(dataset["actions"])
             ret_parts.append(dataset["returns"])
+            ep_id_parts.append(dataset["episode_ids"])
+            next_ep_id = int(dataset["episode_ids"].max()) + 1
         if verbose:
             print(
-                f"[train_ppo] Synthetic BC ready: {int(dataset['obs'].shape[0]):,} transitions from {bc_episodes} episodes "
+                f"[train_ppo] Synthetic BC ready: {int(dataset['obs'].shape[0]):,} transitions from "
+                f"{dataset['episodes_kept']}/{dataset['episodes_collected']} kept episodes "
                 f"(counts={dataset['teacher_episode_counts']}, teacher avg_place={dataset['teacher_avg_placement']:.3f}, "
                 f"avg_2★={dataset['teacher_avg_2star']:.2f}, avg_3★={dataset['teacher_avg_3star']:.2f})"
             )
 
+    vr = max(0.0, min(0.4, float(bc_val_ratio)))
     replay_samples = 0
+    replay_val_idx_offset: Optional[Tuple[int, int]] = None
     if bc_replay_npz:
         rp = _load_bc_replay_npz(Path(bc_replay_npz), sample_env.obs_n, sample_env.action_n)
         replay_samples = int(rp["valid_samples"])
@@ -6779,6 +6834,18 @@ def _pretrain_behavior_cloning(
             mask_parts.append(rp["masks"])
             act_parts.append(rp["actions"])
             ret_parts.append(rp["returns"])
+            # Contiguous tail split for replay transitions without explicit episode IDs
+            rp_val_n = int(round(replay_samples * vr)) if (vr > 0.0 and replay_samples >= 2) else 0
+            rp_train_n = replay_samples - rp_val_n
+            rp_ep_ids = np.empty((replay_samples,), dtype=np.int64)
+            rp_ep_ids[:rp_train_n] = next_ep_id
+            if rp_val_n > 0:
+                rp_ep_ids[rp_train_n:] = next_ep_id + 1
+                replay_val_idx_offset = (next_ep_id, next_ep_id + 1)
+                next_ep_id += 2
+            else:
+                next_ep_id += 1
+            ep_id_parts.append(rp_ep_ids)
         if verbose:
             print(
                 f"[train_ppo] Merged replay BC NPZ: {bc_replay_npz} "
@@ -6786,44 +6853,105 @@ def _pretrain_behavior_cloning(
             )
 
     if not obs_parts:
-        return {"enabled": True, "samples": 0, "teacher": bc_teacher, "replay_npz_samples": replay_samples}
+        return {
+            "enabled": True,
+            "samples": 0,
+            "teacher": bc_teacher,
+            "episodes_collected": dataset.get("episodes_collected", 0),
+            "episodes_kept": dataset.get("episodes_kept", 0),
+            "replay_npz_samples": replay_samples,
+        }
 
     obs_arr = np.concatenate(obs_parts, axis=0) if len(obs_parts) > 1 else obs_parts[0]
     mask_arr = np.concatenate(mask_parts, axis=0) if len(mask_parts) > 1 else mask_parts[0]
     act_arr = np.concatenate(act_parts, axis=0) if len(act_parts) > 1 else act_parts[0]
     ret_arr = np.concatenate(ret_parts, axis=0) if len(ret_parts) > 1 else ret_parts[0]
+    ep_id_arr = np.concatenate(ep_id_parts, axis=0) if len(ep_id_parts) > 1 else ep_id_parts[0]
     n_samples = int(obs_arr.shape[0])
 
+    # Deterministic episode-level train/val split (zero trajectory leakage)
+    if replay_val_idx_offset is not None and len(obs_parts) == 1:
+        # Pure replay NPZ with explicit contiguous tail val slice
+        rp_tr_id, rp_va_id = replay_val_idx_offset
+        train_idx = np.nonzero(ep_id_arr == rp_tr_id)[0].astype(np.int64)
+        val_idx = np.nonzero(ep_id_arr == rp_va_id)[0].astype(np.int64)
+    elif replay_val_idx_offset is not None and len(obs_parts) > 1:
+        # Split synthetic episodes by episode boundary, and keep replay contiguous tail in val
+        rp_tr_id, rp_va_id = replay_val_idx_offset
+        syn_mask = (ep_id_arr != rp_tr_id) & (ep_id_arr != rp_va_id)
+        syn_indices = np.nonzero(syn_mask)[0].astype(np.int64)
+        s_tr_rel, s_va_rel, _, _ = _split_bc_train_val_indices(ep_id_arr[syn_indices], val_ratio=vr, seed=seed)
+        train_idx = np.concatenate([syn_indices[s_tr_rel], np.nonzero(ep_id_arr == rp_tr_id)[0].astype(np.int64)])
+        val_idx = np.concatenate([syn_indices[s_va_rel], np.nonzero(ep_id_arr == rp_va_id)[0].astype(np.int64)])
+    else:
+        train_idx, val_idx, _, _ = _split_bc_train_val_indices(ep_id_arr, val_ratio=vr, seed=seed)
+
+    n_train = int(train_idx.shape[0])
+    n_val = int(val_idx.shape[0])
+    if verbose:
+        print(f"[train_ppo] BC Episode-Level Split: train={n_train:,} samples, val={n_val:,} samples (val_ratio={vr:.2f})")
+
     device = model.device
-    actor_params: List[Any] = []
-    seen_ids: set[int] = set()
-    for mod in (
+    actor_modules = (
         model.policy.pi_features_extractor,
         model.policy.mlp_extractor.policy_net,
         model.policy.action_net,
-    ):
+    )
+    actor_params: List[Any] = []
+    seen_ids: set[int] = set()
+    for mod in actor_modules:
         for p in mod.parameters():
             if p.requires_grad and id(p) not in seen_ids:
                 actor_params.append(p)
                 seen_ids.add(id(p))
 
     n_actor_epochs = max(1, int(bc_epochs))
-    optimizer = torch.optim.Adam(actor_params, lr=float(bc_lr))
+    wd = max(0.0, float(bc_weight_decay))
+    optimizer = torch.optim.AdamW(actor_params, lr=float(bc_lr), weight_decay=wd)
     eta_min = float(bc_lr) * 0.1
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=n_actor_epochs, eta_min=eta_min)
     rng = np.random.default_rng(seed)
     bs = max(1, int(bc_batch_size))
     final_loss = 0.0
     final_acc = 0.0
-
     end_prep_w = max(0.05, float(bc_end_prep_weight))
-    model.policy.set_training_mode(True)
+
+    def _eval_actor_subset(subset_idx: Any) -> Tuple[float, float, Any]:
+        sub_n = int(subset_idx.shape[0])
+        if sub_n == 0:
+            return 0.0, 0.0, np.zeros((0,), dtype=np.int64)
+        loss_sum = 0.0
+        corr = 0
+        preds_chunks: List[Any] = []
+        model.policy.set_training_mode(False)
+        with torch.no_grad():
+            for st in range(0, sub_n, bs):
+                sl = subset_idx[st : st + bs]
+                ob = torch.as_tensor(obs_arr[sl], dtype=torch.float32, device=device)
+                mb = torch.as_tensor(mask_arr[sl], dtype=torch.bool, device=device)
+                ab = torch.as_tensor(act_arr[sl], dtype=torch.long, device=device)
+                feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
+                l_pi = model.policy.mlp_extractor.forward_actor(feats)
+                ml = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
+                l_val = F.cross_entropy(ml, ab)
+                loss_sum += float(l_val.item()) * int(ab.shape[0])
+                pr = ml.argmax(dim=-1)
+                corr += int((pr == ab).sum().item())
+                preds_chunks.append(pr.cpu().numpy())
+        return loss_sum / sub_n, corr / sub_n, np.concatenate(preds_chunks, axis=0)
+
+    best_val_loss: Optional[float] = None
+    best_val_acc: Optional[float] = None
+    best_val_epoch: Optional[int] = None
+    best_actor_snapshot: Optional[Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]] = None
+
     for ep in range(1, n_actor_epochs + 1):
+        model.policy.set_training_mode(True)
         cur_lr = float(optimizer.param_groups[0]["lr"])
-        perm = rng.permutation(n_samples)
+        perm = train_idx[rng.permutation(n_train)]
         ep_loss_sum = 0.0
         ep_correct = 0
-        for start in range(0, n_samples, bs):
+        for start in range(0, n_train, bs):
             idx = perm[start : start + bs]
             obs_b = torch.as_tensor(obs_arr[idx], dtype=torch.float32, device=device)
             mask_b = torch.as_tensor(mask_arr[idx], dtype=torch.bool, device=device)
@@ -6855,30 +6983,60 @@ def _pretrain_behavior_cloning(
             ep_correct += int((preds == act_b).sum().item())
 
         scheduler.step()
-        final_loss = ep_loss_sum / n_samples
-        final_acc = ep_correct / n_samples
+        final_loss = ep_loss_sum / max(1, n_train)
+        final_acc = ep_correct / max(1, n_train)
+
+        val_msg = ""
+        if n_val > 0:
+            v_loss, v_acc, _ = _eval_actor_subset(val_idx)
+            val_msg = f", val_loss={v_loss:.4f}, val_acc={v_acc * 100:.2f}%"
+            if best_val_loss is None or v_loss < best_val_loss:
+                best_val_loss = v_loss
+                best_val_acc = v_acc
+                best_val_epoch = ep
+                best_actor_snapshot = (
+                    {k: v.detach().cpu().clone() for k, v in model.policy.pi_features_extractor.state_dict().items()},
+                    {k: v.detach().cpu().clone() for k, v in model.policy.mlp_extractor.policy_net.state_dict().items()},
+                    {k: v.detach().cpu().clone() for k, v in model.policy.action_net.state_dict().items()},
+                )
+
         if verbose:
             print(
-                f"[train_ppo] BC Epoch {ep}/{n_actor_epochs} (lr={cur_lr:.2e}): loss={final_loss:.4f}, "
-                f"masked_acc={final_acc * 100:.2f}% (samples={n_samples:,})"
+                f"[train_ppo] BC Epoch {ep}/{n_actor_epochs} (lr={cur_lr:.2e}): "
+                f"train_loss={final_loss:.4f}, train_acc={final_acc * 100:.2f}%{val_msg}"
             )
 
     model.policy.zero_grad(set_to_none=True)
 
-    # Evaluate per-category BC accuracy diagnostics on clean full dataset
-    model.policy.set_training_mode(False)
-    all_preds_list: List[Any] = []
-    with torch.no_grad():
-        for st in range(0, n_samples, bs):
-            ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
-            mb = torch.as_tensor(mask_arr[st : st + bs], dtype=torch.bool, device=device)
-            feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
-            l_pi = model.policy.mlp_extractor.forward_actor(feats)
-            lg = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
-            all_preds_list.append(lg.argmax(dim=-1).cpu().numpy())
-    category_accuracies = _compute_bc_category_accuracies(np.concatenate(all_preds_list, axis=0), act_arr)
+    # Restore best-val actor weights before computing final diagnostics and before critic warm-up
+    if best_actor_snapshot is not None:
+        model.policy.pi_features_extractor.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[0].items()}
+        )
+        model.policy.mlp_extractor.policy_net.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[1].items()}
+        )
+        model.policy.action_net.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[2].items()}
+        )
+        if verbose:
+            print(
+                f"[train_ppo] Restored best-val BC actor from epoch {best_val_epoch} "
+                f"(val_loss={best_val_loss:.4f}, val_acc={(best_val_acc or 0.0) * 100:.2f}%)."
+            )
+
+    # Compute per-category BC accuracy diagnostics on train and val splits
+    _, _, train_preds = _eval_actor_subset(train_idx)
+    train_category_accuracies = _compute_bc_category_accuracies(train_preds, act_arr[train_idx])
+    val_category_accuracies: Optional[Dict[str, Optional[float]]] = None
+    if n_val > 0:
+        _, _, val_preds = _eval_actor_subset(val_idx)
+        val_category_accuracies = _compute_bc_category_accuracies(val_preds, act_arr[val_idx])
+    category_accuracies = val_category_accuracies if val_category_accuracies is not None else train_category_accuracies
     if verbose:
-        print(f"[train_ppo] BC Category Accuracies: {json.dumps(category_accuracies)}")
+        print(f"[train_ppo] BC Train Category Acc: {json.dumps(train_category_accuracies)}")
+        if val_category_accuracies is not None:
+            print(f"[train_ppo] BC Val   Category Acc: {json.dumps(val_category_accuracies)}")
 
     # When critic uses a decoupled feature extractor, initialize it from the BC-trained actor extractor
     # so critic warm-up starts from rich slot representations instead of random weights.
@@ -6988,15 +7146,27 @@ def _pretrain_behavior_cloning(
         "teacher": bc_teacher,
         "teacher_episode_counts": dataset.get("teacher_episode_counts"),
         "episodes": int(bc_episodes),
+        "episodes_collected": int(dataset.get("episodes_collected", 0)),
+        "episodes_kept": int(dataset.get("episodes_kept", 0)),
+        "filter_top_placement": int(bc_filter_top_placement),
         "epochs": int(n_actor_epochs),
         "bc_critic_epochs": int(bc_critic_epochs),
         "lr": float(bc_lr),
         "lr_eta_min": round(eta_min, 7),
         "lr_schedule": "cosine",
+        "optimizer": "AdamW",
+        "weight_decay": float(wd),
+        "val_ratio": float(vr),
         "batch_size": int(bs),
         "samples": n_samples,
+        "train_samples": n_train,
+        "val_samples": n_val,
+        "best_val_epoch": best_val_epoch,
+        "best_val_loss": round(best_val_loss, 5) if best_val_loss is not None else None,
+        "best_val_accuracy": round(best_val_acc, 5) if best_val_acc is not None else None,
         "replay_npz_path": bc_replay_npz,
         "replay_npz_samples": replay_samples,
+        "teacher_avg_placement_all": dataset.get("teacher_avg_placement_all"),
         "teacher_avg_placement": dataset.get("teacher_avg_placement"),
         "teacher_avg_2star": dataset.get("teacher_avg_2star"),
         "teacher_avg_3star": dataset.get("teacher_avg_3star"),
@@ -7004,6 +7174,8 @@ def _pretrain_behavior_cloning(
         "final_accuracy": round(final_acc, 5),
         "bc_end_prep_weight": round(end_prep_w, 4),
         "category_accuracies": category_accuracies,
+        "train_category_accuracies": train_category_accuracies,
+        "val_category_accuracies": val_category_accuracies,
         "critic_initial_mse": round(critic_init_mse, 5) if critic_init_mse is not None else None,
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
@@ -7124,15 +7296,7 @@ def evaluate_checkpoint(
     print(f"[train_ppo] Eval ({eval_stats['episodes']} eps): {json.dumps(eval_stats)}")
     print(f"[train_ppo] Same-seed baselines ({eval_stats['episodes']} eps): {json.dumps(baseline_stats)}")
 
-    if auto_unassign:
-        try:
-            from google.colab import runtime  # type: ignore
-
-            print("[train_ppo] --auto-unassign enabled: releasing Colab runtime after saving artifacts.")
-            runtime.unassign()
-        except Exception as exc:
-            print(f"[train_ppo] --auto-unassign skipped (non-Colab or unavailable: {exc.__class__.__name__}).")
-
+    _maybe_unassign_colab(auto_unassign, reason="eval_only_completed")
     return ckpt_path
 
 
@@ -7165,14 +7329,17 @@ def train_ppo(
     auto_hw: bool = False,
     share_features_extractor: bool = False,
     bc_episodes: int = 0,
-    bc_epochs: int = 20,
+    bc_epochs: int = 25,
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "mixed_best",
+    bc_teacher: str = "smart_reroll",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
-    bc_min_avg_place: float = 5.8,
+    bc_filter_top_placement: int = 0,
+    bc_val_ratio: float = 0.1,
+    bc_weight_decay: float = 1e-4,
+    bc_min_avg_place: float = 5.5,
     actor_freeze_steps: int = 0,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
@@ -7286,10 +7453,15 @@ def train_ppo(
     )
 
     class _PeriodicEvalAndRefreshCallback(BaseCallback):
-        def __init__(self, initial_best: Optional[Dict[str, Any]] = None) -> None:
+        def __init__(
+            self,
+            initial_best: Optional[Dict[str, Any]] = None,
+            actor_freeze_cb: Optional[ActorFreezeWarmupCallback] = None,
+        ) -> None:
             super().__init__(verbose=1)
             self._last_eval_step = 0
             self._last_refresh_step = 0
+            self._actor_freeze_cb = actor_freeze_cb
             init = initial_best or {}
             self.best_avg_placement: float = float(init.get("best_avg_placement", float("inf")))
             self.best_avg_reward: float = float(init.get("best_avg_reward", float("-inf")))
@@ -7297,6 +7469,7 @@ def train_ppo(
             self.best_onnx_path: Optional[str] = init.get("best_onnx_path")
             self.eval_history: List[Dict[str, Any]] = []
             self.refresh_count: int = 0
+            self.skipped_frozen_evals: int = 0
 
         def _on_training_start(self) -> None:
             self._last_eval_step = int(self.num_timesteps)
@@ -7304,34 +7477,42 @@ def train_ppo(
 
         def _on_step(self) -> bool:
             if eval_freq > 0 and (self.num_timesteps - self._last_eval_step) >= eval_freq:
-                self._last_eval_step = int(self.num_timesteps)
-                ev = _evaluate_policy(self.model, config, episodes=max(1, eval_episodes), base_seed=6000)
-                ev["timesteps"] = int(self.num_timesteps)
-                self.eval_history.append(ev)
-                avg_p = float(ev["avg_placement"])
-                avg_r = float(ev["avg_reward"])
-                is_better = (avg_p < self.best_avg_placement) or (
-                    abs(avg_p - self.best_avg_placement) < 1e-6 and avg_r > self.best_avg_reward
-                )
-                if is_better:
-                    self.best_avg_placement = avg_p
-                    self.best_avg_reward = avg_r
-                    b_zip = best_dir / "ppo_mcgg_best.zip"
-                    b_onnx = best_dir / "ppo_mcgg_best.onnx"
-                    self.model.save(str(b_zip))
-                    self.best_model_path = str(b_zip)
-                    self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx)
+                if _should_skip_periodic_eval(self._actor_freeze_cb):
+                    self._last_eval_step = int(self.num_timesteps)
+                    self.skipped_frozen_evals += 1
                     print(
-                        f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
-                        f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
-                        f"avg_2★={ev['avg_2star_units_per_game']:.2f}, avg_3★={ev['avg_3star_units_per_game']:.2f}, "
-                        f"avg_rew={avg_r:.3f} -> saved {b_zip}"
+                        f"[train_ppo] Skipping redundant periodic eval @ {self.num_timesteps:,} steps "
+                        f"(actor frozen for critic calibration)."
                     )
                 else:
-                    print(
-                        f"[train_ppo] Eval @ {self.num_timesteps:,} steps: "
-                        f"avg_place={avg_p:.3f} (best={self.best_avg_placement:.3f}), avg_rew={avg_r:.3f}"
+                    self._last_eval_step = int(self.num_timesteps)
+                    ev = _evaluate_policy(self.model, config, episodes=max(1, eval_episodes), base_seed=6000)
+                    ev["timesteps"] = int(self.num_timesteps)
+                    self.eval_history.append(ev)
+                    avg_p = float(ev["avg_placement"])
+                    avg_r = float(ev["avg_reward"])
+                    is_better = (avg_p < self.best_avg_placement) or (
+                        abs(avg_p - self.best_avg_placement) < 1e-6 and avg_r > self.best_avg_reward
                     )
+                    if is_better:
+                        self.best_avg_placement = avg_p
+                        self.best_avg_reward = avg_r
+                        b_zip = best_dir / "ppo_mcgg_best.zip"
+                        b_onnx = best_dir / "ppo_mcgg_best.onnx"
+                        self.model.save(str(b_zip))
+                        self.best_model_path = str(b_zip)
+                        self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx)
+                        print(
+                            f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
+                            f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
+                            f"avg_2★={ev['avg_2star_units_per_game']:.2f}, avg_3★={ev['avg_3star_units_per_game']:.2f}, "
+                            f"avg_rew={avg_r:.3f} -> saved {b_zip}"
+                        )
+                    else:
+                        print(
+                            f"[train_ppo] Eval @ {self.num_timesteps:,} steps: "
+                            f"avg_place={avg_p:.3f} (best={self.best_avg_placement:.3f}), avg_rew={avg_r:.3f}"
+                        )
 
             if (
                 sp_opponent_path is not None
@@ -7400,12 +7581,20 @@ def train_ppo(
                 f"avg_place={loaded_best['best_avg_placement']:.3f} ({loaded_best['best_onnx_path']})"
             )
 
-    eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best)
     actor_freeze_cb = ActorFreezeWarmupCallback(freeze_steps=max(0, int(actor_freeze_steps)))
-    cb_list: List[Any] = [checkpoint_callback, eval_refresh_cb]
+    eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best, actor_freeze_cb=actor_freeze_cb)
+    # Place actor_freeze_cb BEFORE eval_refresh_cb so unfreezing happens prior to periodic eval check
+    cb_list: List[Any] = [checkpoint_callback]
     if actor_freeze_cb.freeze_steps > 0:
         cb_list.append(actor_freeze_cb)
+    cb_list.append(eval_refresh_cb)
     combined_callbacks = CallbackList(cb_list)
+
+    fresh_freeze_frac = (
+        min(0.9, float(actor_freeze_cb.freeze_steps) / float(max(1, total_timesteps)))
+        if (resumed_from is None and actor_freeze_cb.freeze_steps > 0)
+        else 0.0
+    )
 
     if model is None:
         extractor_kwargs = {
@@ -7436,7 +7625,7 @@ def train_ppo(
         model = MaskablePPO(
             policy="MlpPolicy",
             env=vec_env,
-            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule),
+            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule, freeze_frac=fresh_freeze_frac),
             n_steps=resolved_n_steps,
             batch_size=resolved_batch_size,
             n_epochs=resolved_n_epochs,
@@ -7465,6 +7654,9 @@ def train_ppo(
                 bc_teacher=bc_teacher,
                 bc_replay_npz=bc_replay_npz,
                 bc_end_prep_weight=bc_end_prep_weight,
+                bc_filter_top_placement=bc_filter_top_placement,
+                bc_val_ratio=bc_val_ratio,
+                bc_weight_decay=bc_weight_decay,
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
@@ -7511,6 +7703,7 @@ def train_ppo(
                     }
                     with (ckpt_dir / "train_metrics.json").open("w", encoding="utf-8") as f:
                         json.dump(abort_metrics, f, indent=2)
+                    _maybe_unassign_colab(auto_unassign, reason="bc_quality_gate_aborted")
                     raise RuntimeError(
                         f"[train_ppo] Pre-PPO BC Quality Gate FAILED: "
                         f"pre_ppo_eval avg_placement={bc_p:.3f} > --bc-min-avg-place={bc_min_avg_place:.3f}. "
@@ -7546,21 +7739,38 @@ def train_ppo(
     eval_stats = _evaluate_policy(model, config, episodes=50, base_seed=5000)
     baseline_stats = _evaluate_baselines(config, episodes=50, base_seed=5000)
 
-    # Ensure best/ always contains the best observed policy (including final 50-ep eval if superior or first)
-    final_p = float(eval_stats["avg_placement"])
-    final_r = float(eval_stats["avg_reward"])
-    if (
-        eval_refresh_cb.best_model_path is None
-        or final_p < eval_refresh_cb.best_avg_placement
-        or (abs(final_p - eval_refresh_cb.best_avg_placement) < 1e-6 and final_r > eval_refresh_cb.best_avg_reward)
-    ):
-        b_zip = best_dir / "ppo_mcgg_best.zip"
-        b_onnx = best_dir / "ppo_mcgg_best.onnx"
+    # Same-seed 50-episode final arbitration for best/ (apples-to-apples on base_seed=5000..5049)
+    b_zip = best_dir / "ppo_mcgg_best.zip"
+    b_onnx = best_dir / "ppo_mcgg_best.onnx"
+    prior_best_eval_50: Optional[Dict[str, Any]] = None
+    if b_zip.exists() and eval_refresh_cb.best_model_path is not None:
+        try:
+            prior_best_model = MaskablePPO.load(str(b_zip), device=device)
+            prior_best_eval_50 = _evaluate_policy(prior_best_model, config, episodes=50, base_seed=5000)
+            print(
+                f"[train_ppo] Final 50-ep arbitration (seed=5000): "
+                f"final avg_place={eval_stats['avg_placement']:.3f} (rew={eval_stats['avg_reward']:.3f}) vs "
+                f"prior best avg_place={prior_best_eval_50['avg_placement']:.3f} (rew={prior_best_eval_50['avg_reward']:.3f})"
+            )
+        except Exception as exc:
+            print(f"[train_ppo] Warning: failed to re-evaluate prior best checkpoint ({exc}); using final model.")
+            prior_best_eval_50 = None
+
+    if _arbitrate_final_best(eval_stats, prior_best_eval_50):
         model.save(str(b_zip))
         eval_refresh_cb.best_model_path = str(b_zip)
         eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx)
-        eval_refresh_cb.best_avg_placement = final_p
-        eval_refresh_cb.best_avg_reward = final_r
+        best_eval_50 = dict(eval_stats)
+    else:
+        assert prior_best_eval_50 is not None
+        if not b_onnx.exists():
+            prior_best_model_onnx = MaskablePPO.load(str(b_zip), device=device)
+            eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(prior_best_model_onnx, sample_env.obs_n, b_onnx)
+        eval_refresh_cb.best_model_path = str(b_zip)
+        best_eval_50 = dict(prior_best_eval_50)
+
+    eval_refresh_cb.best_avg_placement = float(best_eval_50["avg_placement"])
+    eval_refresh_cb.best_avg_reward = float(best_eval_50["avg_reward"])
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -7577,6 +7787,7 @@ def train_ppo(
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
         "eval_freq": eval_freq,
         "eval_episodes": eval_episodes,
+        "skipped_frozen_evals": eval_refresh_cb.skipped_frozen_evals,
         "resumed_from": resumed_from,
         "resume_checkpoint": resume_checkpoint,
         "obs_n": sample_env.obs_n,
@@ -7587,6 +7798,7 @@ def train_ppo(
         "n_epochs": resolved_n_epochs,
         "share_features_extractor": bool(share_features_extractor),
         "actor_freeze_steps": actor_freeze_cb.freeze_steps,
+        "lr_freeze_frac": round(fresh_freeze_frac, 4),
         "auto_hw": auto_hw,
         "hardware_profile": hw_profile,
         "bc_warmstart": bc_summary,
@@ -7605,6 +7817,7 @@ def train_ppo(
         "best_eval_avg_reward": round(eval_refresh_cb.best_avg_reward, 3),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
+        "best_eval_50_episodes": best_eval_50,
         "periodic_eval_history": eval_refresh_cb.eval_history,
         "post_train_eval_50_episodes": eval_stats,
         "baseline_comparison_50_episodes": baseline_stats,
@@ -7613,24 +7826,16 @@ def train_ppo(
         json.dump(metrics, f, indent=2)
 
     print(f"[train_ppo] Saved MaskablePPO model to {model_path} (ONNX: {exported_onnx})")
-    print(f"[train_ppo] Best checkpoint: {eval_refresh_cb.best_model_path} (avg_place={eval_refresh_cb.best_avg_placement:.3f})")
+    print(f"[train_ppo] Best checkpoint (50-ep verified): {eval_refresh_cb.best_model_path} (avg_place={eval_refresh_cb.best_avg_placement:.3f})")
     print(f"[train_ppo] Post-train 50-ep eval: {json.dumps(eval_stats)}")
     print(f"[train_ppo] Same-seed 50-ep baselines: {json.dumps(baseline_stats)}")
 
-    if auto_unassign:
-        try:
-            from google.colab import runtime  # type: ignore
-
-            print("[train_ppo] --auto-unassign enabled: releasing Colab runtime after saving artifacts.")
-            runtime.unassign()
-        except Exception as exc:
-            print(f"[train_ppo] --auto-unassign skipped (non-Colab or unavailable: {exc.__class__.__name__}).")
-
+    _maybe_unassign_colab(auto_unassign, reason="training_completed")
     return model_path
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.8).")
+    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.9).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--timesteps", type=int, default=500_000)
     parser.add_argument("--checkpoint-freq", type=int, default=25_000)
@@ -7646,7 +7851,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
-    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or 'cosine' annealing lr -> 0.1*lr).")
+    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
     parser.add_argument("--share-features-extractor", action=argparse.BooleanOptionalAction, default=False, help="Share SlotSharedMCGGExtractor between actor and critic (default False to prevent critic gradients from corrupting actor features).")
     parser.add_argument("--resume", action="store_true", help="Resume from latest periodic or final checkpoint (or --resume-checkpoint if provided).")
     parser.add_argument("--resume-checkpoint", type=str, default=None, help="Explicit .zip checkpoint path to load when --resume is set (e.g. checkpoints/best/ppo_mcgg_best.zip).")
@@ -7659,16 +7864,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
-    parser.add_argument("--bc-epochs", type=int, default=20, help="Behavior Cloning actor pretraining epochs with cosine LR schedule (default 20).")
+    parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
-    parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial Adam learning rate (cosine-annealed to 0.1x).")
+    parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial AdamW learning rate (cosine-annealed to 0.1x).")
+    parser.add_argument("--bc-weight-decay", type=float, default=1e-4, help="Behavior Cloning AdamW weight decay (default 1e-4).")
+    parser.add_argument("--bc-val-ratio", type=float, default=0.1, help="Episode-level validation split ratio for BC best-val restoration (default 0.1, clamped to [0.0, 0.4]).")
+    parser.add_argument("--bc-filter-top-placement", type=int, default=0, help="Optional Filtered BC: keep only teacher episodes finishing <= this placement (0 = keep all, e.g. 4 = Top-4 only).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
-    parser.add_argument("--bc-teacher", type=str, default="mixed_best", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default mixed_best = 50/50 greedy_economy + smart_reroll).")
+    parser.add_argument("--bc-teacher", type=str, default="smart_reroll", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default smart_reroll for consistent single-teacher labels).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
     parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
-    parser.add_argument("--bc-min-avg-place", type=float, default=5.8, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
-    parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 150000 with BC).")
-    parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics.")
+    parser.add_argument("--bc-min-avg-place", type=float, default=5.5, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
+    parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 100000 with BC).")
+    parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics (and on BC gate abort).")
     parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
     return parser
 
@@ -7725,6 +7933,9 @@ def main() -> None:
         bc_teacher=args.bc_teacher,
         bc_replay_npz=args.bc_replay_npz,
         bc_end_prep_weight=args.bc_end_prep_weight,
+        bc_filter_top_placement=args.bc_filter_top_placement,
+        bc_val_ratio=args.bc_val_ratio,
+        bc_weight_decay=args.bc_weight_decay,
         bc_min_avg_place=args.bc_min_avg_place,
         actor_freeze_steps=args.actor_freeze_steps,
     )
@@ -7732,7 +7943,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 
 ================================================================================
 FILE: src/local_infer_runner.py (499 lines)
@@ -8237,7 +8447,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ================================================================================
 FILE: src/cv_stub_and_guard.py (134 lines)
 ================================================================================
@@ -8375,7 +8584,6 @@ def parse_cv_observation_stub(
     )
     state.active_synergies = compute_active_synergies(state.board, config, state.match_bonus_synergies)
     return state
-
 
 ================================================================================
 FILE: src/cv_adapter.py (1548 lines)
@@ -9929,7 +10137,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ================================================================================
 FILE: src/replay_extractor.py (570 lines)
 ================================================================================
@@ -10503,7 +10710,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 
 ================================================================================
 FILE: src/overlay_advisor.py (657 lines)
@@ -11166,7 +11372,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ================================================================================
 FILE: src/safe_data_extractor.py (309 lines)
 ================================================================================
@@ -11480,9 +11685,8 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ================================================================================
-FILE: verification/verify_pipeline.py (1942 lines)
+FILE: verification/verify_pipeline.py (1995 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -12842,28 +13046,44 @@ def verify_cv_adapter_and_overlay(project_root: Path) -> Dict[str, Any]:
 
 
 def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
-    """Verify v2.6.8 occupancy-masked LayerNorm+ReLU, decoupled extractors, LR schedule, BC gate/category metrics, ActorFreezeWarmupCallback, Self-Play gate, and post-learn ONNX export parity <= 1e-4."""
+    """Verify v2.6.9 SSOT greedy baseline, episode-level AdamW BC split, filtered BC, freeze-aligned cosine LR, freeze-aware eval skip, 50-ep best arbitration, occupancy-masked LayerNorm+ReLU, and post-learn ONNX export parity <= 1e-4."""
     import inspect
     from types import SimpleNamespace
     from src.train_ppo import (
         ActorFreezeWarmupCallback,
         SlotSharedMCGGExtractor,
+        _arbitrate_final_best,
         _build_lr_schedule,
         _check_bc_quality_gate,
         _check_self_play_quality_gate,
         _collect_bc_dataset,
         _compute_bc_category_accuracies,
         _export_policy_to_onnx,
+        _greedy_economy_merge_action,
         _load_existing_best_state,
         _resolve_effective_hw_params,
         _select_hw_tier_defaults,
+        _should_skip_periodic_eval,
+        _split_bc_train_val_indices,
         build_arg_parser,
     )
 
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     obs_n = get_observation_size(cfg)
     act_n = get_action_space_size(cfg)
-    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.8 dims: obs_n={obs_n}, action_n={act_n}")
+    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.9 dims: obs_n={obs_n}, action_n={act_n}")
+
+    # 0. Verify _greedy_economy_merge_action delegates to single-source-of-truth _heuristic_fallback_action
+    ssot_env = MCGGSimEnv(config=cfg, seed=9001)
+    _, ssot_info = ssot_env.reset(seed=9001)
+    for _ in range(15):
+        assert ssot_env.state is not None
+        a_train = _greedy_economy_merge_action(ssot_env.state, ssot_info["action_mask"], cfg)
+        a_infer = _heuristic_fallback_action(ssot_env.state, ssot_info["action_mask"], cfg)
+        _assert(a_train == a_infer, f"SSOT greedy baseline mismatch: {a_train} != {a_infer}")
+        _, _, term_s, trunc_s, ssot_info = ssot_env.step(a_train)
+        if term_s or trunc_s:
+            break
 
     # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-steps / --batch-size / --n-epochs overrides
     l4_prof = _select_hw_tier_defaults("NVIDIA L4", 22.03, 12, True, "auto")
@@ -12883,15 +13103,19 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         f"auto-hw failed to respect explicit CLI overrides: {eff_override}",
     )
 
-    # 1b. Verify _build_lr_schedule ("constant" & "cosine": 1.0*lr -> 0.1*lr)
+    # 1b. Verify _build_lr_schedule ("constant", "cosine", and freeze-aligned "cosine" with freeze_frac=0.3)
     cos_fn = _build_lr_schedule(1e-4, "cosine")
     _assert(abs(cos_fn(1.0) - 1e-4) < 1e-9, f"Cosine start LR mismatch: {cos_fn(1.0)}")
     _assert(abs(cos_fn(0.5) - 5.5e-5) < 1e-9, f"Cosine mid LR mismatch: {cos_fn(0.5)}")
     _assert(abs(cos_fn(0.0) - 1e-5) < 1e-9, f"Cosine end LR mismatch: {cos_fn(0.0)}")
+    cos_frz = _build_lr_schedule(1e-4, "cosine", freeze_frac=0.3)
+    _assert(abs(cos_frz(1.0) - 1e-4) < 1e-9 and abs(cos_frz(0.8) - 1e-4) < 1e-9 and abs(cos_frz(0.7) - 1e-4) < 1e-9, "Freeze-aligned cosine must hold base_lr while done <= 0.3")
+    _assert(abs(cos_frz(0.35) - 5.5e-5) < 1e-9, f"Freeze-aligned cosine midpoint (done=0.65 -> phase=0.5) mismatch: {cos_frz(0.35)}")
+    _assert(abs(cos_frz(0.0) - 1e-5) < 1e-9, f"Freeze-aligned cosine end LR mismatch: {cos_frz(0.0)}")
     const_fn = _build_lr_schedule(2e-4, "constant")
     _assert(abs(const_fn(0.0) - 2e-4) < 1e-9 and abs(const_fn(1.0) - 2e-4) < 1e-9, "Constant LR schedule mismatch")
 
-    # 1c. Verify BC category accuracy diagnostics & Pre-PPO BC quality gate
+    # 1c. Verify BC category accuracy diagnostics, Pre-PPO BC quality gate, freeze-aware eval skip, & 50-ep best arbitration
     cat_accs = _compute_bc_category_accuracies([0, 1, 6, 8, 61, 0], [0, 2, 6, 8, 61, 3])
     _assert(
         cat_accs["end_prep_acc"] == 1.0
@@ -12901,10 +13125,22 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and cat_accs["utility_acc"] == 1.0,
         f"Unexpected BC category accuracies: {cat_accs}",
     )
-    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.8)
-    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.8)
+    gate_pass = _check_bc_quality_gate({"avg_placement": 4.6}, 5.5)
+    gate_fail = _check_bc_quality_gate({"avg_placement": 7.2}, 5.5)
     gate_off = _check_bc_quality_gate({"avg_placement": 7.9}, 0.0)
     _assert(gate_pass["passed"] is True and gate_fail["passed"] is False and gate_off["passed"] is True, f"BC quality gate mismatch: {gate_pass}, {gate_fail}, {gate_off}")
+
+    _assert(_should_skip_periodic_eval(SimpleNamespace(is_frozen=True)) is True, "Should skip periodic eval when actor is frozen")
+    _assert(_should_skip_periodic_eval(SimpleNamespace(is_frozen=False)) is False, "Should not skip periodic eval when actor is unfrozen")
+    _assert(_arbitrate_final_best({"avg_placement": 3.8, "avg_reward": 20.0}, {"avg_placement": 4.1, "avg_reward": 18.0}) is True, "Lower placement should win 50-ep arbitration")
+    _assert(_arbitrate_final_best({"avg_placement": 4.3, "avg_reward": 17.0}, {"avg_placement": 3.9, "avg_reward": 21.0}) is False, "Stronger prior best should win 50-ep arbitration")
+    _assert(_arbitrate_final_best({"avg_placement": 4.0, "avg_reward": 22.0}, {"avg_placement": 4.0, "avg_reward": 19.0}) is True, "Higher reward should win tie-break in 50-ep arbitration")
+
+    # 1d. Verify episode-level BC train/val split guarantees zero episode leakage
+    ep_ids_mock = [e for e in range(20) for _ in range(10)]
+    tr_idx, va_idx, tr_eps, va_eps = _split_bc_train_val_indices(ep_ids_mock, val_ratio=0.1, seed=42)
+    _assert(len(tr_idx) == 180 and len(va_idx) == 20, f"Unexpected episode split sizes: {len(tr_idx)} / {len(va_idx)}")
+    _assert(set(tr_eps).isdisjoint(set(va_eps)), f"Episode leakage detected between train and val: {set(tr_eps) & set(va_eps)}")
 
     a100_prof = _select_hw_tier_defaults("NVIDIA A100-SXM4-40GB", 40.0, 12, True, "auto")
     _assert(
@@ -12934,17 +13170,20 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and defaults.actor_freeze_steps == 0
         and defaults.bc_replay_npz is None
         and abs(defaults.bc_end_prep_weight - 1.0) < 1e-9
-        and abs(defaults.bc_min_avg_place - 5.8) < 1e-9
+        and abs(defaults.bc_min_avg_place - 5.5) < 1e-9
+        and abs(defaults.bc_val_ratio - 0.1) < 1e-9
+        and abs(defaults.bc_weight_decay - 1e-4) < 1e-9
+        and defaults.bc_filter_top_placement == 0
         and abs(defaults.self_play_min_avg_place - 4.8) < 1e-9,
-        f"Unexpected v2.6.8 CLI defaults: {defaults}",
+        f"Unexpected v2.6.9 CLI defaults: {defaults}",
     )
     _assert(
         defaults.bc_episodes == 0
-        and defaults.bc_epochs == 20
+        and defaults.bc_epochs == 25
         and defaults.bc_critic_epochs == 12
         and abs(defaults.bc_lr - 1e-3) < 1e-9
         and defaults.bc_batch_size == 512
-        and defaults.bc_teacher == "mixed_best",
+        and defaults.bc_teacher == "smart_reroll",
         f"Unexpected BC CLI defaults: {defaults}",
     )
     parsed = parser.parse_args(
@@ -13088,7 +13327,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     af_cb2._on_training_end()
     _assert(af_cb2.is_frozen is False and all(p.requires_grad for m in (p_ext, p_pi, p_act) for p in m.parameters()), "Early training end left actor frozen")
 
-    # 4. Verify _collect_bc_dataset supports mixed_best (50/50 split), smart_reroll & greedy_economy with finite returns
+    # 4. Verify _collect_bc_dataset supports mixed_best, smart_reroll, episode_ids & --bc-filter-top-placement
     import numpy as _np_bc
 
     bc_mix = _collect_bc_dataset(cfg, episodes=4, teacher="mixed_best", base_seed=11000)
@@ -13101,6 +13340,8 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and bc_mix["obs"].shape[1] == obs_n
         and bc_mix["masks"].shape == (bc_mix["obs"].shape[0], act_n)
         and bc_mix["actions"].shape == (bc_mix["obs"].shape[0],)
+        and "episode_ids" in bc_mix
+        and bc_mix["episode_ids"].shape == (bc_mix["actions"].shape[0],)
         and "returns" in bc_mix
         and bc_mix["returns"].shape == (bc_mix["actions"].shape[0],)
         and bc_mix["returns"].dtype == _np_bc.float32
@@ -13109,6 +13350,14 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     )
     for row_i in range(min(50, int(bc_mix["actions"].shape[0]))):
         _assert(bool(bc_mix["masks"][row_i, int(bc_mix["actions"][row_i])]), f"BC teacher selected illegal action at row {row_i}")
+
+    bc_filt = _collect_bc_dataset(cfg, episodes=8, teacher="smart_reroll", base_seed=13000, filter_top_placement=4)
+    _assert(
+        bc_filt["episodes_collected"] == 8
+        and 0 < bc_filt["episodes_kept"] <= 8
+        and bc_filt["teacher_avg_placement"] <= 4.0,
+        f"Filtered BC (top-4) invariant failed: {bc_filt['episodes_kept']}/{bc_filt['episodes_collected']}, avg_place={bc_filt['teacher_avg_placement']}",
+    )
     bc_sr = bc_mix
 
     # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly
@@ -13197,21 +13446,25 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 f_b = model.policy.pi_features_extractor(z_b)
                 _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
 
-            # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
+            # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO
             bc_smoke = _pretrain_behavior_cloning(
                 model=model,
                 config=cfg,
-                bc_episodes=1,
-                bc_epochs=1,
+                bc_episodes=4,
+                bc_epochs=2,
                 bc_critic_epochs=2,
                 bc_lr=1e-3,
                 bc_batch_size=64,
                 bc_teacher="smart_reroll",
+                bc_val_ratio=0.25,
+                bc_weight_decay=1e-4,
                 seed=4242,
                 eval_episodes=1,
                 verbose=False,
             )
-            _assert(int(bc_smoke.get("samples", 0)) > 0, "BC smoke pretrain had 0 samples")
+            _assert(int(bc_smoke.get("samples", 0)) > 0 and int(bc_smoke.get("val_samples", 0)) > 0, f"BC val split failed: {bc_smoke}")
+            _assert(bc_smoke.get("optimizer") == "AdamW" and bc_smoke.get("best_val_epoch") in (1, 2), f"BC AdamW/best_val metadata missing: {bc_smoke}")
+            _assert(isinstance(bc_smoke.get("val_category_accuracies"), dict), f"Missing val_category_accuracies: {bc_smoke}")
             _assert(
                 bc_smoke.get("critic_final_mse") is not None and math.isfinite(float(bc_smoke["critic_final_mse"])),
                 f"BC critic warm-up missing finite MSE: {bc_smoke}",
@@ -13274,14 +13527,18 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
+        "greedy_baseline_ssot_verified": True,
         "auto_hw_l4_a100_512x8_and_cli_overrides_verified": True,
-        "cli_v268_flags_verified": True,
-        "lr_schedule_cosine_verified": True,
+        "cli_v269_flags_verified": True,
+        "lr_schedule_freeze_aligned_cosine_verified": True,
+        "bc_episode_level_split_and_filtered_bc_verified": True,
         "bc_category_acc_and_quality_gate_verified": True,
+        "freeze_aware_eval_skip_and_50ep_arbitration_verified": True,
         "resume_best_preservation_verified": True,
         "self_play_quality_gate_verified": True,
         "actor_freeze_warmup_callback_verified": True,
         "bc_mixed_best_50_50_verified": True,
+        "bc_filtered_top4_kept": f"{bc_filt['episodes_kept']}/{bc_filt['episodes_collected']}",
         "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
         "bc_dataset_returns_verified": True,
         "slot_shared_layernorm_occupancy_mask_and_relu_verified": True,
@@ -13427,7 +13684,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ================================================================================
 FILE: colab_bootstrap.ipynb (179 lines)
 ================================================================================
@@ -13440,7 +13696,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
         "id": "6XC6oFz7Db43"
       },
       "source": [
-        "# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates) — Google Colab Bootstrap\n",
+        "# MCGG RL Pipeline v2.6.9 (Clean-Experiment Single-Teacher Episode-Split AdamW BC + Freeze-Aligned Cosine LR + Same-Seed 50-Ep Arbitration) — Google Colab Bootstrap\n",
         "\n",
         "Mounts Google Drive, installs RL dependencies, runs independent verification (`obs_n=1712`, `action_n=65`, 21 Commanders, Fire/Water Battle Spells, exact Crystal rules, post-`learn()` ONNX export check, offline replay extractor, anti-forgetting actor-freeze & self-play gate), provides an instant `--eval-only` recovery cell, trains **Stage 1** hands-free (auto-archive prior checkpoints + `--bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12` with cosine LR & clean obs + `--actor-freeze-steps 150000` + conservative PPO `--lr 5e-5 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01` + auto-backup Stage 1 best), upgrades via **Stage 2 Iterative ONNX Self-Play** with `--self-play-min-avg-place 4.8` quality gate and `--auto-unassign`, and inspects same-seed 50-episode metrics in `checkpoints/train_metrics.json`."
       ]
@@ -13515,7 +13771,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
       },
       "outputs": [],
       "source": [
-        "# 2. Stage 1 Fresh v2.6.8 training (100% hands-free): Auto-Archive + Occupancy-Masked LayerNorm/ReLU + Decoupled Critic Extractor + Multi-Teacher BC (mixed_best 600 eps) + Pre-PPO BC Gate + 150k Actor-Freeze + Cosine PPO + Auto-Backup Stage 1 Best\n",
+        "# 2. Stage 1 Fresh v2.6.9 training (100% hands-free): Auto-Archive + Occupancy-Masked LayerNorm/ReLU + Decoupled Critic Extractor + Single-Teacher smart_reroll Episode-Split AdamW BC (600 eps, 25 epochs, val=10%) + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration + Auto-Backup Stage 1 Best\n",
         "import os, shutil\n",
         "from datetime import datetime, timezone\n",
         "from pathlib import Path\n",
@@ -13528,7 +13784,7 @@ FILE: colab_bootstrap.ipynb (179 lines)
         "    print(f'[Stage 1] Archived previous checkpoints -> {_backup}')\n",
         "_ckpt.mkdir(parents=True, exist_ok=True)\n",
         "\n",
-        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --no-share-features-extractor --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.8 --actor-freeze-steps 150000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42\n",
+        "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --no-share-features-extractor --bc-teacher smart_reroll --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.5 --actor-freeze-steps 100000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42\n",
         "\n",
         "_best_src = _ckpt / 'best'\n",
         "_metrics_src = _ckpt / 'train_metrics.json'\n",
@@ -13611,7 +13867,6 @@ FILE: colab_bootstrap.ipynb (179 lines)
   "nbformat_minor": 5
 }
 
-
 ================================================================================
 FILE: launch_advisor.bat (6 lines)
 ================================================================================
@@ -13621,7 +13876,6 @@ echo Starting MCGG Advisory-Only Live HUD Overlay...
 echo Hotkeys: F7=Reset Match  F8=Click-Through Lock  F9=Pause  F10=Debug Snapshot
 python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
-
 
 ================================================================================
 FILE: configs/mcgg_config.json (5734 lines)
@@ -19361,7 +19615,6 @@ FILE: configs/mcgg_config.json (5734 lines)
   ]
 }
 
-
 ================================================================================
 FILE: configs/cv_rois.json (100 lines)
 ================================================================================
@@ -19465,7 +19718,6 @@ FILE: configs/cv_rois.json (100 lines)
     "item_phys_atk": ["physical atk", "physical dmg", "despair", "malefic", "endless", "war axe", "hunter strike", "extra dmg", "sea halberd"]
   }
 }
-
 
 ================================================================================
 FILE: db/units_db.json (4216 lines)
@@ -23686,8 +23938,6 @@ FILE: db/units_db.json (4216 lines)
     }
   }
 ]
-
-
 ================================================================================
 FILE: db/synergies_db.json (628 lines)
 ================================================================================
@@ -24319,8 +24569,6 @@ FILE: db/synergies_db.json (628 lines)
     "needs_manual_check": false
   }
 ]
-
-
 ================================================================================
 FILE: db/commanders_db.json (376 lines)
 ================================================================================
@@ -24700,8 +24948,6 @@ FILE: db/commanders_db.json (376 lines)
     "needs_manual_check": false
   }
 ]
-
-
 ================================================================================
 FILE: db/emblems_db.json (51 lines)
 ================================================================================
@@ -24756,8 +25002,6 @@ FILE: db/emblems_db.json (51 lines)
     "source_image": "data/Commander/Emblem (7).png"
   }
 ]
-
-
 ================================================================================
 FILE: db/cards_db.json (2122 lines)
 ================================================================================
@@ -26883,8 +27127,6 @@ FILE: db/cards_db.json (2122 lines)
     "needs_manual_check": false
   }
 ]
-
-
 ================================================================================
 FILE: db/items_db.json (1324 lines)
 ================================================================================
@@ -28212,8 +28454,6 @@ FILE: db/items_db.json (1324 lines)
     "needs_manual_check": false
   }
 ]
-
-
 ================================================================================
 FILE: db/unmapped_stat_tables.json (317 lines)
 ================================================================================
@@ -28534,8 +28774,6 @@ FILE: db/unmapped_stat_tables.json (317 lines)
     "needs_manual_check": false
   }
 ]
-
-
 ================================================================================
 FILE: db/encyclopedia_rules.yaml (64 lines)
 ================================================================================
@@ -28604,7 +28842,6 @@ board:
   opponent_half_cols: 7
   opponent_half_rows: 3
 
-
 ================================================================================
 FILE: db/shop_odds.csv (11 lines)
 ================================================================================
@@ -28619,7 +28856,6 @@ FILE: db/shop_odds.csv (11 lines)
 8,16,26,35,18,5,Encyclopedia/K-004.png,False
 9,13,22,25,26,14,Encyclopedia/K-004.png,False
 10,6,12,22,35,25,Encyclopedia/K-004.png,False
-
 
 ================================================================================
 FILE: db/db_manifest.xml (16 lines)
@@ -28640,8 +28876,6 @@ FILE: db/db_manifest.xml (16 lines)
   <dataset file="shop_odds.csv" format="csv" record_count="10" source_folder="Encyclopedia/K-004.png" needs_manual_check_count="2" />
   <dataset file="unmapped_stat_tables.json" format="json" record_count="35" source_folder="Items/K-089..K-123 (reclassified hero stat tables)" needs_manual_check_count="35" />
 </db_manifest>
-
-
 ================================================================================
 FILE: db/db_status.ini (13 lines)
 ================================================================================
@@ -28659,17 +28893,16 @@ commanders_needs_manual_check = 0
 
 unmapped_stat_tables_records = 35
 
-
 ================================================================================
 FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 ================================================================================
-# MCGG RL Pipeline v2.6.8 (Occupancy-Masked LayerNorm+ReLU + Decoupled Critic Extractor + Anti-Forgetting BC-to-PPO + Quality Gates) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.6.9 (Clean-Experiment Single-Teacher Episode-Split AdamW BC + Freeze-Aligned Cosine LR + Same-Seed 50-Ep Arbitration) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.8** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and hardened Occupancy-Masked LayerNorm+ReLU decoupled-extractor BC→PPO training pipeline.
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.9** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and clean-experiment BC→PPO training pipeline.
 
 ---
 
-## 1. Verified Subsystems in v2.6.8
+## 1. Verified Subsystems in v2.6.9
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
@@ -28678,7 +28911,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 | **All 21 Commanders (`commander_engine.py`)** | 10 Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice` (exact charges `[1,5,12]`), `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Lunox`, `Minotaur`, `Paquito`, `Vale`. 11 Passive/Combat: `Chou`, `Guinevere`, `Kagura`, `Lancelot`, `Layla`, `Ling` (PvP win-only stacking, skips Creep/losses), `Moskov`, `Nana`, `Ruby` (Cloak+Scythe), `Valir` (II-3 double card + rarity EXP), `Wanwan` | All 21 verified across combat & full-episode pool conservation; `allow_on_creep=false` for `Ling`/`Franco`/`Wanwan` |
 | **Battle Spells, Emblems & Magic Crystals** | Shared match element (`fire`/`water`) rolled per game; `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras (`team_aspd_aura_mult`, `team_shield_pct`); `exclusive_items` mapped via `obs_archetype_id` into `item_bag` obs (no RL blind spot). Stage II/III/IV Choice Magic Crystals (`[5, 12, 19]`, no IV-3 double-grant) use `crystal_offer_source="target_unit"` (up to 2 eligible unit synergies + 1 random) strictly excluding `mistbender`/`shadeweaver`/`frostrider`/`scavenger`/`phasewarper`. All 7 Emblems in `db/emblems_db.json` & `combat_sim.py` | `battle_spell_obs_distinct_verified=true`, `water_battle_spell_team_aura_verified=true`, `crystal_exclusion_verified=true` |
 | **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` (incl. `10-FAIRY TAIL` elemental rain, `10-Starbelle` 3-beam sweep, all 6 `Titan` Super Mecha unit traits, `Phasewarper`/`Echomancer`/`Frostrider`/`Mistbender` exact rules) | Collision-free 7×6 grid; 22 distinct combat mechanics verified in `verify_pipeline.py` |
-| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Quality Gates** | `obs_n = 1712`, `action_n = 65`; **v2.6.8 `SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 blocks) + Occupancy-Masked Pooling (`mask_empty_slots=True`, zeroing empty-slot LayerNorm bias leakage across `mean`/`amax`/`slot_proj`) + `"activation_fn": nn.ReLU`**; **Decoupled Actor/Critic Feature Extractors (`--no-share-features-extractor`, default `False`)** initialized from BC-pretrained `pi_features_extractor` so critic gradients never overwrite actor features; **Multi-Teacher BC** (`--bc-teacher mixed_best`, clean `obs_noise=0.0`, cosine LR `1e-3 -> 1e-4`, per-category accuracy diagnostics, optional `--bc-end-prep-weight` default `1.0` unbiased, optional `--bc-replay-npz`, Pre-PPO BC Quality Gate `--bc-min-avg-place 5.8`); **`ActorFreezeWarmupCallback` (`--actor-freeze-steps 150000`)**; **Cosine/Constant PPO LR schedule (`--lr-schedule`) & `--clip-range`**; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)**; **`--auto-hw` & `--resume` respecting explicit `--n-steps`/`--batch-size`/`--n-epochs`** overrides | `best_eval_avg_placement`, `bc_warmstart` (per-category accuracies + critic MSE/EV + BC quality gate), `share_features_extractor`, `lr_schedule`, `clip_range`, `actor_freeze_steps`, `self_play_quality_gate`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; occupancy-masked empty-slot invariance & ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
+| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Quality Gates** | `obs_n = 1712`, `action_n = 65`; **`SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 blocks) + Occupancy-Masked Pooling (`mask_empty_slots=True`, zeroing empty-slot LayerNorm bias leakage across `mean`/`amax`/`slot_proj`) + `"activation_fn": nn.ReLU`**; **Decoupled Actor/Critic Feature Extractors (`--no-share-features-extractor`, default `False`)** initialized from BC-pretrained `pi_features_extractor`; **v2.6.9 Clean-Experiment BC**: single-source-of-truth `_heuristic_fallback_action` for `greedy_economy`, default consistent single teacher `smart_reroll` (plus optional `--bc-filter-top-placement` Filtered BC), deterministic **episode-level train/val split (`--bc-val-ratio 0.1`, zero trajectory leakage)**, **`AdamW` (`--bc-weight-decay 1e-4`)**, best-val actor weight restoration before critic warm-up, `train_category_accuracies` + `val_category_accuracies`, Pre-PPO BC Quality Gate (`--bc-min-avg-place 5.5`) with `_maybe_unassign_colab` compute-leak guard; **Freeze-Aligned Cosine LR Schedule** (holds `base_lr` during `actor_freeze_steps`, decays `base_lr -> 0.1*base_lr` over unfrozen phase) & freeze-aware periodic eval skip; **Same-Seed 50-Episode Final Arbitration (`base_seed=5000`)** for `best/`; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)** | `best_eval_50_episodes`, `bc_warmstart` (`best_val_loss`/`acc`, `train`/`val_category_accuracies`, `episodes_kept`/`collected`), `lr_freeze_frac`, `skipped_frozen_evals`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; occupancy masking, episode split, freeze-aligned LR & ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
 | **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`: card pick/reroll, buy shop, reroll shop, buy XP, deploy/sell bench, sell/recall board, combat `END_PREP`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
 | **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector (verified on real 1★/2★/3★ frames), repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), Commander selector, `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots (`24/24` 1★, `Angela=2★`, `Cici=3★`, `GO_GO_BOX`, `test_01` equipment popup, `test_10` bench persistence) |
 
@@ -28692,7 +28925,7 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 
 ---
 
-## 3. Verified v2.6.8 Benchmarks (`verify_pipeline.py` Exit Code `0`)
+## 3. Verified v2.6.9 Benchmarks (`verify_pipeline.py` Exit Code `0`)
 
 - **Command:** `python verification/verify_pipeline.py --project-root "<project_root>"` → **Exit Code `0`**
 - **Dimensions:** `schema_version = "2.6.3"` (unchanged) | `obs_n = 1712` | `action_n = 65` | `pool_total_conserved = 914`
@@ -28708,15 +28941,14 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 
 ---
 
-## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.8)
+## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.9)
 
 1. **Instant Recovery / Eval-Only (Colab Cell 1b — export ONNX & 50-ep `train_metrics.json` for an existing `.zip` without retraining):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --eval-only --checkpoint "$DRIVE_ROOT/checkpoints/ppo_mcgg.zip"`
-2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + Decoupled Occupancy-Masked LayerNorm/ReLU + Multi-Teacher `mixed_best` BC 600-ep + Pre-PPO Gate + 150k Actor-Freeze + `1,000,000` steps Cosine PPO + Auto-Backup `checkpoints_stage1_best` via `colab_bootstrap.ipynb` Cell 2):**
-   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --no-share-features-extractor --bc-teacher mixed_best --bc-episodes 600 --bc-epochs 20 --bc-critic-epochs 12 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.8 --actor-freeze-steps 150000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
+2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + Decoupled Occupancy-Masked LayerNorm/ReLU + Single-Teacher `smart_reroll` Episode-Split AdamW BC 600-ep + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration via `colab_bootstrap.ipynb` Cell 2):**
+   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --no-share-features-extractor --bc-teacher smart_reroll --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.5 --actor-freeze-steps 100000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
 3. **Stage 2 (Iterative ONNX Self-Play, `+500,000` steps resuming directly from Stage 1 peak `best/ppo_mcgg_best.zip` guarded by `--self-play-min-avg-place 4.8` via `colab_bootstrap.ipynb` Cell 3):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
 4. **Offline Replay Video Extraction (optional local BC data augmentation):**
    `python -m src.replay_extractor --video path/to/match.mp4 --sample-fps 2.0 --output-jsonl data/replay_traces/match1.jsonl --output-bc-npz data/replay_traces/match1_bc.npz`
 5. **Local Advisory Overlay:** Copy `checkpoints/best/ppo_mcgg_best.onnx` (as `ppo_mcgg.onnx`, `obs_n=1712`, `action_n=65`) into `<project_root>\checkpoints\` and launch `launch_advisor.bat` (`python -m src.overlay_advisor`).
-

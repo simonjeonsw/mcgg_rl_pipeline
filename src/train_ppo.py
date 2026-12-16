@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.6.8) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Multi-Teacher BC + Quality Gates & ONNX export.
+"""MaskablePPO training script (v2.6.9) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -364,9 +364,14 @@ def _load_existing_best_state(
     }
 
 
-def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Callable[[float], float]:
-    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or `cosine` to 0.1x)."""
+def _build_lr_schedule(
+    base_lr: float,
+    schedule_type: str = "constant",
+    freeze_frac: float = 0.0,
+) -> Callable[[float], float]:
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or freeze-aligned `cosine` to 0.1x)."""
     lr_f = float(base_lr)
+    ff = max(0.0, min(0.95, float(freeze_frac)))
     if schedule_type == "constant":
         return lambda _progress_remaining: lr_f
     if schedule_type == "cosine":
@@ -374,10 +379,29 @@ def _build_lr_schedule(base_lr: float, schedule_type: str = "constant") -> Calla
 
         def _cos_lr(progress_remaining: float) -> float:
             done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
-            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * done))
+            if done <= ff:
+                return lr_f
+            phase = (done - ff) / max(1e-8, 1.0 - ff)
+            phase = max(0.0, min(1.0, phase))
+            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * phase))
 
         return _cos_lr
     raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
+
+
+def _maybe_unassign_colab(auto_unassign: bool, reason: str = "completed") -> bool:
+    """Release Colab GPU runtime safely when `--auto-unassign` is enabled (both on completion and early gate abort)."""
+    if not auto_unassign:
+        return False
+    try:
+        from google.colab import runtime  # type: ignore
+
+        print(f"[train_ppo] --auto-unassign enabled ({reason}): releasing Colab runtime.")
+        runtime.unassign()
+        return True
+    except Exception as exc:
+        print(f"[train_ppo] --auto-unassign skipped ({reason}, non-Colab or unavailable: {exc.__class__.__name__}).")
+        return False
 
 
 def _apply_resume_hyperparams(
@@ -387,9 +411,10 @@ def _apply_resume_hyperparams(
     target_kl: Optional[float],
     lr_schedule_type: str = "constant",
     clip_range: Optional[float] = None,
+    freeze_frac: float = 0.0,
 ) -> None:
     """Explicitly apply CLI hyperparameters onto a resumed MaskablePPO model."""
-    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type)
+    lr_fn = _build_lr_schedule(float(learning_rate), lr_schedule_type, freeze_frac=freeze_frac)
     model.ent_coef = float(ent_coef)
     model.target_kl = target_kl
     model.learning_rate = float(learning_rate)
@@ -583,61 +608,10 @@ def _evaluate_policy(
 
 
 def _greedy_economy_merge_action(state: Any, mask: List[int], config: MCGGConfig) -> int:
-    """Greedy economy & merge baseline matching verify_pipeline.py for apples-to-apples evaluation."""
-    from src.state_schema import get_action_layout
+    """Single-source-of-truth alias delegating to `_heuristic_fallback_action` in `src/local_infer_runner.py`."""
+    from src.local_infer_runner import _heuristic_fallback_action
 
-    layout = get_action_layout(config)
-    c_off = layout["card_offset"]
-    if c_off >= 0 and (mask[c_off] == 1 or mask[c_off + 1] == 1):
-        pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
-        best_c = c_off
-        best_s = -1
-        for i in (0, 1):
-            if mask[c_off + i] == 1 and i < len(state.card_offers):
-                sc = pref.get(state.card_offers[i], 0)
-                if sc > best_s:
-                    best_s = sc
-                    best_c = c_off + i
-        return best_c
-
-    eq_off = layout["equip_offset"]
-    for i in range(layout["item_bag_size"]):
-        if mask[eq_off + i] == 1:
-            return eq_off + i
-    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
-        return layout["crystal_idx"]
-    if layout["cmd_skill_idx"] >= 0 and mask[layout["cmd_skill_idx"]] == 1:
-        return layout["cmd_skill_idx"]
-
-    dep_off = layout["deploy_offset"]
-    for j in range(layout["bench_size"]):
-        if mask[dep_off + j] == 1:
-            return dep_off + j
-
-    owned_counts: Dict[str, int] = {}
-    for u in state.board:
-        owned_counts[u.unit_id] = owned_counts.get(u.unit_id, 0) + 1
-    for b in state.bench:
-        if b is not None:
-            owned_counts[b.unit_id] = owned_counts.get(b.unit_id, 0) + 1
-    best_buy = -1
-    best_score = -1.0
-    for s in range(layout["shop_slots"]):
-        if mask[1 + s] == 1 and state.shop[s] is not None:
-            uid = state.shop[s]
-            udef = config.unit_by_id[uid]
-            sc = owned_counts.get(uid, 0) * 10.0 + udef.cost
-            if sc > best_score:
-                best_score = sc
-                best_buy = 1 + s
-    if best_buy != -1 and (best_score >= 10.0 or len(state.board) < state.level):
-        return best_buy
-
-    if mask[layout["xp_idx"]] == 1 and state.gold >= 14:
-        return layout["xp_idx"]
-    if best_buy != -1 and state.gold >= 12:
-        return best_buy
-    return 0
+    return int(_heuristic_fallback_action(state, mask, config))
 
 
 def _evaluate_baselines(
@@ -938,17 +912,69 @@ def _load_bc_replay_npz(
     }
 
 
+def _split_bc_train_val_indices(
+    episode_ids: Any,
+    val_ratio: float = 0.1,
+    seed: int = 42,
+) -> Tuple[Any, Any, List[int], List[int]]:
+    """Deterministically split transition indices into train/val at episode boundaries (zero trajectory leakage)."""
+    import numpy as np  # type: ignore
+
+    ep_arr = np.asarray(episode_ids, dtype=np.int64)
+    n = int(ep_arr.shape[0])
+    if n == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty, [], []
+
+    vr = max(0.0, min(0.4, float(val_ratio)))
+    unique_eps = np.unique(ep_arr)
+    if vr <= 0.0 or len(unique_eps) < 2:
+        return np.arange(n, dtype=np.int64), np.zeros((0,), dtype=np.int64), [int(x) for x in unique_eps], []
+
+    rng = np.random.default_rng(int(seed) + 7919)
+    perm_eps = rng.permutation(unique_eps)
+    n_val_eps = max(1, min(len(unique_eps) - 1, int(round(len(unique_eps) * vr))))
+    val_eps_arr = perm_eps[:n_val_eps]
+    train_eps_arr = perm_eps[n_val_eps:]
+
+    val_mask = np.isin(ep_arr, val_eps_arr)
+    val_idx = np.nonzero(val_mask)[0].astype(np.int64)
+    train_idx = np.nonzero(~val_mask)[0].astype(np.int64)
+    return train_idx, val_idx, [int(x) for x in train_eps_arr], [int(x) for x in val_eps_arr]
+
+
+def _should_skip_periodic_eval(actor_freeze_cb: Optional[Any]) -> bool:
+    """Return True if periodic policy evaluation should be skipped because the actor is currently frozen."""
+    return bool(actor_freeze_cb is not None and getattr(actor_freeze_cb, "is_frozen", False))
+
+
+def _arbitrate_final_best(
+    final_eval_50: Dict[str, Any],
+    prior_best_eval_50: Optional[Dict[str, Any]],
+) -> bool:
+    """Return True if final_eval_50 beats (or replaces missing) prior_best_eval_50 on the exact same 50 seeds."""
+    if prior_best_eval_50 is None:
+        return True
+    fp = float(final_eval_50["avg_placement"])
+    fr = float(final_eval_50["avg_reward"])
+    bp = float(prior_best_eval_50["avg_placement"])
+    br = float(prior_best_eval_50["avg_reward"])
+    return (fp < bp) or (abs(fp - bp) < 1e-6 and fr > br)
+
+
 def _collect_bc_dataset(
     config: MCGGConfig,
     episodes: int,
-    teacher: str = "mixed_best",
+    teacher: str = "smart_reroll",
     base_seed: int = 10_000,
     obs_noise_dropout_prob: float = 0.0,
     gamma: float = 0.99,
+    filter_top_placement: int = 0,
 ) -> Dict[str, Any]:
-    """Collect (obs, action_mask, teacher_action, discounted_return) transitions from heuristic teacher(s).
+    """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
-    Supports `smart_reroll`, `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    Supports `smart_reroll` (default), `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    When `filter_top_placement > 0` (e.g. 4), keeps only episodes finishing `<= filter_top_placement`.
     """
     import numpy as np  # type: ignore
     from src.local_infer_runner import smart_reroll_merge_action
@@ -961,23 +987,30 @@ def _collect_bc_dataset(
     mask_list: List[Any] = []
     act_list: List[int] = []
     ret_list: List[float] = []
+    ep_id_list: List[int] = []
 
-    tot_placement = 0
-    tot_2star = 0
-    tot_3star = 0
+    tot_placement_all = 0
+    tot_placement_kept = 0
+    tot_2star_kept = 0
+    tot_3star_kept = 0
+    episodes_collected = max(0, int(episodes))
+    episodes_kept = 0
     teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    max_rank = int(filter_top_placement)
 
-    for ep in range(max(0, int(episodes))):
+    for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
         else:
             ep_teacher = teacher
-        teacher_counts[ep_teacher] += 1
         teacher_fn = _greedy_economy_merge_action if ep_teacher == "greedy_economy" else smart_reroll_merge_action
 
         obs, info = env.reset(seed=base_seed + ep)
         done = False
         steps = 0
+        ep_obs: List[Any] = []
+        ep_masks: List[Any] = []
+        ep_acts: List[int] = []
         ep_rewards: List[float] = []
         while not done and steps < 600:
             mask = info["action_mask"]
@@ -985,13 +1018,18 @@ def _collect_bc_dataset(
             if act < 0 or act >= len(mask) or mask[act] != 1:
                 legal = [i for i, m in enumerate(mask) if m == 1]
                 act = legal[0] if legal else 0
-            obs_list.append(np.asarray(obs, dtype=np.float32))
-            mask_list.append(np.asarray(mask, dtype=bool))
-            act_list.append(act)
+            ep_obs.append(np.asarray(obs, dtype=np.float32))
+            ep_masks.append(np.asarray(mask, dtype=bool))
+            ep_acts.append(act)
             obs, rew, term, trunc, info = env.step(act)
             ep_rewards.append(float(rew))
             done = term or trunc
             steps += 1
+
+        rank = int(info.get("placement", 0)) or 8
+        tot_placement_all += rank
+        if max_rank > 0 and rank > max_rank:
+            continue
 
         # Compute discounted Monte-Carlo returns G_t matching PPO gamma
         running_g = 0.0
@@ -999,25 +1037,36 @@ def _collect_bc_dataset(
         for t in range(len(ep_rewards) - 1, -1, -1):
             running_g = ep_rewards[t] + float(gamma) * running_g
             ep_returns[t] = running_g
+
+        obs_list.extend(ep_obs)
+        mask_list.extend(ep_masks)
+        act_list.extend(ep_acts)
         ret_list.extend(ep_returns)
+        ep_id_list.extend([ep] * len(ep_acts))
+        teacher_counts[ep_teacher] += 1
+        episodes_kept += 1
+        tot_placement_kept += rank
+        tot_2star_kept += int(info.get("star_2_upgrades", 0))
+        tot_3star_kept += int(info.get("star_3_upgrades", 0))
 
-        rank = int(info.get("placement", 0)) or 8
-        tot_placement += rank
-        tot_2star += int(info.get("star_2_upgrades", 0))
-        tot_3star += int(info.get("star_3_upgrades", 0))
-
-    denom = max(1, int(episodes))
+    kept_denom = max(1, episodes_kept)
+    all_denom = max(1, episodes_collected)
     return {
         "obs": np.stack(obs_list, axis=0) if obs_list else np.zeros((0, env.obs_n), dtype=np.float32),
         "masks": np.stack(mask_list, axis=0) if mask_list else np.zeros((0, env.action_n), dtype=bool),
         "actions": np.asarray(act_list, dtype=np.int64),
         "returns": np.asarray(ret_list, dtype=np.float32),
+        "episode_ids": np.asarray(ep_id_list, dtype=np.int64),
         "teacher": teacher,
         "teacher_episode_counts": teacher_counts,
-        "episodes": int(episodes),
-        "teacher_avg_placement": round(tot_placement / denom, 3),
-        "teacher_avg_2star": round(tot_2star / denom, 3),
-        "teacher_avg_3star": round(tot_3star / denom, 3),
+        "episodes": episodes_collected,
+        "episodes_collected": episodes_collected,
+        "episodes_kept": episodes_kept,
+        "filter_top_placement": max_rank,
+        "teacher_avg_placement_all": round(tot_placement_all / all_denom, 3),
+        "teacher_avg_placement": round(tot_placement_kept / kept_denom, 3),
+        "teacher_avg_2star": round(tot_2star_kept / kept_denom, 3),
+        "teacher_avg_3star": round(tot_3star_kept / kept_denom, 3),
     }
 
 
@@ -1025,20 +1074,23 @@ def _pretrain_behavior_cloning(
     model: Any,
     config: MCGGConfig,
     bc_episodes: int,
-    bc_epochs: int = 20,
+    bc_epochs: int = 25,
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "mixed_best",
+    bc_teacher: str = "smart_reroll",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
+    bc_filter_top_placement: int = 0,
+    bc_val_ratio: float = 0.1,
+    bc_weight_decay: float = 1e-4,
     obs_noise: float = 0.0,
     seed: int = 42,
-    eval_episodes: int = 20,
+    eval_episodes: int = 30,
     gamma: float = 0.99,
     verbose: bool = True,
 ) -> Dict[str, Any]:
-    """Warm-start MaskablePPO actor head (cosine LR, clean obs) + frozen-extractor critic head.
+    """Warm-start MaskablePPO actor head (episode-level val split, AdamW, cosine LR, best-val restore) + critic head.
 
     Always collects synthetic teacher rollouts with `obs_noise_dropout_prob=0.0` so the actor
     learns clean decision boundaries before noisy PPO rollouts. Optionally concatenates offline
@@ -1054,18 +1106,24 @@ def _pretrain_behavior_cloning(
     mask_parts: List[Any] = []
     act_parts: List[Any] = []
     ret_parts: List[Any] = []
+    ep_id_parts: List[Any] = []
 
     dataset: Dict[str, Any] = {
         "teacher_episode_counts": {"greedy_economy": 0, "smart_reroll": 0},
+        "episodes_collected": 0,
+        "episodes_kept": 0,
+        "filter_top_placement": int(bc_filter_top_placement),
+        "teacher_avg_placement_all": None,
         "teacher_avg_placement": None,
         "teacher_avg_2star": None,
         "teacher_avg_3star": None,
     }
+    next_ep_id = 0
     if int(bc_episodes) > 0:
         if verbose:
             print(
                 f"[train_ppo] Collecting clean BC dataset: teacher={bc_teacher}, episodes={bc_episodes}, "
-                f"obs_noise=0.0..."
+                f"filter_top_placement={bc_filter_top_placement}, obs_noise=0.0..."
             )
         dataset = _collect_bc_dataset(
             config=config,
@@ -1074,20 +1132,26 @@ def _pretrain_behavior_cloning(
             base_seed=seed + 10_000,
             obs_noise_dropout_prob=0.0,
             gamma=gamma,
+            filter_top_placement=bc_filter_top_placement,
         )
         if int(dataset["obs"].shape[0]) > 0:
             obs_parts.append(dataset["obs"])
             mask_parts.append(dataset["masks"])
             act_parts.append(dataset["actions"])
             ret_parts.append(dataset["returns"])
+            ep_id_parts.append(dataset["episode_ids"])
+            next_ep_id = int(dataset["episode_ids"].max()) + 1
         if verbose:
             print(
-                f"[train_ppo] Synthetic BC ready: {int(dataset['obs'].shape[0]):,} transitions from {bc_episodes} episodes "
+                f"[train_ppo] Synthetic BC ready: {int(dataset['obs'].shape[0]):,} transitions from "
+                f"{dataset['episodes_kept']}/{dataset['episodes_collected']} kept episodes "
                 f"(counts={dataset['teacher_episode_counts']}, teacher avg_place={dataset['teacher_avg_placement']:.3f}, "
                 f"avg_2★={dataset['teacher_avg_2star']:.2f}, avg_3★={dataset['teacher_avg_3star']:.2f})"
             )
 
+    vr = max(0.0, min(0.4, float(bc_val_ratio)))
     replay_samples = 0
+    replay_val_idx_offset: Optional[Tuple[int, int]] = None
     if bc_replay_npz:
         rp = _load_bc_replay_npz(Path(bc_replay_npz), sample_env.obs_n, sample_env.action_n)
         replay_samples = int(rp["valid_samples"])
@@ -1096,6 +1160,18 @@ def _pretrain_behavior_cloning(
             mask_parts.append(rp["masks"])
             act_parts.append(rp["actions"])
             ret_parts.append(rp["returns"])
+            # Contiguous tail split for replay transitions without explicit episode IDs
+            rp_val_n = int(round(replay_samples * vr)) if (vr > 0.0 and replay_samples >= 2) else 0
+            rp_train_n = replay_samples - rp_val_n
+            rp_ep_ids = np.empty((replay_samples,), dtype=np.int64)
+            rp_ep_ids[:rp_train_n] = next_ep_id
+            if rp_val_n > 0:
+                rp_ep_ids[rp_train_n:] = next_ep_id + 1
+                replay_val_idx_offset = (next_ep_id, next_ep_id + 1)
+                next_ep_id += 2
+            else:
+                next_ep_id += 1
+            ep_id_parts.append(rp_ep_ids)
         if verbose:
             print(
                 f"[train_ppo] Merged replay BC NPZ: {bc_replay_npz} "
@@ -1103,44 +1179,105 @@ def _pretrain_behavior_cloning(
             )
 
     if not obs_parts:
-        return {"enabled": True, "samples": 0, "teacher": bc_teacher, "replay_npz_samples": replay_samples}
+        return {
+            "enabled": True,
+            "samples": 0,
+            "teacher": bc_teacher,
+            "episodes_collected": dataset.get("episodes_collected", 0),
+            "episodes_kept": dataset.get("episodes_kept", 0),
+            "replay_npz_samples": replay_samples,
+        }
 
     obs_arr = np.concatenate(obs_parts, axis=0) if len(obs_parts) > 1 else obs_parts[0]
     mask_arr = np.concatenate(mask_parts, axis=0) if len(mask_parts) > 1 else mask_parts[0]
     act_arr = np.concatenate(act_parts, axis=0) if len(act_parts) > 1 else act_parts[0]
     ret_arr = np.concatenate(ret_parts, axis=0) if len(ret_parts) > 1 else ret_parts[0]
+    ep_id_arr = np.concatenate(ep_id_parts, axis=0) if len(ep_id_parts) > 1 else ep_id_parts[0]
     n_samples = int(obs_arr.shape[0])
 
+    # Deterministic episode-level train/val split (zero trajectory leakage)
+    if replay_val_idx_offset is not None and len(obs_parts) == 1:
+        # Pure replay NPZ with explicit contiguous tail val slice
+        rp_tr_id, rp_va_id = replay_val_idx_offset
+        train_idx = np.nonzero(ep_id_arr == rp_tr_id)[0].astype(np.int64)
+        val_idx = np.nonzero(ep_id_arr == rp_va_id)[0].astype(np.int64)
+    elif replay_val_idx_offset is not None and len(obs_parts) > 1:
+        # Split synthetic episodes by episode boundary, and keep replay contiguous tail in val
+        rp_tr_id, rp_va_id = replay_val_idx_offset
+        syn_mask = (ep_id_arr != rp_tr_id) & (ep_id_arr != rp_va_id)
+        syn_indices = np.nonzero(syn_mask)[0].astype(np.int64)
+        s_tr_rel, s_va_rel, _, _ = _split_bc_train_val_indices(ep_id_arr[syn_indices], val_ratio=vr, seed=seed)
+        train_idx = np.concatenate([syn_indices[s_tr_rel], np.nonzero(ep_id_arr == rp_tr_id)[0].astype(np.int64)])
+        val_idx = np.concatenate([syn_indices[s_va_rel], np.nonzero(ep_id_arr == rp_va_id)[0].astype(np.int64)])
+    else:
+        train_idx, val_idx, _, _ = _split_bc_train_val_indices(ep_id_arr, val_ratio=vr, seed=seed)
+
+    n_train = int(train_idx.shape[0])
+    n_val = int(val_idx.shape[0])
+    if verbose:
+        print(f"[train_ppo] BC Episode-Level Split: train={n_train:,} samples, val={n_val:,} samples (val_ratio={vr:.2f})")
+
     device = model.device
-    actor_params: List[Any] = []
-    seen_ids: set[int] = set()
-    for mod in (
+    actor_modules = (
         model.policy.pi_features_extractor,
         model.policy.mlp_extractor.policy_net,
         model.policy.action_net,
-    ):
+    )
+    actor_params: List[Any] = []
+    seen_ids: set[int] = set()
+    for mod in actor_modules:
         for p in mod.parameters():
             if p.requires_grad and id(p) not in seen_ids:
                 actor_params.append(p)
                 seen_ids.add(id(p))
 
     n_actor_epochs = max(1, int(bc_epochs))
-    optimizer = torch.optim.Adam(actor_params, lr=float(bc_lr))
+    wd = max(0.0, float(bc_weight_decay))
+    optimizer = torch.optim.AdamW(actor_params, lr=float(bc_lr), weight_decay=wd)
     eta_min = float(bc_lr) * 0.1
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=n_actor_epochs, eta_min=eta_min)
     rng = np.random.default_rng(seed)
     bs = max(1, int(bc_batch_size))
     final_loss = 0.0
     final_acc = 0.0
-
     end_prep_w = max(0.05, float(bc_end_prep_weight))
-    model.policy.set_training_mode(True)
+
+    def _eval_actor_subset(subset_idx: Any) -> Tuple[float, float, Any]:
+        sub_n = int(subset_idx.shape[0])
+        if sub_n == 0:
+            return 0.0, 0.0, np.zeros((0,), dtype=np.int64)
+        loss_sum = 0.0
+        corr = 0
+        preds_chunks: List[Any] = []
+        model.policy.set_training_mode(False)
+        with torch.no_grad():
+            for st in range(0, sub_n, bs):
+                sl = subset_idx[st : st + bs]
+                ob = torch.as_tensor(obs_arr[sl], dtype=torch.float32, device=device)
+                mb = torch.as_tensor(mask_arr[sl], dtype=torch.bool, device=device)
+                ab = torch.as_tensor(act_arr[sl], dtype=torch.long, device=device)
+                feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
+                l_pi = model.policy.mlp_extractor.forward_actor(feats)
+                ml = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
+                l_val = F.cross_entropy(ml, ab)
+                loss_sum += float(l_val.item()) * int(ab.shape[0])
+                pr = ml.argmax(dim=-1)
+                corr += int((pr == ab).sum().item())
+                preds_chunks.append(pr.cpu().numpy())
+        return loss_sum / sub_n, corr / sub_n, np.concatenate(preds_chunks, axis=0)
+
+    best_val_loss: Optional[float] = None
+    best_val_acc: Optional[float] = None
+    best_val_epoch: Optional[int] = None
+    best_actor_snapshot: Optional[Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]] = None
+
     for ep in range(1, n_actor_epochs + 1):
+        model.policy.set_training_mode(True)
         cur_lr = float(optimizer.param_groups[0]["lr"])
-        perm = rng.permutation(n_samples)
+        perm = train_idx[rng.permutation(n_train)]
         ep_loss_sum = 0.0
         ep_correct = 0
-        for start in range(0, n_samples, bs):
+        for start in range(0, n_train, bs):
             idx = perm[start : start + bs]
             obs_b = torch.as_tensor(obs_arr[idx], dtype=torch.float32, device=device)
             mask_b = torch.as_tensor(mask_arr[idx], dtype=torch.bool, device=device)
@@ -1172,30 +1309,60 @@ def _pretrain_behavior_cloning(
             ep_correct += int((preds == act_b).sum().item())
 
         scheduler.step()
-        final_loss = ep_loss_sum / n_samples
-        final_acc = ep_correct / n_samples
+        final_loss = ep_loss_sum / max(1, n_train)
+        final_acc = ep_correct / max(1, n_train)
+
+        val_msg = ""
+        if n_val > 0:
+            v_loss, v_acc, _ = _eval_actor_subset(val_idx)
+            val_msg = f", val_loss={v_loss:.4f}, val_acc={v_acc * 100:.2f}%"
+            if best_val_loss is None or v_loss < best_val_loss:
+                best_val_loss = v_loss
+                best_val_acc = v_acc
+                best_val_epoch = ep
+                best_actor_snapshot = (
+                    {k: v.detach().cpu().clone() for k, v in model.policy.pi_features_extractor.state_dict().items()},
+                    {k: v.detach().cpu().clone() for k, v in model.policy.mlp_extractor.policy_net.state_dict().items()},
+                    {k: v.detach().cpu().clone() for k, v in model.policy.action_net.state_dict().items()},
+                )
+
         if verbose:
             print(
-                f"[train_ppo] BC Epoch {ep}/{n_actor_epochs} (lr={cur_lr:.2e}): loss={final_loss:.4f}, "
-                f"masked_acc={final_acc * 100:.2f}% (samples={n_samples:,})"
+                f"[train_ppo] BC Epoch {ep}/{n_actor_epochs} (lr={cur_lr:.2e}): "
+                f"train_loss={final_loss:.4f}, train_acc={final_acc * 100:.2f}%{val_msg}"
             )
 
     model.policy.zero_grad(set_to_none=True)
 
-    # Evaluate per-category BC accuracy diagnostics on clean full dataset
-    model.policy.set_training_mode(False)
-    all_preds_list: List[Any] = []
-    with torch.no_grad():
-        for st in range(0, n_samples, bs):
-            ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
-            mb = torch.as_tensor(mask_arr[st : st + bs], dtype=torch.bool, device=device)
-            feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
-            l_pi = model.policy.mlp_extractor.forward_actor(feats)
-            lg = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
-            all_preds_list.append(lg.argmax(dim=-1).cpu().numpy())
-    category_accuracies = _compute_bc_category_accuracies(np.concatenate(all_preds_list, axis=0), act_arr)
+    # Restore best-val actor weights before computing final diagnostics and before critic warm-up
+    if best_actor_snapshot is not None:
+        model.policy.pi_features_extractor.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[0].items()}
+        )
+        model.policy.mlp_extractor.policy_net.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[1].items()}
+        )
+        model.policy.action_net.load_state_dict(
+            {k: v.to(device) for k, v in best_actor_snapshot[2].items()}
+        )
+        if verbose:
+            print(
+                f"[train_ppo] Restored best-val BC actor from epoch {best_val_epoch} "
+                f"(val_loss={best_val_loss:.4f}, val_acc={(best_val_acc or 0.0) * 100:.2f}%)."
+            )
+
+    # Compute per-category BC accuracy diagnostics on train and val splits
+    _, _, train_preds = _eval_actor_subset(train_idx)
+    train_category_accuracies = _compute_bc_category_accuracies(train_preds, act_arr[train_idx])
+    val_category_accuracies: Optional[Dict[str, Optional[float]]] = None
+    if n_val > 0:
+        _, _, val_preds = _eval_actor_subset(val_idx)
+        val_category_accuracies = _compute_bc_category_accuracies(val_preds, act_arr[val_idx])
+    category_accuracies = val_category_accuracies if val_category_accuracies is not None else train_category_accuracies
     if verbose:
-        print(f"[train_ppo] BC Category Accuracies: {json.dumps(category_accuracies)}")
+        print(f"[train_ppo] BC Train Category Acc: {json.dumps(train_category_accuracies)}")
+        if val_category_accuracies is not None:
+            print(f"[train_ppo] BC Val   Category Acc: {json.dumps(val_category_accuracies)}")
 
     # When critic uses a decoupled feature extractor, initialize it from the BC-trained actor extractor
     # so critic warm-up starts from rich slot representations instead of random weights.
@@ -1305,15 +1472,27 @@ def _pretrain_behavior_cloning(
         "teacher": bc_teacher,
         "teacher_episode_counts": dataset.get("teacher_episode_counts"),
         "episodes": int(bc_episodes),
+        "episodes_collected": int(dataset.get("episodes_collected", 0)),
+        "episodes_kept": int(dataset.get("episodes_kept", 0)),
+        "filter_top_placement": int(bc_filter_top_placement),
         "epochs": int(n_actor_epochs),
         "bc_critic_epochs": int(bc_critic_epochs),
         "lr": float(bc_lr),
         "lr_eta_min": round(eta_min, 7),
         "lr_schedule": "cosine",
+        "optimizer": "AdamW",
+        "weight_decay": float(wd),
+        "val_ratio": float(vr),
         "batch_size": int(bs),
         "samples": n_samples,
+        "train_samples": n_train,
+        "val_samples": n_val,
+        "best_val_epoch": best_val_epoch,
+        "best_val_loss": round(best_val_loss, 5) if best_val_loss is not None else None,
+        "best_val_accuracy": round(best_val_acc, 5) if best_val_acc is not None else None,
         "replay_npz_path": bc_replay_npz,
         "replay_npz_samples": replay_samples,
+        "teacher_avg_placement_all": dataset.get("teacher_avg_placement_all"),
         "teacher_avg_placement": dataset.get("teacher_avg_placement"),
         "teacher_avg_2star": dataset.get("teacher_avg_2star"),
         "teacher_avg_3star": dataset.get("teacher_avg_3star"),
@@ -1321,6 +1500,8 @@ def _pretrain_behavior_cloning(
         "final_accuracy": round(final_acc, 5),
         "bc_end_prep_weight": round(end_prep_w, 4),
         "category_accuracies": category_accuracies,
+        "train_category_accuracies": train_category_accuracies,
+        "val_category_accuracies": val_category_accuracies,
         "critic_initial_mse": round(critic_init_mse, 5) if critic_init_mse is not None else None,
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
@@ -1441,15 +1622,7 @@ def evaluate_checkpoint(
     print(f"[train_ppo] Eval ({eval_stats['episodes']} eps): {json.dumps(eval_stats)}")
     print(f"[train_ppo] Same-seed baselines ({eval_stats['episodes']} eps): {json.dumps(baseline_stats)}")
 
-    if auto_unassign:
-        try:
-            from google.colab import runtime  # type: ignore
-
-            print("[train_ppo] --auto-unassign enabled: releasing Colab runtime after saving artifacts.")
-            runtime.unassign()
-        except Exception as exc:
-            print(f"[train_ppo] --auto-unassign skipped (non-Colab or unavailable: {exc.__class__.__name__}).")
-
+    _maybe_unassign_colab(auto_unassign, reason="eval_only_completed")
     return ckpt_path
 
 
@@ -1482,14 +1655,17 @@ def train_ppo(
     auto_hw: bool = False,
     share_features_extractor: bool = False,
     bc_episodes: int = 0,
-    bc_epochs: int = 20,
+    bc_epochs: int = 25,
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "mixed_best",
+    bc_teacher: str = "smart_reroll",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
-    bc_min_avg_place: float = 5.8,
+    bc_filter_top_placement: int = 0,
+    bc_val_ratio: float = 0.1,
+    bc_weight_decay: float = 1e-4,
+    bc_min_avg_place: float = 5.5,
     actor_freeze_steps: int = 0,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
@@ -1603,10 +1779,15 @@ def train_ppo(
     )
 
     class _PeriodicEvalAndRefreshCallback(BaseCallback):
-        def __init__(self, initial_best: Optional[Dict[str, Any]] = None) -> None:
+        def __init__(
+            self,
+            initial_best: Optional[Dict[str, Any]] = None,
+            actor_freeze_cb: Optional[ActorFreezeWarmupCallback] = None,
+        ) -> None:
             super().__init__(verbose=1)
             self._last_eval_step = 0
             self._last_refresh_step = 0
+            self._actor_freeze_cb = actor_freeze_cb
             init = initial_best or {}
             self.best_avg_placement: float = float(init.get("best_avg_placement", float("inf")))
             self.best_avg_reward: float = float(init.get("best_avg_reward", float("-inf")))
@@ -1614,6 +1795,7 @@ def train_ppo(
             self.best_onnx_path: Optional[str] = init.get("best_onnx_path")
             self.eval_history: List[Dict[str, Any]] = []
             self.refresh_count: int = 0
+            self.skipped_frozen_evals: int = 0
 
         def _on_training_start(self) -> None:
             self._last_eval_step = int(self.num_timesteps)
@@ -1621,34 +1803,42 @@ def train_ppo(
 
         def _on_step(self) -> bool:
             if eval_freq > 0 and (self.num_timesteps - self._last_eval_step) >= eval_freq:
-                self._last_eval_step = int(self.num_timesteps)
-                ev = _evaluate_policy(self.model, config, episodes=max(1, eval_episodes), base_seed=6000)
-                ev["timesteps"] = int(self.num_timesteps)
-                self.eval_history.append(ev)
-                avg_p = float(ev["avg_placement"])
-                avg_r = float(ev["avg_reward"])
-                is_better = (avg_p < self.best_avg_placement) or (
-                    abs(avg_p - self.best_avg_placement) < 1e-6 and avg_r > self.best_avg_reward
-                )
-                if is_better:
-                    self.best_avg_placement = avg_p
-                    self.best_avg_reward = avg_r
-                    b_zip = best_dir / "ppo_mcgg_best.zip"
-                    b_onnx = best_dir / "ppo_mcgg_best.onnx"
-                    self.model.save(str(b_zip))
-                    self.best_model_path = str(b_zip)
-                    self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx)
+                if _should_skip_periodic_eval(self._actor_freeze_cb):
+                    self._last_eval_step = int(self.num_timesteps)
+                    self.skipped_frozen_evals += 1
                     print(
-                        f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
-                        f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
-                        f"avg_2★={ev['avg_2star_units_per_game']:.2f}, avg_3★={ev['avg_3star_units_per_game']:.2f}, "
-                        f"avg_rew={avg_r:.3f} -> saved {b_zip}"
+                        f"[train_ppo] Skipping redundant periodic eval @ {self.num_timesteps:,} steps "
+                        f"(actor frozen for critic calibration)."
                     )
                 else:
-                    print(
-                        f"[train_ppo] Eval @ {self.num_timesteps:,} steps: "
-                        f"avg_place={avg_p:.3f} (best={self.best_avg_placement:.3f}), avg_rew={avg_r:.3f}"
+                    self._last_eval_step = int(self.num_timesteps)
+                    ev = _evaluate_policy(self.model, config, episodes=max(1, eval_episodes), base_seed=6000)
+                    ev["timesteps"] = int(self.num_timesteps)
+                    self.eval_history.append(ev)
+                    avg_p = float(ev["avg_placement"])
+                    avg_r = float(ev["avg_reward"])
+                    is_better = (avg_p < self.best_avg_placement) or (
+                        abs(avg_p - self.best_avg_placement) < 1e-6 and avg_r > self.best_avg_reward
                     )
+                    if is_better:
+                        self.best_avg_placement = avg_p
+                        self.best_avg_reward = avg_r
+                        b_zip = best_dir / "ppo_mcgg_best.zip"
+                        b_onnx = best_dir / "ppo_mcgg_best.onnx"
+                        self.model.save(str(b_zip))
+                        self.best_model_path = str(b_zip)
+                        self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx)
+                        print(
+                            f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
+                            f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
+                            f"avg_2★={ev['avg_2star_units_per_game']:.2f}, avg_3★={ev['avg_3star_units_per_game']:.2f}, "
+                            f"avg_rew={avg_r:.3f} -> saved {b_zip}"
+                        )
+                    else:
+                        print(
+                            f"[train_ppo] Eval @ {self.num_timesteps:,} steps: "
+                            f"avg_place={avg_p:.3f} (best={self.best_avg_placement:.3f}), avg_rew={avg_r:.3f}"
+                        )
 
             if (
                 sp_opponent_path is not None
@@ -1717,12 +1907,20 @@ def train_ppo(
                 f"avg_place={loaded_best['best_avg_placement']:.3f} ({loaded_best['best_onnx_path']})"
             )
 
-    eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best)
     actor_freeze_cb = ActorFreezeWarmupCallback(freeze_steps=max(0, int(actor_freeze_steps)))
-    cb_list: List[Any] = [checkpoint_callback, eval_refresh_cb]
+    eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best, actor_freeze_cb=actor_freeze_cb)
+    # Place actor_freeze_cb BEFORE eval_refresh_cb so unfreezing happens prior to periodic eval check
+    cb_list: List[Any] = [checkpoint_callback]
     if actor_freeze_cb.freeze_steps > 0:
         cb_list.append(actor_freeze_cb)
+    cb_list.append(eval_refresh_cb)
     combined_callbacks = CallbackList(cb_list)
+
+    fresh_freeze_frac = (
+        min(0.9, float(actor_freeze_cb.freeze_steps) / float(max(1, total_timesteps)))
+        if (resumed_from is None and actor_freeze_cb.freeze_steps > 0)
+        else 0.0
+    )
 
     if model is None:
         extractor_kwargs = {
@@ -1753,7 +1951,7 @@ def train_ppo(
         model = MaskablePPO(
             policy="MlpPolicy",
             env=vec_env,
-            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule),
+            learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule, freeze_frac=fresh_freeze_frac),
             n_steps=resolved_n_steps,
             batch_size=resolved_batch_size,
             n_epochs=resolved_n_epochs,
@@ -1782,6 +1980,9 @@ def train_ppo(
                 bc_teacher=bc_teacher,
                 bc_replay_npz=bc_replay_npz,
                 bc_end_prep_weight=bc_end_prep_weight,
+                bc_filter_top_placement=bc_filter_top_placement,
+                bc_val_ratio=bc_val_ratio,
+                bc_weight_decay=bc_weight_decay,
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
@@ -1828,6 +2029,7 @@ def train_ppo(
                     }
                     with (ckpt_dir / "train_metrics.json").open("w", encoding="utf-8") as f:
                         json.dump(abort_metrics, f, indent=2)
+                    _maybe_unassign_colab(auto_unassign, reason="bc_quality_gate_aborted")
                     raise RuntimeError(
                         f"[train_ppo] Pre-PPO BC Quality Gate FAILED: "
                         f"pre_ppo_eval avg_placement={bc_p:.3f} > --bc-min-avg-place={bc_min_avg_place:.3f}. "
@@ -1863,21 +2065,38 @@ def train_ppo(
     eval_stats = _evaluate_policy(model, config, episodes=50, base_seed=5000)
     baseline_stats = _evaluate_baselines(config, episodes=50, base_seed=5000)
 
-    # Ensure best/ always contains the best observed policy (including final 50-ep eval if superior or first)
-    final_p = float(eval_stats["avg_placement"])
-    final_r = float(eval_stats["avg_reward"])
-    if (
-        eval_refresh_cb.best_model_path is None
-        or final_p < eval_refresh_cb.best_avg_placement
-        or (abs(final_p - eval_refresh_cb.best_avg_placement) < 1e-6 and final_r > eval_refresh_cb.best_avg_reward)
-    ):
-        b_zip = best_dir / "ppo_mcgg_best.zip"
-        b_onnx = best_dir / "ppo_mcgg_best.onnx"
+    # Same-seed 50-episode final arbitration for best/ (apples-to-apples on base_seed=5000..5049)
+    b_zip = best_dir / "ppo_mcgg_best.zip"
+    b_onnx = best_dir / "ppo_mcgg_best.onnx"
+    prior_best_eval_50: Optional[Dict[str, Any]] = None
+    if b_zip.exists() and eval_refresh_cb.best_model_path is not None:
+        try:
+            prior_best_model = MaskablePPO.load(str(b_zip), device=device)
+            prior_best_eval_50 = _evaluate_policy(prior_best_model, config, episodes=50, base_seed=5000)
+            print(
+                f"[train_ppo] Final 50-ep arbitration (seed=5000): "
+                f"final avg_place={eval_stats['avg_placement']:.3f} (rew={eval_stats['avg_reward']:.3f}) vs "
+                f"prior best avg_place={prior_best_eval_50['avg_placement']:.3f} (rew={prior_best_eval_50['avg_reward']:.3f})"
+            )
+        except Exception as exc:
+            print(f"[train_ppo] Warning: failed to re-evaluate prior best checkpoint ({exc}); using final model.")
+            prior_best_eval_50 = None
+
+    if _arbitrate_final_best(eval_stats, prior_best_eval_50):
         model.save(str(b_zip))
         eval_refresh_cb.best_model_path = str(b_zip)
         eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx)
-        eval_refresh_cb.best_avg_placement = final_p
-        eval_refresh_cb.best_avg_reward = final_r
+        best_eval_50 = dict(eval_stats)
+    else:
+        assert prior_best_eval_50 is not None
+        if not b_onnx.exists():
+            prior_best_model_onnx = MaskablePPO.load(str(b_zip), device=device)
+            eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(prior_best_model_onnx, sample_env.obs_n, b_onnx)
+        eval_refresh_cb.best_model_path = str(b_zip)
+        best_eval_50 = dict(prior_best_eval_50)
+
+    eval_refresh_cb.best_avg_placement = float(best_eval_50["avg_placement"])
+    eval_refresh_cb.best_avg_reward = float(best_eval_50["avg_reward"])
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -1894,6 +2113,7 @@ def train_ppo(
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
         "eval_freq": eval_freq,
         "eval_episodes": eval_episodes,
+        "skipped_frozen_evals": eval_refresh_cb.skipped_frozen_evals,
         "resumed_from": resumed_from,
         "resume_checkpoint": resume_checkpoint,
         "obs_n": sample_env.obs_n,
@@ -1904,6 +2124,7 @@ def train_ppo(
         "n_epochs": resolved_n_epochs,
         "share_features_extractor": bool(share_features_extractor),
         "actor_freeze_steps": actor_freeze_cb.freeze_steps,
+        "lr_freeze_frac": round(fresh_freeze_frac, 4),
         "auto_hw": auto_hw,
         "hardware_profile": hw_profile,
         "bc_warmstart": bc_summary,
@@ -1922,6 +2143,7 @@ def train_ppo(
         "best_eval_avg_reward": round(eval_refresh_cb.best_avg_reward, 3),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
+        "best_eval_50_episodes": best_eval_50,
         "periodic_eval_history": eval_refresh_cb.eval_history,
         "post_train_eval_50_episodes": eval_stats,
         "baseline_comparison_50_episodes": baseline_stats,
@@ -1930,24 +2152,16 @@ def train_ppo(
         json.dump(metrics, f, indent=2)
 
     print(f"[train_ppo] Saved MaskablePPO model to {model_path} (ONNX: {exported_onnx})")
-    print(f"[train_ppo] Best checkpoint: {eval_refresh_cb.best_model_path} (avg_place={eval_refresh_cb.best_avg_placement:.3f})")
+    print(f"[train_ppo] Best checkpoint (50-ep verified): {eval_refresh_cb.best_model_path} (avg_place={eval_refresh_cb.best_avg_placement:.3f})")
     print(f"[train_ppo] Post-train 50-ep eval: {json.dumps(eval_stats)}")
     print(f"[train_ppo] Same-seed 50-ep baselines: {json.dumps(baseline_stats)}")
 
-    if auto_unassign:
-        try:
-            from google.colab import runtime  # type: ignore
-
-            print("[train_ppo] --auto-unassign enabled: releasing Colab runtime after saving artifacts.")
-            runtime.unassign()
-        except Exception as exc:
-            print(f"[train_ppo] --auto-unassign skipped (non-Colab or unavailable: {exc.__class__.__name__}).")
-
+    _maybe_unassign_colab(auto_unassign, reason="training_completed")
     return model_path
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.8).")
+    parser = argparse.ArgumentParser(description="Train MaskablePPO policy on MCGGSimEnv (v2.6.9).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--timesteps", type=int, default=500_000)
     parser.add_argument("--checkpoint-freq", type=int, default=25_000)
@@ -1963,7 +2177,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
-    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or 'cosine' annealing lr -> 0.1*lr).")
+    parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
     parser.add_argument("--share-features-extractor", action=argparse.BooleanOptionalAction, default=False, help="Share SlotSharedMCGGExtractor between actor and critic (default False to prevent critic gradients from corrupting actor features).")
     parser.add_argument("--resume", action="store_true", help="Resume from latest periodic or final checkpoint (or --resume-checkpoint if provided).")
     parser.add_argument("--resume-checkpoint", type=str, default=None, help="Explicit .zip checkpoint path to load when --resume is set (e.g. checkpoints/best/ppo_mcgg_best.zip).")
@@ -1976,16 +2190,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
-    parser.add_argument("--bc-epochs", type=int, default=20, help="Behavior Cloning actor pretraining epochs with cosine LR schedule (default 20).")
+    parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
-    parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial Adam learning rate (cosine-annealed to 0.1x).")
+    parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial AdamW learning rate (cosine-annealed to 0.1x).")
+    parser.add_argument("--bc-weight-decay", type=float, default=1e-4, help="Behavior Cloning AdamW weight decay (default 1e-4).")
+    parser.add_argument("--bc-val-ratio", type=float, default=0.1, help="Episode-level validation split ratio for BC best-val restoration (default 0.1, clamped to [0.0, 0.4]).")
+    parser.add_argument("--bc-filter-top-placement", type=int, default=0, help="Optional Filtered BC: keep only teacher episodes finishing <= this placement (0 = keep all, e.g. 4 = Top-4 only).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
-    parser.add_argument("--bc-teacher", type=str, default="mixed_best", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default mixed_best = 50/50 greedy_economy + smart_reroll).")
+    parser.add_argument("--bc-teacher", type=str, default="smart_reroll", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default smart_reroll for consistent single-teacher labels).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
     parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
-    parser.add_argument("--bc-min-avg-place", type=float, default=5.8, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
-    parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 150000 with BC).")
-    parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics.")
+    parser.add_argument("--bc-min-avg-place", type=float, default=5.5, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
+    parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 100000 with BC).")
+    parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics (and on BC gate abort).")
     parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
     return parser
 
@@ -2042,6 +2259,9 @@ def main() -> None:
         bc_teacher=args.bc_teacher,
         bc_replay_npz=args.bc_replay_npz,
         bc_end_prep_weight=args.bc_end_prep_weight,
+        bc_filter_top_placement=args.bc_filter_top_placement,
+        bc_val_ratio=args.bc_val_ratio,
+        bc_weight_decay=args.bc_weight_decay,
         bc_min_avg_place=args.bc_min_avg_place,
         actor_freeze_steps=args.actor_freeze_steps,
     )
