@@ -1,19 +1,23 @@
-"""Idempotent sync script expanding `configs/mcgg_config.json["card_catalog"]` to all 212 cards in `db/cards_db.json`.
+"""Idempotent sync script syncing `db/cards_db.csv` -> `db/cards_db.json` -> `configs/mcgg_config.json["card_catalog"]`.
 
-v2.7.8 improvements:
+v2.7.8+ features:
+- Supports `--from-csv` to import manual user edits from `db/cards_db.csv` (handling UTF-8 / CP1252 / CP949)
+  into clean UTF-8 `db/cards_db.json` while preserving official Dec 16 balance patch values.
 - Separates catalog completeness (all 212 records in `card_catalog`) from simulation eligibility (`sim_enabled`)
   using explicit `parse_status` (`curated | parsed_verified | commander_exclusive | unmodeled | ocr_corrupted`).
-- Gates Commander-Exclusive cards via `exclusive_commander_id` and Purple 3★ Hero Augments via `min_round: 7`.
+- Gates Commander-Exclusive cards via `exclusive_commander_id` (excluding non-roster commanders like Fanny/Cyclops)
+  and Purple 3★ Hero Augments via `min_round: 7`.
 - Routes synergy-specific combat buffs (`glacial_charge`, `hail_of_shots`, `critical_spellcraft`, etc.) into
   `synergy_modifier` so only units carrying that synergy receive the buff.
-- Fixes OCR-corrupted slugs/names, inverted/broken parses (`forbidden_power`, `untamed_soul_i`, `fast_promotion`,
-  `constellation`, `"with Equipment"` false-positive `free_items`), and degraded Orange cards.
-- Preserves calibrated Task 2 hero skill multipliers (`aldous` ATK-scaled shield, normalized `karina`/`rithe`).
+- Syncs normalized `parsed_effect_type` back into `db/cards_db.json` so `src/cv_adapter.py` benefits directly.
+- Preserves calibrated hero skill multipliers (`aldous` ATK-scaled shield, normalized `karina`/`rithe`).
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import re
 from collections import Counter
@@ -30,24 +34,34 @@ CANONICAL_ARCHETYPES = (
     "combat_buff",
 )
 
-# Repair minor OCR typos in known valid cards while leaving truly garbled entries flagged as ocr_corrupted
+# Repair residual minor typos in card titles cleanly
 OCR_NAME_REPAIRS: Dict[str, str] = {
     "excellentlrecqui": "Excellent Recruit",
-    "littering jeweeje.,": "Glittering Jewels",
+    "excellentl recquit": "Excellent Recruit",
+    "littering jeweeje.,": "Glittering Jewels I",
+    "glittering jewels i": "Glittering Jewels I",
     "reath of berserk": "Breath of Berserk",
     "ncertain fortune": "Uncertain Fortune",
     "untamed soull": "Untamed Soul I",
+    "when your hero's hp": "Untamed Soul II",
     "cyclone sigiu": "Cyclone Sigil",
     "ppening promotion": "Opening Promotion",
     "hhe more, the merrier": "The More, the Merrier",
+    "territory agreemen": "Territory Agreement",
+    "agreemen": "Territory Agreement",
+    "peculiar merchan": "Peculiar Merchant",
+    "eculiar merchan": "Peculiar Merchant",
     "chomancer•s blessing": "Echomancer's Blessing",
     "airy tail's blessing": "FAIRY TAIL's Blessing",
     "s ectre's blessing": "SPECTRE's Blessing",
     "ys arbelle's blessing": "Starbelle's Blessing",
+    "sarbelle's blessing": "Starbelle's Blessing",
     "awnbringer's blessing": "Dawnbringer's Blessing",
     "ruiser's blessing": "Bruiser's Blessing",
     "ield of fortune+": "Shield of Fortune+",
+    "sield of fortune+": "Shield of Fortune+",
     "xperienced shu e": "Experienced Shuffle",
+    "experienced shu e+": "Experienced Shuffle+",
     "rising festivi ies": "Rising Festivities",
     "talisman unleashe": "Talisman Unleashed",
     "ogue mercenary": "Rogue Mercenary",
@@ -58,15 +72,12 @@ OCR_NAME_REPAIRS: Dict[str, str] = {
     "eéhomancer's badge": "Echomancer's Badge",
     "tail's badge": "FAIRY TAIL's Badge",
     "s arggægris blessing": "Stargazer's Blessing",
-    "experienced shu e+": "Experienced Shuffle+",
-    "agreemen": "Agreement",
+    "ally's call*": "Ally's Call",
     "•agura's power": "Kagura's Power",
 }
 
-# Genuinely garbled / unmodeled OCR fragments -> keep in 212-card catalog with sim_enabled=False
 OCR_CORRUPTED_RAW_LOWERS = {
     "2fylly armed",
-    "eculiar merchan",
     "hturret of guardians",
     "arqygqy iii",
     "geyqpey's windfall",
@@ -74,7 +85,6 @@ OCR_CORRUPTED_RAW_LOWERS = {
     "of holy objects",
     "copyca_tf",
     "for each 1 tile(s)",
-    "when your hero's hp",
 }
 
 # Curated overrides keyed by (rarity, normalized_slug) — highest priority
@@ -261,7 +271,7 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "synergy_modifier": {"synergy_id": "dawnbringer", "atk_pct": 0.12, "hp_pct": 0.12},
     },
-    # Fixed inverted / misparsed cards from v2.7.7 audit
+    # Fixed & newly cleaned cards from CSV audit
     ("purple", "forbidden_power"): {
         "id": "forbidden_power",
         "name": "Forbidden Power",
@@ -281,6 +291,15 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "team_aspd_bonus_pct": 0.12,
     },
+    ("purple", "untamed_soul_ii"): {
+        "id": "untamed_soul_ii",
+        "name": "Untamed Soul II",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_aspd_bonus_pct": 0.18,
+    },
     ("orange", "untamed_soul"): {
         "id": "untamed_soul",
         "name": "Untamed Soul",
@@ -289,6 +308,259 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "sim_enabled": True,
         "parse_status": "curated",
         "team_aspd_bonus_pct": 0.25,
+    },
+    ("blue", "dimensional_shot_i"): {
+        "id": "dimensional_shot_i",
+        "name": "Dimensional Shot I",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.10,
+    },
+    ("purple", "dimensional_shot_ii"): {
+        "id": "dimensional_shot_ii",
+        "name": "Dimensional Shot II",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.16,
+    },
+    ("orange", "dimensional_shot_iii"): {
+        "id": "dimensional_shot_iii",
+        "name": "Dimensional Shot III",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.25,
+    },
+    ("blue", "purest_power_i"): {
+        "id": "purest_power_i_blue",
+        "name": "Purest Power I",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.10,
+    },
+    ("purple", "purest_power_i"): {
+        "id": "purest_power_i",
+        "name": "Purest Power I",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.15,
+    },
+    ("blue", "rogues_aid"): {
+        "id": "rogues_aid",
+        "name": "Rogue's Aid",
+        "rarity": "blue",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+    },
+    ("orange", "the_hunt"): {
+        "id": "the_hunt",
+        "name": "The Hunt",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "box_of_holy_objects"): {
+        "id": "box_of_holy_objects",
+        "name": "Box of Holy Objects",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "fortified"): {
+        "id": "fortified",
+        "name": "Fortified",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "fully_armed"): {
+        "id": "fully_armed",
+        "name": "Fully Armed",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.15,
+        "team_hp_bonus_pct": 0.15,
+    },
+    ("orange", "copycat"): {
+        "id": "copycat",
+        "name": "Copycat",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 6,
+        "free_items": 1,
+    },
+    ("orange", "ethereal_essence"): {
+        "id": "ethereal_essence",
+        "name": "Ethereal Essence",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.16,
+        "team_aspd_bonus_pct": 0.16,
+    },
+    ("orange", "glorious_claim"): {
+        "id": "glorious_claim",
+        "name": "Glorious Claim",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "glorious_claim_plus"): {
+        "id": "glorious_claim_plus",
+        "name": "Glorious Claim+",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "disco_fever"): {
+        "id": "disco_fever",
+        "name": "Disco Fever",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.18,
+    },
+    ("orange", "allys_call"): {
+        "id": "allys_call",
+        "name": "Ally's Call",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 3,
+    },
+    ("orange", "payday_iii"): {
+        "id": "payday_iii",
+        "name": "Payday III",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 24,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "journeys_windfall"): {
+        "id": "journeys_windfall",
+        "name": "Journey's Windfall",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 10,
+        "gold_per_round_bonus": 2,
+    },
+    ("purple", "total_domination"): {
+        "id": "total_domination",
+        "name": "Total Domination",
+        "rarity": "purple",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+        "team_hp_bonus_pct": 0.06,
+    },
+    ("purple", "steel_front"): {
+        "id": "steel_front",
+        "name": "Steel Front",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_hp_bonus_pct": 0.14,
+    },
+    ("purple", "peerless_valor"): {
+        "id": "peerless_valor",
+        "name": "Peerless Valor",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_aspd_bonus_pct": 0.14,
+    },
+    ("purple", "reinforcement_plus"): {
+        "id": "reinforcement_plus",
+        "name": "Reinforcement+",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+    },
+    ("purple", "magic_surge"): {
+        "id": "magic_surge",
+        "name": "Magic Surge",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.14,
+        "team_aspd_bonus_pct": 0.10,
+    },
+    ("purple", "glorious_rogue"): {
+        "id": "glorious_rogue",
+        "name": "Glorious Rogue",
+        "rarity": "purple",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+        "team_atk_bonus_pct": 0.08,
+    },
+    ("purple", "trust_fund"): {
+        "id": "trust_fund",
+        "name": "Trust Fund",
+        "rarity": "purple",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "gold_per_round_bonus": 1,
+    },
+    ("purple", "neon_zenith"): {
+        "id": "neon_zenith",
+        "name": "Neon Zenith",
+        "rarity": "purple",
+        "obs_archetype_id": "exp_or_capacity",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exp_gain": 8,
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 4,
     },
     ("purple", "fast_promotion"): {
         "id": "fast_promotion",
@@ -326,9 +598,9 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "free_items": 1,
     },
-    ("blue", "glittering_jewels"): {
-        "id": "glittering_jewels",
-        "name": "Glittering Jewels",
+    ("blue", "glittering_jewels_i"): {
+        "id": "glittering_jewels_i",
+        "name": "Glittering Jewels I",
         "rarity": "blue",
         "obs_archetype_id": "economy",
         "sim_enabled": True,
@@ -392,6 +664,52 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "sim_enabled": True,
         "parse_status": "curated",
         "exp_gain": 24,
+    },
+    # Roster Commander-Exclusive cards with clean modeled effects (strictly gated via exclusive_commander_id)
+    ("orange", "lings_power"): {
+        "id": "lings_power",
+        "name": "Ling's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "ling",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+    },
+    ("orange", "vales_power"): {
+        "id": "vales_power",
+        "name": "Vale's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "vale",
+        "gold_gain": 9,
+        "free_rerolls_per_round": 1,
+    },
+    ("orange", "moskovs_power"): {
+        "id": "moskovs_power",
+        "name": "Moskov's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "moscov",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+        "gold_gain": 4,
+    },
+    ("orange", "paquitos_power"): {
+        "id": "paquitos_power",
+        "name": "Paquito's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "paquito",
+        "mirror_clone_count": 2,
+        "gold_gain": 3,
     },
     # Equipment-condition passive cards (must NOT falsely grant free_items)
     ("blue", "magic_immersion_i"): {
@@ -530,6 +848,73 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return round(max(lo, min(hi, float(val))), 4)
 
 
+def _read_csv_text(csv_path: Path) -> str:
+    raw = csv_path.read_bytes()
+    for enc in ("utf-8-sig", "utf-8", "cp949", "cp1252", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1", errors="replace")
+
+
+def _clean_text_glitches(text: str) -> str:
+    s = text.strip()
+    # Fix Excel cp1252 mangling of UTF-8 bullet '•' (e.g. '3?€?Gold' or '3â€¢Gold')
+    s = s.replace("?€?", "-").replace("â€¢", "-").replace("•", "-")
+    return s
+
+
+def _clean_display_name(raw_name: str) -> str:
+    key = raw_name.strip().lower()
+    if key in OCR_NAME_REPAIRS:
+        return OCR_NAME_REPAIRS[key]
+    cleaned = re.sub(r"^[•,\s-]+", "", raw_name.strip())
+    cleaned = re.sub(r"[\s,]+$", "", cleaned)
+    if cleaned.lower().startswith("agusion"):
+        cleaned = "Gusion" + cleaned[7:]
+    if cleaned.lower() in OCR_NAME_REPAIRS:
+        return OCR_NAME_REPAIRS[cleaned.lower()]
+    return cleaned or raw_name.strip()
+
+
+def _import_csv_into_db_cards(csv_path: Path, existing_db_cards: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Merge manual user edits from `db/cards_db.csv` into clean UTF-8 records for `db/cards_db.json`."""
+    text = _read_csv_text(csv_path)
+    reader = csv.DictReader(io.StringIO(text))
+    merged: List[Dict[str, Any]] = []
+    for idx, row in enumerate(reader):
+        prev = existing_db_cards[idx] if idx < len(existing_db_cards) else {}
+        rar = (row.get("rarity") or prev.get("rarity") or "blue").strip().lower()
+        raw_name = (row.get("card_name") or prev.get("card_name") or "").strip()
+        clean_name = _clean_display_name(raw_name)
+        eff_text = _clean_text_glitches(row.get("effect_text") or prev.get("effect_text") or "")
+        parsed_type = (row.get("parsed_effect_type") or prev.get("parsed_effect_type") or "other").strip().lower()
+        src_img = (row.get("source_image") or prev.get("source_image") or "").strip()
+        col_raw = row.get("column_index")
+        try:
+            col_idx = int(col_raw) if col_raw not in (None, "") else int(prev.get("column_index", 0))
+        except ValueError:
+            col_idx = int(prev.get("column_index", 0))
+        raw_ocr = _clean_text_glitches(row.get("raw_ocr") or prev.get("raw_ocr") or "")
+        nmc_raw = str(row.get("needs_manual_check", prev.get("needs_manual_check", False))).strip().lower()
+        needs_manual = nmc_raw in ("true", "1", "yes")
+
+        merged.append(
+            {
+                "rarity": rar,
+                "card_name": clean_name,
+                "effect_text": eff_text,
+                "parsed_effect_type": parsed_type,
+                "source_image": src_img,
+                "column_index": col_idx,
+                "raw_ocr": raw_ocr,
+                "needs_manual_check": needs_manual,
+            }
+        )
+    return merged
+
+
 def _build_unit_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
     mapping: Dict[str, str] = {}
     for u in cfg.get("units", []):
@@ -553,7 +938,6 @@ def _build_commander_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
         if cname:
             mapping[cname.lower()] = cid
             mapping[_slugify(cname)] = cid
-    # Common OCR variants for roster commanders
     mapping["agusion"] = "gusion"
     mapping["agura"] = "kagura"
     mapping["dyrroth"] = "dyroth"
@@ -567,7 +951,6 @@ def _resolve_exclusive_commander(
     text: str,
     cmd_name_map: Dict[str, str],
 ) -> Tuple[bool, Optional[str]]:
-    """Return `(is_commander_exclusive, matched_roster_commander_id_or_None)`."""
     t_low = text.lower()
     n_low = raw_name.lower()
     is_excl = (
@@ -579,14 +962,13 @@ def _resolve_exclusive_commander(
     if not is_excl:
         return False, None
 
-    # Try parsing "Exclusive to <Name>" first, then "<Name>'s Power"
-    m_ex = re.search(r"exclusive\s+to\s+([A-Za-z][A-Za-z0-9 \-]*)", text, flags=re.IGNORECASE)
+    m_ex = re.search(r"exclusive\s+to\s+(?:commander\s+)?([A-Za-z][A-Za-z0-9 \-]*)", text, flags=re.IGNORECASE)
     if m_ex:
         cand = m_ex.group(1).strip().lower()
         for k, cid in cmd_name_map.items():
             if cand.startswith(k):
                 return True, cid
-    m_pw = re.search(r"([A-Za-z][A-Za-z0-9 ]+?)['’]s\s+power", raw_name, flags=re.IGNORECASE)
+    m_pw = re.search(r"([A-Za-z][A-Za-z0-9 ]+?)['’]s?\s+power", raw_name, flags=re.IGNORECASE)
     if m_pw:
         cand = m_pw.group(1).strip().lower()
         if cand in cmd_name_map:
@@ -608,6 +990,22 @@ def _extract_pct(text: str, patterns: List[str], default: float) -> float:
     return default
 
 
+def _enforce_orange_quality(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Disable degraded Orange cards (<=6G or <=8 EXP without companion persistent/combat effect)."""
+    if entry.get("rarity") != "orange" or not entry.get("sim_enabled", True):
+        return entry
+    has_companion = any(entry.get(k) for k in _PERSISTENT_OR_STRONG_KEYS)
+    if has_companion:
+        return entry
+    g = entry.get("gold_gain")
+    xp = entry.get("exp_gain")
+    if (g is not None and int(g) <= 6) or (xp is not None and int(xp) <= 8):
+        entry["sim_enabled"] = False
+        if entry.get("parse_status") == "parsed_verified":
+            entry["parse_status"] = "unmodeled"
+    return entry
+
+
 def _parse_db_card(
     rec: Dict[str, Any],
     card_id: str,
@@ -624,7 +1022,7 @@ def _parse_db_card(
     parsed_type = str(rec.get("parsed_effect_type", "")).strip().lower()
     t_low = text.lower()
 
-    is_cmd_excl, matched_cid = _resolve_exclusive_commander(str(rec.get("card_name", "")), text, cmd_name_map)
+    is_cmd_excl, matched_cid = _resolve_exclusive_commander(clean_name, text, cmd_name_map)
 
     base: Dict[str, Any] = {
         "id": card_id,
@@ -644,13 +1042,12 @@ def _parse_db_card(
         base["parse_status"] = "commander_exclusive"
         if matched_cid:
             base["exclusive_commander_id"] = matched_cid
-        # Duplicate *_power_2 or out-of-roster commanders stay disabled in sim
         if is_duplicate_power or not matched_cid:
             base["obs_archetype_id"] = parsed_type if parsed_type in CANONICAL_ARCHETYPES else "economy"
             base["sim_enabled"] = False
             return base
 
-    # 1. Specific 2-Star / 3-Star Hero Augment pattern ("Obtain a 2-Star/3-Star <HeroName>")
+    # 1. Specific 2-Star / 3-Star Hero Augment pattern
     m_aug = re.search(
         r"obtain\s+a\s+([23])-star\s+([A-Za-z][A-Za-z0-9\- ]+?)(?:\s+and|\.|,|$)",
         text,
@@ -701,7 +1098,7 @@ def _parse_db_card(
                 base["exp_gain"] = 10 if rarity == "blue" else (18 if rarity == "purple" else 28)
         return _enforce_orange_quality(base)
 
-    # 4. Synergy / Magic Crystal / Badge cards (explicit crystal/badge/emblem only; excludes Constellation)
+    # 4. Synergy / Magic Crystal / Badge cards
     if (
         "magic crystal" in t_low
         or "badge" in clean_name.lower()
@@ -733,14 +1130,17 @@ def _parse_db_card(
         base["free_heroes_cost_tier"] = tier
         return base
 
-    # 6. Equipment / Commander Heal (ONLY when card genuinely grants equipment or commander HP, NOT passive "with Equipment")
+    # 6. Equipment / Commander Heal (ONLY when genuinely granting equipment or commander HP)
     obtains_equipment = bool(
         re.search(
             r"(?:obtain|get|gain|receive)\s+(?:a\s+|an\s+|up\s+to\s+)?(?:\d+\s+)?(?:piece\(s\)\s+of\s+)?(?:random\s+)?(?:enhanced\s+)?equipment",
             t_low,
         )
         or "equipment chest" in t_low
-        or re.search(r"obtain\s+(?:winter\s+crown|haas|spellblade|twinblades|great\s+dragon|golden\s+staff|raging\s+scythe)", t_low)
+        or re.search(
+            r"obtain\s+(?:winter\s+crown|haas|spellblade|twinblades|great\s+dragon|golden\s+staff|raging\s+scythe|dominance\s+ice|claude)",
+            t_low,
+        )
     )
     heals_commander = bool(re.search(r"(?:restore|recover|gain)\s+\d+\s+commander\s+hp|commander\s+restores?\s+\d+\s+hp", t_low))
     if obtains_equipment or heals_commander:
@@ -752,7 +1152,7 @@ def _parse_db_card(
         if heals_commander:
             m_heal = re.search(r"(\d+)\s+(?:commander\s+)?hp", t_low)
             base["commander_heal"] = max(4, min(25, int(m_heal.group(1)))) if m_heal else 12
-        m_g = re.search(r"gain\s+(\d+)\s+gold", t_low)
+        m_g = re.search(r"(?:gain|and)\s+(\d+)\s+gold", t_low)
         if m_g:
             base["gold_gain"] = max(1, min(14, int(m_g.group(1))))
         return base
@@ -788,16 +1188,16 @@ def _parse_db_card(
             return base
         return _enforce_orange_quality(base)
 
-    # 8. Unconditional Team Combat Buffs (avoid misparsing "lose HP" as +HP)
-    if any(k in t_low for k in ("dmg", "atk", "hp", "shield", "lifesteal", "attack speed", "atk speed")):
+    # 8. Unconditional Team Combat Buffs
+    if any(k in t_low for k in ("dmg", "atk", "attack", "hp", "shield", "lifesteal", "attack speed", "atk speed")):
         base["obs_archetype_id"] = "combat_buff"
         rar_scale = {"blue": 0.08, "purple": 0.14, "orange": 0.20}[rarity]
         added = False
-        if any(k in t_low for k in ("dmg", "atk", "hybrid atk", "physical atk", "magic")):
+        if any(k in t_low for k in ("dmg", "atk", "hybrid attack", "hybrid atk", "physical atk", "magic")):
             v = _extract_pct(
                 text,
                 [
-                    r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:dmg|damage|hybrid\s+atk|physical\s+atk|magic\s+atk|atk(?!\s*speed))",
+                    r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:dmg|damage|hybrid\s+attack|hybrid\s+atk|physical\s+atk|magic\s+atk|atk(?!\s*speed))",
                     r"(?:dmg|damage)\s+increases?\s+by\s+(\d+(?:\.\d+)?)%",
                 ],
                 rar_scale,
@@ -823,38 +1223,26 @@ def _parse_db_card(
         if added:
             return base
 
-    # 9. Unmodeled exotic mechanic: keep in 212-card catalog with sim_enabled=False (never dump to flat gold)
+    # 9. Unmodeled exotic mechanic: keep in 212-card catalog with sim_enabled=False
     base["obs_archetype_id"] = parsed_type if parsed_type in CANONICAL_ARCHETYPES else "economy"
     base["sim_enabled"] = False
     base["parse_status"] = "unmodeled"
     return base
 
 
-def _enforce_orange_quality(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """Disable degraded Orange cards (<=6G or <=8 EXP without companion persistent/combat effect)."""
-    if entry.get("rarity") != "orange" or not entry.get("sim_enabled", True):
-        return entry
-    has_companion = any(entry.get(k) for k in _PERSISTENT_OR_STRONG_KEYS)
-    if has_companion:
-        return entry
-    g = entry.get("gold_gain")
-    xp = entry.get("exp_gain")
-    if (g is not None and int(g) <= 6) or (xp is not None and int(xp) <= 8):
-        entry["sim_enabled"] = False
-        if entry.get("parse_status") == "parsed_verified":
-            entry["parse_status"] = "unmodeled"
-    return entry
-
-
-def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
+def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, Any]:
     cfg_path = project_root / "configs" / "mcgg_config.json"
     db_path = project_root / "db" / "cards_db.json"
+    csv_path = project_root / "db" / "cards_db.csv"
 
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     db_raw = json.loads(db_path.read_text(encoding="utf-8"))
     db_cards: List[Dict[str, Any]] = db_raw if isinstance(db_raw, list) else db_raw.get("cards", [])
 
-    # Sync Dec 16 patch descriptions inside db/cards_db.json cleanly (Purple versions for hero augments)
+    if from_csv and csv_path.exists():
+        db_cards = _import_csv_into_db_cards(csv_path, db_cards)
+
+    # Preserve official Dec 16 patch descriptions inside db/cards_db.json (Purple versions for hero augments)
     for rec in db_cards:
         cname = str(rec.get("card_name", ""))
         rar = str(rec.get("rarity", "")).lower()
@@ -866,8 +1254,6 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
             rec["effect_text"] = "Obtain a 3-Star Grock and enhance your Grock's skill and attributes (3-Star Shield: 10%)."
         elif cname == "Vengeful Aegis" and rar == "purple":
             rec["effect_text"] = "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes (3-Star Max HP Increase: 10%)."
-
-    db_path.write_text(json.dumps(db_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
     # Task 2 calibrated hero skill scaling (1-Star left 100% untouched)
     for u in cfg.get("units", []):
@@ -889,16 +1275,6 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
 
     unit_name_map = _build_unit_name_map(cfg)
     cmd_name_map = _build_commander_name_map(cfg)
-
-    def _clean_display_name(raw_name: str) -> str:
-        key = raw_name.strip().lower()
-        if key in OCR_NAME_REPAIRS:
-            return OCR_NAME_REPAIRS[key]
-        cleaned = re.sub(r"^[•,\s]+", "", raw_name.strip())
-        cleaned = re.sub(r"[\s,]+$", "", cleaned)
-        if cleaned.lower().startswith("agusion"):
-            cleaned = "Gusion" + cleaned[7:]
-        return cleaned or raw_name.strip()
 
     # First pass: count rarities per normalized slug so Purple 3-Star augments keep bare canonical slugs
     rarities_by_slug: Dict[str, set] = {}
@@ -945,19 +1321,25 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
                 is_ocr_corrupted=is_ocr_bad,
             )
 
-        # Final clean-slug guard: disable any residual digit-leading or garbled slug in sim
         if entry.get("sim_enabled", True) and re.match(r"^[0-9]", str(entry.get("id", ""))):
             entry["sim_enabled"] = False
             entry["parse_status"] = "ocr_corrupted"
 
         if entry.get("obs_archetype_id") not in CANONICAL_ARCHETYPES:
             entry["obs_archetype_id"] = "economy"
+
+        # Keep db/cards_db.json card_name & parsed_effect_type synchronized with canonical catalog entry (helps cv_adapter.py)
+        rec["card_name"] = str(entry["name"])
+        rec["parsed_effect_type"] = str(entry["obs_archetype_id"])
+
         used_ids.add(str(entry["id"]))
         new_catalog.append(entry)
 
+    out_db: Any = db_cards if isinstance(db_raw, list) else {**db_raw, "cards": db_cards}
+    db_path.write_text(json.dumps(out_db, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
     cfg["card_catalog"] = new_catalog
     cfg["card_legacy_aliases"] = dict(LEGACY_CURATED_ALIASES)
-
     cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
     by_rarity = Counter(str(c.get("rarity")) for c in new_catalog)
@@ -970,6 +1352,7 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
     hero_augments = sum(1 for c in new_catalog if c.get("grant_specific_unit_id"))
 
     return {
+        "imported_from_csv": bool(from_csv),
         "total_catalog_cards": len(new_catalog),
         "sim_enabled_cards": sim_enabled,
         "commander_gated_enabled_cards": cmd_gated,
@@ -983,11 +1366,12 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync all 212 db/cards_db.json cards into configs/mcgg_config.json.")
+    parser = argparse.ArgumentParser(description="Sync db/cards_db.csv & db/cards_db.json into configs/mcgg_config.json.")
     parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument("--from-csv", action="store_true", help="Import edited card names/effects from db/cards_db.csv into db/cards_db.json first.")
     args = parser.parse_args()
     root = Path(args.project_root) if args.project_root else Path(__file__).resolve().parent.parent
-    summary = sync_cards_catalog(root)
+    summary = sync_cards_catalog(root, from_csv=args.from_csv)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 

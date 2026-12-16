@@ -1,13 +1,13 @@
-# MCGG RL Pipeline v2.7.8 (Hotfix: Resumed Stage-Local Cosine LR + ATK-Scaled Aldous Shield & Normalized Hero Multipliers + Clean Parameterized 212-Card Catalog) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T14:26:59.699433+00:00
+# MCGG RL Pipeline v2.7.8+ (Hotfix + Manually Verified 212-Card CSV->JSON->Config Sync: 168 sim_enabled, 0 ocr_corrupted) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T14:52:27.470188+00:00
 # Root: C:\Users\User\Documents\mcgg_rl_pipeline
-# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | card_catalog: 212 (sim_enabled: 142) | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
+# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | card_catalog: 212 (sim_enabled: 168, ocr_corrupted: 0) | max_prep_actions_per_round: 22 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
 ## LATEST VERIFICATION & HOTFIX SUMMARY (v2.7.8)
-- Task 1 (train_ppo.py): _build_lr_schedule(..., resume_start_frac) remaps SB3 global done onto stage-local [0,1] progress + stage_freeze_frac passed into _apply_resume_hyperparams & logged in train_metrics.json; _check_self_play_quality_gate supports fallback_metrics_paths.
-- Task 2 (combat_sim.py / mcgg_config.json): shield_basis='atk' on Aldous (3★ shield = 594.0 HP = 6.8% max_hp vs broken 15,768); normalized Karina (3.88/4.39) & Irithel/rithe (3.21); 1★ completely untouched.
-- Task 3 (sync_cards_catalog.py / card_engine.py / combat_sim.py / sim_env.py / lobby_bots.py): 212/212 catalog preserved with sim_enabled=142 (curated=36, parsed_verified=94, commander_exclusive=46 [12 active roster gated], unmodeled=26, ocr_corrupted=10), min_round=7 on Purple 3★ Augments, 12 synergy-scoped cards via synergy_card_modifiers, full-bench 2★->3★ merge in _grant_specific_star_unit, and _bot_strength/_compute_board_power parity.
+- Task 1 (train_ppo.py): _build_lr_schedule(..., resume_start_frac) stage-local cosine LR + stage_freeze_frac + Self-Play fallback_metrics_paths.
+- Task 2 (combat_sim.py / mcgg_config.json): shield_basis='atk' on Aldous (3★ shield = 594.0 HP = 6.8% max_hp); normalized Karina (3.88/4.39) & Irithel/rithe (3.21); 1★ untouched.
+- Task 3 (db/cards_db.csv -> db/cards_db.json -> mcgg_config.json): 90 manually corrected cards synced; 212/212 catalog preserved with sim_enabled=168 (blue 25/25, purple 74/78, orange 69/109), ocr_corrupted=0, 16 active commander-gated cards, 12 synergy-scoped cards, min_round=7 on Purple 3★ Augments, full-bench 2★->3★ merge, and _bot_strength/_compute_board_power parity.
 - Frozen Invariants Verified: obs_n=1712, action_n=65, pool=914, verify_pipeline.py Exit Code 0.
 
 ## TABLE OF CONTENTS
@@ -28,25 +28,25 @@
 - src/replay_extractor.py (570 lines, 23934 bytes)
 - src/overlay_advisor.py (796 lines, 34667 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- scripts/sync_cards_catalog.py (995 lines, 38667 bytes)
+- scripts/sync_cards_catalog.py (1379 lines, 51340 bytes)
 - verification/verify_pipeline.py (3799 lines, 203769 bytes)
 - colab_bootstrap.ipynb (261 lines, 12061 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (7923 lines, 204858 bytes)
+- configs/mcgg_config.json (7974 lines, 206344 bytes)
 - configs/meta_comps.json (176 lines, 8419 bytes)
 - configs/cv_rois.json (100 lines, 4653 bytes)
 - db/units_db.json (4216 lines, 126494 bytes)
 - db/synergies_db.json (628 lines, 27085 bytes)
 - db/commanders_db.json (376 lines, 21826 bytes)
 - db/emblems_db.json (51 lines, 1407 bytes)
-- db/cards_db.json (2122 lines, 94034 bytes)
+- db/cards_db.json (2122 lines, 94745 bytes)
 - db/items_db.json (1324 lines, 81709 bytes)
 - db/unmapped_stat_tables.json (317 lines, 18451 bytes)
 - db/encyclopedia_rules.yaml (64 lines, 1518 bytes)
 - db/shop_odds.csv (11 lines, 607 bytes)
 - db/db_manifest.xml (16 lines, 2018 bytes)
 - db/db_status.ini (13 lines, 345 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (86 lines, 25521 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (86 lines, 25517 bytes)
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
@@ -15963,24 +15963,28 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: scripts/sync_cards_catalog.py (995 lines)
+FILE: scripts/sync_cards_catalog.py (1379 lines)
 ================================================================================
-"""Idempotent sync script expanding `configs/mcgg_config.json["card_catalog"]` to all 212 cards in `db/cards_db.json`.
+"""Idempotent sync script syncing `db/cards_db.csv` -> `db/cards_db.json` -> `configs/mcgg_config.json["card_catalog"]`.
 
-v2.7.8 improvements:
+v2.7.8+ features:
+- Supports `--from-csv` to import manual user edits from `db/cards_db.csv` (handling UTF-8 / CP1252 / CP949)
+  into clean UTF-8 `db/cards_db.json` while preserving official Dec 16 balance patch values.
 - Separates catalog completeness (all 212 records in `card_catalog`) from simulation eligibility (`sim_enabled`)
   using explicit `parse_status` (`curated | parsed_verified | commander_exclusive | unmodeled | ocr_corrupted`).
-- Gates Commander-Exclusive cards via `exclusive_commander_id` and Purple 3★ Hero Augments via `min_round: 7`.
+- Gates Commander-Exclusive cards via `exclusive_commander_id` (excluding non-roster commanders like Fanny/Cyclops)
+  and Purple 3★ Hero Augments via `min_round: 7`.
 - Routes synergy-specific combat buffs (`glacial_charge`, `hail_of_shots`, `critical_spellcraft`, etc.) into
   `synergy_modifier` so only units carrying that synergy receive the buff.
-- Fixes OCR-corrupted slugs/names, inverted/broken parses (`forbidden_power`, `untamed_soul_i`, `fast_promotion`,
-  `constellation`, `"with Equipment"` false-positive `free_items`), and degraded Orange cards.
-- Preserves calibrated Task 2 hero skill multipliers (`aldous` ATK-scaled shield, normalized `karina`/`rithe`).
+- Syncs normalized `parsed_effect_type` back into `db/cards_db.json` so `src/cv_adapter.py` benefits directly.
+- Preserves calibrated hero skill multipliers (`aldous` ATK-scaled shield, normalized `karina`/`rithe`).
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import re
 from collections import Counter
@@ -15997,24 +16001,34 @@ CANONICAL_ARCHETYPES = (
     "combat_buff",
 )
 
-# Repair minor OCR typos in known valid cards while leaving truly garbled entries flagged as ocr_corrupted
+# Repair residual minor typos in card titles cleanly
 OCR_NAME_REPAIRS: Dict[str, str] = {
     "excellentlrecqui": "Excellent Recruit",
-    "littering jeweeje.,": "Glittering Jewels",
+    "excellentl recquit": "Excellent Recruit",
+    "littering jeweeje.,": "Glittering Jewels I",
+    "glittering jewels i": "Glittering Jewels I",
     "reath of berserk": "Breath of Berserk",
     "ncertain fortune": "Uncertain Fortune",
     "untamed soull": "Untamed Soul I",
+    "when your hero's hp": "Untamed Soul II",
     "cyclone sigiu": "Cyclone Sigil",
     "ppening promotion": "Opening Promotion",
     "hhe more, the merrier": "The More, the Merrier",
+    "territory agreemen": "Territory Agreement",
+    "agreemen": "Territory Agreement",
+    "peculiar merchan": "Peculiar Merchant",
+    "eculiar merchan": "Peculiar Merchant",
     "chomancer•s blessing": "Echomancer's Blessing",
     "airy tail's blessing": "FAIRY TAIL's Blessing",
     "s ectre's blessing": "SPECTRE's Blessing",
     "ys arbelle's blessing": "Starbelle's Blessing",
+    "sarbelle's blessing": "Starbelle's Blessing",
     "awnbringer's blessing": "Dawnbringer's Blessing",
     "ruiser's blessing": "Bruiser's Blessing",
     "ield of fortune+": "Shield of Fortune+",
+    "sield of fortune+": "Shield of Fortune+",
     "xperienced shu e": "Experienced Shuffle",
+    "experienced shu e+": "Experienced Shuffle+",
     "rising festivi ies": "Rising Festivities",
     "talisman unleashe": "Talisman Unleashed",
     "ogue mercenary": "Rogue Mercenary",
@@ -16025,15 +16039,12 @@ OCR_NAME_REPAIRS: Dict[str, str] = {
     "eéhomancer's badge": "Echomancer's Badge",
     "tail's badge": "FAIRY TAIL's Badge",
     "s arggægris blessing": "Stargazer's Blessing",
-    "experienced shu e+": "Experienced Shuffle+",
-    "agreemen": "Agreement",
+    "ally's call*": "Ally's Call",
     "•agura's power": "Kagura's Power",
 }
 
-# Genuinely garbled / unmodeled OCR fragments -> keep in 212-card catalog with sim_enabled=False
 OCR_CORRUPTED_RAW_LOWERS = {
     "2fylly armed",
-    "eculiar merchan",
     "hturret of guardians",
     "arqygqy iii",
     "geyqpey's windfall",
@@ -16041,7 +16052,6 @@ OCR_CORRUPTED_RAW_LOWERS = {
     "of holy objects",
     "copyca_tf",
     "for each 1 tile(s)",
-    "when your hero's hp",
 }
 
 # Curated overrides keyed by (rarity, normalized_slug) — highest priority
@@ -16228,7 +16238,7 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "synergy_modifier": {"synergy_id": "dawnbringer", "atk_pct": 0.12, "hp_pct": 0.12},
     },
-    # Fixed inverted / misparsed cards from v2.7.7 audit
+    # Fixed & newly cleaned cards from CSV audit
     ("purple", "forbidden_power"): {
         "id": "forbidden_power",
         "name": "Forbidden Power",
@@ -16248,6 +16258,15 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "team_aspd_bonus_pct": 0.12,
     },
+    ("purple", "untamed_soul_ii"): {
+        "id": "untamed_soul_ii",
+        "name": "Untamed Soul II",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_aspd_bonus_pct": 0.18,
+    },
     ("orange", "untamed_soul"): {
         "id": "untamed_soul",
         "name": "Untamed Soul",
@@ -16256,6 +16275,259 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "sim_enabled": True,
         "parse_status": "curated",
         "team_aspd_bonus_pct": 0.25,
+    },
+    ("blue", "dimensional_shot_i"): {
+        "id": "dimensional_shot_i",
+        "name": "Dimensional Shot I",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.10,
+    },
+    ("purple", "dimensional_shot_ii"): {
+        "id": "dimensional_shot_ii",
+        "name": "Dimensional Shot II",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.16,
+    },
+    ("orange", "dimensional_shot_iii"): {
+        "id": "dimensional_shot_iii",
+        "name": "Dimensional Shot III",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.25,
+    },
+    ("blue", "purest_power_i"): {
+        "id": "purest_power_i_blue",
+        "name": "Purest Power I",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.10,
+    },
+    ("purple", "purest_power_i"): {
+        "id": "purest_power_i",
+        "name": "Purest Power I",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.15,
+    },
+    ("blue", "rogues_aid"): {
+        "id": "rogues_aid",
+        "name": "Rogue's Aid",
+        "rarity": "blue",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+    },
+    ("orange", "the_hunt"): {
+        "id": "the_hunt",
+        "name": "The Hunt",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "box_of_holy_objects"): {
+        "id": "box_of_holy_objects",
+        "name": "Box of Holy Objects",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "fortified"): {
+        "id": "fortified",
+        "name": "Fortified",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 2,
+        "gold_gain": 10,
+    },
+    ("orange", "fully_armed"): {
+        "id": "fully_armed",
+        "name": "Fully Armed",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.15,
+        "team_hp_bonus_pct": 0.15,
+    },
+    ("orange", "copycat"): {
+        "id": "copycat",
+        "name": "Copycat",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 6,
+        "free_items": 1,
+    },
+    ("orange", "ethereal_essence"): {
+        "id": "ethereal_essence",
+        "name": "Ethereal Essence",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.16,
+        "team_aspd_bonus_pct": 0.16,
+    },
+    ("orange", "glorious_claim"): {
+        "id": "glorious_claim",
+        "name": "Glorious Claim",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "glorious_claim_plus"): {
+        "id": "glorious_claim_plus",
+        "name": "Glorious Claim+",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "disco_fever"): {
+        "id": "disco_fever",
+        "name": "Disco Fever",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.18,
+    },
+    ("orange", "allys_call"): {
+        "id": "allys_call",
+        "name": "Ally's Call",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 3,
+    },
+    ("orange", "payday_iii"): {
+        "id": "payday_iii",
+        "name": "Payday III",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 24,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "journeys_windfall"): {
+        "id": "journeys_windfall",
+        "name": "Journey's Windfall",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 10,
+        "gold_per_round_bonus": 2,
+    },
+    ("purple", "total_domination"): {
+        "id": "total_domination",
+        "name": "Total Domination",
+        "rarity": "purple",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+        "team_hp_bonus_pct": 0.06,
+    },
+    ("purple", "steel_front"): {
+        "id": "steel_front",
+        "name": "Steel Front",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_hp_bonus_pct": 0.14,
+    },
+    ("purple", "peerless_valor"): {
+        "id": "peerless_valor",
+        "name": "Peerless Valor",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_aspd_bonus_pct": 0.14,
+    },
+    ("purple", "reinforcement_plus"): {
+        "id": "reinforcement_plus",
+        "name": "Reinforcement+",
+        "rarity": "purple",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+    },
+    ("purple", "magic_surge"): {
+        "id": "magic_surge",
+        "name": "Magic Surge",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.14,
+        "team_aspd_bonus_pct": 0.10,
+    },
+    ("purple", "glorious_rogue"): {
+        "id": "glorious_rogue",
+        "name": "Glorious Rogue",
+        "rarity": "purple",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "free_items": 1,
+        "team_atk_bonus_pct": 0.08,
+    },
+    ("purple", "trust_fund"): {
+        "id": "trust_fund",
+        "name": "Trust Fund",
+        "rarity": "purple",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 12,
+        "gold_per_round_bonus": 1,
+    },
+    ("purple", "neon_zenith"): {
+        "id": "neon_zenith",
+        "name": "Neon Zenith",
+        "rarity": "purple",
+        "obs_archetype_id": "exp_or_capacity",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exp_gain": 8,
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 4,
     },
     ("purple", "fast_promotion"): {
         "id": "fast_promotion",
@@ -16293,9 +16565,9 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "free_items": 1,
     },
-    ("blue", "glittering_jewels"): {
-        "id": "glittering_jewels",
-        "name": "Glittering Jewels",
+    ("blue", "glittering_jewels_i"): {
+        "id": "glittering_jewels_i",
+        "name": "Glittering Jewels I",
         "rarity": "blue",
         "obs_archetype_id": "economy",
         "sim_enabled": True,
@@ -16359,6 +16631,52 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "sim_enabled": True,
         "parse_status": "curated",
         "exp_gain": 24,
+    },
+    # Roster Commander-Exclusive cards with clean modeled effects (strictly gated via exclusive_commander_id)
+    ("orange", "lings_power"): {
+        "id": "lings_power",
+        "name": "Ling's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "ling",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+    },
+    ("orange", "vales_power"): {
+        "id": "vales_power",
+        "name": "Vale's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "vale",
+        "gold_gain": 9,
+        "free_rerolls_per_round": 1,
+    },
+    ("orange", "moskovs_power"): {
+        "id": "moskovs_power",
+        "name": "Moskov's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "moscov",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+        "gold_gain": 4,
+    },
+    ("orange", "paquitos_power"): {
+        "id": "paquitos_power",
+        "name": "Paquito's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "paquito",
+        "mirror_clone_count": 2,
+        "gold_gain": 3,
     },
     # Equipment-condition passive cards (must NOT falsely grant free_items)
     ("blue", "magic_immersion_i"): {
@@ -16497,6 +16815,73 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return round(max(lo, min(hi, float(val))), 4)
 
 
+def _read_csv_text(csv_path: Path) -> str:
+    raw = csv_path.read_bytes()
+    for enc in ("utf-8-sig", "utf-8", "cp949", "cp1252", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1", errors="replace")
+
+
+def _clean_text_glitches(text: str) -> str:
+    s = text.strip()
+    # Fix Excel cp1252 mangling of UTF-8 bullet '•' (e.g. '3?€?Gold' or '3â€¢Gold')
+    s = s.replace("?€?", "-").replace("â€¢", "-").replace("•", "-")
+    return s
+
+
+def _clean_display_name(raw_name: str) -> str:
+    key = raw_name.strip().lower()
+    if key in OCR_NAME_REPAIRS:
+        return OCR_NAME_REPAIRS[key]
+    cleaned = re.sub(r"^[•,\s-]+", "", raw_name.strip())
+    cleaned = re.sub(r"[\s,]+$", "", cleaned)
+    if cleaned.lower().startswith("agusion"):
+        cleaned = "Gusion" + cleaned[7:]
+    if cleaned.lower() in OCR_NAME_REPAIRS:
+        return OCR_NAME_REPAIRS[cleaned.lower()]
+    return cleaned or raw_name.strip()
+
+
+def _import_csv_into_db_cards(csv_path: Path, existing_db_cards: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Merge manual user edits from `db/cards_db.csv` into clean UTF-8 records for `db/cards_db.json`."""
+    text = _read_csv_text(csv_path)
+    reader = csv.DictReader(io.StringIO(text))
+    merged: List[Dict[str, Any]] = []
+    for idx, row in enumerate(reader):
+        prev = existing_db_cards[idx] if idx < len(existing_db_cards) else {}
+        rar = (row.get("rarity") or prev.get("rarity") or "blue").strip().lower()
+        raw_name = (row.get("card_name") or prev.get("card_name") or "").strip()
+        clean_name = _clean_display_name(raw_name)
+        eff_text = _clean_text_glitches(row.get("effect_text") or prev.get("effect_text") or "")
+        parsed_type = (row.get("parsed_effect_type") or prev.get("parsed_effect_type") or "other").strip().lower()
+        src_img = (row.get("source_image") or prev.get("source_image") or "").strip()
+        col_raw = row.get("column_index")
+        try:
+            col_idx = int(col_raw) if col_raw not in (None, "") else int(prev.get("column_index", 0))
+        except ValueError:
+            col_idx = int(prev.get("column_index", 0))
+        raw_ocr = _clean_text_glitches(row.get("raw_ocr") or prev.get("raw_ocr") or "")
+        nmc_raw = str(row.get("needs_manual_check", prev.get("needs_manual_check", False))).strip().lower()
+        needs_manual = nmc_raw in ("true", "1", "yes")
+
+        merged.append(
+            {
+                "rarity": rar,
+                "card_name": clean_name,
+                "effect_text": eff_text,
+                "parsed_effect_type": parsed_type,
+                "source_image": src_img,
+                "column_index": col_idx,
+                "raw_ocr": raw_ocr,
+                "needs_manual_check": needs_manual,
+            }
+        )
+    return merged
+
+
 def _build_unit_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
     mapping: Dict[str, str] = {}
     for u in cfg.get("units", []):
@@ -16520,7 +16905,6 @@ def _build_commander_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
         if cname:
             mapping[cname.lower()] = cid
             mapping[_slugify(cname)] = cid
-    # Common OCR variants for roster commanders
     mapping["agusion"] = "gusion"
     mapping["agura"] = "kagura"
     mapping["dyrroth"] = "dyroth"
@@ -16534,7 +16918,6 @@ def _resolve_exclusive_commander(
     text: str,
     cmd_name_map: Dict[str, str],
 ) -> Tuple[bool, Optional[str]]:
-    """Return `(is_commander_exclusive, matched_roster_commander_id_or_None)`."""
     t_low = text.lower()
     n_low = raw_name.lower()
     is_excl = (
@@ -16546,14 +16929,13 @@ def _resolve_exclusive_commander(
     if not is_excl:
         return False, None
 
-    # Try parsing "Exclusive to <Name>" first, then "<Name>'s Power"
-    m_ex = re.search(r"exclusive\s+to\s+([A-Za-z][A-Za-z0-9 \-]*)", text, flags=re.IGNORECASE)
+    m_ex = re.search(r"exclusive\s+to\s+(?:commander\s+)?([A-Za-z][A-Za-z0-9 \-]*)", text, flags=re.IGNORECASE)
     if m_ex:
         cand = m_ex.group(1).strip().lower()
         for k, cid in cmd_name_map.items():
             if cand.startswith(k):
                 return True, cid
-    m_pw = re.search(r"([A-Za-z][A-Za-z0-9 ]+?)['’]s\s+power", raw_name, flags=re.IGNORECASE)
+    m_pw = re.search(r"([A-Za-z][A-Za-z0-9 ]+?)['’]s?\s+power", raw_name, flags=re.IGNORECASE)
     if m_pw:
         cand = m_pw.group(1).strip().lower()
         if cand in cmd_name_map:
@@ -16575,6 +16957,22 @@ def _extract_pct(text: str, patterns: List[str], default: float) -> float:
     return default
 
 
+def _enforce_orange_quality(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Disable degraded Orange cards (<=6G or <=8 EXP without companion persistent/combat effect)."""
+    if entry.get("rarity") != "orange" or not entry.get("sim_enabled", True):
+        return entry
+    has_companion = any(entry.get(k) for k in _PERSISTENT_OR_STRONG_KEYS)
+    if has_companion:
+        return entry
+    g = entry.get("gold_gain")
+    xp = entry.get("exp_gain")
+    if (g is not None and int(g) <= 6) or (xp is not None and int(xp) <= 8):
+        entry["sim_enabled"] = False
+        if entry.get("parse_status") == "parsed_verified":
+            entry["parse_status"] = "unmodeled"
+    return entry
+
+
 def _parse_db_card(
     rec: Dict[str, Any],
     card_id: str,
@@ -16591,7 +16989,7 @@ def _parse_db_card(
     parsed_type = str(rec.get("parsed_effect_type", "")).strip().lower()
     t_low = text.lower()
 
-    is_cmd_excl, matched_cid = _resolve_exclusive_commander(str(rec.get("card_name", "")), text, cmd_name_map)
+    is_cmd_excl, matched_cid = _resolve_exclusive_commander(clean_name, text, cmd_name_map)
 
     base: Dict[str, Any] = {
         "id": card_id,
@@ -16611,13 +17009,12 @@ def _parse_db_card(
         base["parse_status"] = "commander_exclusive"
         if matched_cid:
             base["exclusive_commander_id"] = matched_cid
-        # Duplicate *_power_2 or out-of-roster commanders stay disabled in sim
         if is_duplicate_power or not matched_cid:
             base["obs_archetype_id"] = parsed_type if parsed_type in CANONICAL_ARCHETYPES else "economy"
             base["sim_enabled"] = False
             return base
 
-    # 1. Specific 2-Star / 3-Star Hero Augment pattern ("Obtain a 2-Star/3-Star <HeroName>")
+    # 1. Specific 2-Star / 3-Star Hero Augment pattern
     m_aug = re.search(
         r"obtain\s+a\s+([23])-star\s+([A-Za-z][A-Za-z0-9\- ]+?)(?:\s+and|\.|,|$)",
         text,
@@ -16668,7 +17065,7 @@ def _parse_db_card(
                 base["exp_gain"] = 10 if rarity == "blue" else (18 if rarity == "purple" else 28)
         return _enforce_orange_quality(base)
 
-    # 4. Synergy / Magic Crystal / Badge cards (explicit crystal/badge/emblem only; excludes Constellation)
+    # 4. Synergy / Magic Crystal / Badge cards
     if (
         "magic crystal" in t_low
         or "badge" in clean_name.lower()
@@ -16700,14 +17097,17 @@ def _parse_db_card(
         base["free_heroes_cost_tier"] = tier
         return base
 
-    # 6. Equipment / Commander Heal (ONLY when card genuinely grants equipment or commander HP, NOT passive "with Equipment")
+    # 6. Equipment / Commander Heal (ONLY when genuinely granting equipment or commander HP)
     obtains_equipment = bool(
         re.search(
             r"(?:obtain|get|gain|receive)\s+(?:a\s+|an\s+|up\s+to\s+)?(?:\d+\s+)?(?:piece\(s\)\s+of\s+)?(?:random\s+)?(?:enhanced\s+)?equipment",
             t_low,
         )
         or "equipment chest" in t_low
-        or re.search(r"obtain\s+(?:winter\s+crown|haas|spellblade|twinblades|great\s+dragon|golden\s+staff|raging\s+scythe)", t_low)
+        or re.search(
+            r"obtain\s+(?:winter\s+crown|haas|spellblade|twinblades|great\s+dragon|golden\s+staff|raging\s+scythe|dominance\s+ice|claude)",
+            t_low,
+        )
     )
     heals_commander = bool(re.search(r"(?:restore|recover|gain)\s+\d+\s+commander\s+hp|commander\s+restores?\s+\d+\s+hp", t_low))
     if obtains_equipment or heals_commander:
@@ -16719,7 +17119,7 @@ def _parse_db_card(
         if heals_commander:
             m_heal = re.search(r"(\d+)\s+(?:commander\s+)?hp", t_low)
             base["commander_heal"] = max(4, min(25, int(m_heal.group(1)))) if m_heal else 12
-        m_g = re.search(r"gain\s+(\d+)\s+gold", t_low)
+        m_g = re.search(r"(?:gain|and)\s+(\d+)\s+gold", t_low)
         if m_g:
             base["gold_gain"] = max(1, min(14, int(m_g.group(1))))
         return base
@@ -16755,16 +17155,16 @@ def _parse_db_card(
             return base
         return _enforce_orange_quality(base)
 
-    # 8. Unconditional Team Combat Buffs (avoid misparsing "lose HP" as +HP)
-    if any(k in t_low for k in ("dmg", "atk", "hp", "shield", "lifesteal", "attack speed", "atk speed")):
+    # 8. Unconditional Team Combat Buffs
+    if any(k in t_low for k in ("dmg", "atk", "attack", "hp", "shield", "lifesteal", "attack speed", "atk speed")):
         base["obs_archetype_id"] = "combat_buff"
         rar_scale = {"blue": 0.08, "purple": 0.14, "orange": 0.20}[rarity]
         added = False
-        if any(k in t_low for k in ("dmg", "atk", "hybrid atk", "physical atk", "magic")):
+        if any(k in t_low for k in ("dmg", "atk", "hybrid attack", "hybrid atk", "physical atk", "magic")):
             v = _extract_pct(
                 text,
                 [
-                    r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:dmg|damage|hybrid\s+atk|physical\s+atk|magic\s+atk|atk(?!\s*speed))",
+                    r"(\d+(?:\.\d+)?)%\s*(?:extra\s+)?(?:dmg|damage|hybrid\s+attack|hybrid\s+atk|physical\s+atk|magic\s+atk|atk(?!\s*speed))",
                     r"(?:dmg|damage)\s+increases?\s+by\s+(\d+(?:\.\d+)?)%",
                 ],
                 rar_scale,
@@ -16790,38 +17190,26 @@ def _parse_db_card(
         if added:
             return base
 
-    # 9. Unmodeled exotic mechanic: keep in 212-card catalog with sim_enabled=False (never dump to flat gold)
+    # 9. Unmodeled exotic mechanic: keep in 212-card catalog with sim_enabled=False
     base["obs_archetype_id"] = parsed_type if parsed_type in CANONICAL_ARCHETYPES else "economy"
     base["sim_enabled"] = False
     base["parse_status"] = "unmodeled"
     return base
 
 
-def _enforce_orange_quality(entry: Dict[str, Any]) -> Dict[str, Any]:
-    """Disable degraded Orange cards (<=6G or <=8 EXP without companion persistent/combat effect)."""
-    if entry.get("rarity") != "orange" or not entry.get("sim_enabled", True):
-        return entry
-    has_companion = any(entry.get(k) for k in _PERSISTENT_OR_STRONG_KEYS)
-    if has_companion:
-        return entry
-    g = entry.get("gold_gain")
-    xp = entry.get("exp_gain")
-    if (g is not None and int(g) <= 6) or (xp is not None and int(xp) <= 8):
-        entry["sim_enabled"] = False
-        if entry.get("parse_status") == "parsed_verified":
-            entry["parse_status"] = "unmodeled"
-    return entry
-
-
-def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
+def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, Any]:
     cfg_path = project_root / "configs" / "mcgg_config.json"
     db_path = project_root / "db" / "cards_db.json"
+    csv_path = project_root / "db" / "cards_db.csv"
 
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     db_raw = json.loads(db_path.read_text(encoding="utf-8"))
     db_cards: List[Dict[str, Any]] = db_raw if isinstance(db_raw, list) else db_raw.get("cards", [])
 
-    # Sync Dec 16 patch descriptions inside db/cards_db.json cleanly (Purple versions for hero augments)
+    if from_csv and csv_path.exists():
+        db_cards = _import_csv_into_db_cards(csv_path, db_cards)
+
+    # Preserve official Dec 16 patch descriptions inside db/cards_db.json (Purple versions for hero augments)
     for rec in db_cards:
         cname = str(rec.get("card_name", ""))
         rar = str(rec.get("rarity", "")).lower()
@@ -16833,8 +17221,6 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
             rec["effect_text"] = "Obtain a 3-Star Grock and enhance your Grock's skill and attributes (3-Star Shield: 10%)."
         elif cname == "Vengeful Aegis" and rar == "purple":
             rec["effect_text"] = "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes (3-Star Max HP Increase: 10%)."
-
-    db_path.write_text(json.dumps(db_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
     # Task 2 calibrated hero skill scaling (1-Star left 100% untouched)
     for u in cfg.get("units", []):
@@ -16856,16 +17242,6 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
 
     unit_name_map = _build_unit_name_map(cfg)
     cmd_name_map = _build_commander_name_map(cfg)
-
-    def _clean_display_name(raw_name: str) -> str:
-        key = raw_name.strip().lower()
-        if key in OCR_NAME_REPAIRS:
-            return OCR_NAME_REPAIRS[key]
-        cleaned = re.sub(r"^[•,\s]+", "", raw_name.strip())
-        cleaned = re.sub(r"[\s,]+$", "", cleaned)
-        if cleaned.lower().startswith("agusion"):
-            cleaned = "Gusion" + cleaned[7:]
-        return cleaned or raw_name.strip()
 
     # First pass: count rarities per normalized slug so Purple 3-Star augments keep bare canonical slugs
     rarities_by_slug: Dict[str, set] = {}
@@ -16912,19 +17288,25 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
                 is_ocr_corrupted=is_ocr_bad,
             )
 
-        # Final clean-slug guard: disable any residual digit-leading or garbled slug in sim
         if entry.get("sim_enabled", True) and re.match(r"^[0-9]", str(entry.get("id", ""))):
             entry["sim_enabled"] = False
             entry["parse_status"] = "ocr_corrupted"
 
         if entry.get("obs_archetype_id") not in CANONICAL_ARCHETYPES:
             entry["obs_archetype_id"] = "economy"
+
+        # Keep db/cards_db.json card_name & parsed_effect_type synchronized with canonical catalog entry (helps cv_adapter.py)
+        rec["card_name"] = str(entry["name"])
+        rec["parsed_effect_type"] = str(entry["obs_archetype_id"])
+
         used_ids.add(str(entry["id"]))
         new_catalog.append(entry)
 
+    out_db: Any = db_cards if isinstance(db_raw, list) else {**db_raw, "cards": db_cards}
+    db_path.write_text(json.dumps(out_db, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
     cfg["card_catalog"] = new_catalog
     cfg["card_legacy_aliases"] = dict(LEGACY_CURATED_ALIASES)
-
     cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
     by_rarity = Counter(str(c.get("rarity")) for c in new_catalog)
@@ -16937,6 +17319,7 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
     hero_augments = sum(1 for c in new_catalog if c.get("grant_specific_unit_id"))
 
     return {
+        "imported_from_csv": bool(from_csv),
         "total_catalog_cards": len(new_catalog),
         "sim_enabled_cards": sim_enabled,
         "commander_gated_enabled_cards": cmd_gated,
@@ -16950,11 +17333,12 @@ def sync_cards_catalog(project_root: Path) -> Dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync all 212 db/cards_db.json cards into configs/mcgg_config.json.")
+    parser = argparse.ArgumentParser(description="Sync db/cards_db.csv & db/cards_db.json into configs/mcgg_config.json.")
     parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument("--from-csv", action="store_true", help="Import edited card names/effects from db/cards_db.csv into db/cards_db.json first.")
     args = parser.parse_args()
     root = Path(args.project_root) if args.project_root else Path(__file__).resolve().parent.parent
-    summary = sync_cards_catalog(root)
+    summary = sync_cards_catalog(root, from_csv=args.from_csv)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 
@@ -21040,7 +21424,7 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ================================================================================
-FILE: configs/mcgg_config.json (7923 lines)
+FILE: configs/mcgg_config.json (7974 lines)
 ================================================================================
 {
   "schema_version": "2.6.3",
@@ -26885,8 +27269,8 @@ FILE: configs/mcgg_config.json (7923 lines)
       "exp_gain": 10
     },
     {
-      "id": "glittering_jewels",
-      "name": "Glittering Jewels",
+      "id": "glittering_jewels_i",
+      "name": "Glittering Jewels I",
       "rarity": "blue",
       "obs_archetype_id": "economy",
       "sim_enabled": true,
@@ -26963,9 +27347,10 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "rogues_aid",
       "name": "Rogue's Aid",
       "rarity": "blue",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 1
     },
     {
       "id": "uncertain_fortune",
@@ -26980,17 +27365,19 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "purest_power_i_blue",
       "name": "Purest Power I",
       "rarity": "blue",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.1
     },
     {
-      "id": "for_each_1_tile_s",
-      "name": "For each 1 tile(s)",
+      "id": "dimensional_shot_i",
+      "name": "Dimensional Shot I",
       "rarity": "blue",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.1
     },
     {
       "id": "meltdown_armor_i",
@@ -27119,40 +27506,48 @@ FILE: configs/mcgg_config.json (7923 lines)
       }
     },
     {
-      "id": "obtain_golden_staff",
-      "name": "Obtain Golden Staff,",
+      "id": "the_hunt",
+      "name": "The Hunt",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 2,
+      "gold_gain": 10
     },
     {
-      "id": "of_holy_objects",
-      "name": "of Holy Objects",
+      "id": "box_of_holy_objects",
+      "name": "Box of Holy Objects",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 2,
+      "gold_gain": 10
     },
     {
       "id": "fortified",
       "name": "Fortified",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 2,
+      "gold_gain": 10
     },
     {
-      "id": "2fylly_armed",
-      "name": "2FyLly Armed",
+      "id": "fully_armed",
+      "name": "Fully Armed",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.15,
+      "team_hp_bonus_pct": 0.15
     },
     {
-      "id": "agreement",
-      "name": "Agreement",
+      "id": "territory_agreement",
+      "name": "Territory Agreement",
       "rarity": "orange",
       "sim_enabled": true,
       "parse_status": "parsed_verified",
@@ -27187,8 +27582,8 @@ FILE: configs/mcgg_config.json (7923 lines)
       "instant_free_rerolls": 5
     },
     {
-      "id": "opening",
-      "name": "Opening",
+      "id": "partys_opening",
+      "name": "Party's Opening",
       "rarity": "orange",
       "sim_enabled": true,
       "parse_status": "parsed_verified",
@@ -27284,9 +27679,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "ethereal_essence",
       "name": "Ethereal Essence",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.16,
+      "team_aspd_bonus_pct": 0.16
     },
     {
       "id": "untamed_soul",
@@ -27307,11 +27704,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "gold_per_round_bonus": 3
     },
     {
-      "id": "eculiar_merchan",
-      "name": "eculiar Merchan",
+      "id": "peculiar_merchant",
+      "name": "Peculiar Merchant",
       "rarity": "orange",
       "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
+      "parse_status": "unmodeled",
       "obs_archetype_id": "economy"
     },
     {
@@ -27327,18 +27724,20 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "dimensional_shot_iii",
       "name": "Dimensional Shot III",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.2
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.25
     },
     {
-      "id": "copyca_tf",
-      "name": "Copyca_tf",
+      "id": "copycat",
+      "name": "Copycat",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 6,
+      "free_items": 1
     },
     {
       "id": "shield_of_fortune",
@@ -27350,8 +27749,8 @@ FILE: configs/mcgg_config.json (7923 lines)
       "gold_gain": 10
     },
     {
-      "id": "blessing",
-      "name": "Blessing",
+      "id": "defenders_blessing",
+      "name": "Defender's Blessing",
       "rarity": "orange",
       "sim_enabled": true,
       "parse_status": "parsed_verified",
@@ -27508,9 +27907,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "glorious_claim",
       "name": "Glorious Claim",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "experienced_shuffle",
@@ -27522,11 +27923,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "exp_gain": 22
     },
     {
-      "id": "hturret_of_guardians",
-      "name": "hTurret of Guardians",
+      "id": "turret_of_guardians",
+      "name": "Turret of Guardians",
       "rarity": "orange",
       "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
+      "parse_status": "unmodeled",
       "obs_archetype_id": "hero_recruit"
     },
     {
@@ -27560,9 +27961,10 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "disco_fever",
       "name": "Disco Fever",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.18
     },
     {
       "id": "constellation",
@@ -27575,22 +27977,25 @@ FILE: configs/mcgg_config.json (7923 lines)
       "team_hp_bonus_pct": 0.15
     },
     {
-      "id": "call",
-      "name": "Call*",
+      "id": "allys_call",
+      "name": "Ally's Call",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "gold_gain": 12
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 12,
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 3
     },
     {
       "id": "glorious_claim_plus",
       "name": "Glorious Claim+",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "gold_gain": 12
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 12,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "experienced_shuffle_plus",
@@ -27612,20 +28017,24 @@ FILE: configs/mcgg_config.json (7923 lines)
       "gold_per_round_bonus": 3
     },
     {
-      "id": "arqygqy_iii",
-      "name": "aRqygqy III",
+      "id": "payday_iii",
+      "name": "Payday III",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 24,
+      "gold_per_round_bonus": 2
     },
     {
-      "id": "geyqpeys_windfall",
-      "name": "geyqpey's Windfall",
+      "id": "journeys_windfall",
+      "name": "Journey's Windfall",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 10,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "rising_festivities",
@@ -27718,8 +28127,8 @@ FILE: configs/mcgg_config.json (7923 lines)
       "gold_gain": 8
     },
     {
-      "id": "j_ylias_power",
-      "name": "J!ylia's Power",
+      "id": "lylias_power",
+      "name": "Lylia's Power",
       "rarity": "orange",
       "sim_enabled": false,
       "parse_status": "commander_exclusive",
@@ -27771,16 +28180,19 @@ FILE: configs/mcgg_config.json (7923 lines)
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "nana",
       "obs_archetype_id": "equipment",
-      "free_items": 1
+      "free_items": 1,
+      "gold_gain": 8
     },
     {
       "id": "lings_power",
       "name": "Ling's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "ling",
-      "obs_archetype_id": "economy"
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4
     },
     {
       "id": "laylas_power",
@@ -27796,10 +28208,12 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "vales_power",
       "name": "Vale's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "vale",
-      "obs_archetype_id": "economy"
+      "gold_gain": 9,
+      "free_rerolls_per_round": 1
     },
     {
       "id": "zilongs_power",
@@ -27810,22 +28224,24 @@ FILE: configs/mcgg_config.json (7923 lines)
       "obs_archetype_id": "economy"
     },
     {
-      "id": "power",
-      "name": "Power",
+      "id": "fannys_power",
+      "name": "Fanny's Power",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
-      "obs_archetype_id": "exp_or_capacity",
-      "extra_capacity": 1
+      "sim_enabled": false,
+      "parse_status": "commander_exclusive",
+      "obs_archetype_id": "exp_or_capacity"
     },
     {
       "id": "moskovs_power",
       "name": "Moskov's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "moscov",
-      "obs_archetype_id": "economy"
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
     },
     {
       "id": "guineveres_power",
@@ -27835,7 +28251,7 @@ FILE: configs/mcgg_config.json (7923 lines)
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "guinevere",
       "obs_archetype_id": "economy",
-      "instant_free_rerolls": 8
+      "free_rerolls_per_round": 2
     },
     {
       "id": "lukass_power",
@@ -27891,10 +28307,12 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "paquitos_power",
       "name": "Paquito's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "paquito",
-      "obs_archetype_id": "economy"
+      "mirror_clone_count": 2,
+      "gold_gain": 3
     },
     {
       "id": "gusions_power",
@@ -27933,7 +28351,7 @@ FILE: configs/mcgg_config.json (7923 lines)
     },
     {
       "id": "johnsons_power_2",
-      "name": "-Johnson's Power",
+      "name": "Johnson's Power",
       "rarity": "orange",
       "sim_enabled": false,
       "parse_status": "commander_exclusive",
@@ -27949,8 +28367,8 @@ FILE: configs/mcgg_config.json (7923 lines)
       "obs_archetype_id": "economy"
     },
     {
-      "id": "u_zhongs_power",
-      "name": "u Zhong's Power",
+      "id": "yu_zhongs_power",
+      "name": "Yu Zhong's Power",
       "rarity": "orange",
       "sim_enabled": false,
       "parse_status": "commander_exclusive",
@@ -28221,9 +28639,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "total_domination",
       "name": "Total Domination",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 1,
+      "team_hp_bonus_pct": 0.06
     },
     {
       "id": "bright_sunshine",
@@ -28266,9 +28686,10 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "steel_front",
       "name": "Steel Front",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_hp_bonus_pct": 0.14
     },
     {
       "id": "frontier_blitz",
@@ -28283,9 +28704,10 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "peerless_valor",
       "name": "Peerless Valor",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_aspd_bonus_pct": 0.14
     },
     {
       "id": "pas_de_deux",
@@ -28321,9 +28743,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "reinforcement_plus",
       "name": "Reinforcement+",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4
     },
     {
       "id": "fast_promotion",
@@ -28337,9 +28761,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "magic_surge",
       "name": "Magic Surge",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.14,
+      "team_aspd_bonus_pct": 0.1
     },
     {
       "id": "talisman_unleashed",
@@ -28372,9 +28798,11 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "glorious_rogue",
       "name": "Glorious Rogue",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "free_items": 1,
+      "team_atk_bonus_pct": 0.08
     },
     {
       "id": "seal_dispel",
@@ -28412,9 +28840,10 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "purest_power_i",
       "name": "Purest Power I",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.15
     },
     {
       "id": "forbidden_power",
@@ -28440,18 +28869,20 @@ FILE: configs/mcgg_config.json (7923 lines)
       "id": "dimensional_shot_ii",
       "name": "Dimensional Shot II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.14
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.16
     },
     {
       "id": "trust_fund",
       "name": "Trust Fund",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 12,
+      "gold_per_round_bonus": 1
     },
     {
       "id": "tactical_airdrop",
@@ -28460,7 +28891,7 @@ FILE: configs/mcgg_config.json (7923 lines)
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.14,
+      "team_atk_bonus_pct": 0.15,
       "team_hp_bonus_pct": 0.14
     },
     {
@@ -28606,20 +29037,24 @@ FILE: configs/mcgg_config.json (7923 lines)
       "obs_archetype_id": "economy"
     },
     {
-      "id": "when_your_heros_hp",
-      "name": "When your Hero's HP",
+      "id": "untamed_soul_ii",
+      "name": "Untamed Soul II",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "ocr_corrupted",
-      "obs_archetype_id": "combat_buff"
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_aspd_bonus_pct": 0.18
     },
     {
       "id": "neon_zenith",
       "name": "Neon Zenith",
       "rarity": "purple",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "exp_or_capacity",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exp_gain": 8,
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 4
     },
     {
       "id": "bruisers_badge",
@@ -34543,9 +34978,9 @@ FILE: db/cards_db.json (2122 lines)
 [
   {
     "rarity": "blue",
-    "card_name": "ExcellentlRecqui",
+    "card_name": "Excellent Recruit",
     "effect_text": "Obtain 2 3-Gold Hero(es).",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
     "column_index": 1,
     "raw_ocr": "ExcellentlRecqui\nObtain 2 3-Gold\nHero(es).",
@@ -34573,7 +35008,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "littering JeweEJE.,",
+    "card_name": "Glittering Jewels I",
     "effect_text": "Gain 9 free Shop refresh(es).",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
@@ -34584,7 +35019,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "blue",
     "card_name": "Rock Solid",
-    "effect_text": "i Commander gains 20 Shield.",
+    "effect_text": "Commander gains 20 Shield.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
     "column_index": 1,
@@ -34605,7 +35040,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "blue",
     "card_name": "Magic Immersion I",
     "effect_text": "Allied Heroes with Equipment restore 4 extra Mana on Basic ATKs.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
     "column_index": 3,
     "raw_ocr": "agic Immersion [\nAllied Heroes with\nEquipment restore 4\nextra Mana on Basic\nATKs.",
@@ -34613,7 +35048,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "reath of Berserk",
+    "card_name": "Breath of Berserk",
     "effect_text": "Allies gain 5% Hybrid Lifesteal and 5% DMG Increase.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
@@ -34635,7 +35070,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "blue",
     "card_name": "Healing Fountain",
     "effect_text": "Restore 3 Commander HP each round, and gain 2 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
     "column_index": 2,
     "raw_ocr": "Healing Fountain\nRestore 3 Commander\nHP each round, and\ngain 2 Gold.",
@@ -34645,7 +35080,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "blue",
     "card_name": "Prime Selection",
     "effect_text": "Get 1 Magic Crystal Chest. Select 1 of the 3 random Magic Crystals.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
     "column_index": 3,
     "raw_ocr": "Prime Selection\nGet 1 Magic Crystal\nChest. Select 1 of the 3\nrandom Magic Crystals.",
@@ -34663,8 +35098,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "ncertain Fortune",
-    "effect_text": "i Have 50% chance to gain 7 Gold, chance to gain 15 Gold.",
+    "card_name": "Uncertain Fortune",
+    "effect_text": "Have 50% chance to gain 7 Gold, chance to gain 15 Gold.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
     "column_index": 1,
@@ -34674,8 +35109,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "blue",
     "card_name": "Purest Power I",
-    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 20%",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 20% Hybrid Attack.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
     "column_index": 2,
     "raw_ocr": "Purest Power I\nWhen the activated\nSynergy count reaches\n6, Heroes under this\nSynergy gain 20%",
@@ -34683,9 +35118,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "For each 1 tile(s)",
-    "effect_text": "between an allied Hero and their target, increase DMG dealt to",
-    "parsed_effect_type": "hero_recruit",
+    "card_name": "Dimensional Shot I",
+    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to that target by 5%.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
     "column_index": 3,
     "raw_ocr": "For each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
@@ -34715,7 +35150,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "blue",
     "card_name": "Victory's Blessing",
     "effect_text": "Gain 2 Commander Shield upon winning a battle.",
-    "parsed_effect_type": "combat_buff",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
     "column_index": 2,
     "raw_ocr": "Victory's Blessing\nGain 2 Commander\nShield upon winning a\nbattle.",
@@ -34723,9 +35158,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "Untamed Soull",
+    "card_name": "Untamed Soul I",
     "effect_text": "When your Hero's HP first drops below 60%, gain 35% ATK Speed for 8s.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
     "column_index": 3,
     "raw_ocr": "Untamed Soull\nWhen your Hero's HP\nfirst drops below 60%,\ngain 35% ATK Speed\nfor 8s.",
@@ -34733,7 +35168,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "blue",
-    "card_name": "Cyclone SigiU",
+    "card_name": "Cyclone Sigil",
     "effect_text": "Obtain a 2-Star Vale and enhance your Vale's skill and attributes.",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
@@ -34764,7 +35199,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "blue",
     "card_name": "Strings Attached",
-    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes (2-Star Love Energy Magic Bonus: 330%).",
+    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes.",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
     "column_index": 3,
@@ -34793,9 +35228,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Obtain Golden Staff,",
-    "effect_text": "Demon Hunter Sword, Sea Halberd, and 10 Gold.",
-    "parsed_effect_type": "economy",
+    "card_name": "The Hunt",
+    "effect_text": "Obtain Golden Staff, Demon Hunter Sword, Sea Halberd, and 10 Gold.",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
     "column_index": 1,
     "raw_ocr": "Obtain Golden Staff,\nDemon Hunter Sword,\nSea Halberd, and 10\nGold.",
@@ -34803,9 +35238,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "of Holy Objects",
+    "card_name": "Box of Holy Objects",
     "effect_text": "Obtain Spellblade Talisman, Glowing Wand, Ice Queen Wand, and 10 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
     "column_index": 2,
     "raw_ocr": "of Holy Objects\nObtain Spellblade\nTalisman, Glowing\nWand, Ice Queen Wand,\nand 10 Gold.",
@@ -34815,7 +35250,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Fortified",
     "effect_text": "Obtain Dominance Ice, Blade Armor, Guardian Helmet, and 10 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
     "column_index": 3,
     "raw_ocr": "Fortified\nObtain Dominance Ice,\nBlade Armor, Guardian\nHelmet, and 10 Gold.",
@@ -34823,9 +35258,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "2FyLly Armed",
-    "effect_text": "When battle starts, allied Heroes with no Equipment gain 2 random temporary",
-    "parsed_effect_type": "equipment",
+    "card_name": "Fully Armed",
+    "effect_text": "When battle starts, allied Heroes with no Equipment gain 2 random temporary Eqiupment.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
     "column_index": 4,
     "raw_ocr": "2FyLly Armed\nWhen battle starts,\nallied Heroes with no\nEquipment gain 2\nrandom temporary",
@@ -34833,7 +35268,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Agreemen",
+    "card_name": "Territory Agreement",
     "effect_text": "Gain 53 Gold, but your Commander can only level up to 8.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
@@ -34848,7 +35283,7 @@ FILE: db/cards_db.json (2122 lines)
     "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
     "column_index": 2,
-    "raw_ocr": "Technological Revolütion\nReduce EXP required to\nupgrade Commander\nLevel by 25%.",
+    "raw_ocr": "Technological Revol??tion\nReduce EXP required to\nupgrade Commander\nLevel by 25%.",
     "needs_manual_check": false
   },
   {
@@ -34873,9 +35308,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Opening",
+    "card_name": "Party's Opening",
     "effect_text": "Increase Hero Capacity by 1, and gain 3 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
     "column_index": 1,
     "raw_ocr": "Opening\nIncrease Hero Capacity\nby 1, and gain 3 Gold.",
@@ -34885,7 +35320,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Magic Immersion III",
     "effect_text": "Allied Heroes with Equipment restore 12 extra Mana on Basic ATKs.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
     "column_index": 2,
     "raw_ocr": "agic Immersion Ill\nAllied Heroes with\nEquipment restore 12\nextra Mana on Basic\nATKs.",
@@ -34905,7 +35340,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Sharp Arrow",
     "effect_text": "Allied Heroes in the last row increase their Physical ATK by 15% with each Basic ATK,",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
     "column_index": 4,
     "raw_ocr": "Sharp Arrow\nAllied Heroes in the last\nrow increase their\nPhysical ATK by 15%\nwith each Basic ATK,",
@@ -34913,7 +35348,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Ppening Promotion",
+    "card_name": "Opening Promotion",
     "effect_text": "Gain 2 Gold. The first Hero purchase each round is free.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-004.png",
@@ -34975,17 +35410,17 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Ethereal Essence",
     "effect_text": "Allies gain 70% Mana after each of their first 2 skill casts.",
-    "parsed_effect_type": "other",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
     "column_index": 3,
-    "raw_ocr": "—Ethereal Essence\nAllies gain 70% Mana\nafter each of their first 2\nskill casts.",
+    "raw_ocr": "-Ethereal Essence\nAllies gain 70% Mana\nafter each of their first 2\nskill casts.",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Untamed Soul",
     "effect_text": "When an allied Hero's HP drops below 60% for the first time, gain 120% ATK Speed for 8s.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
     "column_index": 4,
     "raw_ocr": "Untamed Soul\nWhen an allied Hero's\nHP drops below 60% for\nthe first time, gain 120%\nATK Speed for 8s.",
@@ -34993,7 +35428,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "hhe More, the Merrier",
+    "card_name": "The More, the Merrier",
     "effect_text": "After the battle, gain 1 Gold for every 1 Synergy activated.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
@@ -35003,9 +35438,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "eculiar Merchan",
+    "card_name": "Peculiar Merchant",
     "effect_text": "Open a special promotional shop once where you can find everything you need!",
-    "parsed_effect_type": "other",
+    "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
     "column_index": 2,
     "raw_ocr": "eculiar Merchan\nOpen a special\npromotional shop once\nwhere you can find\neverything you need!",
@@ -35024,8 +35459,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Dimensional Shot III",
-    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to that target by 16%.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
     "column_index": 4,
     "raw_ocr": "mensional Sho Ill\nFor each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
@@ -35033,9 +35468,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Copyca_tf",
+    "card_name": "Copycat",
     "effect_text": "Gain 6 Gold and an Enhance & Duplicate Device. Use it to enhance the current Equipment, then create 2 duplicate(s) of it. (Special Equipment cannot be copied.)",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
     "column_index": 1,
     "raw_ocr": "Copyca_tf\nGain 6 Gold and an Enhance &\nDuplicate Device. Use it to\nenhance the current\nEquipment, then create 2\nduplicate(s) of it. (Special\nEquipment cannot be copied.)",
@@ -35044,7 +35479,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Shield of Fortune",
-    "effect_text": "Gain 10 Gold and 30 Shield of Fortune (consumed first). After 5 round(s), any remaining Shield of Fortune is converted into Gold at a",
+    "effect_text": "Gain 10 Gold and 30 Shield of Fortune (consumed first). After 5 round(s), any remaining Shield of Fortune is converted into Gold at a 1:1 ratio.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
     "column_index": 2,
@@ -35053,9 +35488,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Blessing",
+    "card_name": "Defender's Blessing",
     "effect_text": "Obtain Defender Magic Crystal, Ancient Wrath, and Hylos.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
     "column_index": 3,
     "raw_ocr": "Blessing\nObtain Defender Magic\nCrystal, Ancient Wrath,\nand Hylos.",
@@ -35065,7 +35500,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Dauntless' Blessing .",
     "effect_text": "Obtain Dauntless Magic Crystal, Antique Cuirass, and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
     "column_index": 4,
     "raw_ocr": "Dauntless' Blessing .\nObtain Dauntless Magic\nCrystal, Antique\nCuirass, and\nLapu-Lapu.",
@@ -35075,7 +35510,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Weapon Master's Blessing",
     "effect_text": "Obtain Weapon Master Magic Crystal, War Axe, and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
     "column_index": 1,
     "raw_ocr": "Weapon Master's Blessing\nObtain Weapon Master\nMagic Crystal, War Axe,\nand Lapu-Lapu.",
@@ -35085,7 +35520,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Deadeye's Blessing",
     "effect_text": "Obtain Deadeye Magic Crystal, Berserker's Fury, and Irithel.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
     "column_index": 2,
     "raw_ocr": "Deadeye's Blessing\nObtain Deadeye Magic\nCrystal, Berserker's\nFury, and Irithel.",
@@ -35093,19 +35528,19 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "S arggægris Blessing",
+    "card_name": "Stargazer's Blessing",
     "effect_text": "Obtain Stargazer Magic Crystal, Purple Buff, and Selena.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
     "column_index": 3,
-    "raw_ocr": "S arggægris Blessing\nObtain Stargazer Magic\nCrystal, Purple Buff,\nand Selena.",
+    "raw_ocr": "S argg??gris Blessing\nObtain Stargazer Magic\nCrystal, Purple Buff,\nand Selena.",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Swiftblade's Blessing",
     "effect_text": "Obtain Swiftblade Magic Crystal, Winter Crown, and Yi Sun-shin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
     "column_index": 4,
     "raw_ocr": "Swiftblade's Blessing\nObtain Swiftblade\nMagic Crystal, Winter\nCrown, and Yi\nSun-shin.",
@@ -35115,7 +35550,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Mage's Blessing'",
     "effect_text": "Obtain Mage Magic Crystal, Spellblade Talisman, and Zhuxin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
     "column_index": 1,
     "raw_ocr": "Mage's Blessing'\nObtain Mage Magic\nCrystal, Spellblade\nTalisman, and Zhuxin.",
@@ -35125,7 +35560,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Titan's Blessing",
     "effect_text": "Obtain Titan Magic Crystal, Equipment Chest, and Helcurt.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
     "column_index": 2,
     "raw_ocr": "Titan's Blessing\nObtain Titan Magic\nCrystal, Equipment\nChest, and Helcurt.",
@@ -35133,19 +35568,19 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "chomancer•s Blessing",
+    "card_name": "Echomancer's Blessing",
     "effect_text": "Obtain Echomancer Magic Crystal, Equipment Chest, and Harley.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
     "column_index": 3,
-    "raw_ocr": "chomancer•s Blessing\nObtain Echomancer\nMagic Crystal,\nEquipment Chest, and\nHarley.",
+    "raw_ocr": "chomancer-s Blessing\nObtain Echomancer\nMagic Crystal,\nEquipment Chest, and\nHarley.",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
-    "card_name": "AIRY TAIL's Blessing",
+    "card_name": "FAIRY TAIL's Blessing",
     "effect_text": "Obtain FAIRY TAIL Magic Crystal, Equipment Chest, and Juvia.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
     "column_index": 4,
     "raw_ocr": "AIRY TAIL's Blessing\nObtain FAIRY TAIL\nMagic Crystal,\nEquipment Chest, and\nJuvia.",
@@ -35153,9 +35588,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "S ECTRE's Blessing",
+    "card_name": "SPECTRE's Blessing",
     "effect_text": "Obtain SPECTRE Magic Crystal, Equipment Chest, and Yi Sun-shin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
     "column_index": 1,
     "raw_ocr": "S ECTRE's Blessing\nObtain SPECTRE Magic\nCrystal, Equipment\nChest, and Yi Sun-shin.",
@@ -35163,9 +35598,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "YS arbelle's Blessing",
+    "card_name": "Starbelle's Blessing",
     "effect_text": "Obtain Starbelle Magic Crystal, Equipment Chest, and Zhuxin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
     "column_index": 2,
     "raw_ocr": "YS arbelle's Blessing\nObtain Starbelle Magic\nCrystal, Equipment\nChest, and Zhuxin.",
@@ -35173,9 +35608,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "awnbringer's Blessing",
-    "effect_text": "D. Obtain Dawnbringer Magic Crystal, Equipment Chest, and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "card_name": "Dawnbringer's Blessing",
+    "effect_text": "Obtain Dawnbringer Magic Crystal, Equipment Chest, and Lapu-Lapu.",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
     "column_index": 3,
     "raw_ocr": "awnbringer's Blessing\nD.\nObtain Dawnbringer\nMagic Crystal,\nEquipment Chest, and\nLapu-Lapu.",
@@ -35183,9 +35618,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "ruiser's Blessing",
+    "card_name": "Bruiser's Blessing",
     "effect_text": "Obtain Bruiser Magic Crystal, Golden Staff, and Masha.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
     "column_index": 4,
     "raw_ocr": "ruiser's Blessing\nObtain Bruiser Magic\nCrystal, Golden Staff,\nand Masha.",
@@ -35193,8 +35628,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "ield of Fortune+",
-    "effect_text": "Gain 15 Gold and 30 Shield of Fortune (consumed first). After 2 round(s), any remaining Shield of Fortune is converted into Gold at a",
+    "card_name": "Shield of Fortune+",
+    "effect_text": "Gain 15 Gold and 30 Shield of Fortune (consumed first). After 2 round(s), any remaining Shield of Fortune is converted into Gold at a 1:1 ratio.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
     "column_index": 1,
@@ -35213,8 +35648,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "xperienced Shu e",
-    "effect_text": "Gain 22 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",
+    "card_name": "Experienced Shuffle",
+    "effect_text": "Gain 22 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop refresh every round.",
     "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
     "column_index": 3,
@@ -35223,7 +35658,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "hTurret of Guardians",
+    "card_name": "Turret of Guardians",
     "effect_text": "Obtain a ranged Turret with random Synergy x2.",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
@@ -35264,8 +35699,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Disco Fever",
-    "effect_text": "Every 8s after battle starts, randomly make 2 enemies dance for 2s. 2 of your strongest allies",
-    "parsed_effect_type": "other",
+    "effect_text": "Every 8s after battle starts, randomly make 2 enemies dance for 2s. 2 of your strongest allies gain 35% Hybrid Attack.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-012.png",
     "column_index": 4,
     "raw_ocr": "Disco Fever\nEvery 8s after battle\nstarts, randomly make 2\nenemies dance for 2s. 2\nof your strongest allies",
@@ -35275,7 +35710,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Constellation",
     "effect_text": "For each activated Synergy, allies gain 2.5% Hybrid ATK and HP. This bonus increases by 50% upon activating 10 Synergies.",
-    "parsed_effect_type": "synergy",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
     "column_index": 1,
     "raw_ocr": "Constellation\nFor each activated Synergy,\nallies gain 2.5% Hybrid ATK\nand HP. This bonus\nincreases by 50% upon\nactivating 10 Synergies.",
@@ -35283,8 +35718,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Call*",
-    "effect_text": "Gain 12 Gold immediately. Upon Star-Up, obtain 1 random Hero(es) with at",
+    "card_name": "Ally's Call",
+    "effect_text": "Gain 12 Gold immediately. Upon Star-Up, obtain 1 random Hero(es) with at least 1 shared synergy.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
     "column_index": 2,
@@ -35303,8 +35738,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Experienced Shu e+",
-    "effect_text": "Gain 30 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",
+    "card_name": "Experienced Shuffle+",
+    "effect_text": "Gain 30 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop refresh of each round.",
     "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
     "column_index": 4,
@@ -35323,7 +35758,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "aRqygqy III",
+    "card_name": "Payday III",
     "effect_text": "Gain 12 Gold immediately and 12 Gold per round for the next 2 rounds.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
@@ -35333,7 +35768,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "geyqpey's Windfall",
+    "card_name": "Journey's Windfall",
     "effect_text": "Receive one of the following rewards immediately and every 6 round(s) thereafter: 5 Gold, 10 Gold, or 15 Gold.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
@@ -35343,9 +35778,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Rising Festivi ies",
+    "card_name": "Rising Festivities",
     "effect_text": "Gain 5 Gold. Afterward, gain 1 random Hero(es) each round costing (Commander Level -5)",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
     "column_index": 4,
     "raw_ocr": "Rising Festivi ies\nGain 5 Gold. Afterward,\ngain 1 random Hero(es)\neach round costing\n(Commander Level -5)",
@@ -35363,7 +35798,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Alice's Power,",
+    "card_name": "Alice's Power",
     "effect_text": "Gain 5 EXP. Heroes selected by Alice's skill gain 35% extra Hybrid A TK. (Exclusive to Commander Alice)",
     "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-015.png",
@@ -35403,28 +35838,28 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "•agura's Power",
+    "card_name": "Kagura's Power",
     "effect_text": "Select a Hero. When battle starts, they gain 20% Hybrid Lifesteal and Hybrid ATK.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
     "column_index": 2,
-    "raw_ocr": "•agura's Power\nSelect a Hero. When\nbattle starts, they gain\n20% Hybrid Lifesteal\nand Hybrid ATK.",
+    "raw_ocr": "-agura's Power\nSelect a Hero. When\nbattle starts, they gain\n20% Hybrid Lifesteal\nand Hybrid ATK.",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
-    "card_name": "•Johnson's Power",
+    "card_name": "Johnson's Power",
     "effect_text": "Increases the number of Johnnies in the Hero Pool by 5. Johnny gains 35% Hybrid ATK nd Max HP. (Exclusive to Commander Johnson)",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
     "column_index": 3,
-    "raw_ocr": "•Johnson's Power\nIncreases the number of\nJohnnies in the Hero Pool by 5.\nJohnny gains 35% Hybrid ATK\nnd Max HP.\n(Exclusive to Commander\nJohnson)",
+    "raw_ocr": "-Johnson's Power\nIncreases the number of\nJohnnies in the Hero Pool by 5.\nJohnny gains 35% Hybrid ATK\nnd Max HP.\n(Exclusive to Commander\nJohnson)",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Lunox's Power",
-    "effect_text": "Gain 8 Gold. When you first activate a Synergy to 6, gain 18 more Gold. (Exclusive to",
+    "effect_text": "Gain 8 Gold. When you first activate a Synergy to 6, gain 18 more Gold. (Exclusive to Lunox)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
     "column_index": 4,
@@ -35433,8 +35868,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "J!ylia's Power",
-    "effect_text": "When the Commander reaches Lv.6, receive a 5-Gold Hero along with 2 piece(s) of",
+    "card_name": "Lylia's Power",
+    "effect_text": "When the Commander reaches Lv.6, receive a 5-Gold Hero along with 2 piece(s) of Equipment.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
     "column_index": 1,
@@ -35454,7 +35889,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Cyclops' Power",
-    "effect_text": "Gain 12 Gold. When any Commander is eliminated, gain 15% of their deployed Heroes'",
+    "effect_text": "Gain 12 Gold. When any Commander is eliminated, gain 15% of their deployed Heroes' Total cost of gold.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
     "column_index": 3,
@@ -35483,9 +35918,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Nana's Power ,",
-    "effect_text": "Gain 1 Equipment Chest and 8 Gold. Commander becomes immune to fatal DMG",
-    "parsed_effect_type": "economy",
+    "card_name": "Nana's Power",
+    "effect_text": "Gain 1 Equipment Chest and 8 Gold. Commander becomes immune to fatal DMG for once.",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
     "column_index": 2,
     "raw_ocr": "Nana's Power ,\nGain 1 Equipment\nChest and 8 Gold.\nCommander becomes\nimmune to fatal DMG",
@@ -35495,7 +35930,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Ling's Power",
     "effect_text": "At Commander Lv.4, 5, and 7, obtain the same random 4-Gold Hero.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
     "column_index": 3,
     "raw_ocr": "Ling's Power\nAt Commander Lv.4, 5,\nand 7, obtain the same\nrandom 4-Gold Hero.",
@@ -35505,7 +35940,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Layla's Power",
     "effect_text": "For every 40000 DMG dealt by all allies, obtain 1 Hero from your most activated Synergy.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
     "column_index": 4,
     "raw_ocr": "Layla's Power\nFor every 40000 DMG\ndealt by all allies, obtain\n1 Hero from your most\nactivated Synergy.",
@@ -35524,7 +35959,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Zilong's Power",
-    "effect_text": "Great Dragon Spear + 30% Hybrid A TK. The Shop auto-refreshes to fill all slots with its traits. Select 1 trait for free. (Exclusive to",
+    "effect_text": "Great Dragon Spear + 30% Hybrid A TK. The Shop auto-refreshes to fill all slots with its traits. Select 1 trait for free. (Exclusive to Zilong)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
     "column_index": 2,
@@ -35533,7 +35968,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Power",
+    "card_name": "Fanny's Power",
     "effect_text": "After Commander reaches Lv.5, Hero Capacity +1.",
     "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
@@ -35544,8 +35979,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Moskov's Power",
-    "effect_text": "Obtain a random I-Gold Hero immediately. In each of the following rounds, obtain a random 2-Gold, 3-Gold, 4-Gold, and 5-Gold Hero in",
-    "parsed_effect_type": "economy",
+    "effect_text": "Obtain a random I-Gold Hero immediately. In each of the following rounds, obtain a random 2-Gold, 3-Gold, 4-Gold, and 5-Gold Hero in sequence.",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
     "column_index": 4,
     "raw_ocr": "Moskov's Power\nObtain a random I-Gold\nHero immediately. In each of\nthe following rounds, obtain\na random 2-Gold, 3-Gold,\n4-Gold, and 5-Gold Hero in",
@@ -35554,7 +35989,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Guinevere's Power",
-    "effect_text": "For the next 13 rounds, 1 free Hero will appear in Shop after auto-refresh at the start",
+    "effect_text": "For the next 13 rounds, 1 free Hero will appear in Shop after auto-refresh at the start of each round.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
     "column_index": 1,
@@ -35564,7 +35999,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Lukas's Power",
-    "effect_text": "Gain 12 Gold. Sacred Beast gains 30% extra DMG and HP. (Exclusive to",
+    "effect_text": "Gain 12 Gold. Sacred Beast gains 30% extra DMG and HP. (Exclusive to commander Lukas)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
     "column_index": 2,
@@ -35573,8 +36008,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": ", Miya's Power",
-    "effect_text": "Gain 12 Gold. Obtain Lunar Longbow. When equipped, grants ATK Speed. Upon killin an enemy, restores 20 /o Max HP to an",
+    "card_name": "Miya's Power",
+    "effect_text": "Gain 12 Gold. Obtain Lunar Longbow. When equipped, grants ATK Speed. Upon killin an enemy, restores 20 /o Max HP to an ally.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
     "column_index": 3,
@@ -35583,18 +36018,18 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "•Aurora's Power",
-    "effect_text": "Up to 6 times per match: If you don't purchase any Heroes in a round, receive a random reward worth at least 6 Gold when the next",
+    "card_name": "Aurora's Power",
+    "effect_text": "Up to 6 times per match: If you don't purchase any Heroes in a round, receive a random reward worth at least 6 Gold when the next round start.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
     "column_index": 4,
-    "raw_ocr": "•Aurora's Power\nUp to 6 times per match: If\nyou don't purchase any\nHeroes in a round, receive a\nrandom reward worth at\nleast 6 Gold when the next",
+    "raw_ocr": "-Aurora's Power\nUp to 6 times per match: If\nyou don't purchase any\nHeroes in a round, receive a\nrandom reward worth at\nleast 6 Gold when the next",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Karina's Power",
-    "effect_text": "Gain 6 Gold. Twinblades gain 40% ATK Speed. (Exclusive to",
+    "effect_text": "Gain 6 Gold. Twinblades gain 40% ATK Speed. (Exclusive to commander Karina)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
     "column_index": 1,
@@ -35624,8 +36059,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Paquito's Power",
-    "effect_text": "Obtain Glory Gloves. Equip to a Hero that is 3-Gold or lower to obtain their I-Star copy",
-    "parsed_effect_type": "economy",
+    "effect_text": "Obtain Glory Gloves. Equip to a Hero that is 3-Gold or lower to obtain their I-Star copy x4 and 3 gold.",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
     "column_index": 4,
     "raw_ocr": "Paquito's Power\nObtain Glory Gloves.\nEquip to a Hero that is\n3-Gold or lower to\nobtain their I-Star copy",
@@ -35633,9 +36068,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "AGusion's Power",
+    "card_name": "Gusion's Power",
     "effect_text": "Gain 1 Role Magic Crystal Chest and 3 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
     "column_index": 1,
     "raw_ocr": "AGusion's Power\nGain 1 Role Magic\nCrystal Chest and 3\nGold.",
@@ -35654,7 +36089,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Zilong's Power",
-    "effect_text": "Obtain Great Dragon Spear. When equipped, grants a 20% chance to activate extra ATKs every Basic ATK. Get traits from the Shop to",
+    "effect_text": "Obtain Great Dragon Spear. When equipped, grants a 20% chance to activate extra ATKs every Basic ATK. Get traits from the Shop to enhance equipment.",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
     "column_index": 3,
@@ -35673,18 +36108,18 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "-Johnson's Power",
-    "effect_text": "Open Johnson's Skill Shop to pick a Johnny (3•Gold Hero) with 2 random Synergies. All future Johnnies in regular Shop refreshes will have those same Synergies.",
+    "card_name": "Johnson's Power",
+    "effect_text": "Open Johnson's Skill Shop to pick a Johnny (3-Gold Hero) with 2 random Synergies. All future Johnnies in regular Shop refreshes will have those same Synergies.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
     "column_index": 1,
-    "raw_ocr": "-Johnson's Power\nOpen Johnson's Skill Shop to\npick a Johnny (3•Gold Hero)\nwith 2 random Synergies. All\nfuture Johnnies in regular\nShop refreshes will have those\nsame Synergies.",
+    "raw_ocr": "-Johnson's Power\nOpen Johnson's Skill Shop to\npick a Johnny (3-Gold Hero)\nwith 2 random Synergies. All\nfuture Johnnies in regular\nShop refreshes will have those\nsame Synergies.",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Lunox's Power",
-    "effect_text": "Gain 6 Gold. Select one of your Heroes without a Blessing to grant them a random",
+    "effect_text": "Gain 6 Gold. Select one of your Heroes without a Blessing to grant them a random Blessing",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
     "column_index": 2,
@@ -35693,9 +36128,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "u Zhong's Power",
-    "effect_text": "he subsequent Go Go Cards are upgraded by 1 quality tier. If already at maximum quality, receive a random Black Dragon",
-    "parsed_effect_type": "other",
+    "card_name": "Yu Zhong's Power",
+    "effect_text": "he subsequent Go Go Cards are upgraded by 1 quality tier. If already at maximum quality, receive a random Black Dragon treasure instead.",
+    "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
     "column_index": 3,
     "raw_ocr": "u Zhong's Power\nhe subsequent Go Go\nCards are upgraded by 1\nquality tier. If already at\nmaximum quality, receive a\nrandom Black Dragon",
@@ -35704,7 +36139,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Alice's Power",
-    "effect_text": "Obtain a I-Star version of a selected Hero. Any additional copies of this Hero will automatically combine, immediately granting partial Star-Up bonuses. You can select 3",
+    "effect_text": "Obtain a I-Star version of a selected Hero. Any additional copies of this Hero will automatically combine, immediately granting partial Star-Up bonuses. You can select 3 times.",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
     "column_index": 4,
@@ -35734,7 +36169,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Diggie's Power",
-    "effect_text": "Gain 15 extra Time Points each round. The Alarm Chest opens 1 extra time to grant rewards worth 25 Gold. (Exclusive to",
+    "effect_text": "Gain 15 extra Time Points each round. The Alarm Chest opens 1 extra time to grant rewards worth 25 Gold. (Exclusive to commander Diggie)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
     "column_index": 3,
@@ -35763,9 +36198,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Ruby's Power ,",
-    "effect_text": "Obtain Raging Scythe (deal DMG at intervals) and Raging Cloak (restore HP &",
-    "parsed_effect_type": "hero_recruit",
+    "card_name": "Ruby's Power",
+    "effect_text": "Obtain Raging Scythe (deal DMG at intervals) and Raging Cloak (restore HP & resurrect once)",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
     "column_index": 2,
     "raw_ocr": "Ruby's Power ,\nObtain Raging Scythe\n(deal DMG at intervals)\nand Raging Cloak\n(restore HP &",
@@ -35774,7 +36209,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Ruby's Power",
-    "effect_text": "ain 2 Gold for each survived Cloak or Scythe carrier when battle ends. Max Gold: 35 (Exclusive to Commander",
+    "effect_text": "ain 2 Gold for each survived Cloak or Scythe carrier when battle ends. Max Gold: 35 (Exclusive to Commander Ruby)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
     "column_index": 3,
@@ -35784,17 +36219,17 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "orange",
     "card_name": "Kalea's Power",
-    "effect_text": "Roll the L.ud.Y-Q,Ee immediately and again at the start of Stage Ill to receive rewards worth a total of 21—35 Gold based on",
+    "effect_text": "Roll the L.ud.Y-Q,Ee immediately and again at the start of Stage Ill to receive rewards worth a total of 21~35 Gold based on your roll result)",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
     "column_index": 4,
-    "raw_ocr": "Kalea's Power\nRoll the L.ud.Y-Q,Ee\nimmediately and again at\nthe start of Stage Ill to\nreceive rewards worth a\ntotal of 21—35 Gold based on",
+    "raw_ocr": "Kalea's Power\nRoll the L.ud.Y-Q,Ee\nimmediately and again at\nthe start of Stage Ill to\nreceive rewards worth a\ntotal of 21-35 Gold based on",
     "needs_manual_check": false
   },
   {
     "rarity": "orange",
     "card_name": "Alucard's Power",
-    "effect_text": "Obtain Demonic Altar (containing 6 Rewards). In Rounds 1-2, you can discard 1 reward and receive 1 from the",
+    "effect_text": "Obtain Demonic Altar (containing 6 Rewards). In Rounds 1-2, you can discard 1 reward and receive 1 from the remainning rewards)",
     "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
     "column_index": 1,
@@ -35813,8 +36248,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "orange",
-    "card_name": "Freya's Power,",
-    "effect_text": "Select a Role Synergy to enhance S ner Effects and claim ewar sat - 4-1 6-count of that Synergy. (Claim count shared across",
+    "card_name": "Freya's Power",
+    "effect_text": "Select a Role Synergy to enhance S ner Effects and claim ewar sat - 4-1 6-count of that Synergy. (Claim count shared across all synergies)",
     "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
     "column_index": 3,
@@ -35845,7 +36280,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "orange",
     "card_name": "Franco's Power",
     "effect_text": "Obtain Equipment: Plunderer's Claw. Launch an Iron Hook at the nearest enemy, stunning them and granting Gold based on their cost. The Equipment upgrades after accumulating 26 Gold.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
     "column_index": 2,
     "raw_ocr": "Franco's Power\nObtain Equipment: Plunderer's\nClaw. Launch an Iron Hook at the\nnearest enemy, stunning them and\ngranting Gold based on their cost.\nThe Equipment upgrades after\naccumulating 26 Gold.",
@@ -35884,7 +36319,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Customize Recruitment II",
-    "effect_text": "The chance of finding 4-Gold Heroes in Shop refreshes increases by 9%, while the chances for 1-, 2-, and 3-Gold Heroes decrease",
+    "effect_text": "The chance of finding 4-Gold Heroes in Shop refreshes increases by 9%, while the chances for 1-, 2-, and 3-Gold Heroes decrease by 3%",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
     "column_index": 1,
@@ -35895,7 +36330,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Reinforcement",
     "effect_text": "Obtain 3 4-Gold Hero(es).",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
     "column_index": 2,
     "raw_ocr": "Reinforcement\nObtain 3 4-Gold\nHero(es).",
@@ -35905,7 +36340,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Fateful Dice",
     "effect_text": "Obtain 1 Mirror Device(s).",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
     "column_index": 3,
     "raw_ocr": "Fateful Dice\nObtain 1 Mirror\nDevice(s).",
@@ -35925,7 +36360,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Apex Weapons",
     "effect_text": "Gain 4 Gold immediately, and gain 2 Equipment Chest(s) when you reach Lv.8",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-030.png",
     "column_index": 1,
     "raw_ocr": "Apex Weapons\nGain 4 Gold\nimmediately, and gain 2\nEquipment Chest(s)\nwhen you reach Lv.8",
@@ -35985,7 +36420,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Manic Slam",
     "effect_text": "Obtain Golden Staff. Allies with it gain 3.5% extra ATK Speed for each Basic ATK.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
     "column_index": 3,
     "raw_ocr": "Manic Slam\nObtain Golden Staff.\nAllies with it gain 3.5%\nextra ATK Speed for\neach Basic ATK.",
@@ -35994,7 +36429,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Howling Wind",
-    "effect_text": "Obtain Winter Crown. IHeroes with this Equipment restore 25% HP when triggering the",
+    "effect_text": "Obtain Winter Crown. IHeroes with this Equipment restore 25% HP when triggering the effect.",
     "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
     "column_index": 4,
@@ -36008,14 +36443,14 @@ FILE: db/cards_db.json (2122 lines)
     "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
     "column_index": 1,
-    "raw_ocr": "T6tål Domination\nObtain Dominance Ice.\nAllies with it restore\n50% more Mana when\nhit.",
+    "raw_ocr": "T6t??l Domination\nObtain Dominance Ice.\nAllies with it restore\n50% more Mana when\nhit.",
     "needs_manual_check": false
   },
   {
     "rarity": "purple",
     "card_name": "Bright Sunshine",
     "effect_text": "Obtain Oracle. Heroes with it grant 6% extra HP to allies in the same row.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
     "column_index": 2,
     "raw_ocr": "Bright Sunshine\nObtain Oracle. Heroes\nwith it grant 6% extra\nHP to allies in the same\nrow.",
@@ -36035,7 +36470,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Magic Immersion II",
     "effect_text": "Allied Heroes with Equipment restore 6 extra Mana on Basic ATKs.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
     "column_index": 4,
     "raw_ocr": "Magic Immersion II\nAllied Heroes with\nEquipment restore 6\nextra Mana on Basic\nATKs.",
@@ -36045,7 +36480,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Blood Claw",
     "effect_text": "Obtain Haas' Claws. Allies equipped with it gain 10% extra Physical ATK and 10% Lifesteal.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
     "column_index": 1,
     "raw_ocr": "Blood Claw\nObtain Haas' Claws.\nAllies equipped with it\ngain 10% extra Physical\nATK and 10% Lifesteal.",
@@ -36055,7 +36490,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Steel Front",
     "effect_text": "If there are at least 3 allied Hero(es) in the same row, they gain 32 Hybrid DEF.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
     "column_index": 2,
     "raw_ocr": "Steel Front\nIf there are at least 3\nallied Hero(es) in the\nsame row, they gain 32\nHybrid DEF.",
@@ -36075,7 +36510,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Peerless Valor",
     "effect_text": "When battle starts, 4-Gold and 5-Gold Heroes gain 25% ATK Speed.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
     "column_index": 4,
     "raw_ocr": "Peerless Valor\nWhen battle starts,\n4-Gold and 5-Gold\nHeroes gain 25% ATK\nSpeed.",
@@ -36084,8 +36519,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Pas de Deux",
-    "effect_text": "When two identical Heroes are deployed, they gain 40% Hybrid ATK and HP. When a Hero reaches 3-Star, obtain a 2-Star copy of that",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "When two identical Heroes are deployed, they gain 40% Hybrid ATK and HP. When a Hero reaches 3-Star, obtain a 2-Star copy of that hero.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
     "column_index": 1,
     "raw_ocr": "Pas de Deux\nWhen two identical Heroes\nare deployed, they gain 40%\nHybrid ATK and HP.\nWhen a Hero reaches 3-Star,\nobtain a 2-Star copy of that",
@@ -36095,7 +36530,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "All-around Warrior II",
     "effect_text": "Allied Heroes gain 160 HP, 10 Hybrid DEF, and 5% Hybrid ATK.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
     "column_index": 2,
     "raw_ocr": "All-around Warrior II\nAllied Heroes gain 160\nHP, 10 Hybrid DEF, and\n5% Hybrid ATK.",
@@ -36115,7 +36550,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Reinforcement+",
     "effect_text": "Obtain 1 2-Star 4-Gold Hero(es).",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
     "column_index": 4,
     "raw_ocr": "Reinforcement+\nObtain 1 2-Star 4-Gold\nHero(es).",
@@ -36125,7 +36560,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Fast Promotion",
     "effect_text": "The next Hero you purchase costs no Gold and is instantly upgraded to 2-Star.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
     "column_index": 1,
     "raw_ocr": "Fast Promotion\nThe next Hero you\npurchase costs no Gold\nand is instantly\nupgraded to 2-Star.",
@@ -36135,7 +36570,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Magic Surge",
     "effect_text": "Allied Heroes in the last row gain 100% Mana when battle starts.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
     "column_index": 2,
     "raw_ocr": "Magic Surge\nAllied Heroes in the last\nrow gain 100% Mana\nwhen battle starts.",
@@ -36143,8 +36578,8 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "Talisman Unleashe",
-    "effect_text": "Obtain Spellblade Talisman. hance all your Spellblade Talismans: restore 80% Mana and increase Skill DMG dealt by 15% when",
+    "card_name": "Talisman Unleashed",
+    "effect_text": "Obtain Spellblade Talisman. hance all your Spellblade Talismans: restore 80% Mana and increase Skill DMG dealt by 15% when battle start.",
     "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
     "column_index": 3,
@@ -36155,7 +36590,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Fortified Defense",
     "effect_text": "Every Hero equipped with 3 piece(s) of Equipment grants a 1400 Shield to themselves and nearby allies.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
     "column_index": 4,
     "raw_ocr": "Fortified Defense\nEvery Hero equipped with\n3 piece(s) of Equipment\ngrants a 1400 Shield to\nthemselves and nearby\nallies.",
@@ -36165,7 +36600,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Fully Loaded",
     "effect_text": "When battle starts, every ally equipped with 3 piece(s) of Equipment gains 20% extra DMG.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
     "column_index": 1,
     "raw_ocr": "Fully Loaded\nWhen battle starts,\nevery ally equipped with\n3 piece(s) of Equipment\ngains 20% extra DMG.",
@@ -36174,7 +36609,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Glorious Rogue",
-    "effect_text": "Obtain Claude's Theft Device. Enhance all your Claude's Theft Devices: gain 15% extra",
+    "effect_text": "Obtain Claude's Theft Device. Enhance all your Claude's Theft Devices: gain 15% extra DMG",
     "parsed_effect_type": "equipment",
     "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
     "column_index": 2,
@@ -36185,7 +36620,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Seal Dispel",
     "effect_text": "All Dawnbringer Equipment (including those not yet obtained) gain 5 growths.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
     "column_index": 3,
     "raw_ocr": "Seal Dispel\nAll Dawnbringer\nEquipment (including\nthose not yet obtained)\ngain 5 growths.",
@@ -36195,7 +36630,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Vanguard Leader",
     "effect_text": "Heroes gain 28% Hybrid AT K, but Commander takes 1 more DMG.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
     "column_index": 4,
     "raw_ocr": "Vanguard Leader\nHeroes gain 28% Hybrid\nAT K, but Commander\ntakes 1 more DMG.",
@@ -36203,9 +36638,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "ogue Mercenary",
+    "card_name": "Rogue Mercenary",
     "effect_text": "Obtain a random 4-Gold Hero. This Hero gains extra DMG and 1000 HP permanently.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
     "column_index": 1,
     "raw_ocr": "ogue Mercenary\nObtain a random 4-Gold\nHero. This Hero gains\nextra DMG and\n1000 HP permanently.",
@@ -36214,8 +36649,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Purest Power I",
-    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 28%",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 28% Hybrid ATK.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
     "column_index": 2,
     "raw_ocr": "Purest Power I\nWhen the activated\nSynergy count reaches\n6, Heroes under this\nSynergy gain 28%",
@@ -36225,7 +36660,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Forbidden Power",
     "effect_text": "When battle starts, Heroes in the last row lose Max HP but gain 30% DMG Increase.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
     "column_index": 3,
     "raw_ocr": "Forbidden Power\nWhen battle starts,\nHeroes in the last row\nlose Max HP but\ngain 30% DMG Increase.",
@@ -36234,8 +36669,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Legacy of Valor",
-    "effect_text": "Obtain 1 Faction Magic Crystal and two Heroes of this Faction Synergy '(3-Gold and 4-Gold), at",
-    "parsed_effect_type": "economy",
+    "effect_text": "Obtain 1 Faction Magic Crystal and two Heroes of this Faction Synergy '(3-Gold and 4-Gold), at random.",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
     "column_index": 4,
     "raw_ocr": "Legacy of Valor\nObtain 1 Faction Magic\nCrystal and two Heroes\nof this Faction Synergy\n'(3-Gold and 4-Gold), at",
@@ -36243,9 +36678,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "Dimensional Sho II",
-    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",
-    "parsed_effect_type": "hero_recruit",
+    "card_name": "Dimensional Shot II",
+    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to that target by 8%",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
     "column_index": 1,
     "raw_ocr": "Dimensional Sho II\nFor each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
@@ -36254,7 +36689,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Trust Fund",
-    "effect_text": "Gain 8116 / 25 Gold upon reaching Commander Lv.8 / 9 / 10, respectively.",
+    "effect_text": "Gain 8 / 16 / 25 Gold upon reaching Commander Lv.8 / 9 / 10, respectively.",
     "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
     "column_index": 2,
@@ -36264,7 +36699,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Tactical Airdrop",
-    "effect_text": "When battle starts, drop 4 Energy Ball(s), dealing Magic DMG equal to 16% of targets' Max HP to enemies hit and granting 15% Hybrid",
+    "effect_text": "When battle starts, drop 4 Energy Ball(s), dealing Magic DMG equal to 16% of targets' Max HP to enemies hit and granting 15% Hybrid ATK to allies in the area.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
     "column_index": 3,
@@ -36274,8 +36709,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Exclusive Fan",
-    "effect_text": "Obtain an additional Lightstick, and all Lightsticks become enhanced versions. Each Fan grants a Hybrid ATK bonus, with the bonus ratio adjusted to 80% of its original value. Fans do not",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "Obtain an additional Lightstick, and all Lightsticks become enhanced versions. Each Fan grants a Hybrid ATK bonus, with the bonus ratio adjusted to 80% of its original value. Fans do not grant hybrid ATK to each other.",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
     "column_index": 4,
     "raw_ocr": "Exclusive Fan\nObtain an additional Lightstick,\nand all Lightsticks become\nenhanced versions. Each Fan\ngrants a Hybrid ATK bonus, with\nthe bonus ratio adjusted to 80% of\nits original value. Fans do not",
@@ -36285,7 +36720,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Transmutation",
     "effect_text": "After 5 round(s), this Go Go Card upgrades into a random Orange-Quality Card.",
-    "parsed_effect_type": "other",
+    "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
     "column_index": 1,
     "raw_ocr": "Transmutation\nAfter 5 round(s), this\nGo Go Card upgrades\ninto a random\nOrange-Quality Card.",
@@ -36304,7 +36739,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Aftershock",
-    "effect_text": "For every HP lost, Defenders deal Magic DMG equal to of their Max HP to nearby",
+    "effect_text": "For every HP lost, Defenders deal Magic DMG equal to of their Max HP to nearby enemies.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
     "column_index": 3,
@@ -36315,7 +36750,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Blazing Valor",
     "effect_text": "While shielded, Dauntless Heroes grow in size and gain 3% HP and Hybrid ATK every second. At 5s, the effect caps and grants an extra 8% HP and Hybrid ATK.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
     "column_index": 4,
     "raw_ocr": "Blazing Valor\nWhile shielded, Dauntless\nHeroes grow in size and gain\n3% HP and Hybrid ATK every\nsecond. At 5s, the effect caps\nand grants an extra 8% HP and\nHybrid ATK.",
@@ -36323,7 +36758,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "irl of Carnage",
+    "card_name": "Whirl of Carnage",
     "effect_text": "Weapon Masters deal Physical DMG equal to 130% of their total Physical ATK I to nearby enemies with each skill cast.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
@@ -36334,7 +36769,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Hail of Shots",
-    "effect_text": "Deadeyes gain 50% ATK Speed at the start of battle. This bonus decreases over IOS.",
+    "effect_text": "Deadeyes gain 50% ATK Speed at the start of battle. This bonus decreases over 10s.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
     "column_index": 2,
@@ -36344,7 +36779,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Star Chorus",
-    "effect_text": "When Stargazers cast a skill, they deal Magic DMG equal to 65% of their Magic ATK to 2",
+    "effect_text": "When Stargazers cast a skill, they deal Magic DMG equal to 65% of their Magic ATK to 2 random enemies.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
     "column_index": 3,
@@ -36354,8 +36789,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Shrouded Blade",
-    "effect_text": "When a Hero damaged by a Swiftblado Hero dies, that Swiftblado Hero enters Conceal state, and their next ATK deals bonus Adaptive DMG equal to 180% of the higher value of their",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "When a Hero damaged by a Swiftblado Hero dies, that Swiftblado Hero enters Conceal state, and their next ATK deals bonus Adaptive DMG equal to 180% of the higher value of their hybrid ATK",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
     "column_index": 4,
     "raw_ocr": "Shrouded Blade\nWhen a Hero damaged by a\nSwiftblado Hero dies, that\nSwiftblado Hero enters Conceal\nstate, and their next ATK deals\nbonus Adaptive DMG equal to\n180% of the higher value of their",
@@ -36363,7 +36798,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "Critical Spellciaft",
+    "card_name": "Critical Spellcraft",
     "effect_text": "Mages' skills have a 70% chance to deal 150% DMG.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
@@ -36374,7 +36809,7 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Meltdown Armor II",
-    "effect_text": "Meltdown Armor When an ally dies, they deal Magic DMG equal to 15% of their Max HP to surrounding",
+    "effect_text": "Meltdown Armor When an ally dies, they deal Magic DMG equal to 15% of their Max HP to surrounding enemies.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
     "column_index": 2,
@@ -36403,7 +36838,7 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "When your Hero's HP",
+    "card_name": "Untamed Soul II",
     "effect_text": "first drops below 60%, gain 60% ATK Speed for 8s.",
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
@@ -36414,8 +36849,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Neon Zenith",
-    "effect_text": "Obtain Atlas upon reaching Commander Lv.8, and Valentina upon reaching Lv.9.",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "Obtain Atlas upon reaching Commander Lv.8, and Valentina upon reaching Lv.9. gain 8 EXP.",
+    "parsed_effect_type": "exp_or_capacity",
     "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
     "column_index": 2,
     "raw_ocr": "Neon Zenith\nObtain Atlas upon\nreaching Commander\nLv.8, and Valentina\nupon reaching Lv.9.",
@@ -36425,7 +36860,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Bruiser's Badge",
     "effect_text": "Obtain Bruiser Magic Crystal and Masha.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
     "column_index": 3,
     "raw_ocr": "Bruiser's Badge\nObtain Bruiser Magic\nCrystal and Masha.",
@@ -36435,7 +36870,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Defender's Badge",
     "effect_text": "Obtain Defender Magic Crystal and Hylos.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
     "column_index": 4,
     "raw_ocr": "Defender's Badge\nObtain Defender Magic\nCrystal and Hylos.",
@@ -36445,7 +36880,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Dauntless' Badge",
     "effect_text": "Obtain Dauntless Magic Crystal and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
     "column_index": 1,
     "raw_ocr": "Dauntless' Badge\nObtain Dauntless Magic\nCrystal and Lapu-Lapu.",
@@ -36453,9 +36888,9 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "eapon Master's Badge",
+    "card_name": "Weapon Master's Badge",
     "effect_text": "Obtain Weapon Master Magic Crystal and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
     "column_index": 2,
     "raw_ocr": "eapon Master's Badge\nObtain Weapon Master\nMagic Crystal and\nLapu-Lapu.",
@@ -36465,7 +36900,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Deadeye's Badge",
     "effect_text": "Obtain Deadeye Magic Crystal and Irithel.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
     "column_index": 3,
     "raw_ocr": "Deadeye's Badge\nObtain Deadeye Magic\nCrystal and Irithel.",
@@ -36475,7 +36910,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Stargazer's Badge",
     "effect_text": "Obtain Stargazer Magic Crystal and Selena.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
     "column_index": 4,
     "raw_ocr": "Stargazer's Badge\nObtain Stargazer Magic\nCrystal and Selena.",
@@ -36485,7 +36920,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Swiftblade's Badge",
     "effect_text": "Obtain Swiftblade Magic Crystal and Yi Sun-shin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
     "column_index": 1,
     "raw_ocr": "Swiftblade's Badge\nObtain Swiftblade\nMagic Crystal and Yi\nSun-shin.",
@@ -36495,7 +36930,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Mage's Badge",
     "effect_text": "Obtain Mage Magic Crystal and Zhuxin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
     "column_index": 2,
     "raw_ocr": "Mage's Badge\nObtain Mage Magic\nCrystal and Zhuxin.",
@@ -36505,7 +36940,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Titan's Badge",
     "effect_text": "Obtain Titan Magic Crystal and Helcurt.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
     "column_index": 3,
     "raw_ocr": "Titan's Badge\nObtain Titan Magic\nCrystal and Helcurt.",
@@ -36513,19 +36948,19 @@ FILE: db/cards_db.json (2122 lines)
   },
   {
     "rarity": "purple",
-    "card_name": "Eéhomancer's Badge",
+    "card_name": "Echomancer's Badge",
     "effect_text": "Obtain Echomancer I Magic Crystal and Harley.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
     "column_index": 4,
-    "raw_ocr": "Eéhomancer's Badge\nObtain Echomancer\nI Magic Crystal and\nHarley.",
+    "raw_ocr": "E??homancer's Badge\nObtain Echomancer\nI Magic Crystal and\nHarley.",
     "needs_manual_check": false
   },
   {
     "rarity": "purple",
-    "card_name": "TAIL's Badge",
+    "card_name": "FAIRY TAIL's Badge",
     "effect_text": "Obtain FAIRY TAIL Magic Crystal and Juvia.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
     "column_index": 1,
     "raw_ocr": "TAIL's Badge\nObtain FAIRY TAIL\nMagic Crystal and\nJuvia.",
@@ -36535,7 +36970,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "SPECTRE's Badge",
     "effect_text": "Obtain SPECTRE Magic Crystal and Yi Sun-shin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
     "column_index": 2,
     "raw_ocr": "SPECTRE's Badge\nObtain SPECTRE Magic\nCrystal and Yi Sun-shin.",
@@ -36545,7 +36980,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Starbelle's Badge",
     "effect_text": "Obtain Starbelle Magic Crystal and Zhuxin.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
     "column_index": 3,
     "raw_ocr": "Starbelle's Badge\nObtain Starbelle Magic\nCrystal and Zhuxin.",
@@ -36555,7 +36990,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Dawnbringer's Badge",
     "effect_text": "Obtain Dawnbringer iMagic Crystal and Lapu-Lapu.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "synergy",
     "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
     "column_index": 4,
     "raw_ocr": "Dawnbringer's Badge\nObtain Dawnbringer\niMagic Crystal and\nLapu-Lapu.",
@@ -36565,7 +37000,7 @@ FILE: db/cards_db.json (2122 lines)
     "rarity": "purple",
     "card_name": "Titan Uplink",
     "effect_text": "When battle starts, the Hero on the Mech Platform gains 10% of other Titan Heroes' base Hybrid ATK and HP.",
-    "parsed_effect_type": "hero_recruit",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
     "column_index": 1,
     "raw_ocr": "Titan Uplink\nWhen battle starts, the\nHero on the Mech\nPlatform gains 10% of\nother Titan Heroes' base\nHybrid ATK and HP.",
@@ -36574,8 +37009,8 @@ FILE: db/cards_db.json (2122 lines)
   {
     "rarity": "purple",
     "card_name": "Kindred Flames",
-    "effect_text": "After a FAIRY TAIL Hero casts a skill, they inspire the FAIRY TAIL Hero with the highest current Mana, restoring 18 Mana to that",
-    "parsed_effect_type": "hero_recruit",
+    "effect_text": "After a FAIRY TAIL Hero casts a skill, they inspire the FAIRY TAIL Hero with the highest current Mana, restoring 18 Mana to that Hero",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
     "column_index": 2,
     "raw_ocr": "Kindred Flames\nAfter a FAIRY TAIL Hero\ncasts a skill, they inspire the\nFAIRY TAIL Hero with the\nhighest current Mana,\nrestoring 18 Mana to that",
@@ -36588,7 +37023,7 @@ FILE: db/cards_db.json (2122 lines)
     "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
     "column_index": 3,
-    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n15% DMG Increase and\n15% Max HP.",
+    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n10% DMG Increase and\n5% Max HP.",
     "needs_manual_check": false
   },
   {
@@ -38520,4 +38955,4 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (86 lines)
 11. **v2.7.8 Hotfix — Stage-Local Resumed Cosine LR, ATK-Scaled Aldous Shield & Normalized Hero Multipliers, and Clean Parameterized 212-Card Catalog (`obs_n=1712`, `action_n=65`, `914` pool frozen):**
     - **Task 1 (`train_ppo.py`):** Extended `_build_lr_schedule(..., resume_start_frac=0.0)` to remap SB3's global `done = 1 - progress_remaining` onto stage-local `[0.0, 1.0]` progress when resuming (`reset_num_timesteps=False`), eliminating premature cosine decay on Stage 3 resumes (`1.5M + 450k` steps); passed both `resume_start_frac` and `stage_freeze_frac` into `_apply_resume_hyperparams` and logged both in `train_metrics.json`; enhanced `_check_self_play_quality_gate` with `fallback_metrics_paths` (checking `resume_checkpoint` / `self_play_model` directories so clean `checkpoints/` resumes still resolve prior `best_eval_avg_placement`).
     - **Task 2 (`combat_sim.py`, `mcgg_config.json`, `scripts/sync_cards_catalog.py`):** Added config-driven `shield_basis` (`"max_hp"` default or `"atk"`) in `resolve_spatial_combat_detailed`; calibrated `aldous` to `shield_basis: "atk"`, `shield_pct: 1.0`, `shield_pct_by_star: {"2": 1.40, "3": 1.80}` (reducing 3★ Aldous shield from broken `15,768` Max-HP shield to realistic `594.0` ATK shield, `6.8%` of Max HP); normalized `karina` (`{"2": 3.88, "3": 4.39}`, ratio `2.80/4.40`) and `rithe` (`{"3": 3.21}`, ratio `2.80/3.75`) while leaving 1★ untouched.
-    - **Task 3 (`scripts/sync_cards_catalog.py`, `card_engine.py`, `combat_sim.py`, `state_schema.py`, `sim_env.py`, `lobby_bots.py`):** Separated 212-card catalog completeness from simulation eligibility (`sim_enabled: 142/212`, `parse_status: curated | parsed_verified | commander_exclusive | unmodeled | ocr_corrupted`); added `exclusive_commander_id` (12 active roster commander cards gated in `roll_card_offers`), `min_round: 7` on Purple 3★ Hero Augments, `synergy_card_modifiers` (12 synergy-scoped combat cards incl. `glacial_charge -> frostrider`, `hail_of_shots -> deadeye`, `critical_spellcraft -> mage`), repaired OCR typos & disabled 10 garbled / 26 unmodeled / 34 non-roster or duplicate commander cards, fixed inverted/broken cards (`forbidden_power` `-8%` HP / `+22%` ATK, `untamed_soul_i` ASPD-only, `fast_promotion` disabled, `constellation` combat buff, `"with Equipment"` false-positive `free_items` eliminated, zero degraded Orange cards `<= 6G`/`<= 8 EXP`), added full-bench 2★-to-3★ immediate merge in `_grant_specific_star_unit`, and synced `hero_card_modifiers` + `synergy_card_modifiers` into `_bot_strength` and `_compute_board_power`. Verified via `verify_v278_hotfix_invariants` (`verify_pipeline.py` Exit Code `0`).
+    - **Task 3 (`scripts/sync_cards_catalog.py`, `card_engine.py`, `combat_sim.py`, `state_schema.py`, `sim_env.py`, `lobby_bots.py`):** Separated 212-card catalog completeness from simulation eligibility (`sim_enabled: 168/212`, `ocr_corrupted: 0`, `curated: 63`, `parsed_verified: 89`, `commander_exclusive: 51` [16 active roster gated; non-roster like `Fanny's Power`/`Cyclops' Power` disabled], `unmodeled: 9`) synced from manually verified `db/cards_db.csv` -> `db/cards_db.json` -> `mcgg_config.json`; added `min_round: 7` on Purple 3★ Hero Augments, `synergy_card_modifiers` (12 synergy-scoped combat cards incl. `glacial_charge -> frostrider`, `hail_of_shots -> deadeye`, `critical_spellcraft -> mage`), fixed inverted/broken cards (`forbidden_power` `-8%` HP / `+22%` ATK, `untamed_soul_i/ii` ASPD-only, `fast_promotion` disabled, `constellation` combat buff, `"with Equipment"` false-positive `free_items` eliminated, zero degraded Orange cards `<= 6G`/`<= 8 EXP`), added full-bench 2★-to-3★ immediate merge in `_grant_specific_star_unit`, and synced `hero_card_modifiers` + `synergy_card_modifiers` into `_bot_strength` and `_compute_board_power`. Verified via `verify_v278_hotfix_invariants` (`verify_pipeline.py` Exit Code `0`).
