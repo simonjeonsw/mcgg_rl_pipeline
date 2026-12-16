@@ -1,0 +1,2122 @@
+[
+  {
+    "rarity": "blue",
+    "card_name": "ExcellentlRecqui",
+    "effect_text": "Obtain 2 3-Gold Hero(es).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
+    "column_index": 1,
+    "raw_ocr": "ExcellentlRecqui\nObtain 2 3-Gold\nHero(es).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Cyclical Support",
+    "effect_text": "Gain 1 Equipment Chest(s) immediately, then gain 1 extra Chest every 9 rounds.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
+    "column_index": 2,
+    "raw_ocr": "Cyclical Support\nGain 1 Equipment\nChest(s) immediately,\nthen gain 1 extra Chest\nevery 9 rounds.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Jump the Gun",
+    "effect_text": "Add 8 Commander EXP.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
+    "column_index": 3,
+    "raw_ocr": "Jump1theIGun\nAdd 8 Commander EXP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "littering JeweEJE.,",
+    "effect_text": "Gain 9 free Shop refresh(es).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Blue_Cards\\K-049.png",
+    "column_index": 4,
+    "raw_ocr": "littering JeweEJE.,\nGain 9 free Shop\nrefresh(es).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Rock Solid",
+    "effect_text": "i Commander gains 20 Shield.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
+    "column_index": 1,
+    "raw_ocr": "Rock Solid\ni Commander gains 20\nShield.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Barrier's Seal I",
+    "effect_text": "Allies in the front row gain 720 HP.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
+    "column_index": 2,
+    "raw_ocr": "Barrier's Seal I\nAllies in the front row\ngain 720 HP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Magic Immersion I",
+    "effect_text": "Allied Heroes with Equipment restore 4 extra Mana on Basic ATKs.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
+    "column_index": 3,
+    "raw_ocr": "agic Immersion [\nAllied Heroes with\nEquipment restore 4\nextra Mana on Basic\nATKs.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "reath of Berserk",
+    "effect_text": "Allies gain 5% Hybrid Lifesteal and 5% DMG Increase.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-050.png",
+    "column_index": 4,
+    "raw_ocr": "reath of Berserk\nAllies gain 5% Hybrid\nLifesteal and 5% DMG\nIncrease.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Jump the Gun+",
+    "effect_text": "Gain 11 Commander EXP.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
+    "column_index": 1,
+    "raw_ocr": "Jump the Gun+\nGain 11 Commander\nEXP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Healing Fountain",
+    "effect_text": "Restore 3 Commander HP each round, and gain 2 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
+    "column_index": 2,
+    "raw_ocr": "Healing Fountain\nRestore 3 Commander\nHP each round, and\ngain 2 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Prime Selection",
+    "effect_text": "Get 1 Magic Crystal Chest. Select 1 of the 3 random Magic Crystals.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
+    "column_index": 3,
+    "raw_ocr": "Prime Selection\nGet 1 Magic Crystal\nChest. Select 1 of the 3\nrandom Magic Crystals.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Rogue's Aid",
+    "effect_text": "Obtain Claude's Theft Device.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Blue_Cards\\K-051.png",
+    "column_index": 4,
+    "raw_ocr": "Rogue's Aidbs\nObtain Claude's Theft\nDevice.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "ncertain Fortune",
+    "effect_text": "i Have 50% chance to gain 7 Gold, chance to gain 15 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
+    "column_index": 1,
+    "raw_ocr": "ncertain Fortune\ni Have 50% chance to\ngain 7 Gold,\nchance to gain 15 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Purest Power I",
+    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 20%",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
+    "column_index": 2,
+    "raw_ocr": "Purest Power I\nWhen the activated\nSynergy count reaches\n6, Heroes under this\nSynergy gain 20%",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "For each 1 tile(s)",
+    "effect_text": "between an allied Hero and their target, increase DMG dealt to",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
+    "column_index": 3,
+    "raw_ocr": "For each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Meltdown Armor I",
+    "effect_text": "Meltdown Armor When an ally dies, they deal Magic DMG equal to 9% of their Max HP to surrounding enemies.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-052.png",
+    "column_index": 4,
+    "raw_ocr": "1\nMeltdown Armor\nWhen an ally dies, they\ndeal Magic DMG equal\nto 9% of their Max HP to\nsurrounding enemies.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Rising Fury I",
+    "effect_text": "Allies' DMG increases by 1.5% for each second they remain in battle, up to 15%.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
+    "column_index": 1,
+    "raw_ocr": "Rising Fury I\nAllies' DMG increases\nby 1.5% for each\nsecond they remain in\nbattle, up to 15%.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Victory's Blessing",
+    "effect_text": "Gain 2 Commander Shield upon winning a battle.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
+    "column_index": 2,
+    "raw_ocr": "Victory's Blessing\nGain 2 Commander\nShield upon winning a\nbattle.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Untamed Soull",
+    "effect_text": "When your Hero's HP first drops below 60%, gain 35% ATK Speed for 8s.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
+    "column_index": 3,
+    "raw_ocr": "Untamed Soull\nWhen your Hero's HP\nfirst drops below 60%,\ngain 35% ATK Speed\nfor 8s.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Cyclone SigiU",
+    "effect_text": "Obtain a 2-Star Vale and enhance your Vale's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-053.png",
+    "column_index": 4,
+    "raw_ocr": "Cyclone SigiU\nObtain a 2-Star Vale and\nenhance your Vale's\nskill and attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Yo-yo Virtuoso",
+    "effect_text": "Obtain a 2-Star Cici and enhance your Cici's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
+    "column_index": 1,
+    "raw_ocr": "Yo-yo Virtuoso\nObtain a 2-Star Cici and\nenhance your Cici's\nskill and attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Vengeful Aegis",
+    "effect_text": "Obtain a 2-Star Uranus and enhance your Uranus's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
+    "column_index": 2,
+    "raw_ocr": "Vengeful Aegis\nObtain a 2-Star Uranus\nand enhance your\nUranus's skill and\nattributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Strings Attached",
+    "effect_text": "Obtain a 2-Star Angela and enhance your Angela's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
+    "column_index": 3,
+    "raw_ocr": "Strings Attached\nObtain a 2-Star Angela\nand enhance your\nAngela's skill and\nattributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Tidal Crush",
+    "effect_text": "Obtain a 2-Star Grock and enhance your Grock's skill and I attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-054.png",
+    "column_index": 4,
+    "raw_ocr": "Tidal Crush\nObtain a 2-Star Grock\nand enhance your\nGrock's skill and\nI attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "blue",
+    "card_name": "Steel Cyclone",
+    "effect_text": "Obtain a 2-Star Jawhead and enhance your Jawhead's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Blue_Cards\\K-055.png",
+    "column_index": 1,
+    "raw_ocr": "Steel Cyclone\nObtain a 2-Star\nJawhead and enhance\nyour Jawhead's skill\nand attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Obtain Golden Staff,",
+    "effect_text": "Demon Hunter Sword, Sea Halberd, and 10 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
+    "column_index": 1,
+    "raw_ocr": "Obtain Golden Staff,\nDemon Hunter Sword,\nSea Halberd, and 10\nGold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "of Holy Objects",
+    "effect_text": "Obtain Spellblade Talisman, Glowing Wand, Ice Queen Wand, and 10 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
+    "column_index": 2,
+    "raw_ocr": "of Holy Objects\nObtain Spellblade\nTalisman, Glowing\nWand, Ice Queen Wand,\nand 10 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Fortified",
+    "effect_text": "Obtain Dominance Ice, Blade Armor, Guardian Helmet, and 10 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
+    "column_index": 3,
+    "raw_ocr": "Fortified\nObtain Dominance Ice,\nBlade Armor, Guardian\nHelmet, and 10 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "2FyLly Armed",
+    "effect_text": "When battle starts, allied Heroes with no Equipment gain 2 random temporary",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-001.png",
+    "column_index": 4,
+    "raw_ocr": "2FyLly Armed\nWhen battle starts,\nallied Heroes with no\nEquipment gain 2\nrandom temporary",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Agreemen",
+    "effect_text": "Gain 53 Gold, but your Commander can only level up to 8.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
+    "column_index": 1,
+    "raw_ocr": "Agreemen\nGain 53 Gold, but your\nCommander can only\nlevel up to 8.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Technological Revolution",
+    "effect_text": "Reduce EXP required to upgrade Commander Level by 25%.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
+    "column_index": 2,
+    "raw_ocr": "Technological Revolütion\nReduce EXP required to\nupgrade Commander\nLevel by 25%.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Premium Client II",
+    "effect_text": "When you refresh the Shop, there's a 48% chance of obtaining a free Shop Refresh.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
+    "column_index": 3,
+    "raw_ocr": "Premium Client II\nWhen you refresh the\nShop, there's a 48%\nchance of obtaining a\nfree Shop Refresh.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Golden Era",
+    "effect_text": "Gain 5 free Shop refresh(es) each time you upgrade Commander Level.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-002.png",
+    "column_index": 4,
+    "raw_ocr": "Golden Era\nGain 5 free Shop\nrefresh(es) each time\nyou upgrade\nCommander Level.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Opening",
+    "effect_text": "Increase Hero Capacity by 1, and gain 3 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
+    "column_index": 1,
+    "raw_ocr": "Opening\nIncrease Hero Capacity\nby 1, and gain 3 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Magic Immersion III",
+    "effect_text": "Allied Heroes with Equipment restore 12 extra Mana on Basic ATKs.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
+    "column_index": 2,
+    "raw_ocr": "agic Immersion Ill\nAllied Heroes with\nEquipment restore 12\nextra Mana on Basic\nATKs.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Breath of Berserk III",
+    "effect_text": "Allies gain 18% Hybrid Lifesteal and 18% DMG Increase.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
+    "column_index": 3,
+    "raw_ocr": "reath of Berserk Ill\nAllies gain 18% Hybrid\nLifesteal and 18% DMG\nIncrease.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Sharp Arrow",
+    "effect_text": "Allied Heroes in the last row increase their Physical ATK by 15% with each Basic ATK,",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-003.png",
+    "column_index": 4,
+    "raw_ocr": "Sharp Arrow\nAllied Heroes in the last\nrow increase their\nPhysical ATK by 15%\nwith each Basic ATK,",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Ppening Promotion",
+    "effect_text": "Gain 2 Gold. The first Hero purchase each round is free.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-004.png",
+    "column_index": 1,
+    "raw_ocr": "Ppening Promotion\nGain 2 Gold. The first\nHero purchase each\nround is free.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Vault Upgrade+",
+    "effect_text": "Increase the interest limit to 8. Gain 18 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-004.png",
+    "column_index": 2,
+    "raw_ocr": "Vault Upgrade+\nIncrease the interest\nlimit to 8. Gain 18 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Technological Revolution+",
+    "effect_text": "Reduce EXP required to upgrade Commander Level by 25%. Gain 5 EXP.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-004.png",
+    "column_index": 3,
+    "raw_ocr": "Technological Revolution+\nReduce EXP required to\nupgrade Commander\nLevel by 25%. Gain 5\nEXP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Golden Era+",
+    "effect_text": "Receive 10 free Shop Refreshes. Gain 5 additional free Shop Refreshes each time you upgrade Commander Level.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-004.png",
+    "column_index": 4,
+    "raw_ocr": "Golden Era+\nReceive 10 free Shop\nRefreshes. Gain 5 additional\nfree Shop Refreshes each\ntime you upgrade\nCommander Level.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Last Resort",
+    "effect_text": "Obtain a powerful random reward!",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
+    "column_index": 1,
+    "raw_ocr": "Last Resort\nObtain a powerful\nrandom reward!",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Novel Equipment",
+    "effect_text": "Obtain 3 piece(s) of random enhanced Equipment. Other Equipment identical to the Equipment obtained will also be enhanced.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
+    "column_index": 2,
+    "raw_ocr": "ovel Equipmen\nObtain 3 piece(s) of random\nenhanced Equipment. Other\nEquipment identical to the\nEquipment obtained will\nalso be enhanced.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Ethereal Essence",
+    "effect_text": "Allies gain 70% Mana after each of their first 2 skill casts.",
+    "parsed_effect_type": "other",
+    "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
+    "column_index": 3,
+    "raw_ocr": "—Ethereal Essence\nAllies gain 70% Mana\nafter each of their first 2\nskill casts.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Untamed Soul",
+    "effect_text": "When an allied Hero's HP drops below 60% for the first time, gain 120% ATK Speed for 8s.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-005.png",
+    "column_index": 4,
+    "raw_ocr": "Untamed Soul\nWhen an allied Hero's\nHP drops below 60% for\nthe first time, gain 120%\nATK Speed for 8s.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "hhe More, the Merrier",
+    "effect_text": "After the battle, gain 1 Gold for every 1 Synergy activated.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
+    "column_index": 1,
+    "raw_ocr": "hhe More, the Merrier\nAfter the battle, gain 1\nGold for every 1\nSynergy activated.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "eculiar Merchan",
+    "effect_text": "Open a special promotional shop once where you can find everything you need!",
+    "parsed_effect_type": "other",
+    "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
+    "column_index": 2,
+    "raw_ocr": "eculiar Merchan\nOpen a special\npromotional shop once\nwhere you can find\neverything you need!",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Death Oracle",
+    "effect_text": "Commander gains 35 Shield. The next up to 35 Shop refresh(es) will cost 1 HP instead.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
+    "column_index": 3,
+    "raw_ocr": "Death Oracle\nCommander gains 35\nShield. The next up to\n35 Shop refresh(es) will\ncost 1 HP instead.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Dimensional Shot III",
+    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-006.png",
+    "column_index": 4,
+    "raw_ocr": "mensional Sho Ill\nFor each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Copyca_tf",
+    "effect_text": "Gain 6 Gold and an Enhance & Duplicate Device. Use it to enhance the current Equipment, then create 2 duplicate(s) of it. (Special Equipment cannot be copied.)",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
+    "column_index": 1,
+    "raw_ocr": "Copyca_tf\nGain 6 Gold and an Enhance &\nDuplicate Device. Use it to\nenhance the current\nEquipment, then create 2\nduplicate(s) of it. (Special\nEquipment cannot be copied.)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Shield of Fortune",
+    "effect_text": "Gain 10 Gold and 30 Shield of Fortune (consumed first). After 5 round(s), any remaining Shield of Fortune is converted into Gold at a",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
+    "column_index": 2,
+    "raw_ocr": "Shield of Fortune\nGain 10 Gold and 30 Shield\nof Fortune (consumed first).\nAfter 5 round(s), any\nremaining Shield of Fortune\nis converted into Gold at a",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Blessing",
+    "effect_text": "Obtain Defender Magic Crystal, Ancient Wrath, and Hylos.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
+    "column_index": 3,
+    "raw_ocr": "Blessing\nObtain Defender Magic\nCrystal, Ancient Wrath,\nand Hylos.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Dauntless' Blessing .",
+    "effect_text": "Obtain Dauntless Magic Crystal, Antique Cuirass, and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-007.png",
+    "column_index": 4,
+    "raw_ocr": "Dauntless' Blessing .\nObtain Dauntless Magic\nCrystal, Antique\nCuirass, and\nLapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Weapon Master's Blessing",
+    "effect_text": "Obtain Weapon Master Magic Crystal, War Axe, and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
+    "column_index": 1,
+    "raw_ocr": "Weapon Master's Blessing\nObtain Weapon Master\nMagic Crystal, War Axe,\nand Lapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Deadeye's Blessing",
+    "effect_text": "Obtain Deadeye Magic Crystal, Berserker's Fury, and Irithel.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
+    "column_index": 2,
+    "raw_ocr": "Deadeye's Blessing\nObtain Deadeye Magic\nCrystal, Berserker's\nFury, and Irithel.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "S arggægris Blessing",
+    "effect_text": "Obtain Stargazer Magic Crystal, Purple Buff, and Selena.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
+    "column_index": 3,
+    "raw_ocr": "S arggægris Blessing\nObtain Stargazer Magic\nCrystal, Purple Buff,\nand Selena.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Swiftblade's Blessing",
+    "effect_text": "Obtain Swiftblade Magic Crystal, Winter Crown, and Yi Sun-shin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-008.png",
+    "column_index": 4,
+    "raw_ocr": "Swiftblade's Blessing\nObtain Swiftblade\nMagic Crystal, Winter\nCrown, and Yi\nSun-shin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Mage's Blessing'",
+    "effect_text": "Obtain Mage Magic Crystal, Spellblade Talisman, and Zhuxin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
+    "column_index": 1,
+    "raw_ocr": "Mage's Blessing'\nObtain Mage Magic\nCrystal, Spellblade\nTalisman, and Zhuxin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Titan's Blessing",
+    "effect_text": "Obtain Titan Magic Crystal, Equipment Chest, and Helcurt.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
+    "column_index": 2,
+    "raw_ocr": "Titan's Blessing\nObtain Titan Magic\nCrystal, Equipment\nChest, and Helcurt.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "chomancer•s Blessing",
+    "effect_text": "Obtain Echomancer Magic Crystal, Equipment Chest, and Harley.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
+    "column_index": 3,
+    "raw_ocr": "chomancer•s Blessing\nObtain Echomancer\nMagic Crystal,\nEquipment Chest, and\nHarley.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "AIRY TAIL's Blessing",
+    "effect_text": "Obtain FAIRY TAIL Magic Crystal, Equipment Chest, and Juvia.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-009.png",
+    "column_index": 4,
+    "raw_ocr": "AIRY TAIL's Blessing\nObtain FAIRY TAIL\nMagic Crystal,\nEquipment Chest, and\nJuvia.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "S ECTRE's Blessing",
+    "effect_text": "Obtain SPECTRE Magic Crystal, Equipment Chest, and Yi Sun-shin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
+    "column_index": 1,
+    "raw_ocr": "S ECTRE's Blessing\nObtain SPECTRE Magic\nCrystal, Equipment\nChest, and Yi Sun-shin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "YS arbelle's Blessing",
+    "effect_text": "Obtain Starbelle Magic Crystal, Equipment Chest, and Zhuxin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
+    "column_index": 2,
+    "raw_ocr": "YS arbelle's Blessing\nObtain Starbelle Magic\nCrystal, Equipment\nChest, and Zhuxin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "awnbringer's Blessing",
+    "effect_text": "D. Obtain Dawnbringer Magic Crystal, Equipment Chest, and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
+    "column_index": 3,
+    "raw_ocr": "awnbringer's Blessing\nD.\nObtain Dawnbringer\nMagic Crystal,\nEquipment Chest, and\nLapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "ruiser's Blessing",
+    "effect_text": "Obtain Bruiser Magic Crystal, Golden Staff, and Masha.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-010.png",
+    "column_index": 4,
+    "raw_ocr": "ruiser's Blessing\nObtain Bruiser Magic\nCrystal, Golden Staff,\nand Masha.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "ield of Fortune+",
+    "effect_text": "Gain 15 Gold and 30 Shield of Fortune (consumed first). After 2 round(s), any remaining Shield of Fortune is converted into Gold at a",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
+    "column_index": 1,
+    "raw_ocr": "ield of Fortune+\nGain 15 Gold and 30 Shield\nof Fortune (consumed first).\nAfter 2 round(s), any\nremaining Shield of Fortune\nis converted into Gold at a",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Glorious Claim",
+    "effect_text": "Store 5 Gold after a round win. Receive all stored Gold upon your next loss or when",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
+    "column_index": 2,
+    "raw_ocr": "Glorious Claim\nStore 5 Gold after a\nround win. Receive all\nstored Gold upon your\nnext loss or when",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "xperienced Shu e",
+    "effect_text": "Gain 22 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
+    "column_index": 3,
+    "raw_ocr": "xperienced Shu e\nGain 22 EXP\nimmediately. Afterward,\ngain 2 extra EXP on the\nfirst manual Shop",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "hTurret of Guardians",
+    "effect_text": "Obtain a ranged Turret with random Synergy x2.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-011.png",
+    "column_index": 4,
+    "raw_ocr": "hTurret of Guardians\nObtain a ranged Turret\nwith random Synergy\nx2.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Meltdown Armor III",
+    "effect_text": "Meltdown Armor III: When an ally dies, they deal Magic DMG equal to 28% of their Max HP to surrounding",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Orange_Cards\\K-012.png",
+    "column_index": 1,
+    "raw_ocr": "1\nhleltdown Armor Ill\nWhen an ally dies, they\ndeal Magic DMG equal\nto 28% of their Max HP\nto surrounding",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Rising Fury III",
+    "effect_text": "Allies' DMG increases by 5% for each second they remain in battle, up to 50%.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Orange_Cards\\K-012.png",
+    "column_index": 2,
+    "raw_ocr": "Rising Fury Ill\nAllies' DMG increases\nby 5% for each second\nthey remain in battle, up\nto 50%.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Divine Execution",
+    "effect_text": "When an ally attacks an enemy with HP below 14%, they immediately execute the target and deal 550 True DMG to nearby enemies.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Orange_Cards\\K-012.png",
+    "column_index": 3,
+    "raw_ocr": "Divine Execution\nWhen an ally attacks an\nenemy with HP below 14%,\nthey immediately execute\nthe target and deal 550 True\nDMG to nearby enemies.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Disco Fever",
+    "effect_text": "Every 8s after battle starts, randomly make 2 enemies dance for 2s. 2 of your strongest allies",
+    "parsed_effect_type": "other",
+    "source_image": "GoGoCards\\Orange_Cards\\K-012.png",
+    "column_index": 4,
+    "raw_ocr": "Disco Fever\nEvery 8s after battle\nstarts, randomly make 2\nenemies dance for 2s. 2\nof your strongest allies",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Constellation",
+    "effect_text": "For each activated Synergy, allies gain 2.5% Hybrid ATK and HP. This bonus increases by 50% upon activating 10 Synergies.",
+    "parsed_effect_type": "synergy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
+    "column_index": 1,
+    "raw_ocr": "Constellation\nFor each activated Synergy,\nallies gain 2.5% Hybrid ATK\nand HP. This bonus\nincreases by 50% upon\nactivating 10 Synergies.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Call*",
+    "effect_text": "Gain 12 Gold immediately. Upon Star-Up, obtain 1 random Hero(es) with at",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
+    "column_index": 2,
+    "raw_ocr": "Call*\nGain 12 Gold\nimmediately. Upon\nStar-Up, obtain 1\nrandom Hero(es) with at",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Glorious Claim+",
+    "effect_text": "Gain 12 Gold immediately. Store 5 Gold after a round win. Receive all stored Gold upon your next loss or when you've stored 10 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
+    "column_index": 3,
+    "raw_ocr": "Glorious Claim+\nGain 12 Gold immediately.\nStore 5 Gold after a round\nwin. Receive all stored Gold\nupon your next loss or\nwhen you've stored 10 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Experienced Shu e+",
+    "effect_text": "Gain 30 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-013.png",
+    "column_index": 4,
+    "raw_ocr": "Experienced Shu e+\nGain 30 EXP\nimmediately. Afterward,\ngain 2 extra EXP on the\nfirst manual Shop",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Rising Festivities+",
+    "effect_text": "Gain 12 Gold immediately. Afterward, gain 1 random Hero(es) each round costing (Commander Level - 5) Gold (Min 1 Gold).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
+    "column_index": 1,
+    "raw_ocr": "Rising Festivities+\nGain 12 Gold immediately.\nAfterward, gain 1 random\nHero(es) each round costing\n(Commander Level - 5) Gold\n(Min 1 Gold).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "aRqygqy III",
+    "effect_text": "Gain 12 Gold immediately and 12 Gold per round for the next 2 rounds.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
+    "column_index": 2,
+    "raw_ocr": "aRqygqy Ill\nGain 12 Gold\nimmediately and 12\nGold per round for the\nnext 2 rounds.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "geyqpey's Windfall",
+    "effect_text": "Receive one of the following rewards immediately and every 6 round(s) thereafter: 5 Gold, 10 Gold, or 15 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
+    "column_index": 3,
+    "raw_ocr": "geyqpey's Windfall\nReceive one of the\nfollowing rewards\nimmediately and every 6\nround(s) thereafter: 5\nGold, 10 Gold, or 15 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Rising Festivi ies",
+    "effect_text": "Gain 5 Gold. Afterward, gain 1 random Hero(es) each round costing (Commander Level -5)",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-014.png",
+    "column_index": 4,
+    "raw_ocr": "Rising Festivi ies\nGain 5 Gold. Afterward,\ngain 1 random Hero(es)\neach round costing\n(Commander Level -5)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Lancelot's Power",
+    "effect_text": "Gain 2 Gold per round upon reaching Commander Lv.5.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-015.png",
+    "column_index": 1,
+    "raw_ocr": "Lancelot's Power\nGain 2 Gold per round\nupon reaching\nCommander Lv.5.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Alice's Power,",
+    "effect_text": "Gain 5 EXP. Heroes selected by Alice's skill gain 35% extra Hybrid A TK. (Exclusive to Commander Alice)",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-015.png",
+    "column_index": 2,
+    "raw_ocr": "Alice's Power,\nGain 5 EXP. Heroes selected\nby Alice's skill gain 35%\nextra Hybrid A TK.\n(Exclusive to Commander\nAlice)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Harley's Power",
+    "effect_text": "Gain 6 Gold. The Shop refreshes automatically once and contains at least 4 4-Gold Hero(es). Gain 2 free Hero purchase(s).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-015.png",
+    "column_index": 3,
+    "raw_ocr": "Harley's Power\nGain 6 Gold. The Shop\nrefreshes automatically\nonce and contains at least\n4 4-Gold Hero(es). Gain 2\nfree Hero purchase(s).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Popol and Kupa's Power",
+    "effect_text": "Starting from Round 1-2, generate a Copy Trap. Once per round, if an enemy steps into it, obtain their I-Star version and 1 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-015.png",
+    "column_index": 4,
+    "raw_ocr": "Ipppol and upa's Power\nStarting from Round 1-2,\ngenerate a Copy Trap. Once\nper round, if an enemy steps\ninto it, obtain their I-Star\nversion and 1 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Minotaur's Power",
+    "effect_text": "Select an Equipment to enhance. Can be used 3 time(s). Obtain random Equipment x3.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
+    "column_index": 1,
+    "raw_ocr": "Minotaur's Power\nSelect an Equipment to\nenhance. Can be used 3\ntime(s). Obtain random\nEquipment x3.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "•agura's Power",
+    "effect_text": "Select a Hero. When battle starts, they gain 20% Hybrid Lifesteal and Hybrid ATK.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
+    "column_index": 2,
+    "raw_ocr": "•agura's Power\nSelect a Hero. When\nbattle starts, they gain\n20% Hybrid Lifesteal\nand Hybrid ATK.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "•Johnson's Power",
+    "effect_text": "Increases the number of Johnnies in the Hero Pool by 5. Johnny gains 35% Hybrid ATK nd Max HP. (Exclusive to Commander Johnson)",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
+    "column_index": 3,
+    "raw_ocr": "•Johnson's Power\nIncreases the number of\nJohnnies in the Hero Pool by 5.\nJohnny gains 35% Hybrid ATK\nnd Max HP.\n(Exclusive to Commander\nJohnson)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Lunox's Power",
+    "effect_text": "Gain 8 Gold. When you first activate a Synergy to 6, gain 18 more Gold. (Exclusive to",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-016.png",
+    "column_index": 4,
+    "raw_ocr": "Lunox's Power\nGain 8 Gold. When you\nfirst activate a Synergy\nto 6, gain 18 more Gold.\n(Exclusive to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "J!ylia's Power",
+    "effect_text": "When the Commander reaches Lv.6, receive a 5-Gold Hero along with 2 piece(s) of",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
+    "column_index": 1,
+    "raw_ocr": "J!ylia's Power\nWhen the Commander\nreaches Lv.6, receive a\n5-Gold Hero along with\n2 piece(s) of",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Aamon's Power",
+    "effect_text": "Gain 5 Gold each time a Hero reaches 2-Star (up to 30 Gold in total).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
+    "column_index": 2,
+    "raw_ocr": "Aamon's Power\nGain 5 Gold each time a\nHero reaches 2-Star (up\nto 30 Gold in total).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Cyclops' Power",
+    "effect_text": "Gain 12 Gold. When any Commander is eliminated, gain 15% of their deployed Heroes'",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
+    "column_index": 3,
+    "raw_ocr": "Cyclops' Power\nGain 12 Gold. When any\nCommander is\neliminated, gain 15% of\ntheir deployed Heroes'",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Chou's Power",
+    "effect_text": "Obtain Chou's Sash. After killing 4 enemies, obtain 1 Equipment Chest. (Max: 4 chests)",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-017.png",
+    "column_index": 4,
+    "raw_ocr": "Chou's Power\nObtain Chou's Sash.\nAfter killing 4 enemies,\nobtain 1 Equipment\nChest. (Max: 4 chests)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Wanwan's Power",
+    "effect_text": "Have a 60% chance to gain 1 Gold each time you kill an enemy (Max Gold: 40).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
+    "column_index": 1,
+    "raw_ocr": "Wanwan's Power\nHave a 60% chance to\ngain 1 Gold each time\nyou kill an enemy (Max\nGold: 40).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Nana's Power ,",
+    "effect_text": "Gain 1 Equipment Chest and 8 Gold. Commander becomes immune to fatal DMG",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
+    "column_index": 2,
+    "raw_ocr": "Nana's Power ,\nGain 1 Equipment\nChest and 8 Gold.\nCommander becomes\nimmune to fatal DMG",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Ling's Power",
+    "effect_text": "At Commander Lv.4, 5, and 7, obtain the same random 4-Gold Hero.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
+    "column_index": 3,
+    "raw_ocr": "Ling's Power\nAt Commander Lv.4, 5,\nand 7, obtain the same\nrandom 4-Gold Hero.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Layla's Power",
+    "effect_text": "For every 40000 DMG dealt by all allies, obtain 1 Hero from your most activated Synergy.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-018.png",
+    "column_index": 4,
+    "raw_ocr": "Layla's Power\nFor every 40000 DMG\ndealt by all allies, obtain\n1 Hero from your most\nactivated Synergy.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Vale's Power",
+    "effect_text": "Gain 1 free Hero purchase(s) and 3 Gold each time Commander Level increases.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
+    "column_index": 1,
+    "raw_ocr": "Vale's Power\nGain 1 free Hero\npurchase(s) and 3 Gold\neach time Commander\nLevel increases.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Zilong's Power",
+    "effect_text": "Great Dragon Spear + 30% Hybrid A TK. The Shop auto-refreshes to fill all slots with its traits. Select 1 trait for free. (Exclusive to",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
+    "column_index": 2,
+    "raw_ocr": "Zilong's Power\nGreat Dragon Spear + 30%\nHybrid A TK. The Shop\nauto-refreshes to fill all slots\nwith its traits. Select 1 trait\nfor free. (Exclusive to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Power",
+    "effect_text": "After Commander reaches Lv.5, Hero Capacity +1.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
+    "column_index": 3,
+    "raw_ocr": "Power\nAfter Commander\nreaches Lv.5, Hero\nCapacity +1.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Moskov's Power",
+    "effect_text": "Obtain a random I-Gold Hero immediately. In each of the following rounds, obtain a random 2-Gold, 3-Gold, 4-Gold, and 5-Gold Hero in",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-019.png",
+    "column_index": 4,
+    "raw_ocr": "Moskov's Power\nObtain a random I-Gold\nHero immediately. In each of\nthe following rounds, obtain\na random 2-Gold, 3-Gold,\n4-Gold, and 5-Gold Hero in",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Guinevere's Power",
+    "effect_text": "For the next 13 rounds, 1 free Hero will appear in Shop after auto-refresh at the start",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
+    "column_index": 1,
+    "raw_ocr": "Guinevere's Power\nFor the next 13 rounds,\n1 free Hero will appear\nin Shop after\nauto-refresh at the start",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Lukas's Power",
+    "effect_text": "Gain 12 Gold. Sacred Beast gains 30% extra DMG and HP. (Exclusive to",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
+    "column_index": 2,
+    "raw_ocr": "Lukas's Power\nGain 12 Gold. Sacred\nBeast gains 30% extra\nDMG and HP.\n(Exclusive to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": ", Miya's Power",
+    "effect_text": "Gain 12 Gold. Obtain Lunar Longbow. When equipped, grants ATK Speed. Upon killin an enemy, restores 20 /o Max HP to an",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
+    "column_index": 3,
+    "raw_ocr": ", Miya's Power\nGain 12 Gold. Obtain Lunar\nLongbow. When equipped,\ngrants ATK Speed.\nUpon killin an enemy,\nrestores 20 /o Max HP to an",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "•Aurora's Power",
+    "effect_text": "Up to 6 times per match: If you don't purchase any Heroes in a round, receive a random reward worth at least 6 Gold when the next",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-020.png",
+    "column_index": 4,
+    "raw_ocr": "•Aurora's Power\nUp to 6 times per match: If\nyou don't purchase any\nHeroes in a round, receive a\nrandom reward worth at\nleast 6 Gold when the next",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Karina's Power",
+    "effect_text": "Gain 6 Gold. Twinblades gain 40% ATK Speed. (Exclusive to",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
+    "column_index": 1,
+    "raw_ocr": "Karina's Power\nGain 6 Gold.\nTwinblades gain 40%\nATK Speed.\n(Exclusive to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Valir's Power",
+    "effect_text": "Obtain a random Orange-Quality Go Go Card and 4 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
+    "column_index": 2,
+    "raw_ocr": "Valir's Power\nObtain a random\nOrange-Quality Go Go\nCard and 4 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Dyrroth's Power",
+    "effect_text": "Every 3 rounds, devours a I-Star Hero from your slot and gives a random Hero of +1 Gold cost (up to 5-Gold). Each devour grants 2 EXP.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
+    "column_index": 3,
+    "raw_ocr": "Dyrroth's Power\nEvery 3 rounds, devours a\nI-Star Hero from your slot\nand gives a random Hero of\n+1 Gold cost (up to 5-Gold).\nEach devour grants 2 EXP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Paquito's Power",
+    "effect_text": "Obtain Glory Gloves. Equip to a Hero that is 3-Gold or lower to obtain their I-Star copy",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
+    "column_index": 4,
+    "raw_ocr": "Paquito's Power\nObtain Glory Gloves.\nEquip to a Hero that is\n3-Gold or lower to\nobtain their I-Star copy",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "AGusion's Power",
+    "effect_text": "Gain 1 Role Magic Crystal Chest and 3 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
+    "column_index": 1,
+    "raw_ocr": "AGusion's Power\nGain 1 Role Magic\nCrystal Chest and 3\nGold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Karina's Power",
+    "effect_text": "Obtain Twinblades. When equipped, executes nearby enemies with HP below 18%. Each execution grants 2% extra DMG (up to 36%).",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
+    "column_index": 2,
+    "raw_ocr": "Karina's Power\nObtain Twinblades. When\nequipped, executes nearby\nenemies with HP below 18%.\nEach execution grants 2%\nextra DMG (up to 36%).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Zilong's Power",
+    "effect_text": "Obtain Great Dragon Spear. When equipped, grants a 20% chance to activate extra ATKs every Basic ATK. Get traits from the Shop to",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
+    "column_index": 3,
+    "raw_ocr": "Zilong's Power\nObtain Great Dragon Spear.\nWhen equipped, grants a\n20% chance to activate extra\nATKs every Basic ATK. Get\ntraits from the Shop to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Lukas's Power",
+    "effect_text": "Summon a Sacred Beast to join the battle. Its Star level increases in rounds II-I and Ill-I, granting 8 Gold each time.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-022.png",
+    "column_index": 4,
+    "raw_ocr": "Lukas's Power\nSummon a Sacred Beast\nto join the battle. Its Star\nlevel increases in rounds\nII-I and Ill-I, granting 8\nGold each time.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "-Johnson's Power",
+    "effect_text": "Open Johnson's Skill Shop to pick a Johnny (3•Gold Hero) with 2 random Synergies. All future Johnnies in regular Shop refreshes will have those same Synergies.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
+    "column_index": 1,
+    "raw_ocr": "-Johnson's Power\nOpen Johnson's Skill Shop to\npick a Johnny (3•Gold Hero)\nwith 2 random Synergies. All\nfuture Johnnies in regular\nShop refreshes will have those\nsame Synergies.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Lunox's Power",
+    "effect_text": "Gain 6 Gold. Select one of your Heroes without a Blessing to grant them a random",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
+    "column_index": 2,
+    "raw_ocr": "Lunox's Power\nGain 6 Gold. Select one\nof your Heroes without\na Blessing to grant\nthem a random",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "u Zhong's Power",
+    "effect_text": "he subsequent Go Go Cards are upgraded by 1 quality tier. If already at maximum quality, receive a random Black Dragon",
+    "parsed_effect_type": "other",
+    "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
+    "column_index": 3,
+    "raw_ocr": "u Zhong's Power\nhe subsequent Go Go\nCards are upgraded by 1\nquality tier. If already at\nmaximum quality, receive a\nrandom Black Dragon",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Alice's Power",
+    "effect_text": "Obtain a I-Star version of a selected Hero. Any additional copies of this Hero will automatically combine, immediately granting partial Star-Up bonuses. You can select 3",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
+    "column_index": 4,
+    "raw_ocr": "Alice's Power\nObtain a I-Star version of a\nselected Hero. Any additional\ncopies of this Hero will\nautomatically combine,\nimmediately granting partial\nStar-Up bonuses. You can select 3",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Luo Yi's Power",
+    "effect_text": "Immediately obtain random 3-Gold Hero xl, then obtain the same one at each round start,",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
+    "column_index": 1,
+    "raw_ocr": "Luo Yi's Power\nImmediately obtain\nrandom 3-Gold Hero xl,\nthen obtain the same\none at each round start,",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Diggie's Power",
+    "effect_text": "Summon an Alarm Chest. Gain 15 Time Point(s each round, and 10 extra Point(s upon victory. Each time the Chest roaches certain Points, it grants rewards and then upgrades to a higher rarity.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
+    "column_index": 2,
+    "raw_ocr": "Diggie's Power\nSummon an Alarm Chest. Gain 15\nTime Point(s each round, and 10\nextra Point(s upon victory. Each\ntime the Chest roaches certain\nPoints, it grants rewards and then\nupgrades to a higher rarity.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Diggie's Power",
+    "effect_text": "Gain 15 extra Time Points each round. The Alarm Chest opens 1 extra time to grant rewards worth 25 Gold. (Exclusive to",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
+    "column_index": 3,
+    "raw_ocr": "Diggie's Power\nGain 15 extra Time Points\neach round. The Alarm\nChest opens 1 extra time to\ngrant rewards worth 25\nGold. (Exclusive to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Vexana's Power",
+    "effect_text": "Gain 2 Equipment Chest(s) during each Go Go Box Stage.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
+    "column_index": 4,
+    "raw_ocr": "Vexana's Power\nGain 2 Equipment\nChest(s) during each\nGo Go Box Stage.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Popol and Kupa's Power",
+    "effect_text": "Gain 2 Gold when successfully capturing a Hero. Gain 2 Equipment Chest(s) after capturing 10 Hero(es) for the first time. (Exclusive to Commander Popol and Kupa)",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
+    "column_index": 1,
+    "raw_ocr": "Ipopol and Kupa's Power\nGain 2 Gold when successfully\ncapturing a Hero. Gain 2\nEquipment Chest(s) after\ncapturing 10 Hero(es) for the\nfirst time. (Exclusive to\nCommander Popol and Kupa)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Ruby's Power ,",
+    "effect_text": "Obtain Raging Scythe (deal DMG at intervals) and Raging Cloak (restore HP &",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
+    "column_index": 2,
+    "raw_ocr": "Ruby's Power ,\nObtain Raging Scythe\n(deal DMG at intervals)\nand Raging Cloak\n(restore HP &",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Ruby's Power",
+    "effect_text": "ain 2 Gold for each survived Cloak or Scythe carrier when battle ends. Max Gold: 35 (Exclusive to Commander",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
+    "column_index": 3,
+    "raw_ocr": "Ruby's Power\nain 2 Gold for each\nsurvived Cloak or Scythe\ncarrier when battle ends.\nMax Gold: 35\n(Exclusive to Commander",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Kalea's Power",
+    "effect_text": "Roll the L.ud.Y-Q,Ee immediately and again at the start of Stage Ill to receive rewards worth a total of 21—35 Gold based on",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-025.png",
+    "column_index": 4,
+    "raw_ocr": "Kalea's Power\nRoll the L.ud.Y-Q,Ee\nimmediately and again at\nthe start of Stage Ill to\nreceive rewards worth a\ntotal of 21—35 Gold based on",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Alucard's Power",
+    "effect_text": "Obtain Demonic Altar (containing 6 Rewards). In Rounds 1-2, you can discard 1 reward and receive 1 from the",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
+    "column_index": 1,
+    "raw_ocr": "Alucard's Power\nObtain Demonic Altar\n(containing 6 Rewards). In\nRounds 1-2,\nyou can discard 1 reward\nand receive 1 from the",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Freya's Power",
+    "effect_text": "When claiming rewards at 2 1 4 1 6 count of the enhanced Synergy, ain 10 Gold, 1 Equipment host(s), and I Enhanced Equipment Chest(s), respectively. (Exclusive to Commander Freya)",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
+    "column_index": 2,
+    "raw_ocr": "Freya's Power\nWhen claiming rewards at 2 1 4 1 6\ncount of the enhanced Synergy,\nain 10 Gold, 1 Equipment\nhost(s), and I Enhanced\nEquipment Chest(s), respectively.\n(Exclusive to Commander Freya)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Freya's Power,",
+    "effect_text": "Select a Role Synergy to enhance S ner Effects and claim ewar sat - 4-1 6-count of that Synergy. (Claim count shared across",
+    "parsed_effect_type": "synergy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
+    "column_index": 3,
+    "raw_ocr": "Freya's Power,\nSelect a Role Synergy to\nenhance S ner Effects\nand claim ewar sat - 4-1\n6-count of that Synergy.\n(Claim count shared across",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Angela's Power",
+    "effect_text": "The selected Hero gains 30% Skill DMG Increase and restores 20% Mana after casting a skill. (Exclusive to Commander Angela)",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-026.png",
+    "column_index": 4,
+    "raw_ocr": "Angela's Power\nThe selected Hero gains\n30% Skill DMG Increase and\nrestores 20% Mana after\ncasting a skill. (Exclusive to\nCommander Angela)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Angela's Power",
+    "effect_text": "Select an ally to protect. The selected Hero gains 35% Skill DMG Increase and restores 20% Mana after casting a skill. When battle starts, protect 1 additional Hero.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
+    "column_index": 1,
+    "raw_ocr": "Angela's Power\nSelect an ally to protect. The\nselected Hero gains 35% Skill\nDMG Increase and restores\n20% Mana after casting a skill.\nWhen battle starts, protect 1\nadditional Hero.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Franco's Power",
+    "effect_text": "Obtain Equipment: Plunderer's Claw. Launch an Iron Hook at the nearest enemy, stunning them and granting Gold based on their cost. The Equipment upgrades after accumulating 26 Gold.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
+    "column_index": 2,
+    "raw_ocr": "Franco's Power\nObtain Equipment: Plunderer's\nClaw. Launch an Iron Hook at the\nnearest enemy, stunning them and\ngranting Gold based on their cost.\nThe Equipment upgrades after\naccumulating 26 Gold.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Pregy's Power",
+    "effect_text": "Gain 20 EXP immediately, and gain 4-Gold Hero x2 in Round 11-2.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
+    "column_index": 3,
+    "raw_ocr": "Pregy's Power\nGain 20 EXP\nimmediately, and gain\n4-Gold Hero x2 in\nRound 11-2.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Odette's Power",
+    "effect_text": "Obtain Chosen Svnerqv Heroes: 4-Gold Hero xl, and Commander Lv.8. (Commander Odette Only)",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
+    "column_index": 4,
+    "raw_ocr": "Odette's Power\nObtain Chosen Svnerqv\nHeroes: 4-Gold Hero xl, and\nCommander Lv.8.\n(Commander Odette Only)",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "orange",
+    "card_name": "Odette's Power.",
+    "effect_text": "Select 1 of 2 random as the Chosen Synergy. e osen Synergy's count is then increased by 1. Gain HP and Hybrid ATK based on Count.",
+    "parsed_effect_type": "synergy",
+    "source_image": "GoGoCards\\Orange_Cards\\K-028.png",
+    "column_index": 1,
+    "raw_ocr": "Odette's Power.\nSelect 1 of 2 random\nas the Chosen Synergy.\ne osen Synergy's count is\nthen increased by 1. Gain HP and\nHybrid ATK based on\nCount.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Customize Recruitment II",
+    "effect_text": "The chance of finding 4-Gold Heroes in Shop refreshes increases by 9%, while the chances for 1-, 2-, and 3-Gold Heroes decrease",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
+    "column_index": 1,
+    "raw_ocr": "Customize Recruitment II\nThe chance of finding\n4-Gold Heroes in Shop\nrefreshes increases by 9%,\nwhile the chances for 1-, 2-,\nand 3-Gold Heroes decrease",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Reinforcement",
+    "effect_text": "Obtain 3 4-Gold Hero(es).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
+    "column_index": 2,
+    "raw_ocr": "Reinforcement\nObtain 3 4-Gold\nHero(es).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Fateful Dice",
+    "effect_text": "Obtain 1 Mirror Device(s).",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
+    "column_index": 3,
+    "raw_ocr": "Fateful Dice\nObtain 1 Mirror\nDevice(s).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Counteraction",
+    "effect_text": "When the Commander's HP drops below 55, gain 3 Equipment Chest(s).",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-029.png",
+    "column_index": 4,
+    "raw_ocr": "Counteraction\nWhen the Commander's\nHP drops below 55,\ngain 3 Equipment\nChest(s).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Apex Weapons",
+    "effect_text": "Gain 4 Gold immediately, and gain 2 Equipment Chest(s) when you reach Lv.8",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-030.png",
+    "column_index": 1,
+    "raw_ocr": "Apex Weapons\nGain 4 Gold\nimmediately, and gain 2\nEquipment Chest(s)\nwhen you reach Lv.8",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Payday",
+    "effect_text": "Gain 7 Gold immediately and 7 Gold per round for the next 2 rounds.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-030.png",
+    "column_index": 2,
+    "raw_ocr": "Payday\nGain 7 Gold\nimmediately and 7 Gold\nper round for the next 2\nrounds.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Full Throttle",
+    "effect_text": "Reduce EXP required to upgrade Commander Level by 15%.",
+    "parsed_effect_type": "exp_or_capacity",
+    "source_image": "GoGoCards\\Purple_Cards\\K-030.png",
+    "column_index": 3,
+    "raw_ocr": "Full Throttle\nReduce EXP required to\nupgrade Commander\nLevel by 15%.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Premium Client I",
+    "effect_text": "When you refresh the Shop, there's a 35% chance of obtaining a free Shop Refresh.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-030.png",
+    "column_index": 4,
+    "raw_ocr": "Premium Client I\nWhen you refresh the\nShop, there's a 35%\nchance of obtaining a\nfree Shop Refresh.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Adequate Stock",
+    "effect_text": "Obtain a free Shop refresh at the start of each round.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
+    "column_index": 1,
+    "raw_ocr": "Adequate Stock\nObtain a free Shop\nrefresh at the start of\neach round.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Glittering Jewels II",
+    "effect_text": "Gain 13 free Shop refresh(es).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
+    "column_index": 2,
+    "raw_ocr": "Glittering Jewels II\nGain 13 free Shop\nrefresh(es).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Manic Slam",
+    "effect_text": "Obtain Golden Staff. Allies with it gain 3.5% extra ATK Speed for each Basic ATK.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
+    "column_index": 3,
+    "raw_ocr": "Manic Slam\nObtain Golden Staff.\nAllies with it gain 3.5%\nextra ATK Speed for\neach Basic ATK.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Howling Wind",
+    "effect_text": "Obtain Winter Crown. IHeroes with this Equipment restore 25% HP when triggering the",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-031.png",
+    "column_index": 4,
+    "raw_ocr": "Howling Wind\nObtain Winter Crown.\nIHeroes with this\nEquipment restore 25%\nHP when triggering the",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Total Domination",
+    "effect_text": "Obtain Dominance Ice. Allies with it restore 50% more Mana when hit.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
+    "column_index": 1,
+    "raw_ocr": "T6tål Domination\nObtain Dominance Ice.\nAllies with it restore\n50% more Mana when\nhit.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Bright Sunshine",
+    "effect_text": "Obtain Oracle. Heroes with it grant 6% extra HP to allies in the same row.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
+    "column_index": 2,
+    "raw_ocr": "Bright Sunshine\nObtain Oracle. Heroes\nwith it grant 6% extra\nHP to allies in the same\nrow.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Barrier's Seal II",
+    "effect_text": "Allies in the front row gain 1100 HP.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
+    "column_index": 3,
+    "raw_ocr": "Barrier's Seal II\nAllies in the front row\ngain 1100 HP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Magic Immersion II",
+    "effect_text": "Allied Heroes with Equipment restore 6 extra Mana on Basic ATKs.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-032.png",
+    "column_index": 4,
+    "raw_ocr": "Magic Immersion II\nAllied Heroes with\nEquipment restore 6\nextra Mana on Basic\nATKs.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Blood Claw",
+    "effect_text": "Obtain Haas' Claws. Allies equipped with it gain 10% extra Physical ATK and 10% Lifesteal.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
+    "column_index": 1,
+    "raw_ocr": "Blood Claw\nObtain Haas' Claws.\nAllies equipped with it\ngain 10% extra Physical\nATK and 10% Lifesteal.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Steel Front",
+    "effect_text": "If there are at least 3 allied Hero(es) in the same row, they gain 32 Hybrid DEF.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
+    "column_index": 2,
+    "raw_ocr": "Steel Front\nIf there are at least 3\nallied Hero(es) in the\nsame row, they gain 32\nHybrid DEF.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Frontier Blitz",
+    "effect_text": "When battle starts, allies on both ends of each lineup row gain Hybrid ATK.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
+    "column_index": 3,
+    "raw_ocr": "Frontier Blitz\nWhen battle starts,\nallies on both ends of\neach lineup row gain\nHybrid ATK.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Peerless Valor",
+    "effect_text": "When battle starts, 4-Gold and 5-Gold Heroes gain 25% ATK Speed.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-033.png",
+    "column_index": 4,
+    "raw_ocr": "Peerless Valor\nWhen battle starts,\n4-Gold and 5-Gold\nHeroes gain 25% ATK\nSpeed.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Pas de Deux",
+    "effect_text": "When two identical Heroes are deployed, they gain 40% Hybrid ATK and HP. When a Hero reaches 3-Star, obtain a 2-Star copy of that",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
+    "column_index": 1,
+    "raw_ocr": "Pas de Deux\nWhen two identical Heroes\nare deployed, they gain 40%\nHybrid ATK and HP.\nWhen a Hero reaches 3-Star,\nobtain a 2-Star copy of that",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "All-around Warrior II",
+    "effect_text": "Allied Heroes gain 160 HP, 10 Hybrid DEF, and 5% Hybrid ATK.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
+    "column_index": 2,
+    "raw_ocr": "All-around Warrior II\nAllied Heroes gain 160\nHP, 10 Hybrid DEF, and\n5% Hybrid ATK.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Breath of Berserk II",
+    "effect_text": "Allies gain 10% Hybrid Lifesteal and DMG Increase.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
+    "column_index": 3,
+    "raw_ocr": "Breath of Berserk II\nAllies gain 10% Hybrid\nLifesteal and DMG\nIncrease.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Reinforcement+",
+    "effect_text": "Obtain 1 2-Star 4-Gold Hero(es).",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-034.png",
+    "column_index": 4,
+    "raw_ocr": "Reinforcement+\nObtain 1 2-Star 4-Gold\nHero(es).",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Fast Promotion",
+    "effect_text": "The next Hero you purchase costs no Gold and is instantly upgraded to 2-Star.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
+    "column_index": 1,
+    "raw_ocr": "Fast Promotion\nThe next Hero you\npurchase costs no Gold\nand is instantly\nupgraded to 2-Star.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Magic Surge",
+    "effect_text": "Allied Heroes in the last row gain 100% Mana when battle starts.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
+    "column_index": 2,
+    "raw_ocr": "Magic Surge\nAllied Heroes in the last\nrow gain 100% Mana\nwhen battle starts.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Talisman Unleashe",
+    "effect_text": "Obtain Spellblade Talisman. hance all your Spellblade Talismans: restore 80% Mana and increase Skill DMG dealt by 15% when",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
+    "column_index": 3,
+    "raw_ocr": "Talisman Unleashe\nObtain Spellblade Talisman.\nhance all your Spellblade\nTalismans: restore 80%\nMana and increase Skill\nDMG dealt by 15% when",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Fortified Defense",
+    "effect_text": "Every Hero equipped with 3 piece(s) of Equipment grants a 1400 Shield to themselves and nearby allies.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-035.png",
+    "column_index": 4,
+    "raw_ocr": "Fortified Defense\nEvery Hero equipped with\n3 piece(s) of Equipment\ngrants a 1400 Shield to\nthemselves and nearby\nallies.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Fully Loaded",
+    "effect_text": "When battle starts, every ally equipped with 3 piece(s) of Equipment gains 20% extra DMG.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
+    "column_index": 1,
+    "raw_ocr": "Fully Loaded\nWhen battle starts,\nevery ally equipped with\n3 piece(s) of Equipment\ngains 20% extra DMG.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Glorious Rogue",
+    "effect_text": "Obtain Claude's Theft Device. Enhance all your Claude's Theft Devices: gain 15% extra",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
+    "column_index": 2,
+    "raw_ocr": "Glorious Rogue\nObtain Claude's Theft\nDevice. Enhance all\nyour Claude's Theft\nDevices: gain 15% extra",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Seal Dispel",
+    "effect_text": "All Dawnbringer Equipment (including those not yet obtained) gain 5 growths.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
+    "column_index": 3,
+    "raw_ocr": "Seal Dispel\nAll Dawnbringer\nEquipment (including\nthose not yet obtained)\ngain 5 growths.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Vanguard Leader",
+    "effect_text": "Heroes gain 28% Hybrid AT K, but Commander takes 1 more DMG.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-036.png",
+    "column_index": 4,
+    "raw_ocr": "Vanguard Leader\nHeroes gain 28% Hybrid\nAT K, but Commander\ntakes 1 more DMG.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "ogue Mercenary",
+    "effect_text": "Obtain a random 4-Gold Hero. This Hero gains extra DMG and 1000 HP permanently.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
+    "column_index": 1,
+    "raw_ocr": "ogue Mercenary\nObtain a random 4-Gold\nHero. This Hero gains\nextra DMG and\n1000 HP permanently.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Purest Power I",
+    "effect_text": "When the activated Synergy count reaches 6, Heroes under this Synergy gain 28%",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
+    "column_index": 2,
+    "raw_ocr": "Purest Power I\nWhen the activated\nSynergy count reaches\n6, Heroes under this\nSynergy gain 28%",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Forbidden Power",
+    "effect_text": "When battle starts, Heroes in the last row lose Max HP but gain 30% DMG Increase.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
+    "column_index": 3,
+    "raw_ocr": "Forbidden Power\nWhen battle starts,\nHeroes in the last row\nlose Max HP but\ngain 30% DMG Increase.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Legacy of Valor",
+    "effect_text": "Obtain 1 Faction Magic Crystal and two Heroes of this Faction Synergy '(3-Gold and 4-Gold), at",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-037.png",
+    "column_index": 4,
+    "raw_ocr": "Legacy of Valor\nObtain 1 Faction Magic\nCrystal and two Heroes\nof this Faction Synergy\n'(3-Gold and 4-Gold), at",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Dimensional Sho II",
+    "effect_text": "For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
+    "column_index": 1,
+    "raw_ocr": "Dimensional Sho II\nFor each 1 tile(s)\nbetween an allied Hero\nand their target,\nincrease DMG dealt to",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Trust Fund",
+    "effect_text": "Gain 8116 / 25 Gold upon reaching Commander Lv.8 / 9 / 10, respectively.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
+    "column_index": 2,
+    "raw_ocr": "Trust Fund\nGain 8116 / 25 Gold\nupon reaching\nCommander Lv.8 / 9 /\n10, respectively.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Tactical Airdrop",
+    "effect_text": "When battle starts, drop 4 Energy Ball(s), dealing Magic DMG equal to 16% of targets' Max HP to enemies hit and granting 15% Hybrid",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
+    "column_index": 3,
+    "raw_ocr": "Tactical Airdrop\nWhen battle starts, drop 4\nEnergy Ball(s), dealing\nMagic DMG equal to 16% of\ntargets' Max HP to enemies\nhit and granting 15% Hybrid",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Exclusive Fan",
+    "effect_text": "Obtain an additional Lightstick, and all Lightsticks become enhanced versions. Each Fan grants a Hybrid ATK bonus, with the bonus ratio adjusted to 80% of its original value. Fans do not",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-038.png",
+    "column_index": 4,
+    "raw_ocr": "Exclusive Fan\nObtain an additional Lightstick,\nand all Lightsticks become\nenhanced versions. Each Fan\ngrants a Hybrid ATK bonus, with\nthe bonus ratio adjusted to 80% of\nits original value. Fans do not",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Transmutation",
+    "effect_text": "After 5 round(s), this Go Go Card upgrades into a random Orange-Quality Card.",
+    "parsed_effect_type": "other",
+    "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
+    "column_index": 1,
+    "raw_ocr": "Transmutation\nAfter 5 round(s), this\nGo Go Card upgrades\ninto a random\nOrange-Quality Card.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Knockout Punch",
+    "effect_text": "Bruisers' ATKs have a 20% chance of stunning the target for 1.5s.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
+    "column_index": 2,
+    "raw_ocr": "Knockout Punch\nBruisers' ATKs have a\n20% chance of stunning\nthe target for 1.5s.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Aftershock",
+    "effect_text": "For every HP lost, Defenders deal Magic DMG equal to of their Max HP to nearby",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
+    "column_index": 3,
+    "raw_ocr": "Aftershock\nFor every HP lost,\nDefenders deal Magic\nDMG equal to of\ntheir Max HP to nearby",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Blazing Valor",
+    "effect_text": "While shielded, Dauntless Heroes grow in size and gain 3% HP and Hybrid ATK every second. At 5s, the effect caps and grants an extra 8% HP and Hybrid ATK.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-039.png",
+    "column_index": 4,
+    "raw_ocr": "Blazing Valor\nWhile shielded, Dauntless\nHeroes grow in size and gain\n3% HP and Hybrid ATK every\nsecond. At 5s, the effect caps\nand grants an extra 8% HP and\nHybrid ATK.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "irl of Carnage",
+    "effect_text": "Weapon Masters deal Physical DMG equal to 130% of their total Physical ATK I to nearby enemies with each skill cast.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
+    "column_index": 1,
+    "raw_ocr": "irl of Carnage\nWeapon Masters deal\nPhysical DMG equal to 130%\nof their total Physical ATK I\nto nearby enemies with each\nskill cast.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Hail of Shots",
+    "effect_text": "Deadeyes gain 50% ATK Speed at the start of battle. This bonus decreases over IOS.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
+    "column_index": 2,
+    "raw_ocr": "Hail of Shots\nDeadeyes gain 50%\nATK Speed at the start\nof battle. This bonus\ndecreases over IOS.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Star Chorus",
+    "effect_text": "When Stargazers cast a skill, they deal Magic DMG equal to 65% of their Magic ATK to 2",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
+    "column_index": 3,
+    "raw_ocr": "Star Chorus\nWhen Stargazers cast a\nskill, they deal Magic\nDMG equal to 65% of\ntheir Magic ATK to 2",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Shrouded Blade",
+    "effect_text": "When a Hero damaged by a Swiftblado Hero dies, that Swiftblado Hero enters Conceal state, and their next ATK deals bonus Adaptive DMG equal to 180% of the higher value of their",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-040.png",
+    "column_index": 4,
+    "raw_ocr": "Shrouded Blade\nWhen a Hero damaged by a\nSwiftblado Hero dies, that\nSwiftblado Hero enters Conceal\nstate, and their next ATK deals\nbonus Adaptive DMG equal to\n180% of the higher value of their",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Critical Spellciaft",
+    "effect_text": "Mages' skills have a 70% chance to deal 150% DMG.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
+    "column_index": 1,
+    "raw_ocr": "Critical Spellciaft\nMages' skills have a\n70% chance to deal\n150% DMG.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Meltdown Armor II",
+    "effect_text": "Meltdown Armor When an ally dies, they deal Magic DMG equal to 15% of their Max HP to surrounding",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
+    "column_index": 2,
+    "raw_ocr": "1\nMeltdown Armor\nWhen an ally dies, they\ndeal Magic DMG equal\nto 15% of their Max HP\nto surrounding",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Rising Fury II",
+    "effect_text": "Allies' DMG increases by 2.5% for each econd they remain in battle, up to 25%.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
+    "column_index": 3,
+    "raw_ocr": "Rising Fury II\nAllies' DMG increases\nby 2.5% for each\necond they remain in\nbattle, up to 25%.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Emergency Rift",
+    "effect_text": "Gain 15 Echo Energy immediately. Summon an additional Chrono Wanderer (previous-season 5-Gold Hero), which upgrades to 2-Star after Round 111-5 and stays 2-Star until match end.",
+    "parsed_effect_type": "economy",
+    "source_image": "GoGoCards\\Purple_Cards\\K-041.png",
+    "column_index": 4,
+    "raw_ocr": "Emergency Rift\nGain 15 Echo Energy immediately.\nSummon an additional Chrono\nWanderer (previous-season 5-Gold\nHero), which upgrades to 2-Star\nafter Round 111-5 and stays 2-Star\nuntil match end.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "When your Hero's HP",
+    "effect_text": "first drops below 60%, gain 60% ATK Speed for 8s.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
+    "column_index": 1,
+    "raw_ocr": "When your Hero's HP\nfirst drops below 60%,\ngain 60% ATK Speed\nfor 8s.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Neon Zenith",
+    "effect_text": "Obtain Atlas upon reaching Commander Lv.8, and Valentina upon reaching Lv.9.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
+    "column_index": 2,
+    "raw_ocr": "Neon Zenith\nObtain Atlas upon\nreaching Commander\nLv.8, and Valentina\nupon reaching Lv.9.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Bruiser's Badge",
+    "effect_text": "Obtain Bruiser Magic Crystal and Masha.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
+    "column_index": 3,
+    "raw_ocr": "Bruiser's Badge\nObtain Bruiser Magic\nCrystal and Masha.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Defender's Badge",
+    "effect_text": "Obtain Defender Magic Crystal and Hylos.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-042.png",
+    "column_index": 4,
+    "raw_ocr": "Defender's Badge\nObtain Defender Magic\nCrystal and Hylos.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Dauntless' Badge",
+    "effect_text": "Obtain Dauntless Magic Crystal and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
+    "column_index": 1,
+    "raw_ocr": "Dauntless' Badge\nObtain Dauntless Magic\nCrystal and Lapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "eapon Master's Badge",
+    "effect_text": "Obtain Weapon Master Magic Crystal and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
+    "column_index": 2,
+    "raw_ocr": "eapon Master's Badge\nObtain Weapon Master\nMagic Crystal and\nLapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Deadeye's Badge",
+    "effect_text": "Obtain Deadeye Magic Crystal and Irithel.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
+    "column_index": 3,
+    "raw_ocr": "Deadeye's Badge\nObtain Deadeye Magic\nCrystal and Irithel.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Stargazer's Badge",
+    "effect_text": "Obtain Stargazer Magic Crystal and Selena.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-043.png",
+    "column_index": 4,
+    "raw_ocr": "Stargazer's Badge\nObtain Stargazer Magic\nCrystal and Selena.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Swiftblade's Badge",
+    "effect_text": "Obtain Swiftblade Magic Crystal and Yi Sun-shin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
+    "column_index": 1,
+    "raw_ocr": "Swiftblade's Badge\nObtain Swiftblade\nMagic Crystal and Yi\nSun-shin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Mage's Badge",
+    "effect_text": "Obtain Mage Magic Crystal and Zhuxin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
+    "column_index": 2,
+    "raw_ocr": "Mage's Badge\nObtain Mage Magic\nCrystal and Zhuxin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Titan's Badge",
+    "effect_text": "Obtain Titan Magic Crystal and Helcurt.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
+    "column_index": 3,
+    "raw_ocr": "Titan's Badge\nObtain Titan Magic\nCrystal and Helcurt.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Eéhomancer's Badge",
+    "effect_text": "Obtain Echomancer I Magic Crystal and Harley.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-044.png",
+    "column_index": 4,
+    "raw_ocr": "Eéhomancer's Badge\nObtain Echomancer\nI Magic Crystal and\nHarley.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "TAIL's Badge",
+    "effect_text": "Obtain FAIRY TAIL Magic Crystal and Juvia.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
+    "column_index": 1,
+    "raw_ocr": "TAIL's Badge\nObtain FAIRY TAIL\nMagic Crystal and\nJuvia.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "SPECTRE's Badge",
+    "effect_text": "Obtain SPECTRE Magic Crystal and Yi Sun-shin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
+    "column_index": 2,
+    "raw_ocr": "SPECTRE's Badge\nObtain SPECTRE Magic\nCrystal and Yi Sun-shin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Starbelle's Badge",
+    "effect_text": "Obtain Starbelle Magic Crystal and Zhuxin.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
+    "column_index": 3,
+    "raw_ocr": "Starbelle's Badge\nObtain Starbelle Magic\nCrystal and Zhuxin.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Dawnbringer's Badge",
+    "effect_text": "Obtain Dawnbringer iMagic Crystal and Lapu-Lapu.",
+    "parsed_effect_type": "equipment",
+    "source_image": "GoGoCards\\Purple_Cards\\K-045.png",
+    "column_index": 4,
+    "raw_ocr": "Dawnbringer's Badge\nObtain Dawnbringer\niMagic Crystal and\nLapu-Lapu.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Titan Uplink",
+    "effect_text": "When battle starts, the Hero on the Mech Platform gains 10% of other Titan Heroes' base Hybrid ATK and HP.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
+    "column_index": 1,
+    "raw_ocr": "Titan Uplink\nWhen battle starts, the\nHero on the Mech\nPlatform gains 10% of\nother Titan Heroes' base\nHybrid ATK and HP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Kindred Flames",
+    "effect_text": "After a FAIRY TAIL Hero casts a skill, they inspire the FAIRY TAIL Hero with the highest current Mana, restoring 18 Mana to that",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
+    "column_index": 2,
+    "raw_ocr": "Kindred Flames\nAfter a FAIRY TAIL Hero\ncasts a skill, they inspire the\nFAIRY TAIL Hero with the\nhighest current Mana,\nrestoring 18 Mana to that",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Glacial Charge",
+    "effect_text": "After combining with a Mount, Frostriders gain 10% DMG Increase and 5% Max HP.",
+    "parsed_effect_type": "combat_buff",
+    "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
+    "column_index": 3,
+    "raw_ocr": "Glacial Charge\nAfter combining with a\nMount, Frostriders gain\n10% DMG Increase and\n5% Max HP.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Turret of Sentinel",
+    "effect_text": "Obtain a ranged Turret with random Synergy",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-046.png",
+    "column_index": 4,
+    "raw_ocr": "Turret of Sentinel\nObtain a ranged Turret\nwith random Synergy",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Cyclone Sigil",
+    "effect_text": "Obtain a 3-Star Vale and enhance your Vale's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
+    "column_index": 1,
+    "raw_ocr": "Cyclone Sigil\nObtain a 3-Star Vale and\nenhance your Vale's\nskill and attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Yo-yo Virtuoso",
+    "effect_text": "Obtain a 3-Star Cici and enhance your Cici's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
+    "column_index": 2,
+    "raw_ocr": "Yo-yo Virtuoso\nObtain a 3-Star Cici and\nenhance your Cici's\nskill and attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Vengeful Aegis",
+    "effect_text": "Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
+    "column_index": 3,
+    "raw_ocr": "Vengeful Aegis\nObtain a 3-Star Uranus\nand enhance your\nUranus's skill and\nattributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Strings Attached",
+    "effect_text": "Obtain a 3-Star Angela and enhance your Angela's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-047.png",
+    "column_index": 4,
+    "raw_ocr": "Strings Attached\nObtain a 3-Star Angela\nand enhance your\nAngela's skill and\nattributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Tidal Crush",
+    "effect_text": "Obtain a 3-Star Grock and enhance your Grock's skill and t attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-048.png",
+    "column_index": 1,
+    "raw_ocr": "Tidal Crush\nObtain a 3-Star Grock\nand enhance your\nGrock's skill and\nt attributes.",
+    "needs_manual_check": false
+  },
+  {
+    "rarity": "purple",
+    "card_name": "Steel Cyclone",
+    "effect_text": "Obtain a 3-Star Jawhead and enhance your Jawhead's skill and attributes.",
+    "parsed_effect_type": "hero_recruit",
+    "source_image": "GoGoCards\\Purple_Cards\\K-048.png",
+    "column_index": 2,
+    "raw_ocr": "Steel Cyclone\nObtain a 3-Star\nJawhead and enhance\nyour Jawhead's skill\nand attributes.",
+    "needs_manual_check": false
+  }
+]

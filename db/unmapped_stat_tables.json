@@ -1,0 +1,317 @@
+[
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus )ircle Strikes Lifesteal 4075 240 240 0.75 60 165% 25% AGO/_ 7335 345 345 0.75 40 60 170% 7tÄ0/_ 50535 775 775 0.75 1 40 60 1465% 3 45% DAGO/_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-089.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n)ircle Strikes\nLifesteal\n4075\n240\n240\n0.75\n60\n165%\n25%\nAGO/_\n7335\n345\n345\n0.75\n40\n60\n170%\n7tÄ0/_\n50535\n775\n775\n0.75\n1\n40\n60\n1465%\n3\n45%\nDAGO/_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1840 110 110 0.75 380% 300 3310 165 165 0.75 40 380% 500 5520 220 0.75 40 60 485% 850",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-090.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1840\n110\n110\n0.75\n380%\n300\n3310\n165\n165\n0.75\n40\n380%\n500\n5520\n220\n0.75\n40\n60\n485%\n850",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 2575 145 145 0.75 60 525% 4635 215 215 0.75 40 60 535% 8760 0.75 1 40 60 870%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-091.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n2575\n145\n145\n0.75\n60\n525%\n4635\n215\n215\n0.75\n40\n60\n535%\n8760\n0.75\n1\n40\n60\n870%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2025 120 120 0.75 70 395% 3645 180 180 0.75 70 400% 6550 240 240 0.75 70 550%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-092.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2025\n120\n120\n0.75\n70\n395%\n3645\n180\n180\n0.75\n70\n400%\n6550\n240\n240\n0.75\n70\n550%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus us II Bonus 2575 145 145 0.75 30 30 130% 100% 170% 4635 215 215 0.75 30 30 150% 100% 180% 8760 0.75 1 30 30 2000/0 150% 295%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-093.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nus\nII Bonus\n2575\n145\n145\n0.75\n30\n30\n130%\n100%\n170%\n4635\n215\n215\n0.75\n30\n30\n150%\n100%\n180%\n8760\n0.75\n1\n30\n30\n2000/0\n150%\n295%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus ed DMG 3760 180 180 0.75 60 80 240% 320% 6765 275 275 0.75 60 80 300% 420% 16715 395 395 0.75 1 60 80 1050% 1300%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-094.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\ned DMG\n3760\n180\n180\n0.75\n60\n80\n240%\n320%\n6765\n275\n275\n0.75\n60\n80\n300%\n420%\n16715\n395\n395\n0.75\n1\n60\n80\n1050%\n1300%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes us 2235 115 115 0.65 360 475% 4020 175 175 0.65 475% 7225 230 230 0.65 60 80 1380 640%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-095.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nus\n2235\n115\n115\n0.65\n360\n475%\n4020\n175\n175\n0.65\n475%\n7225\n230\n230\n0.65\n60\n80\n1380\n640%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus ybrid DEF 2030 105 105 0.65 60 325% 6 3655 160 160 0.65 40 60 325% 12 210 210 0.65 1 40 60 4400/0 15% 24",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-096.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nybrid DEF\n2030\n105\n105\n0.65\n60\n325%\n6\n3655\n160\n160\n0.65\n40\n60\n325%\n12\n210\n210\n0.65\n1\n40\n60\n4400/0\n15%\n24",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes }onus 3770 175 175 0.65 700% 6785 260 260 0.65 1000% 16775 390 390 0.65 40 60 2700%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-097.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n}onus\n3770\n175\n175\n0.65\n700%\n6785\n260\n260\n0.65\n1000%\n16775\n390\n390\n0.65\n40\n60\n2700%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2840 135 135 0.65 495% 5115 205 205 0.65 495% 9665 315 315 0.65 60 80 750%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-098.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2840\n135\n135\n0.65\n495%\n5115\n205\n205\n0.65\n495%\n9665\n315\n315\n0.65\n60\n80\n750%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 2615 135 135 0.65 60 80 500% 8% 4705 205 205 0.65 60 80 500% 8% 8890 315 315 0.65 1 60 80 890%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-099.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n2615\n135\n135\n0.65\n60\n80\n500%\n8%\n4705\n205\n205\n0.65\n60\n80\n500%\n8%\n8890\n315\n315\n0.65\n1\n60\n80\n890%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus age Shield DMG Per Hit 4335 245 245 0.65 50 70 85% 700/0 ono,•_ 7805 365 365 0.65 50 70 15% ono,'_ 53760 785 785 0.65 1 50 70 660% 500% qno,'_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-100.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nage Shield\nDMG Per Hit\n4335\n245\n245\n0.65\n50\n70\n85%\n700/0\nono,•_\n7805\n365\n365\n0.65\n50\n70\n15%\nono,'_\n53760\n785\n785\n0.65\n1\n50\n70\n660%\n500%\nqno,'_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus Hit AG per Second 4335 230 230 0.65 50 70 370% 5% 900/0 7805 345 345 0.65 50 70 370% 5% 53760 740 740 0.65 1 20 170 1200% 7% 165%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-101.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nHit\nAG per Second\n4335\n230\n230\n0.65\n50\n70\n370%\n5%\n900/0\n7805\n345\n345\n0.65\n50\n70\n370%\n5%\n53760\n740\n740\n0.65\n1\n20\n170\n1200%\n7%\n165%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus 2840 135 135 0.65 50 70 405% 15% 5115 205 205 0.65 50 70 405% 15% 9665 315 315 0.65 1 50 70 615%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-102.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\n2840\n135\n135\n0.65\n50\n70\n405%\n15%\n5115\n205\n205\n0.65\n50\n70\n405%\n15%\n9665\n315\n315\n0.65\n1\n50\n70\n615%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 3295 135 135 0.65 30 50 285% 5935 205 205 0.65 30 50 285% 11210 315 315 0.65 1 30 50 350% 12%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-103.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n3295\n135\n135\n0.65\n30\n50\n285%\n5935\n205\n205\n0.65\n30\n50\n285%\n11210\n315\n315\n0.65\n1\n30\n50\n350%\n12%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes Iration II Bonus 4070 175 175 0.65 60 80 1 15% 435% GOL 7330 260 260 0.65 60 80 1 15% 435% 18115 390 390 0.65 1 40 60 2 25% 1950%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-104.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nIration\nII Bonus\n4070\n175\n175\n0.65\n60\n80\n1\n15%\n435%\nGOL\n7330\n260\n260\n0.65\n60\n80\n1\n15%\n435%\n18115\n390\n390\n0.65\n1\n40\n60\n2\n25%\n1950%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes 2030 105 105 0.65 400 3655 160 160 0.65 650 6575 210 210 0.65 30 30 1500",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-105.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n2030\n105\n105\n0.65\n400\n3655\n160\n160\n0.65\n650\n6575\n210\n210\n0.65\n30\n30\n1500",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2025 120 120 0.75 145% 3645 180 180 0.75 40 145% 6550 240 240 0.75 40 60 2000/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-106.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2025\n120\n120\n0.75\n145%\n3645\n180\n180\n0.75\n40\n145%\n6550\n240\n240\n0.75\n40\n60\n2000/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Boost II Bonus nmunity Duration 3545 180 180 0.75 50 70 400/0 135% 1 6380 270 270 0.75 50 70 200% 1.2 15770 0.75 1 50 70 1400/0 700% 1.5",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-107.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Boost\nII Bonus\nnmunity Duration\n3545\n180\n180\n0.75\n50\n70\n400/0\n135%\n1\n6380\n270\n270\n0.75\n50\n70\n200%\n1.2\n15770\n0.75\n1\n50\n70\n1400/0\n700%\n1.5",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes Bonus ed DMG 240 240 0.75 30 50 110% 55% AGO/_ 8435 365 365 0.75 30 50 110% 7KO/_ 58115 775 775 0.75 1 20 70 1650% 200% 235% =nno,'_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-108.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nBonus\ned DMG\n240\n240\n0.75\n30\n50\n110%\n55%\nAGO/_\n8435\n365\n365\n0.75\n30\n50\n110%\n7KO/_\n58115\n775\n775\n0.75\n1\n20\n70\n1650%\n200%\n235%\n=nno,'_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes nus DMG 2575 145 145 0.75 30 30 375 35% ono,•_ 4850 230 230 0.75 30 30 200/0 1050 35% ono,'_ 8760 0.75 1 30 30 2400",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-109.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nnus\nDMG\n2575\n145\n145\n0.75\n30\n30\n375\n35%\nono,•_\n4850\n230\n230\n0.75\n30\n30\n200/0\n1050\n35%\nono,'_\n8760\n0.75\n1\n30\n30\n2400",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 3545 200 200 0.75 50 70 275% 9% 6380 275 275 0.75 50 70 275% 9% 15770 410 410 0.75 1 50 70 710% 15%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-110.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n3545\n200\n200\n0.75\n50\n70\n275%\n9%\n6380\n275\n275\n0.75\n50\n70\n275%\n9%\n15770\n410\n410\n0.75\n1\n50\n70\n710%\n15%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1985 110 110 0.75 235% 3575 165 165 0.75 235% 6435 220 0.75 30 325%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-111.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1985\n110\n110\n0.75\n235%\n3575\n165\n165\n0.75\n235%\n6435\n220\n0.75\n30\n325%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes ns per Cast II Bonus eed Bonus 220 220 0.80 12 20 1 160% 200/0 ono,•_ 6415 330 330 0.80 12 20 2 160% ono,'_ 44205 705 705 0.80 12 20 40 3 320% 200% ORO/_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-112.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nns per Cast\nII Bonus\need Bonus\n220\n220\n0.80\n12\n20\n1\n160%\n200/0\nono,•_\n6415\n330\n330\n0.80\n12\n20\n2\n160%\nono,'_\n44205\n705\n705\n0.80\n12\n20\n40\n3\n320%\n200%\nORO/_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2170 130 130 0.80 530% 3905 195 195 0.80 20 530% 7380 0.80 20 40 10000/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-113.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2170\n130\n130\n0.80\n530%\n3905\n195\n195\n0.80\n20\n530%\n7380\n0.80\n20\n40\n10000/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1550 100 100 0.80 365% 2790 150 150 0.80 365% 4650 200 0.80 30 580%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-114.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1550\n100\n100\n0.80\n365%\n2790\n150\n150\n0.80\n365%\n4650\n200\n0.80\n30\n580%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 1705 110 110 0.80 4 60 375% 3070 165 165 0.80 4 40 60 375% 5520 220 0.80 4 40 60 4900/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-115.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n1705\n110\n110\n0.80\n4\n60\n375%\n3070\n165\n165\n0.80\n4\n40\n60\n375%\n5520\n220\n0.80\n4\n40\n60\n4900/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Bonus 1705 110 110 0.80 4 30 30 35% 3070 165 165 0.80 4 30 30 40% 5520 220 0.80 4 30 30 45%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-116.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Bonus\n1705\n110\n110\n0.80\n4\n30\n30\n35%\n3070\n165\n165\n0.80\n4\n30\n30\n40%\n5520\n220\n0.80\n4\n30\n30\n45%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us 3100 165 165 2.50 4 195 270 5750/0 245% 5580 250 250 2.50 4 195 270 575% 245% 13795 370 370 2.50 4 195 270 2450% 1050%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-117.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n3100\n165\n165\n2.50\n4\n195\n270\n5750/0\n245%\n5580\n250\n250\n2.50\n4\n195\n270\n575%\n245%\n13795\n370\n370\n2.50\n4\n195\n270\n2450%\n1050%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes }onus 1705 0.75 800% 3069 130 130 0.75 20 800% 5524 175 175 0.75 20 40 950%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-118.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n}onus\n1705\n0.75\n800%\n3069\n130\n130\n0.75\n20\n800%\n5524\n175\n175\n0.75\n20\n40\n950%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes 1705 0.75 715% 3070 130 130 0.75 20 760% 5520 175 175 0.75 20 40 985%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-119.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n1705\n0.75\n715%\n3070\n130\n130\n0.75\n20\n760%\n5520\n175\n175\n0.75\n20\n40\n985%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Boost us 2170 105 105 0.75 4 50 70 310% 3905 145 145 0.75 4 50 70 310% 7380 225 225 0.75 4 50 70 40% 410%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-120.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Boost\nus\n2170\n105\n105\n0.75\n4\n50\n70\n310%\n3905\n145\n145\n0.75\n4\n50\n70\n310%\n7380\n225\n225\n0.75\n4\n50\n70\n40%\n410%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes ion DMG ed DMG 2170 105 105 0.75 4 60 145% 100% 290% 3905 140 140 0.75 4 40 60 150% 105% 300% 7380 200 0.75 4 40 60 2000/0 140% 395%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-121.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nion DMG\ned DMG\n2170\n105\n105\n0.75\n4\n60\n145%\n100%\n290%\n3905\n140\n140\n0.75\n4\n40\n60\n150%\n105%\n300%\n7380\n200\n0.75\n4\n40\n60\n2000/0\n140%\n395%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us }onus 185 185 0.75 4 20 300% 280% 600% 6415 285 285 0.75 4 20 300% 280% 600% 44205 605 605 0.75 4 20 40 20000/0 1100% 600%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-122.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n}onus\n185\n185\n0.75\n4\n20\n300%\n280%\n600%\n6415\n285\n285\n0.75\n4\n20\n300%\n280%\n600%\n44205\n605\n605\n0.75\n4\n20\n40\n20000/0\n1100%\n600%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us 3100 130 130 0.75 4 30 30 245% 130% 5580 200 200 0.75 4 30 30 295% 160% 13795 295 295 0.75 4 30 30 8000/0 400%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-123.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n3100\n130\n130\n0.75\n4\n30\n30\n245%\n130%\n5580\n200\n200\n0.75\n4\n30\n30\n295%\n160%\n13795\n295\n295\n0.75\n4\n30\n30\n8000/0\n400%",
+    "needs_manual_check": false
+  }
+]

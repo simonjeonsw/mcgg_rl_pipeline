@@ -1,0 +1,5734 @@
+{
+  "schema_version": "2.6.3",
+  "feature_flags": {
+    "use_melee_ranged_roles": true,
+    "use_items": true,
+    "use_cards": true,
+    "use_synergies": true,
+    "use_commanders": true,
+    "use_lobby_bots": true,
+    "use_spatial_combat": true
+  },
+  "economy": {
+    "starting_gold": 2,
+    "base_round_income": 5,
+    "interest_step": 10,
+    "max_interest": 4,
+    "shop_slots": 5,
+    "reroll_cost": 2,
+    "xp_buy_cost": 4,
+    "xp_per_buy": 4,
+    "max_level": 10,
+    "level_xp_thresholds": {
+      "1": 0,
+      "2": 2,
+      "3": 4,
+      "4": 8,
+      "5": 16,
+      "6": 28,
+      "7": 44,
+      "8": 64,
+      "9": 88,
+      "10": 116
+    },
+    "interest_per_step": 2,
+    "victory_gold_reward": 1,
+    "round_auto_xp": 2,
+    "upgrade_gold_cost_by_level": {
+      "3_to_4": 3,
+      "4_to_5": 8,
+      "5_to_6": 20,
+      "6_to_7": 32,
+      "7_to_8": 40,
+      "8_to_9": 54,
+      "9_to_10": 74
+    },
+    "starting_level": 3,
+    "starting_units": {
+      "2_cost_count": 2,
+      "1_cost_count": 1
+    },
+    "streak_applies_to_losses": true,
+    "streak_bonus_by_length": {
+      "3": 1,
+      "4": 2,
+      "5": 3
+    },
+    "max_prep_actions_per_round": 15,
+    "sell_refund_full_cost": true
+  },
+  "board": {
+    "rows": 3,
+    "cols": 7,
+    "bench_size": 8,
+    "max_hp": 100,
+    "starting_hp": 100,
+    "max_rounds": 32,
+    "creep_rounds": {
+      "I-1": {
+        "round_index": 1,
+        "reward_type": "choose_1_of_3_basic_equipment",
+        "choices": 3,
+        "picks": 1
+      },
+      "II-3": {
+        "round_index": 7,
+        "reward_type": "choose_1_of_3_random_equipment",
+        "categories": [
+          "Physical",
+          "Magic",
+          "Defense",
+          "Hybrid ATK"
+        ],
+        "choices": 3,
+        "picks": 1
+      },
+      "III-3": {
+        "round_index": 14,
+        "reward_type": "random_equipment",
+        "count": 2
+      },
+      "IV-3": {
+        "round_index": 21,
+        "reward_type": "random_equipment",
+        "equipment_count": 2,
+        "crystal_count": 0,
+        "count": 2
+      },
+      "V-3": {
+        "round_index": 28,
+        "reward_type": "random_equipment",
+        "count": 2
+      }
+    },
+    "stage_schedule": [
+      {
+        "stage": "I",
+        "combat_rounds": [
+          "I-1",
+          "I-2",
+          "I-3"
+        ],
+        "gogo_box_round": "I-4",
+        "round_indices": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "stage": "II",
+        "combat_rounds": [
+          "II-1",
+          "II-2",
+          "II-3",
+          "II-4",
+          "II-5",
+          "II-6"
+        ],
+        "gogo_box_round": "II-7",
+        "round_indices": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      {
+        "stage": "III",
+        "combat_rounds": [
+          "III-1",
+          "III-2",
+          "III-3",
+          "III-4",
+          "III-5",
+          "III-6"
+        ],
+        "gogo_box_round": "III-7",
+        "round_indices": [
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ]
+      },
+      {
+        "stage": "IV",
+        "combat_rounds": [
+          "IV-1",
+          "IV-2",
+          "IV-3",
+          "IV-4",
+          "IV-5",
+          "IV-6"
+        ],
+        "gogo_box_round": "IV-7",
+        "round_indices": [
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      {
+        "stage": "V",
+        "combat_rounds": [
+          "V-1",
+          "V-2",
+          "V-3",
+          "V-4",
+          "V-5",
+          "V-6"
+        ],
+        "gogo_box_round": "V-7",
+        "round_indices": [
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32
+        ]
+      }
+    ],
+    "gogo_box_rounds": {
+      "pick_order": "lowest_hp_first",
+      "exclusive_pick": true,
+      "picks_per_player": 1,
+      "stages": {
+        "I-4": {
+          "round_index": 4,
+          "random_equipment": 8,
+          "heroes": {
+            "count": 3,
+            "costs": [
+              3,
+              4
+            ]
+          },
+          "random_crystals": 0,
+          "capacity_plus_1": 0
+        },
+        "II-7": {
+          "round_index": 11,
+          "random_equipment": 6,
+          "heroes": {
+            "count": 3,
+            "costs": [
+              4,
+              5
+            ]
+          },
+          "random_crystals": 1,
+          "capacity_plus_1": 1
+        },
+        "III-7": {
+          "round_index": 18,
+          "random_equipment": 4,
+          "heroes": {
+            "count": 3,
+            "costs": [
+              5
+            ]
+          },
+          "random_crystals": 2,
+          "capacity_plus_1": 2
+        },
+        "IV-7": {
+          "round_index": 25,
+          "random_equipment": 4,
+          "heroes": {
+            "count": 3,
+            "costs": [
+              5
+            ]
+          },
+          "random_crystals": 2,
+          "capacity_plus_1": 2
+        },
+        "V-7": {
+          "round_index": 32,
+          "random_equipment": 4,
+          "heroes": {
+            "count": 3,
+            "costs": [
+              5
+            ]
+          },
+          "random_crystals": 2,
+          "capacity_plus_1": 2
+        }
+      }
+    },
+    "gogo_card_rounds": {
+      "rounds": [
+        {
+          "stage_round": "I-2",
+          "round_index": 2,
+          "rarity_pool": [
+            "blue",
+            "purple",
+            "orange"
+          ],
+          "mode": "random_independent"
+        },
+        {
+          "stage_round": "II-3",
+          "round_index": 7,
+          "rarity_pool": [
+            "blue",
+            "purple",
+            "orange"
+          ],
+          "mode": "random_independent"
+        },
+        {
+          "stage_round": "III-3",
+          "round_index": 14,
+          "rarity_pool": [
+            "blue",
+            "purple",
+            "orange"
+          ],
+          "mode": "random_independent"
+        }
+      ],
+      "offers_per_player": 2,
+      "rerolls_per_player": 2,
+      "picks_per_player": 1,
+      "duplicates_allowed": true,
+      "same_rarity_for_all_players": true,
+      "note": "Each card round independently rolls Blue/Purple/Orange (all-Blue or all-Orange possible). All players share that round's rolled rarity, but each player gets 2 random cards + 2 rerolls.",
+      "rarity_multipliers": {
+        "blue": 1.0,
+        "purple": 1.35,
+        "orange": 1.75
+      }
+    },
+    "full_board_rows": 6,
+    "full_board_cols": 7,
+    "player_half_rows": 3,
+    "opponent_half_rows": 3,
+    "item_bag_size": 6,
+    "max_items_per_unit": 3,
+    "crystal_bag_size": 3,
+    "choice_crystal_grant_rounds": [
+      5,
+      12,
+      19
+    ],
+    "crystal_excluded_synergies": [
+      "mistbender",
+      "shadeweaver",
+      "frostrider",
+      "scavenger",
+      "phasewarper"
+    ],
+    "crystal_offer_count": 3,
+    "crystal_own_synergy_offers": 2,
+    "battle_spell_elements": [
+      "fire",
+      "water"
+    ],
+    "crystal_offer_source": "target_unit"
+  },
+  "shop_odds_by_level": {
+    "1": {
+      "1": 1.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+    },
+    "2": {
+      "1": 1.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4": 0.0,
+      "5": 0.0
+    },
+    "3": {
+      "1": 0.6,
+      "2": 0.3,
+      "3": 0.1,
+      "4": 0.0,
+      "5": 0.0
+    },
+    "4": {
+      "1": 0.5,
+      "2": 0.35,
+      "3": 0.15,
+      "4": 0.0,
+      "5": 0.0
+    },
+    "5": {
+      "1": 0.34,
+      "2": 0.35,
+      "3": 0.3,
+      "4": 0.01,
+      "5": 0.0
+    },
+    "6": {
+      "1": 0.25,
+      "2": 0.3,
+      "3": 0.4,
+      "4": 0.05,
+      "5": 0.0
+    },
+    "7": {
+      "1": 0.19,
+      "2": 0.28,
+      "3": 0.42,
+      "4": 0.1,
+      "5": 0.01
+    },
+    "8": {
+      "1": 0.16,
+      "2": 0.26,
+      "3": 0.35,
+      "4": 0.18,
+      "5": 0.05
+    },
+    "9": {
+      "1": 0.13,
+      "2": 0.22,
+      "3": 0.25,
+      "4": 0.26,
+      "5": 0.14
+    },
+    "10": {
+      "1": 0.06,
+      "2": 0.12,
+      "3": 0.22,
+      "4": 0.35,
+      "5": 0.25
+    }
+  },
+  "pool_sizes_by_cost": {
+    "1": 25,
+    "2": 21,
+    "3": 18,
+    "4": 14,
+    "5": 9,
+    "7": 18
+  },
+  "roles": [
+    "melee",
+    "ranged"
+  ],
+  "synergies": [
+    {
+      "id": "shadeweaver",
+      "display_name": "Shadeweaver",
+      "code": "Shade",
+      "type": "faction",
+      "thresholds": [
+        2,
+        3
+      ],
+      "bonus_hp": 0,
+      "bonus_atk": 25,
+      "bonus_aspd_pct": 0.25,
+      "description": "When battle starts, fierce winds sweep across the battlefield from the last tile of each column where Shadeweaver Heroes are placed, granting ATK Speed to allies and knocking enemies in their path airborne for 1s.",
+      "tier_effects": {
+        "2": "25% ATK Speed along path",
+        "3": "50% ATK Speed along path"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Shade.png",
+      "source_images": [
+        "Synergy/Faction (1).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "column_gust_on_start": {
+            "aspd_pct": 0.25,
+            "enemy_stun_ticks": 2
+          }
+        },
+        "3": {
+          "column_gust_on_start": {
+            "aspd_pct": 0.5,
+            "enemy_stun_ticks": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "titan",
+      "display_name": "Titan",
+      "code": "Mecha",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "bonus_hp": 120,
+      "bonus_atk": 20,
+      "description": "Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At battle start, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase; Super Mecha gains DMG Increase and DMG Reduction.",
+      "tier_effects": {
+        "2": "Titan +5% DMG, Super Mecha +15% DMG / 5% DMG Reduction",
+        "4": "Titan +15% DMG, Super Mecha +30% DMG / 10% DMG Reduction",
+        "6": "Titan +30% DMG, Super Mecha +45% DMG / 25% DMG Reduction",
+        "10": "All Titan Heroes suit up in fully equipped Super Mecha, +50% Hybrid ATK and +300% HP"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mecha.png",
+      "source_images": [
+        "Synergy/Faction (2).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "mecha_carry_buff": {
+            "team_dmg_inc": 0.05,
+            "mecha_dmg_inc": 0.15,
+            "mecha_dmg_red": 0.05
+          }
+        },
+        "4": {
+          "mecha_carry_buff": {
+            "team_dmg_inc": 0.15,
+            "mecha_dmg_inc": 0.3,
+            "mecha_dmg_red": 0.1
+          }
+        },
+        "6": {
+          "mecha_carry_buff": {
+            "team_dmg_inc": 0.3,
+            "mecha_dmg_inc": 0.45,
+            "mecha_dmg_red": 0.25
+          }
+        },
+        "10": {
+          "mecha_carry_buff": {
+            "team_dmg_inc": 0.5,
+            "mecha_dmg_inc": 0.5,
+            "mecha_dmg_red": 0.35,
+            "all_mecha": true,
+            "mecha_hp_pct": 3.0
+          }
+        }
+      },
+      "special_mechanics": {
+        "mecha_traits_by_unit_id": {
+          "grock": {
+            "nearby_stun_ticks": 2
+          },
+          "bruno": {
+            "bonus_skill_dmg_pct": 0.25
+          },
+          "helcurt": {
+            "attacker_atk_debuff_pct": 0.15
+          },
+          "pharsa": {
+            "followup_dmg_pct": 0.15
+          },
+          "argus": {
+            "death_immunity_once": true,
+            "death_immunity_ticks": 3
+          },
+          "balmond": {
+            "execute_hp_threshold": 0.2,
+            "aoe_execute_once": true,
+            "aoe_execute_scale": 1.2
+          }
+        },
+        "crystal_dmg_inc_pct": 0.15
+      }
+    },
+    {
+      "id": "echomancer",
+      "display_name": "Echomancer",
+      "code": "Echo",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "bonus_hp": 80,
+      "bonus_atk": 18,
+      "description": "Gain Echo Energy Points when battle ends. Each deployed ally grants extra Echo Energy at battle start. At 100, Chrono Wanderer enters battle; at 300/600/999 gain Stage Rewards. Each Echo point grants +0.03% Skill DMG Increase and +0.03% HP.",
+      "tier_effects": {
+        "2": "6 Echo Energy end of battle (+1 per ally)",
+        "4": "16 Echo Energy end of battle (+2 per ally)",
+        "6": "22 Echo Energy end of battle (+3 per ally)",
+        "10": "Echo Energy immediately reaches cap; +45 Gold, then +10 Gold per round"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Echo.png",
+      "source_images": [
+        "Synergy/Faction (3).png",
+        "Encyclopedia/K-011.png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "echo_gain_base": 6,
+          "echo_gain_per_ally": 1
+        },
+        "4": {
+          "echo_gain_base": 16,
+          "echo_gain_per_ally": 2
+        },
+        "6": {
+          "echo_gain_base": 22,
+          "echo_gain_per_ally": 3
+        },
+        "10": {
+          "echo_gain_base": 999,
+          "echo_gain_per_ally": 0,
+          "tier10_instant_gold": 45,
+          "tier10_gold_per_round": 10
+        }
+      },
+      "special_mechanics": {
+        "echo_per_point_buff_pct": 0.0003,
+        "echo_milestones": {
+          "100": {
+            "chrono_wanderer_hp_pct": 0.12,
+            "chrono_wanderer_atk_pct": 0.12
+          },
+          "300": {
+            "gold": 10,
+            "free_items": 1
+          },
+          "600": {
+            "gold": 20,
+            "free_items": 1
+          },
+          "999": {
+            "gold": 35,
+            "free_items": 2
+          }
+        },
+        "echo_scope_synergy_only": true
+      }
+    },
+    {
+      "id": "fairy_tail",
+      "display_name": "FAIRY TAIL",
+      "code": "Fairy",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "bonus_hp": 100,
+      "bonus_atk": 22,
+      "bonus_def": 15.0,
+      "description": "FAIRY TAIL Heroes apply their Elemental Mark to enemies when dealing DMG. Skill DMG triggers additional elemental effects. FAIRY TAIL Heroes gain DMG Increase and Hybrid DEF.",
+      "tier_effects": {
+        "2": "Max 2 Marks, +20% DMG Increase, +10 Hybrid DEF",
+        "4": "Max 4 Marks, +40% DMG Increase, +25 Hybrid DEF",
+        "6": "Max 6 Marks, +60% DMG Increase, +40 Hybrid DEF",
+        "10": "Max 6 Marks, +100% DMG Increase, +300 Hybrid DEF; Ice/Fire Magic ATKs rain down (0.8s freeze + 10%/20% HP True DMG)"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Fairy.png",
+      "source_images": [
+        "Synergy/Faction (4).png",
+        "Synergy/Faction (5).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "bonus_def": 10.0,
+          "dmg_inc_pct": 0.2,
+          "mark_skill_amp": {
+            "max_marks": 2,
+            "dmg_inc_pct": 0.15
+          }
+        },
+        "4": {
+          "bonus_def": 25.0,
+          "dmg_inc_pct": 0.4,
+          "mark_skill_amp": {
+            "max_marks": 4,
+            "dmg_inc_pct": 0.3
+          }
+        },
+        "6": {
+          "bonus_def": 40.0,
+          "dmg_inc_pct": 0.6,
+          "mark_skill_amp": {
+            "max_marks": 6,
+            "dmg_inc_pct": 0.45
+          }
+        },
+        "10": {
+          "bonus_def": 300.0,
+          "dmg_inc_pct": 1.0,
+          "mark_skill_amp": {
+            "max_marks": 6,
+            "dmg_inc_pct": 0.8
+          },
+          "tier10_elemental_rain": {
+            "interval_s": 2.0,
+            "freeze_ticks": 2,
+            "true_dmg_max_hp_pct": 0.15
+          }
+        }
+      }
+    },
+    {
+      "id": "spectre",
+      "display_name": "SPECTRE",
+      "code": "Spec",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        11
+      ],
+      "bonus_hp": 140,
+      "bonus_atk": 25,
+      "description": "The first time you obtain a 2-Star SPECTRE Hero, receive a higher-cost SPECTRE Hero. SPECTRE Heroes gain DMG Increase.",
+      "tier_effects": {
+        "2": "1/2-Gold 2-Star -> receive 2/3-Gold Hero; +20% DMG Increase",
+        "4": "3/4-Gold 2-Star -> receive 4/5-Gold Hero; +40% DMG Increase",
+        "6": "5-Gold 2-Star -> unlock & receive 7-Gold Alpha; +60% DMG Increase",
+        "11": "+400% DMG Increase & +400% HP; highest-Star Alpha gains +1 Star level"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Spec.png",
+      "source_images": [
+        "Synergy/Faction (6).png",
+        "Synergy/Faction (7).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "dmg_inc_pct": 0.2
+        },
+        "4": {
+          "dmg_inc_pct": 0.4
+        },
+        "6": {
+          "dmg_inc_pct": 0.6
+        },
+        "11": {
+          "dmg_inc_pct": 4.0,
+          "hp_pct": 4.0
+        }
+      },
+      "special_mechanics": {
+        "tier_11_alpha_star_bonus": 1,
+        "alpha_unit_id": "alpha"
+      }
+    },
+    {
+      "id": "frostrider",
+      "display_name": "Frostrider",
+      "code": "Frost",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 150,
+      "bonus_atk": 20,
+      "bonus_aspd_pct": 0.15,
+      "description": "Deploy Riders and pair them with Mounts (Leo, Barbiel, or Kupa). At battle start, each Rider gains 80% of paired Mount's HP and a portion of its Hybrid ATK. Frostriders gain ATK Speed.",
+      "tier_effects": {
+        "2": "+15% ATK Speed, 20% Mount Hybrid ATK Inheritance",
+        "4": "+20% ATK Speed, 30% Mount Hybrid ATK Inheritance",
+        "6": "+30% ATK Speed, 80% Mount Hybrid ATK Inheritance"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Frost.png",
+      "source_images": [
+        "Synergy/Faction (8).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "bonus_aspd_pct": 0.15,
+          "mount_pair_inheritance": {
+            "hp_inherit_pct": 0.8,
+            "atk_inherit_pct": 0.2,
+            "mount_unit_ids": [
+              "leo",
+              "barbi",
+              "kupa"
+            ]
+          }
+        },
+        "4": {
+          "bonus_aspd_pct": 0.2,
+          "mount_pair_inheritance": {
+            "hp_inherit_pct": 0.8,
+            "atk_inherit_pct": 0.3,
+            "mount_unit_ids": [
+              "leo",
+              "barbi",
+              "kupa"
+            ]
+          }
+        },
+        "6": {
+          "bonus_aspd_pct": 0.3,
+          "mount_pair_inheritance": {
+            "hp_inherit_pct": 0.8,
+            "atk_inherit_pct": 0.8,
+            "mount_unit_ids": [
+              "leo",
+              "barbi",
+              "kupa"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "starbelle",
+      "display_name": "Starbelle",
+      "code": "Star",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "bonus_hp": 110,
+      "bonus_atk": 20,
+      "bonus_def": 15.0,
+      "description": "Obtain special Equipment Lightstick. The Hero equipped with it becomes a Fan. Starbelles and Fans gain Hybrid DEF and bonuses based on the Fan's Hybrid ATK.",
+      "tier_effects": {
+        "2": "+10 Hybrid DEF, 15% Fan Hybrid ATK Bonus",
+        "4": "+20 Hybrid DEF, 25% Fan Hybrid ATK Bonus",
+        "6": "+35 Hybrid DEF, 50% Fan Hybrid ATK Bonus",
+        "10": "+400 Hybrid DEF, 100% Fan Bonus; Starbelles +300% Hybrid ATK, 3 beams reduce enemy ATK by 15% & deal 20% HP True DMG"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Star.png",
+      "source_images": [
+        "Synergy/Faction (9).png",
+        "Synergy/Faction (10).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "bonus_def": 10.0,
+          "fan_aura": {
+            "fan_atk_share_pct": 0.15,
+            "include_fan": true
+          }
+        },
+        "4": {
+          "bonus_def": 20.0,
+          "fan_aura": {
+            "fan_atk_share_pct": 0.25,
+            "include_fan": true
+          }
+        },
+        "6": {
+          "bonus_def": 35.0,
+          "fan_aura": {
+            "fan_atk_share_pct": 0.5,
+            "include_fan": true
+          }
+        },
+        "10": {
+          "bonus_def": 400.0,
+          "fan_aura": {
+            "fan_atk_share_pct": 1.0,
+            "include_fan": true
+          },
+          "atk_pct": 3.0,
+          "tier10_beam_sweep": {
+            "enemy_atk_red_pct": 0.45,
+            "true_dmg_max_hp_pct": 0.6
+          }
+        }
+      }
+    },
+    {
+      "id": "dragonslayer",
+      "display_name": "Dragonslayer",
+      "code": "Dragon",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 120,
+      "bonus_atk": 24,
+      "shield_pct": 0.05,
+      "description": "Dragonslayers gain Hybrid ATK. At round start and after participating in a kill, they gain Dragon Soul's Power stacks (Shield based on Max HP + extra Hybrid ATK). At match start, one 5-Gold and one 1-Gold Hero randomly gain Dragonslayer Synergy.",
+      "tier_effects": {
+        "2": "+10% Hybrid ATK; +5% HP Shield & +5% Hybrid ATK per stack",
+        "4": "+15% Hybrid ATK; +10% HP Shield & +10% Hybrid ATK per stack",
+        "6": "+25% Hybrid ATK; +15% HP Shield & +15% Hybrid ATK per stack"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dragon.png",
+      "source_images": [
+        "Synergy/Faction (11).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "atk_pct": 0.1,
+          "kill_stack_buff": {
+            "shield_pct": 0.05,
+            "atk_pct": 0.05
+          }
+        },
+        "4": {
+          "atk_pct": 0.15,
+          "kill_stack_buff": {
+            "shield_pct": 0.1,
+            "atk_pct": 0.1
+          }
+        },
+        "6": {
+          "atk_pct": 0.25,
+          "kill_stack_buff": {
+            "shield_pct": 0.15,
+            "atk_pct": 0.15
+          }
+        }
+      }
+    },
+    {
+      "id": "mistbender",
+      "display_name": "Mistbender",
+      "code": "Mist",
+      "type": "faction",
+      "thresholds": [
+        1,
+        3
+      ],
+      "bonus_hp": 90,
+      "bonus_atk": 15,
+      "description": "When a Mistbender casts a skill, Spirit Sand is generated in the Shop (Storage Limit: 99, up to 60 per round) to buy items.",
+      "tier_effects": {
+        "1": "1 Spirit Sand per skill cast",
+        "3": "2 Spirit Sand per skill cast"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mist.png",
+      "source_images": [
+        "Synergy/Faction (12).png"
+      ],
+      "tier_modifiers": {
+        "1": {
+          "cast_resource_economy": {
+            "resource_per_cast": 1,
+            "gold_threshold": 15,
+            "gold_reward": 2,
+            "max_per_round": 60,
+            "storage_limit": 99
+          }
+        },
+        "3": {
+          "cast_resource_economy": {
+            "resource_per_cast": 2,
+            "gold_threshold": 15,
+            "gold_reward": 2,
+            "max_per_round": 60,
+            "storage_limit": 99
+          }
+        }
+      }
+    },
+    {
+      "id": "dawnbringer",
+      "display_name": "Dawnbringer",
+      "code": "Dawn",
+      "type": "faction",
+      "thresholds": [
+        2,
+        4,
+        6,
+        10
+      ],
+      "bonus_hp": 130,
+      "bonus_atk": 22,
+      "description": "Obtain 1 Dawnbringer Equipment each time Synergy Count reaches 2, 4, or 6. Equipment grows stronger by gaining Enhancement stacks.",
+      "tier_effects": {
+        "2": "1 Dawnbringer Equipment",
+        "4": "2 Dawnbringer Equipment (+9 Enhancement stacks on new)",
+        "6": "3 Dawnbringer Equipment (+15 Enhancement stacks on new)",
+        "10": "Additional Supreme Crown; all Dawnbringer Equipment gains +32 Enhancement stacks"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dawn.png",
+      "source_images": [
+        "Synergy/Faction (13).png",
+        "Synergy/Faction (14).png"
+      ],
+      "special_mechanics": {
+        "equipment_grant_tiers": [
+          2,
+          4,
+          6
+        ],
+        "tier_10_bonus_items": 1
+      }
+    },
+    {
+      "id": "scavenger",
+      "display_name": "Scavenger",
+      "code": "Scav",
+      "type": "role",
+      "thresholds": [
+        2,
+        3
+      ],
+      "bonus_hp": 60,
+      "bonus_atk": 12,
+      "description": "Obtain a random Hero from the Shop at the start of each round.",
+      "tier_effects": {
+        "2": "1 random Hero with lowest Gold cost",
+        "3": "1 random Hero + 1 Gold"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Scav.png",
+      "source_images": [
+        "Synergy/Role (1).png"
+      ],
+      "special_mechanics": {
+        "round_start_hero_tier": 2,
+        "round_start_any_hero_and_gold_tier": 3,
+        "tier_3_gold_bonus": 1
+      }
+    },
+    {
+      "id": "bruiser",
+      "display_name": "Bruiser",
+      "code": "Bruser",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 90,
+      "bonus_atk": 24,
+      "description": "Bruisers gain Basic ATK DMG Increase, and their Basic and Enhanced Basic ATKs have a chance to hit twice.",
+      "tier_effects": {
+        "2": "+15% Basic ATK DMG, 20% Double Hit Chance",
+        "4": "+30% Basic ATK DMG, 40% Double Hit Chance",
+        "6": "+55% Basic ATK DMG, 60% Double Hit Chance"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Bruser.png",
+      "source_images": [
+        "Synergy/Role (2).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "basic_atk_dmg_pct": 0.15,
+          "double_hit_chance": 0.2
+        },
+        "4": {
+          "basic_atk_dmg_pct": 0.3,
+          "double_hit_chance": 0.4
+        },
+        "6": {
+          "basic_atk_dmg_pct": 0.55,
+          "double_hit_chance": 0.6
+        }
+      }
+    },
+    {
+      "id": "defender",
+      "display_name": "Defender",
+      "code": "Defend",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 160,
+      "bonus_atk": 10,
+      "bonus_def": 20.0,
+      "description": "All allies gain Hybrid DEF. Defenders gain extra Hybrid DEF, doubled in the first 20s.",
+      "tier_effects": {
+        "2": "Allies +6 Hybrid DEF, Defenders +20 extra",
+        "4": "Allies +12 Hybrid DEF, Defenders +30 extra",
+        "6": "Allies +24 Hybrid DEF, Defenders +60 extra"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Defend.png",
+      "source_images": [
+        "Synergy/Role (3).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_bonus_def": 6.0,
+          "bonus_def": 20.0,
+          "early_def_mult": 2.0,
+          "early_def_seconds": 20.0
+        },
+        "4": {
+          "team_bonus_def": 12.0,
+          "bonus_def": 30.0,
+          "early_def_mult": 2.0,
+          "early_def_seconds": 20.0
+        },
+        "6": {
+          "team_bonus_def": 24.0,
+          "bonus_def": 60.0,
+          "early_def_mult": 2.0,
+          "early_def_seconds": 20.0
+        }
+      }
+    },
+    {
+      "id": "dauntless",
+      "display_name": "Dauntless",
+      "code": "Daunt",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 180,
+      "bonus_atk": 10,
+      "shield_pct": 0.15,
+      "description": "All allies gain Shield (based on Max HP). Dauntless Heroes gain extra Shield.",
+      "tier_effects": {
+        "2": "Allies +5% Max HP Shield, Dauntless +20% extra",
+        "4": "Allies +10% Max HP Shield, Dauntless +40% extra",
+        "6": "Allies +20% Max HP Shield, Dauntless +85% extra"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Daunt.png",
+      "source_images": [
+        "Synergy/Role (4).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_shield_pct": 0.05,
+          "shield_pct": 0.2
+        },
+        "4": {
+          "team_shield_pct": 0.1,
+          "shield_pct": 0.4
+        },
+        "6": {
+          "team_shield_pct": 0.2,
+          "shield_pct": 0.85
+        }
+      }
+    },
+    {
+      "id": "weapon_master",
+      "display_name": "Weapon Master",
+      "code": "Weapon",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 100,
+      "bonus_atk": 28,
+      "lifesteal_pct": 0.1,
+      "description": "All allies gain Hybrid Lifesteal. Weapon Masters gain extra Hybrid Lifesteal and Physical ATK.",
+      "tier_effects": {
+        "2": "Allies +5% Lifesteal; WM +5% extra Lifesteal & +40% Physical ATK",
+        "4": "Allies +10% Lifesteal; WM +10% extra Lifesteal & +60% Physical ATK",
+        "6": "Allies +15% Lifesteal; WM +15% extra Lifesteal & +120% Physical ATK"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Weapon.png",
+      "source_images": [
+        "Synergy/Role (5).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_lifesteal_pct": 0.05,
+          "lifesteal_pct": 0.05,
+          "atk_pct": 0.4
+        },
+        "4": {
+          "team_lifesteal_pct": 0.1,
+          "lifesteal_pct": 0.1,
+          "atk_pct": 0.6
+        },
+        "6": {
+          "team_lifesteal_pct": 0.15,
+          "lifesteal_pct": 0.15,
+          "atk_pct": 1.2
+        }
+      }
+    },
+    {
+      "id": "deadeye",
+      "display_name": "Deadeye",
+      "code": "MM",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 40,
+      "bonus_atk": 28,
+      "description": "All allies gain Crit Chance. Deadeyes gain extra Crit Chance and Crit DMG.",
+      "tier_effects": {
+        "2": "Allies +5% Crit; Deadeyes +15% Crit & +30% Crit DMG",
+        "4": "Allies +10% Crit; Deadeyes +25% Crit & +60% Crit DMG",
+        "6": "Allies +20% Crit; Deadeyes +40% Crit & +120% Crit DMG"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\MM.png",
+      "source_images": [
+        "Synergy/Role (6).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_crit_chance": 0.05,
+          "crit_chance": 0.15,
+          "crit_dmg_mult": 0.3
+        },
+        "4": {
+          "team_crit_chance": 0.1,
+          "crit_chance": 0.25,
+          "crit_dmg_mult": 0.6
+        },
+        "6": {
+          "team_crit_chance": 0.2,
+          "crit_chance": 0.4,
+          "crit_dmg_mult": 1.2
+        }
+      }
+    },
+    {
+      "id": "stargazer",
+      "display_name": "Stargazer",
+      "code": "Gazer",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 60,
+      "bonus_atk": 22,
+      "start_mana": 15.0,
+      "description": "All allies gain Mana per second. Stargazers gain extra Mana per second.",
+      "tier_effects": {
+        "2": "Allies +2 Mana/s, Stargazers +6 extra Mana/s",
+        "4": "Allies +3 Mana/s, Stargazers +12 extra Mana/s",
+        "6": "Allies +5 Mana/s, Stargazers +16 extra Mana/s"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Gazer.png",
+      "source_images": [
+        "Synergy/Role (7).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_mana_per_sec": 2.0,
+          "mana_per_sec": 6.0
+        },
+        "4": {
+          "team_mana_per_sec": 3.0,
+          "mana_per_sec": 12.0
+        },
+        "6": {
+          "team_mana_per_sec": 5.0,
+          "mana_per_sec": 16.0
+        }
+      }
+    },
+    {
+      "id": "swiftblade",
+      "display_name": "Swiftblade",
+      "code": "Swift",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 70,
+      "bonus_atk": 26,
+      "description": "All allies gain Hybrid Penetration. Swiftblades gain extra Hybrid Penetration.",
+      "tier_effects": {
+        "2": "Allies +10 Hybrid Pen, Swiftblades +35 extra",
+        "4": "Allies +15 Hybrid Pen, Swiftblades +65 extra",
+        "6": "Allies +25 Hybrid Pen, Swiftblades +130 extra"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Swift.png",
+      "source_images": [
+        "Synergy/Role (8).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_pen_flat": 10.0,
+          "pen_flat": 35.0
+        },
+        "4": {
+          "team_pen_flat": 15.0,
+          "pen_flat": 65.0
+        },
+        "6": {
+          "team_pen_flat": 25.0,
+          "pen_flat": 130.0
+        }
+      }
+    },
+    {
+      "id": "mage",
+      "display_name": "Mage",
+      "code": "Mage",
+      "type": "role",
+      "thresholds": [
+        2,
+        4,
+        6
+      ],
+      "bonus_hp": 40,
+      "bonus_atk": 30,
+      "description": "All allies gain Magic ATK. Mages gain extra Magic ATK.",
+      "tier_effects": {
+        "2": "Allies +10% Magic ATK, Mages +40% extra",
+        "4": "Allies +20% Magic ATK, Mages +80% extra",
+        "6": "Allies +30% Magic ATK, Mages +120% extra"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mage.png",
+      "source_images": [
+        "Synergy/Role (9).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "team_atk_pct": 0.1,
+          "atk_pct": 0.4
+        },
+        "4": {
+          "team_atk_pct": 0.2,
+          "atk_pct": 0.8
+        },
+        "6": {
+          "team_atk_pct": 0.3,
+          "atk_pct": 1.2
+        }
+      }
+    },
+    {
+      "id": "phasewarper",
+      "display_name": "Phasewarper",
+      "code": "Phase",
+      "type": "role",
+      "thresholds": [
+        2,
+        3
+      ],
+      "bonus_hp": 110,
+      "bonus_atk": 18,
+      "description": "Phasewarpers gain DMG Increase. First time HP drops below 30%, they warp to a safe location and restore HP.",
+      "tier_effects": {
+        "2": "+10% DMG Increase, 30% HP Restored",
+        "3": "+15% DMG Increase, 50% HP Restored"
+      },
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Phase.png",
+      "source_images": [
+        "Synergy/Role (10).png"
+      ],
+      "tier_modifiers": {
+        "2": {
+          "dmg_inc_pct": 0.1,
+          "low_hp_warp": {
+            "hp_threshold": 0.3,
+            "heal_pct": 0.3,
+            "dmg_inc_pct": 0.0
+          }
+        },
+        "3": {
+          "dmg_inc_pct": 0.15,
+          "low_hp_warp": {
+            "hp_threshold": 0.3,
+            "heal_pct": 0.5,
+            "dmg_inc_pct": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "angela",
+      "name": "Angela",
+      "cost": 1,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "dawnbringer",
+        "scavenger"
+      ],
+      "raw_roles": [
+        "Scav"
+      ],
+      "raw_factions": [
+        "Dawn",
+        "Dragon"
+      ],
+      "base_hp": 1550.0,
+      "physical_atk": 80,
+      "magic_atk": 80,
+      "base_atk": 80.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Love Waves",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Angela.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Angela.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "heal",
+        "scale": 2.8,
+        "heal_pct": 0.18
+      },
+      "base_def": 24.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1550,
+          "physical_atk": 80,
+          "magic_atk": 80,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 2790,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 4650,
+          "physical_atk": 160,
+          "magic_atk": 160,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "initial_mana": 20
+    },
+    {
+      "id": "cici",
+      "name": "Cici",
+      "cost": 1,
+      "role": "ranged",
+      "row_position": "Front Row",
+      "synergies": [
+        "starbelle",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Star",
+        "Dragon"
+      ],
+      "base_hp": 1985.0,
+      "physical_atk": 110,
+      "magic_atk": 110,
+      "base_atk": 110.0,
+      "mana_max": 50,
+      "attack_range": 2,
+      "attack_speed": 0.75,
+      "skill_name": "Yo-Yo Blitz",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Cici.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Cici.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1985,
+          "physical_atk": 110,
+          "magic_atk": 110,
+          "atk_speed": 0.75,
+          "atk_range": 2,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 3575,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 0.75,
+          "atk_range": 2,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 6435,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.75,
+          "atk_range": 2,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "skill_effect": {
+        "kind": "single_burst",
+        "scale": 2.35
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "grock",
+      "name": "Grock",
+      "cost": 1,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "titan",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Mecha",
+        "Dragon"
+      ],
+      "base_hp": 2030.0,
+      "physical_atk": 105,
+      "magic_atk": 105,
+      "base_atk": 105.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Bastion of Stone",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Grock.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Grock.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2030,
+          "physical_atk": 105,
+          "magic_atk": 105,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3655,
+          "physical_atk": 160,
+          "magic_atk": 160,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 6090,
+          "physical_atk": 210,
+          "magic_atk": 210,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "jaw",
+      "name": "Jawhead",
+      "cost": 1,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "spectre",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Spec",
+        "Dragon"
+      ],
+      "base_hp": 1840.0,
+      "physical_atk": 110,
+      "magic_atk": 110,
+      "base_atk": 110.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Ejector",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jaw.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Jaw.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1840,
+          "physical_atk": 110,
+          "magic_atk": 110,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3310,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "leo",
+      "name": "Leo",
+      "cost": 1,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "frostrider",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Frost"
+      ],
+      "base_hp": 1550.0,
+      "physical_atk": 80,
+      "magic_atk": 80,
+      "base_atk": 80.0,
+      "mana_max": 50,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Fang Fortress",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leo.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Leo.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1550,
+          "physical_atk": 80,
+          "magic_atk": 80,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 2790,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 4650,
+          "physical_atk": 160,
+          "magic_atk": 160,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "initial_mana": 30
+    },
+    {
+      "id": "uranus",
+      "name": "Uranus",
+      "cost": 1,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "mistbender",
+        "dauntless"
+      ],
+      "raw_roles": [
+        "Daunt"
+      ],
+      "raw_factions": [
+        "Mist"
+      ],
+      "base_hp": 2030.0,
+      "physical_atk": 105,
+      "magic_atk": 105,
+      "base_atk": 105.0,
+      "mana_max": 30,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Energy Awakening",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Uranus.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Uranus.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2030,
+          "physical_atk": 105,
+          "magic_atk": 105,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 3655,
+          "physical_atk": 160,
+          "magic_atk": 160,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 6575,
+          "physical_atk": 210,
+          "magic_atk": 210,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 1.65,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "vale",
+      "name": "Vale",
+      "cost": 1,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "echomancer",
+        "mage"
+      ],
+      "raw_roles": [
+        "Mage"
+      ],
+      "raw_factions": [
+        "Echo",
+        "Dragon"
+      ],
+      "base_hp": 1550.0,
+      "physical_atk": 80,
+      "magic_atk": 80,
+      "base_atk": 80.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Wind Blade",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Vale.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Vale.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.55,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1550,
+          "physical_atk": 80,
+          "magic_atk": 80,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 2790,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 5020,
+          "physical_atk": 160,
+          "magic_atk": 160,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "initial_mana": 20
+    },
+    {
+      "id": "wendy",
+      "name": "Wendy",
+      "cost": 1,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "fairy_tail",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 1550.0,
+      "physical_atk": 100,
+      "magic_atk": 100,
+      "base_atk": 100.0,
+      "mana_max": 50,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Sky Dragon's Roar",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Wendy.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Wendy.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1550,
+          "physical_atk": 100,
+          "magic_atk": 100,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 2790,
+          "physical_atk": 150,
+          "magic_atk": 150,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 4650,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.8,
+        "stun_ticks": 2
+      },
+      "base_def": 24.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "harley",
+      "name": "Harley",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "echomancer",
+        "phasewarper"
+      ],
+      "raw_roles": [
+        "Phase"
+      ],
+      "raw_factions": [
+        "Echo"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 90,
+      "magic_atk": 90,
+      "base_atk": 90.0,
+      "mana_max": 50,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Poker Trick",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Harley.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Harley.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.25,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 90,
+          "magic_atk": 90,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 3070,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "initial_mana": 30
+    },
+    {
+      "id": "helcurt",
+      "name": "Helcurt",
+      "cost": 2,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "titan",
+        "scavenger"
+      ],
+      "raw_roles": [
+        "Scav"
+      ],
+      "raw_factions": [
+        "Mecha"
+      ],
+      "base_hp": 2025.0,
+      "physical_atk": 120,
+      "magic_atk": 120,
+      "base_atk": 120.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Deadly Stinger",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Helcurt.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Helcurt.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2025,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3645,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 6550,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.25,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "hylos",
+      "name": "Hylos",
+      "cost": 2,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "shadeweaver",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Shade"
+      ],
+      "base_hp": 2235.0,
+      "physical_atk": 115,
+      "magic_atk": 115,
+      "base_atk": 115.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Law and Order",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hylos.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Hylos.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2235,
+          "physical_atk": 115,
+          "magic_atk": 115,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 4020,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 7225,
+          "physical_atk": 230,
+          "magic_atk": 230,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "juvia",
+      "name": "Juvia",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "fairy_tail",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 90,
+      "magic_atk": 90,
+      "base_atk": 90.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Water Magic",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Juvia.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Juvia.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 90,
+          "magic_atk": 90,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 3070,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 2.8,
+        "aspd_boost": 0.25
+      },
+      "base_def": 24.0,
+      "initial_mana": 20
+    },
+    {
+      "id": "masha",
+      "name": "Masha",
+      "cost": 2,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dragonslayer",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Dragon"
+      ],
+      "base_hp": 2025.0,
+      "physical_atk": 120,
+      "magic_atk": 120,
+      "base_atk": 120.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Thunderclap",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Masha.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Masha.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2025,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 3645,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 6550,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "heal",
+        "scale": 2.8,
+        "heal_pct": 0.18
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "miya",
+      "name": "Miya",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "starbelle",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Star"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 110,
+      "magic_atk": 110,
+      "base_atk": 110.0,
+      "mana_max": 30,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Moon Blessing",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Miya.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Miya.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 110,
+          "magic_atk": 110,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 3070,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 1.25,
+        "aspd_boost": 0.25
+      },
+      "base_def": 24.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "rapu",
+      "name": "Lapu-Lapu",
+      "cost": 2,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dawnbringer",
+        "dauntless",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Daunt",
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Dawn"
+      ],
+      "base_hp": 2025.0,
+      "physical_atk": 120,
+      "magic_atk": 120,
+      "base_atk": 120.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Justice Blades",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Rapu.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Rapu.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2025,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3645,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 6550,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.45,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "selena",
+      "name": "Selena",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "echomancer",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Echo"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 90,
+      "magic_atk": 90,
+      "base_atk": 90.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Abyssal Trap",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Selena.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Selena.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 90,
+          "magic_atk": 90,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 3069,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 5524,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "skill_effect": {
+        "kind": "single_burst",
+        "scale": 2.8
+      },
+      "base_def": 24.0,
+      "initial_mana": 20
+    },
+    {
+      "id": "shin",
+      "name": "Yi Sun-shin",
+      "cost": 2,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "spectre",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Spec"
+      ],
+      "base_hp": 2025.0,
+      "physical_atk": 120,
+      "magic_atk": 120,
+      "base_atk": 120.0,
+      "mana_max": 30,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Blood Floods",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Shin.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Shin.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2025,
+          "physical_atk": 120,
+          "magic_atk": 120,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 3645,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 6550,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "single_burst",
+        "scale": 2.8
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "zhuxin",
+      "name": "Zhuxin",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "starbelle",
+        "mage"
+      ],
+      "raw_roles": [
+        "Mage"
+      ],
+      "raw_factions": [
+        "Star"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 90,
+      "magic_atk": 90,
+      "base_atk": 90.0,
+      "mana_max": 50,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Lantern Flare",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Zhuxin.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Zhuxin.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.8,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 90,
+          "magic_atk": 90,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 3070,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "initial_mana": 30
+    },
+    {
+      "id": "rithe",
+      "name": "Irithel",
+      "cost": 2,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "frostrider",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Frost"
+      ],
+      "base_hp": 1705.0,
+      "physical_atk": 110,
+      "magic_atk": 110,
+      "base_atk": 110.0,
+      "mana_max": 60,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Heavy Crossbow",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\rithe.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_rithe.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 1705,
+          "physical_atk": 110,
+          "magic_atk": 110,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3070,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 5520,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 2.8,
+        "aspd_boost": 0.25
+      },
+      "base_def": 24.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "aldous",
+      "name": "Aldous",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "mistbender",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Mist"
+      ],
+      "base_hp": 2575.0,
+      "physical_atk": 145,
+      "magic_atk": 145,
+      "base_atk": 145.0,
+      "mana_max": 30,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Contract: Soul Steal",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Aldous.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Aldous.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2575,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 4635,
+          "physical_atk": 215,
+          "magic_atk": 215,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 8760,
+          "physical_atk": 330,
+          "magic_atk": 330,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 1.3,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "barbi",
+      "name": "Barbiel",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "frostrider",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Frost"
+      ],
+      "base_hp": 2840.0,
+      "physical_atk": 135,
+      "magic_atk": 135,
+      "base_atk": 135.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Quaking Stomp",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Barbi.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Barbi.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2840,
+          "physical_atk": 135,
+          "magic_atk": 135,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 5115,
+          "physical_atk": 205,
+          "magic_atk": 205,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 9665,
+          "physical_atk": 315,
+          "magic_atk": 315,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.8,
+        "stun_ticks": 2
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "bruno",
+      "name": "Bruno",
+      "cost": 3,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "titan",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Mecha"
+      ],
+      "base_hp": 2170.0,
+      "physical_atk": 130,
+      "magic_atk": 130,
+      "base_atk": 130.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Volley Shot",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Bruno.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Bruno.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2170,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 3905,
+          "physical_atk": 195,
+          "magic_atk": 195,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 7380,
+          "physical_atk": 300,
+          "magic_atk": 300,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 2.8,
+        "aspd_boost": 0.25
+      },
+      "base_def": 24.0,
+      "initial_mana": 20
+    },
+    {
+      "id": "edith",
+      "name": "Edith",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "starbelle",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Star"
+      ],
+      "base_hp": 2615.0,
+      "physical_atk": 135,
+      "magic_atk": 135,
+      "base_atk": 135.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Onward",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Edith.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Edith.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2615,
+          "physical_atk": 135,
+          "magic_atk": 135,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 4705,
+          "physical_atk": 205,
+          "magic_atk": 205,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 8890,
+          "physical_atk": 315,
+          "magic_atk": 315,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "elza",
+      "name": "Erza",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "fairy_tail",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 2575.0,
+      "physical_atk": 145,
+      "magic_atk": 145,
+      "base_atk": 145.0,
+      "mana_max": 30,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Armor",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Elza.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Elza.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2575,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 4850,
+          "physical_atk": 230,
+          "magic_atk": 230,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 8760,
+          "physical_atk": 330,
+          "magic_atk": 330,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 1.25,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "hilda",
+      "name": "Hilda",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "spectre",
+        "dauntless"
+      ],
+      "raw_roles": [
+        "Daunt"
+      ],
+      "raw_factions": [
+        "Spec"
+      ],
+      "base_hp": 3295.0,
+      "physical_atk": 135,
+      "magic_atk": 135,
+      "base_atk": 135.0,
+      "mana_max": 50,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Power of Wildness",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hilda.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Hilda.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3295,
+          "physical_atk": 135,
+          "magic_atk": 135,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 5935,
+          "physical_atk": 205,
+          "magic_atk": 205,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 11210,
+          "physical_atk": 315,
+          "magic_atk": 315,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "john",
+      "name": "Johnson",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "echomancer",
+        "dauntless"
+      ],
+      "raw_roles": [
+        "Daunt"
+      ],
+      "raw_factions": [
+        "Echo"
+      ],
+      "base_hp": 2840.0,
+      "physical_atk": 135,
+      "magic_atk": 135,
+      "base_atk": 135.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Impact Wrench",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\John.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_John.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2840,
+          "physical_atk": 135,
+          "magic_atk": 135,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 5115,
+          "physical_atk": 205,
+          "magic_atk": 205,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 9665,
+          "physical_atk": 315,
+          "magic_atk": 315,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "kadita",
+      "name": "Kadita",
+      "cost": 3,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "shadeweaver",
+        "mage",
+        "phasewarper"
+      ],
+      "raw_roles": [
+        "Mage",
+        "Phase"
+      ],
+      "raw_factions": [
+        "Shade"
+      ],
+      "base_hp": 2170.0,
+      "physical_atk": 105,
+      "magic_atk": 105,
+      "base_atk": 105.0,
+      "mana_max": 60,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Ocean Ode",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kadita.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kadita.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2170,
+          "physical_atk": 105,
+          "magic_atk": 105,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3905,
+          "physical_atk": 155,
+          "magic_atk": 155,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 7380,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.5,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "karina",
+      "name": "Karina",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dawnbringer",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Dawn"
+      ],
+      "base_hp": 2575.0,
+      "physical_atk": 145,
+      "magic_atk": 145,
+      "base_atk": 145.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Dance of Death",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Karina.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Karina.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.8,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2575,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 4635,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 8760,
+          "physical_atk": 300,
+          "magic_atk": 300,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        }
+      },
+      "initial_mana": 60
+    },
+    {
+      "id": "kupa",
+      "name": "Kupa",
+      "cost": 3,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "frostrider",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Frost"
+      ],
+      "base_hp": 2575.0,
+      "physical_atk": 145,
+      "magic_atk": 145,
+      "base_atk": 145.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Rending Bite",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kupa.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kupa.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2575,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 4635,
+          "physical_atk": 215,
+          "magic_atk": 215,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 8760,
+          "physical_atk": 330,
+          "magic_atk": 330,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 2.8,
+        "aspd_boost": 0.25
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "mathilda",
+      "name": "Mathilda",
+      "cost": 3,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "spectre",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Spec"
+      ],
+      "base_hp": 2170.0,
+      "physical_atk": 105,
+      "magic_atk": 105,
+      "base_atk": 105.0,
+      "mana_max": 70,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Guiding Wind",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mathilda.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Mathilda.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2170,
+          "physical_atk": 105,
+          "magic_atk": 105,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 3905,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 7380,
+          "physical_atk": 225,
+          "magic_atk": 225,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.25,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "valir",
+      "name": "Valir",
+      "cost": 3,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "dragonslayer",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Dragon"
+      ],
+      "base_hp": 2170.0,
+      "physical_atk": 105,
+      "magic_atk": 105,
+      "base_atk": 105.0,
+      "mana_max": 60,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Burst Fireball",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valir.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Valir.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 2170,
+          "physical_atk": 105,
+          "magic_atk": 105,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 3905,
+          "physical_atk": 140,
+          "magic_atk": 140,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 7380,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.45,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "argus",
+      "name": "Argus",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "titan",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Mecha"
+      ],
+      "base_hp": 3545.0,
+      "physical_atk": 180,
+      "magic_atk": 180,
+      "base_atk": 180.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Warmonger",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Argus.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Argus.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3545,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 6380,
+          "physical_atk": 270,
+          "magic_atk": 270,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 15770,
+          "physical_atk": 360,
+          "magic_atk": 360,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.35,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "spectre",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Spec"
+      ],
+      "base_hp": 3770.0,
+      "physical_atk": 175,
+      "magic_atk": 175,
+      "base_atk": 175.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Annihilate",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Atlas.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Atlas.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3770,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 6785,
+          "physical_atk": 260,
+          "magic_atk": 260,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 16775,
+          "physical_atk": 390,
+          "magic_atk": 390,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.8,
+        "stun_ticks": 2
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "eudora",
+      "name": "Eudora",
+      "cost": 4,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "dawnbringer",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Dawn"
+      ],
+      "base_hp": 3100.0,
+      "physical_atk": 130,
+      "magic_atk": 130,
+      "base_atk": 130.0,
+      "mana_max": 30,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Thunder's Wrath",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Eudora.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Eudora.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3100,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "2_star": {
+          "hp": 5580,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        },
+        "3_star": {
+          "hp": 13795,
+          "physical_atk": 295,
+          "magic_atk": 295,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 30,
+          "mana_cap": 30
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.45,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "gray",
+      "name": "Gray",
+      "cost": 4,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "fairy_tail",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 3100.0,
+      "physical_atk": 165,
+      "magic_atk": 165,
+      "base_atk": 165.0,
+      "mana_max": 100,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Ice-Make: Sword",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Gray.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Gray.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3100,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 80,
+          "mana_cap": 100
+        },
+        "2_star": {
+          "hp": 5580,
+          "physical_atk": 250,
+          "magic_atk": 250,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 80,
+          "mana_cap": 100
+        },
+        "3_star": {
+          "hp": 13795,
+          "physical_atk": 370,
+          "magic_atk": 370,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 80,
+          "mana_cap": 100
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.8,
+        "stun_ticks": 2
+      },
+      "base_def": 24.0,
+      "initial_mana": 80
+    },
+    {
+      "id": "jhong",
+      "name": "Yu Zhong",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dawnbringer",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Dawn"
+      ],
+      "base_hp": 3760.0,
+      "physical_atk": 180,
+      "magic_atk": 180,
+      "base_atk": 180.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Soul Grip",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jhong.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Jhong.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3760,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 6765,
+          "physical_atk": 275,
+          "magic_atk": 275,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 16715,
+          "physical_atk": 395,
+          "magic_atk": 395,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.4,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "kimmy",
+      "name": "Kimmy",
+      "cost": 4,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "dragonslayer",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Dragon"
+      ],
+      "base_hp": 3100.0,
+      "physical_atk": 165,
+      "magic_atk": 165,
+      "base_atk": 165.0,
+      "mana_max": 270,
+      "attack_range": 4,
+      "attack_speed": 2.5,
+      "skill_name": "Traction Pulse",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kimmy.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Kimmy.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3100,
+          "physical_atk": 165,
+          "magic_atk": 165,
+          "atk_speed": 2.5,
+          "atk_range": 4,
+          "initial_mana": 195,
+          "mana_cap": 270
+        },
+        "2_star": {
+          "hp": 5580,
+          "physical_atk": 250,
+          "magic_atk": 250,
+          "atk_speed": 2.5,
+          "atk_range": 4,
+          "initial_mana": 195,
+          "mana_cap": 270
+        },
+        "3_star": {
+          "hp": 13795,
+          "physical_atk": 370,
+          "magic_atk": 370,
+          "atk_speed": 2.5,
+          "atk_range": 4,
+          "initial_mana": 195,
+          "mana_cap": 270
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.8,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 195
+    },
+    {
+      "id": "leomord",
+      "name": "Leomord",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "frostrider",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Frost"
+      ],
+      "base_hp": 3545.0,
+      "physical_atk": 200,
+      "magic_atk": 200,
+      "base_atk": 200.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Momentum",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leomord.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Leomord.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3545,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 6380,
+          "physical_atk": 275,
+          "magic_atk": 275,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 15770,
+          "physical_atk": 410,
+          "magic_atk": 410,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.75,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "ling",
+      "name": "Ling",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dragonslayer",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Dragon"
+      ],
+      "base_hp": 3545.0,
+      "physical_atk": 180,
+      "magic_atk": 180,
+      "base_atk": 180.0,
+      "mana_max": 110,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Tempest of Blades",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Ling.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Ling.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3545,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 90,
+          "mana_cap": 110
+        },
+        "2_star": {
+          "hp": 6380,
+          "physical_atk": 270,
+          "magic_atk": 270,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 90,
+          "mana_cap": 110
+        },
+        "3_star": {
+          "hp": 15770,
+          "physical_atk": 405,
+          "magic_atk": 405,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 90,
+          "mana_cap": 110
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 90
+    },
+    {
+      "id": "lita",
+      "name": "Lolita",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "starbelle",
+        "dauntless"
+      ],
+      "raw_roles": [
+        "Daunt"
+      ],
+      "raw_factions": [
+        "Star"
+      ],
+      "base_hp": 4070.0,
+      "physical_atk": 175,
+      "magic_atk": 175,
+      "base_atk": 175.0,
+      "mana_max": 80,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Noumenon Blast",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Lita.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Lita.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4070,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "2_star": {
+          "hp": 7330,
+          "physical_atk": 260,
+          "magic_atk": 260,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 60,
+          "mana_cap": 80
+        },
+        "3_star": {
+          "hp": 18115,
+          "physical_atk": 390,
+          "magic_atk": 390,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 60
+    },
+    {
+      "id": "luci",
+      "name": "Lucy",
+      "cost": 4,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "fairy_tail",
+        "mage"
+      ],
+      "raw_roles": [
+        "Mage"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 3100.0,
+      "physical_atk": 145,
+      "magic_atk": 145,
+      "base_atk": 145.0,
+      "mana_max": 70,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Taurus Impact",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Luci.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Luci.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3100,
+          "physical_atk": 145,
+          "magic_atk": 145,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 5580,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 13795,
+          "physical_atk": 325,
+          "magic_atk": 325,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.1,
+        "stun_ticks": 2
+      },
+      "base_def": 24.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "pharsa",
+      "name": "Pharsa",
+      "cost": 4,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "titan",
+        "mage"
+      ],
+      "raw_roles": [
+        "Mage"
+      ],
+      "raw_factions": [
+        "Mecha"
+      ],
+      "base_hp": 3100.0,
+      "physical_atk": 130,
+      "magic_atk": 130,
+      "base_atk": 130.0,
+      "mana_max": 70,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Feathered Air Strike",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Pharsa.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Pharsa.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3100,
+          "physical_atk": 130,
+          "magic_atk": 130,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 5580,
+          "physical_atk": 200,
+          "magic_atk": 200,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 13795,
+          "physical_atk": 295,
+          "magic_atk": 295,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.8,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "sora",
+      "name": "Sora",
+      "cost": 4,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "echomancer",
+        "scavenger"
+      ],
+      "raw_roles": [
+        "Scav"
+      ],
+      "raw_factions": [
+        "Echo"
+      ],
+      "base_hp": 3545.0,
+      "physical_atk": 180,
+      "magic_atk": 180,
+      "base_atk": 180.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Sundering Strike",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Sora.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Sora.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3545,
+          "physical_atk": 180,
+          "magic_atk": 180,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 6380,
+          "physical_atk": 275,
+          "magic_atk": 275,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 17345,
+          "physical_atk": 410,
+          "magic_atk": 410,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 2.0,
+        "stun_ticks": 2
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "balmond",
+      "name": "Balmond",
+      "cost": 5,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "titan",
+        "dauntless"
+      ],
+      "raw_roles": [
+        "Daunt"
+      ],
+      "raw_factions": [
+        "Mecha",
+        "Dragon"
+      ],
+      "base_hp": 4335.0,
+      "physical_atk": 230,
+      "magic_atk": 230,
+      "base_atk": 230.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Lethal Counter",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Balmond.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Balmond.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4335,
+          "physical_atk": 230,
+          "magic_atk": 230,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 7805,
+          "physical_atk": 345,
+          "magic_atk": 345,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 53760,
+          "physical_atk": 740,
+          "magic_atk": 740,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 2.8,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "fanny",
+      "name": "Fanny",
+      "cost": 5,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "starbelle",
+        "swiftblade"
+      ],
+      "raw_roles": [
+        "Swift"
+      ],
+      "raw_factions": [
+        "Star"
+      ],
+      "base_hp": 4075.0,
+      "physical_atk": 255,
+      "magic_atk": 255,
+      "base_atk": 255.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Steel Cable",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Fanny.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Fanny.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4075,
+          "physical_atk": 255,
+          "magic_atk": 255,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 7335,
+          "physical_atk": 385,
+          "magic_atk": 385,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 50535,
+          "physical_atk": 820,
+          "magic_atk": 820,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 20,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.25,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "mel",
+      "name": "Melissa",
+      "cost": 5,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "shadeweaver",
+        "deadeye"
+      ],
+      "raw_roles": [
+        "MM"
+      ],
+      "raw_factions": [
+        "Shade"
+      ],
+      "base_hp": 3565.0,
+      "physical_atk": 220,
+      "magic_atk": 220,
+      "base_atk": 220.0,
+      "mana_max": 40,
+      "attack_range": 12,
+      "attack_speed": 0.8,
+      "skill_name": "Eyes on You!",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mel.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Mel.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3565,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.8,
+          "atk_range": 12,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 6415,
+          "physical_atk": 330,
+          "magic_atk": 330,
+          "atk_speed": 0.8,
+          "atk_range": 12,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 44205,
+          "physical_atk": 705,
+          "magic_atk": 705,
+          "atk_speed": 0.8,
+          "atk_range": 12,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "skill_effect": {
+        "kind": "atk_buff",
+        "scale": 1.6,
+        "aspd_boost": 0.25
+      },
+      "base_def": 24.0,
+      "initial_mana": 20
+    },
+    {
+      "id": "nana",
+      "name": "Nana",
+      "cost": 5,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "mistbender",
+        "stargazer"
+      ],
+      "raw_roles": [
+        "Gazer"
+      ],
+      "raw_factions": [
+        "Mist"
+      ],
+      "base_hp": 3565.0,
+      "physical_atk": 185,
+      "magic_atk": 185,
+      "base_atk": 185.0,
+      "mana_max": 40,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Magic Boomerang",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Nana.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Nana.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3565,
+          "physical_atk": 185,
+          "magic_atk": 185,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "2_star": {
+          "hp": 6415,
+          "physical_atk": 285,
+          "magic_atk": 285,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        },
+        "3_star": {
+          "hp": 44205,
+          "physical_atk": 605,
+          "magic_atk": 605,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 20,
+          "mana_cap": 40
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 2.8,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 20
+    },
+    {
+      "id": "natsu",
+      "name": "Natsu",
+      "cost": 5,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "fairy_tail",
+        "bruiser"
+      ],
+      "raw_roles": [
+        "Bruser"
+      ],
+      "raw_factions": [
+        "Fairy"
+      ],
+      "base_hp": 4075.0,
+      "physical_atk": 240,
+      "magic_atk": 240,
+      "base_atk": 240.0,
+      "mana_max": 60,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "Fire Dragon's Roar",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Natsu.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Natsu.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4075,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 7335,
+          "physical_atk": 345,
+          "magic_atk": 345,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 50535,
+          "physical_atk": 775,
+          "magic_atk": 775,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "heal",
+        "scale": 1.65,
+        "heal_pct": 0.18
+      },
+      "base_def": 36.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "popol",
+      "name": "Popol",
+      "cost": 5,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "frostrider",
+        "phasewarper"
+      ],
+      "raw_roles": [
+        "Phase"
+      ],
+      "raw_factions": [
+        "Frost",
+        "Dragon"
+      ],
+      "base_hp": 3565.0,
+      "physical_atk": 220,
+      "magic_atk": 220,
+      "base_atk": 220.0,
+      "mana_max": 60,
+      "attack_range": 4,
+      "attack_speed": 0.8,
+      "skill_name": "Icefield Strike",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Popol.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Popol.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3565,
+          "physical_atk": 220,
+          "magic_atk": 220,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "2_star": {
+          "hp": 6415,
+          "physical_atk": 300,
+          "magic_atk": 300,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        },
+        "3_star": {
+          "hp": 44205,
+          "physical_atk": 705,
+          "magic_atk": 705,
+          "atk_speed": 0.8,
+          "atk_range": 4,
+          "initial_mana": 40,
+          "mana_cap": 60
+        }
+      },
+      "skill_effect": {
+        "kind": "cc_burst",
+        "scale": 1.25,
+        "stun_ticks": 2
+      },
+      "base_def": 24.0,
+      "initial_mana": 40
+    },
+    {
+      "id": "terizla",
+      "name": "Terizla",
+      "cost": 5,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "dawnbringer",
+        "defender"
+      ],
+      "raw_roles": [
+        "Defend"
+      ],
+      "raw_factions": [
+        "Dawn",
+        "Dragon"
+      ],
+      "base_hp": 4335.0,
+      "physical_atk": 245,
+      "magic_atk": 245,
+      "base_atk": 245.0,
+      "mana_max": 70,
+      "attack_range": 1,
+      "attack_speed": 0.65,
+      "skill_name": "Penalty Zone",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Terizla.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Terizla.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4335,
+          "physical_atk": 245,
+          "magic_atk": 245,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 7805,
+          "physical_atk": 365,
+          "magic_atk": 365,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 53760,
+          "physical_atk": 785,
+          "magic_atk": 785,
+          "atk_speed": 0.65,
+          "atk_range": 1,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "shield",
+        "scale": 1.25,
+        "shield_pct": 0.22
+      },
+      "base_def": 36.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "thamuz",
+      "name": "Thamuz",
+      "cost": 5,
+      "role": "melee",
+      "row_position": "Front Row",
+      "synergies": [
+        "echomancer",
+        "weapon_master"
+      ],
+      "raw_roles": [
+        "Weapon"
+      ],
+      "raw_factions": [
+        "Echo",
+        "Dragon"
+      ],
+      "base_hp": 4685.0,
+      "physical_atk": 240,
+      "magic_atk": 240,
+      "base_atk": 240.0,
+      "mana_max": 50,
+      "attack_range": 1,
+      "attack_speed": 0.75,
+      "skill_name": "' ' Cauterant Inferno",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Thamuz.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Thamuz.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 4685,
+          "physical_atk": 240,
+          "magic_atk": 240,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "2_star": {
+          "hp": 8435,
+          "physical_atk": 365,
+          "magic_atk": 365,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 30,
+          "mana_cap": 50
+        },
+        "3_star": {
+          "hp": 58115,
+          "physical_atk": 775,
+          "magic_atk": 775,
+          "atk_speed": 0.75,
+          "atk_range": 1,
+          "initial_mana": 20,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.25,
+        "max_targets": 3
+      },
+      "base_def": 36.0,
+      "initial_mana": 30
+    },
+    {
+      "id": "valen",
+      "name": "Valentina",
+      "cost": 5,
+      "role": "ranged",
+      "row_position": "Back Row",
+      "synergies": [
+        "spectre",
+        "mage"
+      ],
+      "raw_roles": [
+        "Mage"
+      ],
+      "raw_factions": [
+        "Spec",
+        "Dragon"
+      ],
+      "base_hp": 3565.0,
+      "physical_atk": 175,
+      "magic_atk": 175,
+      "base_atk": 175.0,
+      "mana_max": 70,
+      "attack_range": 4,
+      "attack_speed": 0.75,
+      "skill_name": "Arcane Shade",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valen.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Valen.png",
+      "hp_verified_from_ocr": true,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 3565,
+          "physical_atk": 175,
+          "magic_atk": 175,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "2_star": {
+          "hp": 6415,
+          "physical_atk": 265,
+          "magic_atk": 265,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        },
+        "3_star": {
+          "hp": 44205,
+          "physical_atk": 565,
+          "magic_atk": 565,
+          "atk_speed": 0.75,
+          "atk_range": 4,
+          "initial_mana": 50,
+          "mana_cap": 70
+        }
+      },
+      "skill_effect": {
+        "kind": "aoe_dmg",
+        "scale": 1.4,
+        "max_targets": 3
+      },
+      "base_def": 24.0,
+      "initial_mana": 50
+    },
+    {
+      "id": "alpha",
+      "name": "Alpha",
+      "cost": 7,
+      "shop_rollable": false,
+      "role": "ranged",
+      "row_position": "Front Row",
+      "synergies": [
+        "spectre"
+      ],
+      "raw_roles": [],
+      "raw_factions": [
+        "Spec"
+      ],
+      "base_hp": 5400.0,
+      "physical_atk": 295,
+      "magic_atk": 295,
+      "base_atk": 295.0,
+      "mana_max": 40,
+      "attack_range": 2,
+      "attack_speed": 0.75,
+      "skill_name": "Alpha, Charge!",
+      "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Alpha.png",
+      "stat_screenshot": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\7G_Alpha.png",
+      "hp_verified_from_ocr": true,
+      "skill_effect": {
+        "kind": "single_burst",
+        "scale": 1.65
+      },
+      "base_def": 36.0,
+      "initial_mana": 0,
+      "stats_by_star": {
+        "1_star": {
+          "hp": 5400,
+          "physical_atk": 295,
+          "magic_atk": 295,
+          "atk_speed": 0.75,
+          "atk_range": 2,
+          "initial_mana": 0,
+          "mana_cap": 40
+        }
+      }
+    }
+  ],
+  "items": [],
+  "cards": [],
+  "combat": {
+    "base_player_damage": 2,
+    "survivor_damage_per_unit": 2,
+    "star_multipliers": {
+      "1": 1.0,
+      "2": 1.8,
+      "3": 3.24
+    },
+    "merge_count": 3,
+    "tie_breaker": "defender_wins",
+    "commander_dmg_formula": "round_base_dmg + total_star_levels_of_surviving_units",
+    "round_base_dmg_table": {
+      "I-2_to_I-4": 3,
+      "II-1_to_II-4": 5,
+      "II-5_to_II-6": 6,
+      "III-1_to_III-3": 7,
+      "III-4_to_III-6": 11,
+      "IV-1_to_IV-3": 13,
+      "IV-4_to_IV-6": 14,
+      "V-1_to_V-5": 15
+    },
+    "merge_count_by_cost": {
+      "7": 4
+    },
+    "defense_constant": 120,
+    "defense_formula": "damage_reduction = DEF / (DEF + 120); effective_hp = HP * (1 + DEF / 120)",
+    "default_def_by_cost": {
+      "1": 24,
+      "2": 30,
+      "3": 36,
+      "4": 48,
+      "5": 48,
+      "7": 48
+    },
+    "observed_defense_samples": [
+      {
+        "def": 24,
+        "reduction_pct": 17,
+        "formula_pct": 16.67
+      },
+      {
+        "def": 36,
+        "reduction_pct": 23,
+        "formula_pct": 23.08
+      },
+      {
+        "def": 44,
+        "reduction_pct": 27,
+        "formula_pct": 26.83
+      },
+      {
+        "def": 48,
+        "reduction_pct": 29,
+        "formula_pct": 28.57
+      },
+      {
+        "def": 82,
+        "reduction_pct": 41,
+        "formula_pct": 40.59
+      },
+      {
+        "def": 88,
+        "reduction_pct": 42,
+        "formula_pct": 42.31
+      },
+      {
+        "def": 138,
+        "reduction_pct": 53,
+        "formula_pct": 53.49
+      },
+      {
+        "def": 236,
+        "reduction_pct": 66,
+        "formula_pct": 66.29
+      },
+      {
+        "def": 246,
+        "reduction_pct": 67,
+        "formula_pct": 67.21
+      },
+      {
+        "def": 286,
+        "reduction_pct": 70,
+        "formula_pct": 70.44
+      },
+      {
+        "def": 296,
+        "reduction_pct": 71,
+        "formula_pct": 71.15
+      }
+    ],
+    "star_hp_multipliers_by_cost": {
+      "1": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 3.119
+      },
+      "2": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 3.235
+      },
+      "3": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 3.402
+      },
+      "4": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 4.49
+      },
+      "5": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 12.401
+      },
+      "7": {
+        "1": 1.0,
+        "2": 1.8,
+        "3": 12.0
+      }
+    },
+    "star_atk_multipliers_by_cost": {
+      "1": {
+        "1": 1.0,
+        "2": 1.512,
+        "3": 2.0
+      },
+      "2": {
+        "1": 1.0,
+        "2": 1.503,
+        "3": 2.0
+      },
+      "3": {
+        "1": 1.0,
+        "2": 1.466,
+        "3": 2.238
+      },
+      "4": {
+        "1": 1.0,
+        "2": 1.502,
+        "3": 2.227
+      },
+      "5": {
+        "1": 1.0,
+        "2": 1.484,
+        "3": 3.226
+      },
+      "7": {
+        "1": 1.0,
+        "2": 1.5,
+        "3": 2.5
+      }
+    },
+    "default_def_by_row_position": {
+      "Front Row": 36,
+      "Back Row": 24
+    }
+  },
+  "rewards": {
+    "win_round": 1.0,
+    "lose_round": -0.5,
+    "win_match": 10.0,
+    "lose_match": -10.0,
+    "hp_delta_weight": 0.05,
+    "synergy_step_bonus": 0.25,
+    "illegal_action_penalty": -0.1,
+    "star_2_upgrade_bonus": 0.75,
+    "star_3_upgrade_bonus": 4.5,
+    "star_3_high_cost_multiplier": 0.5,
+    "interest_earned_weight": 0.05,
+    "placement_rewards": {
+      "1": 15.0,
+      "2": 9.0,
+      "3": 5.0,
+      "4": 2.0,
+      "5": -2.0,
+      "6": -5.0,
+      "7": -8.0,
+      "8": -12.0
+    },
+    "star_3_five_cost_bonus": 8.0,
+    "ultra_synergy_bonus": 6.0
+  },
+  "manual_notes_metadata": {
+    "notes_count": 2,
+    "sources": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured"
+    ],
+    "last_scan_utc": "2026-12-12T14:10:31.442604+00:00",
+    "last_scan_ingested_files": 31,
+    "images_inspected_count": 248,
+    "unreadable_or_missing_in_screenshots": [
+      "commander_skill_definitions"
+    ],
+    "units_count_from_hero_db": 53,
+    "placeholder_fields_on_units": [
+      "base_hp (cost-scaled placeholder; not in Hero_DB.py)",
+      "base_atk (cost-scaled placeholder; not in Hero_DB.py)",
+      "attack_range (role-inferred placeholder; not in Hero_DB.py)",
+      "attack_speed (role-inferred placeholder; not in Hero_DB.py)",
+      "pool_sizes_by_cost['7'] (placeholder for Alpha; not in K-004.png)"
+    ],
+    "renamed_unit_stats_dir": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name",
+    "unit_stats_extracted_count": 53,
+    "unit_stats_hp_verified_count": 53,
+    "starting_level_confirmed": 3,
+    "seven_gold_rules_confirmed": {
+      "pool_size": 18,
+      "merge_count_1_to_2_and_2_to_3": 4
+    }
+  },
+  "cv_templates": {
+    "hero_images_dir": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images",
+    "hero_images_count": 250,
+    "templates_captured_dir": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured",
+    "templates_captured_count": 26,
+    "template_files": [
+      "Bruser.png",
+      "Daunt.png",
+      "Dawn.png",
+      "Defend.png",
+      "Dragon.png",
+      "Echo.png",
+      "Fairy.png",
+      "Free.png",
+      "Free2.png",
+      "Free_flower.png",
+      "Frost.png",
+      "Gazer.png",
+      "MM.png",
+      "Mage.png",
+      "Mecha.png",
+      "Mist.png",
+      "Phase.png",
+      "Refresh1.png",
+      "Scav.png",
+      "Shade.png",
+      "Spec.png",
+      "Star.png",
+      "Swift.png",
+      "Weapon.png",
+      "free_refresh.png",
+      "item.png"
+    ]
+  },
+  "db_paths": {
+    "units_db.json": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\units_db.json",
+    "units_db.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\units_db.csv",
+    "synergies_db.json": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\synergies_db.json",
+    "synergies_db.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\synergies_db.csv",
+    "cards_db.json": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\cards_db.json",
+    "cards_db.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\cards_db.csv",
+    "items_db.json": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\items_db.json",
+    "items_db.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\items_db.csv",
+    "encyclopedia_rules.yaml": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\encyclopedia_rules.yaml",
+    "shop_odds.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\shop_odds.csv",
+    "db_manifest.xml": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\db_manifest.xml",
+    "db_status.ini": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\db_status.ini",
+    "commanders_db.json": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\commanders_db.json",
+    "commanders_db.csv": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\db\\commanders_db.csv"
+  },
+  "match_random_synergy_rules": {
+    "dragonslayer": {
+      "random_one_per_cost": [
+        1,
+        5
+      ],
+      "description": "At match start, 1 random 1-Gold hero and 1 random 5-Gold hero gain Dragonslayer synergy."
+    }
+  },
+  "commanders": [],
+  "item_archetypes": [
+    {
+      "id": "item_phys_atk",
+      "name": "Physical Blade",
+      "category": "Physical",
+      "atk_pct": 0.25,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.0,
+      "start_mana_pct": 0.0,
+      "mana_per_atk_bonus": 0.0,
+      "crit_chance": 0.0,
+      "lifesteal_pct": 0.0,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "swiftblade",
+        "bruiser",
+        "weapon_master"
+      ]
+    },
+    {
+      "id": "item_mag_atk",
+      "name": "Arcane Staff",
+      "category": "Magic",
+      "atk_pct": 0.25,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.0,
+      "start_mana_pct": 0.0,
+      "mana_per_atk_bonus": 0.0,
+      "crit_chance": 0.0,
+      "lifesteal_pct": 0.0,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "mage",
+        "stargazer",
+        "fairy_tail",
+        "echomancer"
+      ]
+    },
+    {
+      "id": "item_defense",
+      "name": "Guardian Armor",
+      "category": "Defense",
+      "atk_pct": 0.0,
+      "hp_flat": 500.0,
+      "def_flat": 35.0,
+      "aspd_pct": 0.0,
+      "start_mana_pct": 0.0,
+      "mana_per_atk_bonus": 0.0,
+      "crit_chance": 0.0,
+      "lifesteal_pct": 0.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "titan",
+        "bruiser"
+      ]
+    },
+    {
+      "id": "item_hybrid_aspd",
+      "name": "Hybrid Spear",
+      "category": "Hybrid ATK",
+      "atk_pct": 0.15,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.25,
+      "start_mana_pct": 0.0,
+      "mana_per_atk_bonus": 0.0,
+      "crit_chance": 0.0,
+      "lifesteal_pct": 0.0,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "frostrider",
+        "shadeweaver",
+        "bruiser"
+      ]
+    },
+    {
+      "id": "item_mana_cast",
+      "name": "Spellblade Talisman",
+      "category": "Magic Mana",
+      "atk_pct": 0.15,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.0,
+      "start_mana_pct": 0.5,
+      "mana_per_atk_bonus": 4.0,
+      "crit_chance": 0.0,
+      "lifesteal_pct": 0.0,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "mage",
+        "stargazer"
+      ]
+    },
+    {
+      "id": "item_lifesteal_crit",
+      "name": "Haas' Fury",
+      "category": "Physical Crit Lifesteal",
+      "atk_pct": 0.18,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.0,
+      "start_mana_pct": 0.0,
+      "mana_per_atk_bonus": 0.0,
+      "crit_chance": 0.2,
+      "lifesteal_pct": 0.15,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "weapon_master",
+        "bruiser",
+        "swiftblade"
+      ]
+    }
+  ],
+  "card_effect_archetypes": {
+    "economy": {
+      "gold_gain": 8,
+      "team_atk_pct": 0.0,
+      "team_hp_pct": 0.0,
+      "extra_capacity": 0,
+      "free_items": 0,
+      "free_crystals": 0
+    },
+    "exp_or_capacity": {
+      "gold_gain": 0,
+      "exp_gain": 8,
+      "extra_capacity": 1,
+      "team_atk_pct": 0.0,
+      "team_hp_pct": 0.0,
+      "free_items": 0,
+      "free_crystals": 0
+    },
+    "equipment": {
+      "gold_gain": 0,
+      "team_atk_pct": 0.0,
+      "team_hp_pct": 0.0,
+      "extra_capacity": 0,
+      "free_items": 2,
+      "free_crystals": 0
+    },
+    "hero_recruit": {
+      "gold_gain": 4,
+      "team_atk_pct": 0.05,
+      "team_hp_pct": 0.0,
+      "extra_capacity": 0,
+      "free_items": 0,
+      "free_crystals": 0
+    },
+    "synergy": {
+      "gold_gain": 0,
+      "team_atk_pct": 0.0,
+      "team_hp_pct": 0.0,
+      "extra_capacity": 0,
+      "free_items": 0,
+      "free_crystals": 1
+    },
+    "combat_buff": {
+      "gold_gain": 0,
+      "team_atk_pct": 0.15,
+      "team_hp_pct": 0.15,
+      "extra_capacity": 0,
+      "free_items": 0,
+      "free_crystals": 0
+    }
+  },
+  "commander_archetypes": [
+    {
+      "id": "aamon",
+      "name": "Aamon",
+      "skill_type": "mirror_shard_economy",
+      "is_active": true,
+      "unlock_round": 1,
+      "initial_charges": 1,
+      "shards_per_mirror": 7,
+      "max_mirrors_created": 2,
+      "gold_on_mirror_create": 12
+    },
+    {
+      "id": "alice",
+      "name": "Alice",
+      "skill_type": "alice_stat_stacking",
+      "is_active": true,
+      "unlock_round": 1,
+      "initial_charges": 0,
+      "cooldown_rounds": 4,
+      "max_stacks": 12,
+      "atk_pct_per_stack": 0.1,
+      "hp_pct_per_stack": 0.1,
+      "charge_rounds": [
+        1,
+        5,
+        12
+      ]
+    },
+    {
+      "id": "chou",
+      "name": "Chou",
+      "skill_type": "gold_on_win_loss",
+      "is_active": false,
+      "gold_on_win_bonus": 2,
+      "gold_on_loss_bonus": 2
+    },
+    {
+      "id": "dyroth",
+      "name": "Dyrroth",
+      "skill_type": "active_devour_upgrade",
+      "is_active": true,
+      "unlock_round": 3,
+      "initial_charges": 0,
+      "charge_interval_rounds": 3,
+      "xp_per_devour": 2,
+      "double_grant_every_n": 2
+    },
+    {
+      "id": "franco",
+      "name": "Franco",
+      "skill_type": "active_loot_hook",
+      "is_active": true,
+      "unlock_round": 3,
+      "initial_charges": 0,
+      "max_loot_slots": 3,
+      "bonus_gold_per_loot": 1,
+      "shield_per_loot": 1,
+      "allow_on_creep": false
+    },
+    {
+      "id": "guinevere",
+      "name": "Guinevere",
+      "skill_type": "free_shop_refresh",
+      "is_active": false,
+      "starting_free_items": 1,
+      "free_shop_slot_prob": 0.23
+    },
+    {
+      "id": "gusion",
+      "name": "Gusion",
+      "skill_type": "active_role_sigil",
+      "is_active": true,
+      "unlock_round": 1,
+      "initial_charges": 1,
+      "bonus_charge_round": 12,
+      "gold_on_use": 8
+    },
+    {
+      "id": "harley",
+      "name": "Harley",
+      "skill_type": "active_five_cost_shop",
+      "is_active": true,
+      "unlock_round": 7,
+      "initial_charges": 1,
+      "shop_cost_tier": 5,
+      "free_buys_granted": 2
+    },
+    {
+      "id": "kagura",
+      "name": "Kagura",
+      "skill_type": "umbrella_low_hp_shield",
+      "is_active": false,
+      "combat_umbrella_hp_threshold": 0.5,
+      "combat_umbrella_shield_pct": 1.35
+    },
+    {
+      "id": "lancelot",
+      "name": "Lancelot",
+      "skill_type": "no_interest_stage_gold_xp",
+      "is_active": false,
+      "no_interest": true,
+      "stage_gold_bonus": {
+        "1": 4,
+        "2": 5,
+        "3": 5,
+        "4": 5,
+        "5": 5
+      },
+      "convert_all_unspent_gold_to_xp": true,
+      "max_unspent_xp_per_round": 12
+    },
+    {
+      "id": "layla",
+      "name": "Layla",
+      "skill_type": "combat_hologram_laser",
+      "is_active": false,
+      "laser_base_dmg": 400.0,
+      "laser_base_interval_s": 2.0,
+      "laser_aspd_per_round": 0.03,
+      "hero_reward_dmg_threshold": 6500.0
+    },
+    {
+      "id": "ling",
+      "name": "Ling",
+      "skill_type": "combat_dueling_ring",
+      "is_active": false,
+      "duel_aspd_bonus_pct": 1.0,
+      "atk_pct_per_win_stack": 0.08,
+      "max_win_stacks": 11,
+      "allow_on_creep": false
+    },
+    {
+      "id": "lunox",
+      "name": "Lunox",
+      "skill_type": "active_blessing_grant",
+      "is_active": true,
+      "unlock_round": 2,
+      "initial_charges": 1,
+      "bonus_heroes_count": 2,
+      "gold_on_use": 2
+    },
+    {
+      "id": "minotaour",
+      "name": "Minotaur",
+      "skill_type": "active_enhance_equipment",
+      "is_active": true,
+      "unlock_round": 1,
+      "initial_charges": 3,
+      "starting_free_items": 1,
+      "gold_per_enhance": 3,
+      "enhance_stat_mult": 1.5
+    },
+    {
+      "id": "moscov",
+      "name": "Moskov",
+      "skill_type": "shadow_ritual",
+      "is_active": false,
+      "ritual_costs": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "gold_per_step": 5,
+      "empowered_atk_pct": 0.15,
+      "empowered_hp_pct": 0.15,
+      "clone_copies_on_complete": 2
+    },
+    {
+      "id": "nana",
+      "name": "Nana",
+      "skill_type": "death_defy_and_dmg_gold",
+      "is_active": false,
+      "death_defy_once": true,
+      "dmg_step_for_gold": 10,
+      "gold_per_dmg_step": 8,
+      "max_dmg_gold_triggers": 3,
+      "bonus_items_on_max_triggers": 1
+    },
+    {
+      "id": "paquito",
+      "name": "Paquito",
+      "skill_type": "boxing_glove_clones",
+      "is_active": true,
+      "unlock_round": 4,
+      "initial_charges": 0,
+      "glove_rounds_to_cost": {
+        "4": 3,
+        "10": 4,
+        "17": 5
+      },
+      "clone_copies_per_glove": 2
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby",
+      "skill_type": "ruby_cloak_and_scythe",
+      "is_active": false,
+      "starting_exclusive_items": [
+        "item_ruby_cloak",
+        "item_ruby_scythe"
+      ]
+    },
+    {
+      "id": "vale",
+      "name": "Vale",
+      "skill_type": "active_synergy_shop",
+      "is_active": true,
+      "unlock_round": 1,
+      "initial_charges": 0,
+      "charge_on_levels": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "free_buys_granted": 1
+    },
+    {
+      "id": "valir",
+      "name": "Valir",
+      "skill_type": "double_gogo_card_and_exp",
+      "is_active": false,
+      "double_card_round": 7,
+      "exp_by_card_rarity": {
+        "blue": 26,
+        "purple": 16,
+        "orange": 0
+      }
+    },
+    {
+      "id": "wanwan",
+      "name": "Wanwan",
+      "skill_type": "combat_tiger_pounce",
+      "is_active": false,
+      "pounce_hp_threshold": 0.3,
+      "pounce_dmg_by_stage": {
+        "1": 180.0,
+        "2": 310.0,
+        "3": 430.0,
+        "4": 550.0,
+        "5": 550.0
+      },
+      "pounce_hits": 4,
+      "gold_per_kill": 1,
+      "max_kill_gold_per_round": 3,
+      "allow_on_creep": false
+    }
+  ],
+  "lobby_bots": {
+    "num_bots": 7,
+    "starting_hp": 100,
+    "bot_reroll_budget_per_round": 3,
+    "smart_bot_ratio": 0.6,
+    "self_play_max_prep_steps": 14,
+    "difficulty": "hard"
+  },
+  "training": {
+    "obs_noise_dropout_prob": 0.0
+  },
+  "spatial_combat": {
+    "max_ticks": 60,
+    "tick_seconds": 0.5,
+    "mana_per_attack": 10,
+    "skill_damage_multiplier": 1.65,
+    "backline_access_roles": [
+      "swiftblade",
+      "phasewarper"
+    ],
+    "mana_per_hit_taken": 2
+  },
+  "exclusive_items": [
+    {
+      "id": "item_ruby_cloak",
+      "name": "Red Hood's Cloak",
+      "category": "Commander Exclusive",
+      "atk_pct": 0.0,
+      "hp_flat": 300.0,
+      "def_flat": 15.0,
+      "aspd_pct": 0.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "bruiser",
+        "weapon_master"
+      ],
+      "special_tag": "ruby_cloak",
+      "marked_kill_heal_pct": 0.1,
+      "revive_hp_pct": 0.3,
+      "obs_archetype_id": "item_defense"
+    },
+    {
+      "id": "item_ruby_scythe",
+      "name": "Red Hood's Scythe",
+      "category": "Commander Exclusive",
+      "atk_pct": 0.2,
+      "hp_flat": 0.0,
+      "def_flat": 0.0,
+      "aspd_pct": 0.1,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "swiftblade",
+        "weapon_master",
+        "mage"
+      ],
+      "special_tag": "ruby_scythe",
+      "mark_proc_interval_s": 2.0,
+      "mark_proc_scale": 2.6,
+      "on_cloak_revive_atk_pct": 0.55,
+      "obs_archetype_id": "item_phys_atk"
+    },
+    {
+      "id": "spell_fire_inspire",
+      "name": "Inspire - Burning Will",
+      "element": "fire",
+      "category": "Battle Spell",
+      "stage_aspd_pct": {
+        "1": 0.15,
+        "2": 0.2,
+        "3": 0.25,
+        "4": 0.3,
+        "5": 0.3
+      },
+      "enhanced_stage": 2,
+      "enhanced_atk_pct": 0.2,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "bruiser",
+        "frostrider"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_hybrid_aspd"
+    },
+    {
+      "id": "spell_fire_purify",
+      "name": "Purify - Dragonblood Ritual",
+      "element": "fire",
+      "category": "Battle Spell",
+      "aspd_pct": 0.2,
+      "cc_immune": true,
+      "enhanced_stage": 2,
+      "enhanced_hp_pct": 0.2,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "swiftblade",
+        "weapon_master"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_hybrid_aspd"
+    },
+    {
+      "id": "spell_fire_retribution",
+      "name": "Retribution - Crimson Hunt",
+      "element": "fire",
+      "category": "Battle Spell",
+      "stage_dmg_inc_pct": {
+        "1": 0.2,
+        "2": 0.25,
+        "3": 0.3,
+        "4": 0.4,
+        "5": 0.4
+      },
+      "enhanced_stage": 2,
+      "enhanced_atk_pct": 0.2,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "mage",
+        "deadeye",
+        "swiftblade",
+        "fairy_tail"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_phys_atk"
+    },
+    {
+      "id": "spell_fire_revitalize",
+      "name": "Revitalize - Sacred Offering",
+      "element": "fire",
+      "category": "Battle Spell",
+      "low_hp_regen_pct_per_s": 0.1,
+      "low_hp_regen_seconds": 5.0,
+      "enhanced_stage": 2,
+      "enhanced_def_flat": 30.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "bruiser",
+        "titan"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_defense"
+    },
+    {
+      "id": "spell_fire_aegis",
+      "name": "Aegis - Ember Fortress",
+      "element": "fire",
+      "category": "Battle Spell",
+      "shield_pct": 0.3,
+      "enhanced_stage": 2,
+      "enhanced_def_flat": 30.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "titan"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_defense"
+    },
+    {
+      "id": "spell_water_inspire",
+      "name": "Inspire - Thunderous Will",
+      "element": "water",
+      "category": "Battle Spell",
+      "stage_aspd_pct": {
+        "1": 0.1,
+        "2": 0.12,
+        "3": 0.15,
+        "4": 0.2,
+        "5": 0.2
+      },
+      "team_aspd_aura_mult": 0.5,
+      "enhanced_stage": 2,
+      "enhanced_atk_pct": 0.2,
+      "preferred_role": "ranged",
+      "preferred_synergies": [
+        "deadeye",
+        "bruiser",
+        "frostrider"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_hybrid_aspd"
+    },
+    {
+      "id": "spell_water_purify",
+      "name": "Purify - Frost Immune",
+      "element": "water",
+      "category": "Battle Spell",
+      "cc_immune": true,
+      "hp_flat": 250.0,
+      "enhanced_stage": 2,
+      "enhanced_hp_pct": 0.2,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "weapon_master",
+        "bruiser",
+        "swiftblade"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_defense"
+    },
+    {
+      "id": "spell_water_revitalize",
+      "name": "Revitalize - Sacred Tide",
+      "element": "water",
+      "category": "Battle Spell",
+      "low_hp_regen_pct_per_s": 0.08,
+      "low_hp_regen_seconds": 5.0,
+      "enhanced_stage": 2,
+      "enhanced_def_flat": 30.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "titan"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_defense"
+    },
+    {
+      "id": "spell_water_aegis",
+      "name": "Aegis - Azure Guardian",
+      "element": "water",
+      "category": "Battle Spell",
+      "shield_pct": 0.2,
+      "team_shield_pct": 0.08,
+      "enhanced_stage": 2,
+      "enhanced_def_flat": 30.0,
+      "preferred_role": "melee",
+      "preferred_synergies": [
+        "defender",
+        "dauntless",
+        "titan"
+      ],
+      "special_tag": "battle_spell",
+      "obs_archetype_id": "item_defense"
+    }
+  ],
+  "commander_emblems": [
+    {
+      "id": "onslaught",
+      "name": "Onslaught",
+      "description": "Increase your Heroes' DMG by 2%.",
+      "dmg_inc_pct": 0.02,
+      "source_image": "data/Commander/Emblem (1).png"
+    },
+    {
+      "id": "aegis",
+      "name": "Aegis",
+      "description": "Reduce your Heroes' DMG taken by 2%.",
+      "dmg_red_pct": 0.02,
+      "source_image": "data/Commander/Emblem (2).png"
+    },
+    {
+      "id": "longevity",
+      "name": "Longevity",
+      "description": "Increase your Heroes' Max HP by 2%.",
+      "hp_pct": 0.02,
+      "source_image": "data/Commander/Emblem (3).png"
+    },
+    {
+      "id": "rejuvenate",
+      "name": "Rejuvenate",
+      "description": "Restore your Heroes' HP by 12 per second.",
+      "hp_regen_per_sec": 12.0,
+      "source_image": "data/Commander/Emblem (4).png"
+    },
+    {
+      "id": "thunderbolt",
+      "name": "Thunderbolt",
+      "description": "Increase your Heroes' Crit Rate by 4%.",
+      "crit_chance": 0.04,
+      "source_image": "data/Commander/Emblem (5).png"
+    },
+    {
+      "id": "gale",
+      "name": "Gale",
+      "description": "Increase your Heroes' ATK Speed by 2%.",
+      "aspd_pct": 0.02,
+      "source_image": "data/Commander/Emblem (6).png"
+    },
+    {
+      "id": "bloodthirst",
+      "name": "Bloodthirst",
+      "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
+      "lifesteal_pct": 0.02,
+      "source_image": "data/Commander/Emblem (7).png"
+    }
+  ]
+}

@@ -1,0 +1,1028 @@
+rarity,card_name,effect_text,parsed_effect_type,source_image,column_index,raw_ocr,needs_manual_check
+blue,ExcellentlRecqui,Obtain 2 3-Gold Hero(es).,economy,GoGoCards\Blue_Cards\K-049.png,1,"ExcellentlRecqui
+Obtain 2 3-Gold
+Hero(es).",False
+blue,Cyclical Support,"Gain 1 Equipment Chest(s) immediately, then gain 1 extra Chest every 9 rounds.",equipment,GoGoCards\Blue_Cards\K-049.png,2,"Cyclical Support
+Gain 1 Equipment
+Chest(s) immediately,
+then gain 1 extra Chest
+every 9 rounds.",False
+blue,Jump the Gun,Add 8 Commander EXP.,exp_or_capacity,GoGoCards\Blue_Cards\K-049.png,3,"Jump1theIGun
+Add 8 Commander EXP.",False
+blue,"littering JeweEJE.,",Gain 9 free Shop refresh(es).,economy,GoGoCards\Blue_Cards\K-049.png,4,"littering JeweEJE.,
+Gain 9 free Shop
+refresh(es).",False
+blue,Rock Solid,i Commander gains 20 Shield.,combat_buff,GoGoCards\Blue_Cards\K-050.png,1,"Rock Solid
+i Commander gains 20
+Shield.",False
+blue,Barrier's Seal I,Allies in the front row gain 720 HP.,combat_buff,GoGoCards\Blue_Cards\K-050.png,2,"Barrier's Seal I
+Allies in the front row
+gain 720 HP.",False
+blue,Magic Immersion I,Allied Heroes with Equipment restore 4 extra Mana on Basic ATKs.,equipment,GoGoCards\Blue_Cards\K-050.png,3,"agic Immersion [
+Allied Heroes with
+Equipment restore 4
+extra Mana on Basic
+ATKs.",False
+blue,reath of Berserk,Allies gain 5% Hybrid Lifesteal and 5% DMG Increase.,combat_buff,GoGoCards\Blue_Cards\K-050.png,4,"reath of Berserk
+Allies gain 5% Hybrid
+Lifesteal and 5% DMG
+Increase.",False
+blue,Jump the Gun+,Gain 11 Commander EXP.,exp_or_capacity,GoGoCards\Blue_Cards\K-051.png,1,"Jump the Gun+
+Gain 11 Commander
+EXP.",False
+blue,Healing Fountain,"Restore 3 Commander HP each round, and gain 2 Gold.",economy,GoGoCards\Blue_Cards\K-051.png,2,"Healing Fountain
+Restore 3 Commander
+HP each round, and
+gain 2 Gold.",False
+blue,Prime Selection,Get 1 Magic Crystal Chest. Select 1 of the 3 random Magic Crystals.,equipment,GoGoCards\Blue_Cards\K-051.png,3,"Prime Selection
+Get 1 Magic Crystal
+Chest. Select 1 of the 3
+random Magic Crystals.",False
+blue,Rogue's Aid,Obtain Claude's Theft Device.,equipment,GoGoCards\Blue_Cards\K-051.png,4,"Rogue's Aidbs
+Obtain Claude's Theft
+Device.",False
+blue,ncertain Fortune,"i Have 50% chance to gain 7 Gold, chance to gain 15 Gold.",economy,GoGoCards\Blue_Cards\K-052.png,1,"ncertain Fortune
+i Have 50% chance to
+gain 7 Gold,
+chance to gain 15 Gold.",False
+blue,Purest Power I,"When the activated Synergy count reaches 6, Heroes under this Synergy gain 20%",hero_recruit,GoGoCards\Blue_Cards\K-052.png,2,"Purest Power I
+When the activated
+Synergy count reaches
+6, Heroes under this
+Synergy gain 20%",False
+blue,For each 1 tile(s),"between an allied Hero and their target, increase DMG dealt to",hero_recruit,GoGoCards\Blue_Cards\K-052.png,3,"For each 1 tile(s)
+between an allied Hero
+and their target,
+increase DMG dealt to",False
+blue,Meltdown Armor I,"Meltdown Armor When an ally dies, they deal Magic DMG equal to 9% of their Max HP to surrounding enemies.",combat_buff,GoGoCards\Blue_Cards\K-052.png,4,"1
+Meltdown Armor
+When an ally dies, they
+deal Magic DMG equal
+to 9% of their Max HP to
+surrounding enemies.",False
+blue,Rising Fury I,"Allies' DMG increases by 1.5% for each second they remain in battle, up to 15%.",combat_buff,GoGoCards\Blue_Cards\K-053.png,1,"Rising Fury I
+Allies' DMG increases
+by 1.5% for each
+second they remain in
+battle, up to 15%.",False
+blue,Victory's Blessing,Gain 2 Commander Shield upon winning a battle.,combat_buff,GoGoCards\Blue_Cards\K-053.png,2,"Victory's Blessing
+Gain 2 Commander
+Shield upon winning a
+battle.",False
+blue,Untamed Soull,"When your Hero's HP first drops below 60%, gain 35% ATK Speed for 8s.",hero_recruit,GoGoCards\Blue_Cards\K-053.png,3,"Untamed Soull
+When your Hero's HP
+first drops below 60%,
+gain 35% ATK Speed
+for 8s.",False
+blue,Cyclone SigiU,Obtain a 2-Star Vale and enhance your Vale's skill and attributes.,hero_recruit,GoGoCards\Blue_Cards\K-053.png,4,"Cyclone SigiU
+Obtain a 2-Star Vale and
+enhance your Vale's
+skill and attributes.",False
+blue,Yo-yo Virtuoso,Obtain a 2-Star Cici and enhance your Cici's skill and attributes.,hero_recruit,GoGoCards\Blue_Cards\K-054.png,1,"Yo-yo Virtuoso
+Obtain a 2-Star Cici and
+enhance your Cici's
+skill and attributes.",False
+blue,Vengeful Aegis,Obtain a 2-Star Uranus and enhance your Uranus's skill and attributes.,hero_recruit,GoGoCards\Blue_Cards\K-054.png,2,"Vengeful Aegis
+Obtain a 2-Star Uranus
+and enhance your
+Uranus's skill and
+attributes.",False
+blue,Strings Attached,Obtain a 2-Star Angela and enhance your Angela's skill and attributes.,hero_recruit,GoGoCards\Blue_Cards\K-054.png,3,"Strings Attached
+Obtain a 2-Star Angela
+and enhance your
+Angela's skill and
+attributes.",False
+blue,Tidal Crush,Obtain a 2-Star Grock and enhance your Grock's skill and I attributes.,hero_recruit,GoGoCards\Blue_Cards\K-054.png,4,"Tidal Crush
+Obtain a 2-Star Grock
+and enhance your
+Grock's skill and
+I attributes.",False
+blue,Steel Cyclone,Obtain a 2-Star Jawhead and enhance your Jawhead's skill and attributes.,hero_recruit,GoGoCards\Blue_Cards\K-055.png,1,"Steel Cyclone
+Obtain a 2-Star
+Jawhead and enhance
+your Jawhead's skill
+and attributes.",False
+orange,"Obtain Golden Staff,","Demon Hunter Sword, Sea Halberd, and 10 Gold.",economy,GoGoCards\Orange_Cards\K-001.png,1,"Obtain Golden Staff,
+Demon Hunter Sword,
+Sea Halberd, and 10
+Gold.",False
+orange,of Holy Objects,"Obtain Spellblade Talisman, Glowing Wand, Ice Queen Wand, and 10 Gold.",economy,GoGoCards\Orange_Cards\K-001.png,2,"of Holy Objects
+Obtain Spellblade
+Talisman, Glowing
+Wand, Ice Queen Wand,
+and 10 Gold.",False
+orange,Fortified,"Obtain Dominance Ice, Blade Armor, Guardian Helmet, and 10 Gold.",economy,GoGoCards\Orange_Cards\K-001.png,3,"Fortified
+Obtain Dominance Ice,
+Blade Armor, Guardian
+Helmet, and 10 Gold.",False
+orange,2FyLly Armed,"When battle starts, allied Heroes with no Equipment gain 2 random temporary",equipment,GoGoCards\Orange_Cards\K-001.png,4,"2FyLly Armed
+When battle starts,
+allied Heroes with no
+Equipment gain 2
+random temporary",False
+orange,Agreemen,"Gain 53 Gold, but your Commander can only level up to 8.",economy,GoGoCards\Orange_Cards\K-002.png,1,"Agreemen
+Gain 53 Gold, but your
+Commander can only
+level up to 8.",False
+orange,Technological Revolution,Reduce EXP required to upgrade Commander Level by 25%.,exp_or_capacity,GoGoCards\Orange_Cards\K-002.png,2,"Technological Revolütion
+Reduce EXP required to
+upgrade Commander
+Level by 25%.",False
+orange,Premium Client II,"When you refresh the Shop, there's a 48% chance of obtaining a free Shop Refresh.",economy,GoGoCards\Orange_Cards\K-002.png,3,"Premium Client II
+When you refresh the
+Shop, there's a 48%
+chance of obtaining a
+free Shop Refresh.",False
+orange,Golden Era,Gain 5 free Shop refresh(es) each time you upgrade Commander Level.,economy,GoGoCards\Orange_Cards\K-002.png,4,"Golden Era
+Gain 5 free Shop
+refresh(es) each time
+you upgrade
+Commander Level.",False
+orange,Opening,"Increase Hero Capacity by 1, and gain 3 Gold.",economy,GoGoCards\Orange_Cards\K-003.png,1,"Opening
+Increase Hero Capacity
+by 1, and gain 3 Gold.",False
+orange,Magic Immersion III,Allied Heroes with Equipment restore 12 extra Mana on Basic ATKs.,equipment,GoGoCards\Orange_Cards\K-003.png,2,"agic Immersion Ill
+Allied Heroes with
+Equipment restore 12
+extra Mana on Basic
+ATKs.",False
+orange,Breath of Berserk III,Allies gain 18% Hybrid Lifesteal and 18% DMG Increase.,combat_buff,GoGoCards\Orange_Cards\K-003.png,3,"reath of Berserk Ill
+Allies gain 18% Hybrid
+Lifesteal and 18% DMG
+Increase.",False
+orange,Sharp Arrow,"Allied Heroes in the last row increase their Physical ATK by 15% with each Basic ATK,",hero_recruit,GoGoCards\Orange_Cards\K-003.png,4,"Sharp Arrow
+Allied Heroes in the last
+row increase their
+Physical ATK by 15%
+with each Basic ATK,",False
+orange,Ppening Promotion,Gain 2 Gold. The first Hero purchase each round is free.,economy,GoGoCards\Orange_Cards\K-004.png,1,"Ppening Promotion
+Gain 2 Gold. The first
+Hero purchase each
+round is free.",False
+orange,Vault Upgrade+,Increase the interest limit to 8. Gain 18 Gold.,economy,GoGoCards\Orange_Cards\K-004.png,2,"Vault Upgrade+
+Increase the interest
+limit to 8. Gain 18 Gold.",False
+orange,Technological Revolution+,Reduce EXP required to upgrade Commander Level by 25%. Gain 5 EXP.,exp_or_capacity,GoGoCards\Orange_Cards\K-004.png,3,"Technological Revolution+
+Reduce EXP required to
+upgrade Commander
+Level by 25%. Gain 5
+EXP.",False
+orange,Golden Era+,Receive 10 free Shop Refreshes. Gain 5 additional free Shop Refreshes each time you upgrade Commander Level.,economy,GoGoCards\Orange_Cards\K-004.png,4,"Golden Era+
+Receive 10 free Shop
+Refreshes. Gain 5 additional
+free Shop Refreshes each
+time you upgrade
+Commander Level.",False
+orange,Last Resort,Obtain a powerful random reward!,hero_recruit,GoGoCards\Orange_Cards\K-005.png,1,"Last Resort
+Obtain a powerful
+random reward!",False
+orange,Novel Equipment,Obtain 3 piece(s) of random enhanced Equipment. Other Equipment identical to the Equipment obtained will also be enhanced.,equipment,GoGoCards\Orange_Cards\K-005.png,2,"ovel Equipmen
+Obtain 3 piece(s) of random
+enhanced Equipment. Other
+Equipment identical to the
+Equipment obtained will
+also be enhanced.",False
+orange,Ethereal Essence,Allies gain 70% Mana after each of their first 2 skill casts.,other,GoGoCards\Orange_Cards\K-005.png,3,"—Ethereal Essence
+Allies gain 70% Mana
+after each of their first 2
+skill casts.",False
+orange,Untamed Soul,"When an allied Hero's HP drops below 60% for the first time, gain 120% ATK Speed for 8s.",hero_recruit,GoGoCards\Orange_Cards\K-005.png,4,"Untamed Soul
+When an allied Hero's
+HP drops below 60% for
+the first time, gain 120%
+ATK Speed for 8s.",False
+orange,"hhe More, the Merrier","After the battle, gain 1 Gold for every 1 Synergy activated.",economy,GoGoCards\Orange_Cards\K-006.png,1,"hhe More, the Merrier
+After the battle, gain 1
+Gold for every 1
+Synergy activated.",False
+orange,eculiar Merchan,Open a special promotional shop once where you can find everything you need!,other,GoGoCards\Orange_Cards\K-006.png,2,"eculiar Merchan
+Open a special
+promotional shop once
+where you can find
+everything you need!",False
+orange,Death Oracle,Commander gains 35 Shield. The next up to 35 Shop refresh(es) will cost 1 HP instead.,economy,GoGoCards\Orange_Cards\K-006.png,3,"Death Oracle
+Commander gains 35
+Shield. The next up to
+35 Shop refresh(es) will
+cost 1 HP instead.",False
+orange,Dimensional Shot III,"For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",hero_recruit,GoGoCards\Orange_Cards\K-006.png,4,"mensional Sho Ill
+For each 1 tile(s)
+between an allied Hero
+and their target,
+increase DMG dealt to",False
+orange,Copyca_tf,"Gain 6 Gold and an Enhance & Duplicate Device. Use it to enhance the current Equipment, then create 2 duplicate(s) of it. (Special Equipment cannot be copied.)",economy,GoGoCards\Orange_Cards\K-007.png,1,"Copyca_tf
+Gain 6 Gold and an Enhance &
+Duplicate Device. Use it to
+enhance the current
+Equipment, then create 2
+duplicate(s) of it. (Special
+Equipment cannot be copied.)",False
+orange,Shield of Fortune,"Gain 10 Gold and 30 Shield of Fortune (consumed first). After 5 round(s), any remaining Shield of Fortune is converted into Gold at a",economy,GoGoCards\Orange_Cards\K-007.png,2,"Shield of Fortune
+Gain 10 Gold and 30 Shield
+of Fortune (consumed first).
+After 5 round(s), any
+remaining Shield of Fortune
+is converted into Gold at a",False
+orange,Blessing,"Obtain Defender Magic Crystal, Ancient Wrath, and Hylos.",equipment,GoGoCards\Orange_Cards\K-007.png,3,"Blessing
+Obtain Defender Magic
+Crystal, Ancient Wrath,
+and Hylos.",False
+orange,Dauntless' Blessing .,"Obtain Dauntless Magic Crystal, Antique Cuirass, and Lapu-Lapu.",equipment,GoGoCards\Orange_Cards\K-007.png,4,"Dauntless' Blessing .
+Obtain Dauntless Magic
+Crystal, Antique
+Cuirass, and
+Lapu-Lapu.",False
+orange,Weapon Master's Blessing,"Obtain Weapon Master Magic Crystal, War Axe, and Lapu-Lapu.",equipment,GoGoCards\Orange_Cards\K-008.png,1,"Weapon Master's Blessing
+Obtain Weapon Master
+Magic Crystal, War Axe,
+and Lapu-Lapu.",False
+orange,Deadeye's Blessing,"Obtain Deadeye Magic Crystal, Berserker's Fury, and Irithel.",equipment,GoGoCards\Orange_Cards\K-008.png,2,"Deadeye's Blessing
+Obtain Deadeye Magic
+Crystal, Berserker's
+Fury, and Irithel.",False
+orange,S arggægris Blessing,"Obtain Stargazer Magic Crystal, Purple Buff, and Selena.",equipment,GoGoCards\Orange_Cards\K-008.png,3,"S arggægris Blessing
+Obtain Stargazer Magic
+Crystal, Purple Buff,
+and Selena.",False
+orange,Swiftblade's Blessing,"Obtain Swiftblade Magic Crystal, Winter Crown, and Yi Sun-shin.",equipment,GoGoCards\Orange_Cards\K-008.png,4,"Swiftblade's Blessing
+Obtain Swiftblade
+Magic Crystal, Winter
+Crown, and Yi
+Sun-shin.",False
+orange,Mage's Blessing',"Obtain Mage Magic Crystal, Spellblade Talisman, and Zhuxin.",equipment,GoGoCards\Orange_Cards\K-009.png,1,"Mage's Blessing'
+Obtain Mage Magic
+Crystal, Spellblade
+Talisman, and Zhuxin.",False
+orange,Titan's Blessing,"Obtain Titan Magic Crystal, Equipment Chest, and Helcurt.",equipment,GoGoCards\Orange_Cards\K-009.png,2,"Titan's Blessing
+Obtain Titan Magic
+Crystal, Equipment
+Chest, and Helcurt.",False
+orange,chomancer•s Blessing,"Obtain Echomancer Magic Crystal, Equipment Chest, and Harley.",equipment,GoGoCards\Orange_Cards\K-009.png,3,"chomancer•s Blessing
+Obtain Echomancer
+Magic Crystal,
+Equipment Chest, and
+Harley.",False
+orange,AIRY TAIL's Blessing,"Obtain FAIRY TAIL Magic Crystal, Equipment Chest, and Juvia.",equipment,GoGoCards\Orange_Cards\K-009.png,4,"AIRY TAIL's Blessing
+Obtain FAIRY TAIL
+Magic Crystal,
+Equipment Chest, and
+Juvia.",False
+orange,S ECTRE's Blessing,"Obtain SPECTRE Magic Crystal, Equipment Chest, and Yi Sun-shin.",equipment,GoGoCards\Orange_Cards\K-010.png,1,"S ECTRE's Blessing
+Obtain SPECTRE Magic
+Crystal, Equipment
+Chest, and Yi Sun-shin.",False
+orange,YS arbelle's Blessing,"Obtain Starbelle Magic Crystal, Equipment Chest, and Zhuxin.",equipment,GoGoCards\Orange_Cards\K-010.png,2,"YS arbelle's Blessing
+Obtain Starbelle Magic
+Crystal, Equipment
+Chest, and Zhuxin.",False
+orange,awnbringer's Blessing,"D. Obtain Dawnbringer Magic Crystal, Equipment Chest, and Lapu-Lapu.",equipment,GoGoCards\Orange_Cards\K-010.png,3,"awnbringer's Blessing
+D.
+Obtain Dawnbringer
+Magic Crystal,
+Equipment Chest, and
+Lapu-Lapu.",False
+orange,ruiser's Blessing,"Obtain Bruiser Magic Crystal, Golden Staff, and Masha.",economy,GoGoCards\Orange_Cards\K-010.png,4,"ruiser's Blessing
+Obtain Bruiser Magic
+Crystal, Golden Staff,
+and Masha.",False
+orange,ield of Fortune+,"Gain 15 Gold and 30 Shield of Fortune (consumed first). After 2 round(s), any remaining Shield of Fortune is converted into Gold at a",economy,GoGoCards\Orange_Cards\K-011.png,1,"ield of Fortune+
+Gain 15 Gold and 30 Shield
+of Fortune (consumed first).
+After 2 round(s), any
+remaining Shield of Fortune
+is converted into Gold at a",False
+orange,Glorious Claim,Store 5 Gold after a round win. Receive all stored Gold upon your next loss or when,economy,GoGoCards\Orange_Cards\K-011.png,2,"Glorious Claim
+Store 5 Gold after a
+round win. Receive all
+stored Gold upon your
+next loss or when",False
+orange,xperienced Shu e,"Gain 22 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",exp_or_capacity,GoGoCards\Orange_Cards\K-011.png,3,"xperienced Shu e
+Gain 22 EXP
+immediately. Afterward,
+gain 2 extra EXP on the
+first manual Shop",False
+orange,hTurret of Guardians,Obtain a ranged Turret with random Synergy x2.,hero_recruit,GoGoCards\Orange_Cards\K-011.png,4,"hTurret of Guardians
+Obtain a ranged Turret
+with random Synergy
+x2.",False
+orange,Meltdown Armor III,"Meltdown Armor III: When an ally dies, they deal Magic DMG equal to 28% of their Max HP to surrounding",combat_buff,GoGoCards\Orange_Cards\K-012.png,1,"1
+hleltdown Armor Ill
+When an ally dies, they
+deal Magic DMG equal
+to 28% of their Max HP
+to surrounding",False
+orange,Rising Fury III,"Allies' DMG increases by 5% for each second they remain in battle, up to 50%.",combat_buff,GoGoCards\Orange_Cards\K-012.png,2,"Rising Fury Ill
+Allies' DMG increases
+by 5% for each second
+they remain in battle, up
+to 50%.",False
+orange,Divine Execution,"When an ally attacks an enemy with HP below 14%, they immediately execute the target and deal 550 True DMG to nearby enemies.",combat_buff,GoGoCards\Orange_Cards\K-012.png,3,"Divine Execution
+When an ally attacks an
+enemy with HP below 14%,
+they immediately execute
+the target and deal 550 True
+DMG to nearby enemies.",False
+orange,Disco Fever,"Every 8s after battle starts, randomly make 2 enemies dance for 2s. 2 of your strongest allies",other,GoGoCards\Orange_Cards\K-012.png,4,"Disco Fever
+Every 8s after battle
+starts, randomly make 2
+enemies dance for 2s. 2
+of your strongest allies",False
+orange,Constellation,"For each activated Synergy, allies gain 2.5% Hybrid ATK and HP. This bonus increases by 50% upon activating 10 Synergies.",synergy,GoGoCards\Orange_Cards\K-013.png,1,"Constellation
+For each activated Synergy,
+allies gain 2.5% Hybrid ATK
+and HP. This bonus
+increases by 50% upon
+activating 10 Synergies.",False
+orange,Call*,"Gain 12 Gold immediately. Upon Star-Up, obtain 1 random Hero(es) with at",economy,GoGoCards\Orange_Cards\K-013.png,2,"Call*
+Gain 12 Gold
+immediately. Upon
+Star-Up, obtain 1
+random Hero(es) with at",False
+orange,Glorious Claim+,Gain 12 Gold immediately. Store 5 Gold after a round win. Receive all stored Gold upon your next loss or when you've stored 10 Gold.,economy,GoGoCards\Orange_Cards\K-013.png,3,"Glorious Claim+
+Gain 12 Gold immediately.
+Store 5 Gold after a round
+win. Receive all stored Gold
+upon your next loss or
+when you've stored 10 Gold.",False
+orange,Experienced Shu e+,"Gain 30 EXP immediately. Afterward, gain 2 extra EXP on the first manual Shop",exp_or_capacity,GoGoCards\Orange_Cards\K-013.png,4,"Experienced Shu e+
+Gain 30 EXP
+immediately. Afterward,
+gain 2 extra EXP on the
+first manual Shop",False
+orange,Rising Festivities+,"Gain 12 Gold immediately. Afterward, gain 1 random Hero(es) each round costing (Commander Level - 5) Gold (Min 1 Gold).",economy,GoGoCards\Orange_Cards\K-014.png,1,"Rising Festivities+
+Gain 12 Gold immediately.
+Afterward, gain 1 random
+Hero(es) each round costing
+(Commander Level - 5) Gold
+(Min 1 Gold).",False
+orange,aRqygqy III,Gain 12 Gold immediately and 12 Gold per round for the next 2 rounds.,economy,GoGoCards\Orange_Cards\K-014.png,2,"aRqygqy Ill
+Gain 12 Gold
+immediately and 12
+Gold per round for the
+next 2 rounds.",False
+orange,geyqpey's Windfall,"Receive one of the following rewards immediately and every 6 round(s) thereafter: 5 Gold, 10 Gold, or 15 Gold.",economy,GoGoCards\Orange_Cards\K-014.png,3,"geyqpey's Windfall
+Receive one of the
+following rewards
+immediately and every 6
+round(s) thereafter: 5
+Gold, 10 Gold, or 15 Gold.",False
+orange,Rising Festivi ies,"Gain 5 Gold. Afterward, gain 1 random Hero(es) each round costing (Commander Level -5)",economy,GoGoCards\Orange_Cards\K-014.png,4,"Rising Festivi ies
+Gain 5 Gold. Afterward,
+gain 1 random Hero(es)
+each round costing
+(Commander Level -5)",False
+orange,Lancelot's Power,Gain 2 Gold per round upon reaching Commander Lv.5.,economy,GoGoCards\Orange_Cards\K-015.png,1,"Lancelot's Power
+Gain 2 Gold per round
+upon reaching
+Commander Lv.5.",False
+orange,"Alice's Power,",Gain 5 EXP. Heroes selected by Alice's skill gain 35% extra Hybrid A TK. (Exclusive to Commander Alice),exp_or_capacity,GoGoCards\Orange_Cards\K-015.png,2,"Alice's Power,
+Gain 5 EXP. Heroes selected
+by Alice's skill gain 35%
+extra Hybrid A TK.
+(Exclusive to Commander
+Alice)",False
+orange,Harley's Power,Gain 6 Gold. The Shop refreshes automatically once and contains at least 4 4-Gold Hero(es). Gain 2 free Hero purchase(s).,economy,GoGoCards\Orange_Cards\K-015.png,3,"Harley's Power
+Gain 6 Gold. The Shop
+refreshes automatically
+once and contains at least
+4 4-Gold Hero(es). Gain 2
+free Hero purchase(s).",False
+orange,Popol and Kupa's Power,"Starting from Round 1-2, generate a Copy Trap. Once per round, if an enemy steps into it, obtain their I-Star version and 1 Gold.",economy,GoGoCards\Orange_Cards\K-015.png,4,"Ipppol and upa's Power
+Starting from Round 1-2,
+generate a Copy Trap. Once
+per round, if an enemy steps
+into it, obtain their I-Star
+version and 1 Gold.",False
+orange,Minotaur's Power,Select an Equipment to enhance. Can be used 3 time(s). Obtain random Equipment x3.,equipment,GoGoCards\Orange_Cards\K-016.png,1,"Minotaur's Power
+Select an Equipment to
+enhance. Can be used 3
+time(s). Obtain random
+Equipment x3.",False
+orange,•agura's Power,"Select a Hero. When battle starts, they gain 20% Hybrid Lifesteal and Hybrid ATK.",hero_recruit,GoGoCards\Orange_Cards\K-016.png,2,"•agura's Power
+Select a Hero. When
+battle starts, they gain
+20% Hybrid Lifesteal
+and Hybrid ATK.",False
+orange,•Johnson's Power,Increases the number of Johnnies in the Hero Pool by 5. Johnny gains 35% Hybrid ATK nd Max HP. (Exclusive to Commander Johnson),hero_recruit,GoGoCards\Orange_Cards\K-016.png,3,"•Johnson's Power
+Increases the number of
+Johnnies in the Hero Pool by 5.
+Johnny gains 35% Hybrid ATK
+nd Max HP.
+(Exclusive to Commander
+Johnson)",False
+orange,Lunox's Power,"Gain 8 Gold. When you first activate a Synergy to 6, gain 18 more Gold. (Exclusive to",economy,GoGoCards\Orange_Cards\K-016.png,4,"Lunox's Power
+Gain 8 Gold. When you
+first activate a Synergy
+to 6, gain 18 more Gold.
+(Exclusive to",False
+orange,J!ylia's Power,"When the Commander reaches Lv.6, receive a 5-Gold Hero along with 2 piece(s) of",economy,GoGoCards\Orange_Cards\K-017.png,1,"J!ylia's Power
+When the Commander
+reaches Lv.6, receive a
+5-Gold Hero along with
+2 piece(s) of",False
+orange,Aamon's Power,Gain 5 Gold each time a Hero reaches 2-Star (up to 30 Gold in total).,economy,GoGoCards\Orange_Cards\K-017.png,2,"Aamon's Power
+Gain 5 Gold each time a
+Hero reaches 2-Star (up
+to 30 Gold in total).",False
+orange,Cyclops' Power,"Gain 12 Gold. When any Commander is eliminated, gain 15% of their deployed Heroes'",economy,GoGoCards\Orange_Cards\K-017.png,3,"Cyclops' Power
+Gain 12 Gold. When any
+Commander is
+eliminated, gain 15% of
+their deployed Heroes'",False
+orange,Chou's Power,"Obtain Chou's Sash. After killing 4 enemies, obtain 1 Equipment Chest. (Max: 4 chests)",equipment,GoGoCards\Orange_Cards\K-017.png,4,"Chou's Power
+Obtain Chou's Sash.
+After killing 4 enemies,
+obtain 1 Equipment
+Chest. (Max: 4 chests)",False
+orange,Wanwan's Power,Have a 60% chance to gain 1 Gold each time you kill an enemy (Max Gold: 40).,economy,GoGoCards\Orange_Cards\K-018.png,1,"Wanwan's Power
+Have a 60% chance to
+gain 1 Gold each time
+you kill an enemy (Max
+Gold: 40).",False
+orange,"Nana's Power ,",Gain 1 Equipment Chest and 8 Gold. Commander becomes immune to fatal DMG,economy,GoGoCards\Orange_Cards\K-018.png,2,"Nana's Power ,
+Gain 1 Equipment
+Chest and 8 Gold.
+Commander becomes
+immune to fatal DMG",False
+orange,Ling's Power,"At Commander Lv.4, 5, and 7, obtain the same random 4-Gold Hero.",economy,GoGoCards\Orange_Cards\K-018.png,3,"Ling's Power
+At Commander Lv.4, 5,
+and 7, obtain the same
+random 4-Gold Hero.",False
+orange,Layla's Power,"For every 40000 DMG dealt by all allies, obtain 1 Hero from your most activated Synergy.",hero_recruit,GoGoCards\Orange_Cards\K-018.png,4,"Layla's Power
+For every 40000 DMG
+dealt by all allies, obtain
+1 Hero from your most
+activated Synergy.",False
+orange,Vale's Power,Gain 1 free Hero purchase(s) and 3 Gold each time Commander Level increases.,economy,GoGoCards\Orange_Cards\K-019.png,1,"Vale's Power
+Gain 1 free Hero
+purchase(s) and 3 Gold
+each time Commander
+Level increases.",False
+orange,Zilong's Power,Great Dragon Spear + 30% Hybrid A TK. The Shop auto-refreshes to fill all slots with its traits. Select 1 trait for free. (Exclusive to,economy,GoGoCards\Orange_Cards\K-019.png,2,"Zilong's Power
+Great Dragon Spear + 30%
+Hybrid A TK. The Shop
+auto-refreshes to fill all slots
+with its traits. Select 1 trait
+for free. (Exclusive to",False
+orange,Power,"After Commander reaches Lv.5, Hero Capacity +1.",exp_or_capacity,GoGoCards\Orange_Cards\K-019.png,3,"Power
+After Commander
+reaches Lv.5, Hero
+Capacity +1.",False
+orange,Moskov's Power,"Obtain a random I-Gold Hero immediately. In each of the following rounds, obtain a random 2-Gold, 3-Gold, 4-Gold, and 5-Gold Hero in",economy,GoGoCards\Orange_Cards\K-019.png,4,"Moskov's Power
+Obtain a random I-Gold
+Hero immediately. In each of
+the following rounds, obtain
+a random 2-Gold, 3-Gold,
+4-Gold, and 5-Gold Hero in",False
+orange,Guinevere's Power,"For the next 13 rounds, 1 free Hero will appear in Shop after auto-refresh at the start",economy,GoGoCards\Orange_Cards\K-020.png,1,"Guinevere's Power
+For the next 13 rounds,
+1 free Hero will appear
+in Shop after
+auto-refresh at the start",False
+orange,Lukas's Power,Gain 12 Gold. Sacred Beast gains 30% extra DMG and HP. (Exclusive to,economy,GoGoCards\Orange_Cards\K-020.png,2,"Lukas's Power
+Gain 12 Gold. Sacred
+Beast gains 30% extra
+DMG and HP.
+(Exclusive to",False
+orange,", Miya's Power","Gain 12 Gold. Obtain Lunar Longbow. When equipped, grants ATK Speed. Upon killin an enemy, restores 20 /o Max HP to an",economy,GoGoCards\Orange_Cards\K-020.png,3,", Miya's Power
+Gain 12 Gold. Obtain Lunar
+Longbow. When equipped,
+grants ATK Speed.
+Upon killin an enemy,
+restores 20 /o Max HP to an",False
+orange,•Aurora's Power,"Up to 6 times per match: If you don't purchase any Heroes in a round, receive a random reward worth at least 6 Gold when the next",economy,GoGoCards\Orange_Cards\K-020.png,4,"•Aurora's Power
+Up to 6 times per match: If
+you don't purchase any
+Heroes in a round, receive a
+random reward worth at
+least 6 Gold when the next",False
+orange,Karina's Power,Gain 6 Gold. Twinblades gain 40% ATK Speed. (Exclusive to,economy,GoGoCards\Orange_Cards\K-021.png,1,"Karina's Power
+Gain 6 Gold.
+Twinblades gain 40%
+ATK Speed.
+(Exclusive to",False
+orange,Valir's Power,Obtain a random Orange-Quality Go Go Card and 4 Gold.,economy,GoGoCards\Orange_Cards\K-021.png,2,"Valir's Power
+Obtain a random
+Orange-Quality Go Go
+Card and 4 Gold.",False
+orange,Dyrroth's Power,"Every 3 rounds, devours a I-Star Hero from your slot and gives a random Hero of +1 Gold cost (up to 5-Gold). Each devour grants 2 EXP.",economy,GoGoCards\Orange_Cards\K-021.png,3,"Dyrroth's Power
+Every 3 rounds, devours a
+I-Star Hero from your slot
+and gives a random Hero of
++1 Gold cost (up to 5-Gold).
+Each devour grants 2 EXP.",False
+orange,Paquito's Power,Obtain Glory Gloves. Equip to a Hero that is 3-Gold or lower to obtain their I-Star copy,economy,GoGoCards\Orange_Cards\K-021.png,4,"Paquito's Power
+Obtain Glory Gloves.
+Equip to a Hero that is
+3-Gold or lower to
+obtain their I-Star copy",False
+orange,AGusion's Power,Gain 1 Role Magic Crystal Chest and 3 Gold.,economy,GoGoCards\Orange_Cards\K-022.png,1,"AGusion's Power
+Gain 1 Role Magic
+Crystal Chest and 3
+Gold.",False
+orange,Karina's Power,"Obtain Twinblades. When equipped, executes nearby enemies with HP below 18%. Each execution grants 2% extra DMG (up to 36%).",equipment,GoGoCards\Orange_Cards\K-022.png,2,"Karina's Power
+Obtain Twinblades. When
+equipped, executes nearby
+enemies with HP below 18%.
+Each execution grants 2%
+extra DMG (up to 36%).",False
+orange,Zilong's Power,"Obtain Great Dragon Spear. When equipped, grants a 20% chance to activate extra ATKs every Basic ATK. Get traits from the Shop to",hero_recruit,GoGoCards\Orange_Cards\K-022.png,3,"Zilong's Power
+Obtain Great Dragon Spear.
+When equipped, grants a
+20% chance to activate extra
+ATKs every Basic ATK. Get
+traits from the Shop to",False
+orange,Lukas's Power,"Summon a Sacred Beast to join the battle. Its Star level increases in rounds II-I and Ill-I, granting 8 Gold each time.",economy,GoGoCards\Orange_Cards\K-022.png,4,"Lukas's Power
+Summon a Sacred Beast
+to join the battle. Its Star
+level increases in rounds
+II-I and Ill-I, granting 8
+Gold each time.",False
+orange,-Johnson's Power,Open Johnson's Skill Shop to pick a Johnny (3•Gold Hero) with 2 random Synergies. All future Johnnies in regular Shop refreshes will have those same Synergies.,economy,GoGoCards\Orange_Cards\K-023.png,1,"-Johnson's Power
+Open Johnson's Skill Shop to
+pick a Johnny (3•Gold Hero)
+with 2 random Synergies. All
+future Johnnies in regular
+Shop refreshes will have those
+same Synergies.",False
+orange,Lunox's Power,Gain 6 Gold. Select one of your Heroes without a Blessing to grant them a random,economy,GoGoCards\Orange_Cards\K-023.png,2,"Lunox's Power
+Gain 6 Gold. Select one
+of your Heroes without
+a Blessing to grant
+them a random",False
+orange,u Zhong's Power,"he subsequent Go Go Cards are upgraded by 1 quality tier. If already at maximum quality, receive a random Black Dragon",other,GoGoCards\Orange_Cards\K-023.png,3,"u Zhong's Power
+he subsequent Go Go
+Cards are upgraded by 1
+quality tier. If already at
+maximum quality, receive a
+random Black Dragon",False
+orange,Alice's Power,"Obtain a I-Star version of a selected Hero. Any additional copies of this Hero will automatically combine, immediately granting partial Star-Up bonuses. You can select 3",hero_recruit,GoGoCards\Orange_Cards\K-023.png,4,"Alice's Power
+Obtain a I-Star version of a
+selected Hero. Any additional
+copies of this Hero will
+automatically combine,
+immediately granting partial
+Star-Up bonuses. You can select 3",False
+orange,Luo Yi's Power,"Immediately obtain random 3-Gold Hero xl, then obtain the same one at each round start,",economy,GoGoCards\Orange_Cards\K-024.png,1,"Luo Yi's Power
+Immediately obtain
+random 3-Gold Hero xl,
+then obtain the same
+one at each round start,",False
+orange,Diggie's Power,"Summon an Alarm Chest. Gain 15 Time Point(s each round, and 10 extra Point(s upon victory. Each time the Chest roaches certain Points, it grants rewards and then upgrades to a higher rarity.",equipment,GoGoCards\Orange_Cards\K-024.png,2,"Diggie's Power
+Summon an Alarm Chest. Gain 15
+Time Point(s each round, and 10
+extra Point(s upon victory. Each
+time the Chest roaches certain
+Points, it grants rewards and then
+upgrades to a higher rarity.",False
+orange,Diggie's Power,Gain 15 extra Time Points each round. The Alarm Chest opens 1 extra time to grant rewards worth 25 Gold. (Exclusive to,economy,GoGoCards\Orange_Cards\K-024.png,3,"Diggie's Power
+Gain 15 extra Time Points
+each round. The Alarm
+Chest opens 1 extra time to
+grant rewards worth 25
+Gold. (Exclusive to",False
+orange,Vexana's Power,Gain 2 Equipment Chest(s) during each Go Go Box Stage.,equipment,GoGoCards\Orange_Cards\K-024.png,4,"Vexana's Power
+Gain 2 Equipment
+Chest(s) during each
+Go Go Box Stage.",False
+orange,Popol and Kupa's Power,Gain 2 Gold when successfully capturing a Hero. Gain 2 Equipment Chest(s) after capturing 10 Hero(es) for the first time. (Exclusive to Commander Popol and Kupa),economy,GoGoCards\Orange_Cards\K-025.png,1,"Ipopol and Kupa's Power
+Gain 2 Gold when successfully
+capturing a Hero. Gain 2
+Equipment Chest(s) after
+capturing 10 Hero(es) for the
+first time. (Exclusive to
+Commander Popol and Kupa)",False
+orange,"Ruby's Power ,",Obtain Raging Scythe (deal DMG at intervals) and Raging Cloak (restore HP &,hero_recruit,GoGoCards\Orange_Cards\K-025.png,2,"Ruby's Power ,
+Obtain Raging Scythe
+(deal DMG at intervals)
+and Raging Cloak
+(restore HP &",False
+orange,Ruby's Power,ain 2 Gold for each survived Cloak or Scythe carrier when battle ends. Max Gold: 35 (Exclusive to Commander,economy,GoGoCards\Orange_Cards\K-025.png,3,"Ruby's Power
+ain 2 Gold for each
+survived Cloak or Scythe
+carrier when battle ends.
+Max Gold: 35
+(Exclusive to Commander",False
+orange,Kalea's Power,"Roll the L.ud.Y-Q,Ee immediately and again at the start of Stage Ill to receive rewards worth a total of 21—35 Gold based on",economy,GoGoCards\Orange_Cards\K-025.png,4,"Kalea's Power
+Roll the L.ud.Y-Q,Ee
+immediately and again at
+the start of Stage Ill to
+receive rewards worth a
+total of 21—35 Gold based on",False
+orange,Alucard's Power,"Obtain Demonic Altar (containing 6 Rewards). In Rounds 1-2, you can discard 1 reward and receive 1 from the",hero_recruit,GoGoCards\Orange_Cards\K-026.png,1,"Alucard's Power
+Obtain Demonic Altar
+(containing 6 Rewards). In
+Rounds 1-2,
+you can discard 1 reward
+and receive 1 from the",False
+orange,Freya's Power,"When claiming rewards at 2 1 4 1 6 count of the enhanced Synergy, ain 10 Gold, 1 Equipment host(s), and I Enhanced Equipment Chest(s), respectively. (Exclusive to Commander Freya)",economy,GoGoCards\Orange_Cards\K-026.png,2,"Freya's Power
+When claiming rewards at 2 1 4 1 6
+count of the enhanced Synergy,
+ain 10 Gold, 1 Equipment
+host(s), and I Enhanced
+Equipment Chest(s), respectively.
+(Exclusive to Commander Freya)",False
+orange,"Freya's Power,",Select a Role Synergy to enhance S ner Effects and claim ewar sat - 4-1 6-count of that Synergy. (Claim count shared across,synergy,GoGoCards\Orange_Cards\K-026.png,3,"Freya's Power,
+Select a Role Synergy to
+enhance S ner Effects
+and claim ewar sat - 4-1
+6-count of that Synergy.
+(Claim count shared across",False
+orange,Angela's Power,The selected Hero gains 30% Skill DMG Increase and restores 20% Mana after casting a skill. (Exclusive to Commander Angela),hero_recruit,GoGoCards\Orange_Cards\K-026.png,4,"Angela's Power
+The selected Hero gains
+30% Skill DMG Increase and
+restores 20% Mana after
+casting a skill. (Exclusive to
+Commander Angela)",False
+orange,Angela's Power,"Select an ally to protect. The selected Hero gains 35% Skill DMG Increase and restores 20% Mana after casting a skill. When battle starts, protect 1 additional Hero.",hero_recruit,GoGoCards\Orange_Cards\K-027.png,1,"Angela's Power
+Select an ally to protect. The
+selected Hero gains 35% Skill
+DMG Increase and restores
+20% Mana after casting a skill.
+When battle starts, protect 1
+additional Hero.",False
+orange,Franco's Power,"Obtain Equipment: Plunderer's Claw. Launch an Iron Hook at the nearest enemy, stunning them and granting Gold based on their cost. The Equipment upgrades after accumulating 26 Gold.",economy,GoGoCards\Orange_Cards\K-027.png,2,"Franco's Power
+Obtain Equipment: Plunderer's
+Claw. Launch an Iron Hook at the
+nearest enemy, stunning them and
+granting Gold based on their cost.
+The Equipment upgrades after
+accumulating 26 Gold.",False
+orange,Pregy's Power,"Gain 20 EXP immediately, and gain 4-Gold Hero x2 in Round 11-2.",economy,GoGoCards\Orange_Cards\K-027.png,3,"Pregy's Power
+Gain 20 EXP
+immediately, and gain
+4-Gold Hero x2 in
+Round 11-2.",False
+orange,Odette's Power,"Obtain Chosen Svnerqv Heroes: 4-Gold Hero xl, and Commander Lv.8. (Commander Odette Only)",economy,GoGoCards\Orange_Cards\K-027.png,4,"Odette's Power
+Obtain Chosen Svnerqv
+Heroes: 4-Gold Hero xl, and
+Commander Lv.8.
+(Commander Odette Only)",False
+orange,Odette's Power.,Select 1 of 2 random as the Chosen Synergy. e osen Synergy's count is then increased by 1. Gain HP and Hybrid ATK based on Count.,synergy,GoGoCards\Orange_Cards\K-028.png,1,"Odette's Power.
+Select 1 of 2 random
+as the Chosen Synergy.
+e osen Synergy's count is
+then increased by 1. Gain HP and
+Hybrid ATK based on
+Count.",False
+purple,Customize Recruitment II,"The chance of finding 4-Gold Heroes in Shop refreshes increases by 9%, while the chances for 1-, 2-, and 3-Gold Heroes decrease",economy,GoGoCards\Purple_Cards\K-029.png,1,"Customize Recruitment II
+The chance of finding
+4-Gold Heroes in Shop
+refreshes increases by 9%,
+while the chances for 1-, 2-,
+and 3-Gold Heroes decrease",False
+purple,Reinforcement,Obtain 3 4-Gold Hero(es).,economy,GoGoCards\Purple_Cards\K-029.png,2,"Reinforcement
+Obtain 3 4-Gold
+Hero(es).",False
+purple,Fateful Dice,Obtain 1 Mirror Device(s).,equipment,GoGoCards\Purple_Cards\K-029.png,3,"Fateful Dice
+Obtain 1 Mirror
+Device(s).",False
+purple,Counteraction,"When the Commander's HP drops below 55, gain 3 Equipment Chest(s).",equipment,GoGoCards\Purple_Cards\K-029.png,4,"Counteraction
+When the Commander's
+HP drops below 55,
+gain 3 Equipment
+Chest(s).",False
+purple,Apex Weapons,"Gain 4 Gold immediately, and gain 2 Equipment Chest(s) when you reach Lv.8",economy,GoGoCards\Purple_Cards\K-030.png,1,"Apex Weapons
+Gain 4 Gold
+immediately, and gain 2
+Equipment Chest(s)
+when you reach Lv.8",False
+purple,Payday,Gain 7 Gold immediately and 7 Gold per round for the next 2 rounds.,economy,GoGoCards\Purple_Cards\K-030.png,2,"Payday
+Gain 7 Gold
+immediately and 7 Gold
+per round for the next 2
+rounds.",False
+purple,Full Throttle,Reduce EXP required to upgrade Commander Level by 15%.,exp_or_capacity,GoGoCards\Purple_Cards\K-030.png,3,"Full Throttle
+Reduce EXP required to
+upgrade Commander
+Level by 15%.",False
+purple,Premium Client I,"When you refresh the Shop, there's a 35% chance of obtaining a free Shop Refresh.",economy,GoGoCards\Purple_Cards\K-030.png,4,"Premium Client I
+When you refresh the
+Shop, there's a 35%
+chance of obtaining a
+free Shop Refresh.",False
+purple,Adequate Stock,Obtain a free Shop refresh at the start of each round.,economy,GoGoCards\Purple_Cards\K-031.png,1,"Adequate Stock
+Obtain a free Shop
+refresh at the start of
+each round.",False
+purple,Glittering Jewels II,Gain 13 free Shop refresh(es).,economy,GoGoCards\Purple_Cards\K-031.png,2,"Glittering Jewels II
+Gain 13 free Shop
+refresh(es).",False
+purple,Manic Slam,Obtain Golden Staff. Allies with it gain 3.5% extra ATK Speed for each Basic ATK.,economy,GoGoCards\Purple_Cards\K-031.png,3,"Manic Slam
+Obtain Golden Staff.
+Allies with it gain 3.5%
+extra ATK Speed for
+each Basic ATK.",False
+purple,Howling Wind,Obtain Winter Crown. IHeroes with this Equipment restore 25% HP when triggering the,equipment,GoGoCards\Purple_Cards\K-031.png,4,"Howling Wind
+Obtain Winter Crown.
+IHeroes with this
+Equipment restore 25%
+HP when triggering the",False
+purple,Total Domination,Obtain Dominance Ice. Allies with it restore 50% more Mana when hit.,equipment,GoGoCards\Purple_Cards\K-032.png,1,"T6tål Domination
+Obtain Dominance Ice.
+Allies with it restore
+50% more Mana when
+hit.",False
+purple,Bright Sunshine,Obtain Oracle. Heroes with it grant 6% extra HP to allies in the same row.,hero_recruit,GoGoCards\Purple_Cards\K-032.png,2,"Bright Sunshine
+Obtain Oracle. Heroes
+with it grant 6% extra
+HP to allies in the same
+row.",False
+purple,Barrier's Seal II,Allies in the front row gain 1100 HP.,combat_buff,GoGoCards\Purple_Cards\K-032.png,3,"Barrier's Seal II
+Allies in the front row
+gain 1100 HP.",False
+purple,Magic Immersion II,Allied Heroes with Equipment restore 6 extra Mana on Basic ATKs.,equipment,GoGoCards\Purple_Cards\K-032.png,4,"Magic Immersion II
+Allied Heroes with
+Equipment restore 6
+extra Mana on Basic
+ATKs.",False
+purple,Blood Claw,Obtain Haas' Claws. Allies equipped with it gain 10% extra Physical ATK and 10% Lifesteal.,hero_recruit,GoGoCards\Purple_Cards\K-033.png,1,"Blood Claw
+Obtain Haas' Claws.
+Allies equipped with it
+gain 10% extra Physical
+ATK and 10% Lifesteal.",False
+purple,Steel Front,"If there are at least 3 allied Hero(es) in the same row, they gain 32 Hybrid DEF.",hero_recruit,GoGoCards\Purple_Cards\K-033.png,2,"Steel Front
+If there are at least 3
+allied Hero(es) in the
+same row, they gain 32
+Hybrid DEF.",False
+purple,Frontier Blitz,"When battle starts, allies on both ends of each lineup row gain Hybrid ATK.",combat_buff,GoGoCards\Purple_Cards\K-033.png,3,"Frontier Blitz
+When battle starts,
+allies on both ends of
+each lineup row gain
+Hybrid ATK.",False
+purple,Peerless Valor,"When battle starts, 4-Gold and 5-Gold Heroes gain 25% ATK Speed.",economy,GoGoCards\Purple_Cards\K-033.png,4,"Peerless Valor
+When battle starts,
+4-Gold and 5-Gold
+Heroes gain 25% ATK
+Speed.",False
+purple,Pas de Deux,"When two identical Heroes are deployed, they gain 40% Hybrid ATK and HP. When a Hero reaches 3-Star, obtain a 2-Star copy of that",hero_recruit,GoGoCards\Purple_Cards\K-034.png,1,"Pas de Deux
+When two identical Heroes
+are deployed, they gain 40%
+Hybrid ATK and HP.
+When a Hero reaches 3-Star,
+obtain a 2-Star copy of that",False
+purple,All-around Warrior II,"Allied Heroes gain 160 HP, 10 Hybrid DEF, and 5% Hybrid ATK.",hero_recruit,GoGoCards\Purple_Cards\K-034.png,2,"All-around Warrior II
+Allied Heroes gain 160
+HP, 10 Hybrid DEF, and
+5% Hybrid ATK.",False
+purple,Breath of Berserk II,Allies gain 10% Hybrid Lifesteal and DMG Increase.,combat_buff,GoGoCards\Purple_Cards\K-034.png,3,"Breath of Berserk II
+Allies gain 10% Hybrid
+Lifesteal and DMG
+Increase.",False
+purple,Reinforcement+,Obtain 1 2-Star 4-Gold Hero(es).,economy,GoGoCards\Purple_Cards\K-034.png,4,"Reinforcement+
+Obtain 1 2-Star 4-Gold
+Hero(es).",False
+purple,Fast Promotion,The next Hero you purchase costs no Gold and is instantly upgraded to 2-Star.,economy,GoGoCards\Purple_Cards\K-035.png,1,"Fast Promotion
+The next Hero you
+purchase costs no Gold
+and is instantly
+upgraded to 2-Star.",False
+purple,Magic Surge,Allied Heroes in the last row gain 100% Mana when battle starts.,hero_recruit,GoGoCards\Purple_Cards\K-035.png,2,"Magic Surge
+Allied Heroes in the last
+row gain 100% Mana
+when battle starts.",False
+purple,Talisman Unleashe,Obtain Spellblade Talisman. hance all your Spellblade Talismans: restore 80% Mana and increase Skill DMG dealt by 15% when,equipment,GoGoCards\Purple_Cards\K-035.png,3,"Talisman Unleashe
+Obtain Spellblade Talisman.
+hance all your Spellblade
+Talismans: restore 80%
+Mana and increase Skill
+DMG dealt by 15% when",False
+purple,Fortified Defense,Every Hero equipped with 3 piece(s) of Equipment grants a 1400 Shield to themselves and nearby allies.,equipment,GoGoCards\Purple_Cards\K-035.png,4,"Fortified Defense
+Every Hero equipped with
+3 piece(s) of Equipment
+grants a 1400 Shield to
+themselves and nearby
+allies.",False
+purple,Fully Loaded,"When battle starts, every ally equipped with 3 piece(s) of Equipment gains 20% extra DMG.",equipment,GoGoCards\Purple_Cards\K-036.png,1,"Fully Loaded
+When battle starts,
+every ally equipped with
+3 piece(s) of Equipment
+gains 20% extra DMG.",False
+purple,Glorious Rogue,Obtain Claude's Theft Device. Enhance all your Claude's Theft Devices: gain 15% extra,equipment,GoGoCards\Purple_Cards\K-036.png,2,"Glorious Rogue
+Obtain Claude's Theft
+Device. Enhance all
+your Claude's Theft
+Devices: gain 15% extra",False
+purple,Seal Dispel,All Dawnbringer Equipment (including those not yet obtained) gain 5 growths.,equipment,GoGoCards\Purple_Cards\K-036.png,3,"Seal Dispel
+All Dawnbringer
+Equipment (including
+those not yet obtained)
+gain 5 growths.",False
+purple,Vanguard Leader,"Heroes gain 28% Hybrid AT K, but Commander takes 1 more DMG.",hero_recruit,GoGoCards\Purple_Cards\K-036.png,4,"Vanguard Leader
+Heroes gain 28% Hybrid
+AT K, but Commander
+takes 1 more DMG.",False
+purple,ogue Mercenary,Obtain a random 4-Gold Hero. This Hero gains extra DMG and 1000 HP permanently.,economy,GoGoCards\Purple_Cards\K-037.png,1,"ogue Mercenary
+Obtain a random 4-Gold
+Hero. This Hero gains
+extra DMG and
+1000 HP permanently.",False
+purple,Purest Power I,"When the activated Synergy count reaches 6, Heroes under this Synergy gain 28%",hero_recruit,GoGoCards\Purple_Cards\K-037.png,2,"Purest Power I
+When the activated
+Synergy count reaches
+6, Heroes under this
+Synergy gain 28%",False
+purple,Forbidden Power,"When battle starts, Heroes in the last row lose Max HP but gain 30% DMG Increase.",hero_recruit,GoGoCards\Purple_Cards\K-037.png,3,"Forbidden Power
+When battle starts,
+Heroes in the last row
+lose Max HP but
+gain 30% DMG Increase.",False
+purple,Legacy of Valor,"Obtain 1 Faction Magic Crystal and two Heroes of this Faction Synergy '(3-Gold and 4-Gold), at",economy,GoGoCards\Purple_Cards\K-037.png,4,"Legacy of Valor
+Obtain 1 Faction Magic
+Crystal and two Heroes
+of this Faction Synergy
+'(3-Gold and 4-Gold), at",False
+purple,Dimensional Sho II,"For each 1 tile(s) between an allied Hero and their target, increase DMG dealt to",hero_recruit,GoGoCards\Purple_Cards\K-038.png,1,"Dimensional Sho II
+For each 1 tile(s)
+between an allied Hero
+and their target,
+increase DMG dealt to",False
+purple,Trust Fund,"Gain 8116 / 25 Gold upon reaching Commander Lv.8 / 9 / 10, respectively.",economy,GoGoCards\Purple_Cards\K-038.png,2,"Trust Fund
+Gain 8116 / 25 Gold
+upon reaching
+Commander Lv.8 / 9 /
+10, respectively.",False
+purple,Tactical Airdrop,"When battle starts, drop 4 Energy Ball(s), dealing Magic DMG equal to 16% of targets' Max HP to enemies hit and granting 15% Hybrid",combat_buff,GoGoCards\Purple_Cards\K-038.png,3,"Tactical Airdrop
+When battle starts, drop 4
+Energy Ball(s), dealing
+Magic DMG equal to 16% of
+targets' Max HP to enemies
+hit and granting 15% Hybrid",False
+purple,Exclusive Fan,"Obtain an additional Lightstick, and all Lightsticks become enhanced versions. Each Fan grants a Hybrid ATK bonus, with the bonus ratio adjusted to 80% of its original value. Fans do not",hero_recruit,GoGoCards\Purple_Cards\K-038.png,4,"Exclusive Fan
+Obtain an additional Lightstick,
+and all Lightsticks become
+enhanced versions. Each Fan
+grants a Hybrid ATK bonus, with
+the bonus ratio adjusted to 80% of
+its original value. Fans do not",False
+purple,Transmutation,"After 5 round(s), this Go Go Card upgrades into a random Orange-Quality Card.",other,GoGoCards\Purple_Cards\K-039.png,1,"Transmutation
+After 5 round(s), this
+Go Go Card upgrades
+into a random
+Orange-Quality Card.",False
+purple,Knockout Punch,Bruisers' ATKs have a 20% chance of stunning the target for 1.5s.,combat_buff,GoGoCards\Purple_Cards\K-039.png,2,"Knockout Punch
+Bruisers' ATKs have a
+20% chance of stunning
+the target for 1.5s.",False
+purple,Aftershock,"For every HP lost, Defenders deal Magic DMG equal to of their Max HP to nearby",combat_buff,GoGoCards\Purple_Cards\K-039.png,3,"Aftershock
+For every HP lost,
+Defenders deal Magic
+DMG equal to of
+their Max HP to nearby",False
+purple,Blazing Valor,"While shielded, Dauntless Heroes grow in size and gain 3% HP and Hybrid ATK every second. At 5s, the effect caps and grants an extra 8% HP and Hybrid ATK.",hero_recruit,GoGoCards\Purple_Cards\K-039.png,4,"Blazing Valor
+While shielded, Dauntless
+Heroes grow in size and gain
+3% HP and Hybrid ATK every
+second. At 5s, the effect caps
+and grants an extra 8% HP and
+Hybrid ATK.",False
+purple,irl of Carnage,Weapon Masters deal Physical DMG equal to 130% of their total Physical ATK I to nearby enemies with each skill cast.,combat_buff,GoGoCards\Purple_Cards\K-040.png,1,"irl of Carnage
+Weapon Masters deal
+Physical DMG equal to 130%
+of their total Physical ATK I
+to nearby enemies with each
+skill cast.",False
+purple,Hail of Shots,Deadeyes gain 50% ATK Speed at the start of battle. This bonus decreases over IOS.,combat_buff,GoGoCards\Purple_Cards\K-040.png,2,"Hail of Shots
+Deadeyes gain 50%
+ATK Speed at the start
+of battle. This bonus
+decreases over IOS.",False
+purple,Star Chorus,"When Stargazers cast a skill, they deal Magic DMG equal to 65% of their Magic ATK to 2",combat_buff,GoGoCards\Purple_Cards\K-040.png,3,"Star Chorus
+When Stargazers cast a
+skill, they deal Magic
+DMG equal to 65% of
+their Magic ATK to 2",False
+purple,Shrouded Blade,"When a Hero damaged by a Swiftblado Hero dies, that Swiftblado Hero enters Conceal state, and their next ATK deals bonus Adaptive DMG equal to 180% of the higher value of their",hero_recruit,GoGoCards\Purple_Cards\K-040.png,4,"Shrouded Blade
+When a Hero damaged by a
+Swiftblado Hero dies, that
+Swiftblado Hero enters Conceal
+state, and their next ATK deals
+bonus Adaptive DMG equal to
+180% of the higher value of their",False
+purple,Critical Spellciaft,Mages' skills have a 70% chance to deal 150% DMG.,combat_buff,GoGoCards\Purple_Cards\K-041.png,1,"Critical Spellciaft
+Mages' skills have a
+70% chance to deal
+150% DMG.",False
+purple,Meltdown Armor II,"Meltdown Armor When an ally dies, they deal Magic DMG equal to 15% of their Max HP to surrounding",combat_buff,GoGoCards\Purple_Cards\K-041.png,2,"1
+Meltdown Armor
+When an ally dies, they
+deal Magic DMG equal
+to 15% of their Max HP
+to surrounding",False
+purple,Rising Fury II,"Allies' DMG increases by 2.5% for each econd they remain in battle, up to 25%.",combat_buff,GoGoCards\Purple_Cards\K-041.png,3,"Rising Fury II
+Allies' DMG increases
+by 2.5% for each
+econd they remain in
+battle, up to 25%.",False
+purple,Emergency Rift,"Gain 15 Echo Energy immediately. Summon an additional Chrono Wanderer (previous-season 5-Gold Hero), which upgrades to 2-Star after Round 111-5 and stays 2-Star until match end.",economy,GoGoCards\Purple_Cards\K-041.png,4,"Emergency Rift
+Gain 15 Echo Energy immediately.
+Summon an additional Chrono
+Wanderer (previous-season 5-Gold
+Hero), which upgrades to 2-Star
+after Round 111-5 and stays 2-Star
+until match end.",False
+purple,When your Hero's HP,"first drops below 60%, gain 60% ATK Speed for 8s.",combat_buff,GoGoCards\Purple_Cards\K-042.png,1,"When your Hero's HP
+first drops below 60%,
+gain 60% ATK Speed
+for 8s.",False
+purple,Neon Zenith,"Obtain Atlas upon reaching Commander Lv.8, and Valentina upon reaching Lv.9.",hero_recruit,GoGoCards\Purple_Cards\K-042.png,2,"Neon Zenith
+Obtain Atlas upon
+reaching Commander
+Lv.8, and Valentina
+upon reaching Lv.9.",False
+purple,Bruiser's Badge,Obtain Bruiser Magic Crystal and Masha.,equipment,GoGoCards\Purple_Cards\K-042.png,3,"Bruiser's Badge
+Obtain Bruiser Magic
+Crystal and Masha.",False
+purple,Defender's Badge,Obtain Defender Magic Crystal and Hylos.,equipment,GoGoCards\Purple_Cards\K-042.png,4,"Defender's Badge
+Obtain Defender Magic
+Crystal and Hylos.",False
+purple,Dauntless' Badge,Obtain Dauntless Magic Crystal and Lapu-Lapu.,equipment,GoGoCards\Purple_Cards\K-043.png,1,"Dauntless' Badge
+Obtain Dauntless Magic
+Crystal and Lapu-Lapu.",False
+purple,eapon Master's Badge,Obtain Weapon Master Magic Crystal and Lapu-Lapu.,equipment,GoGoCards\Purple_Cards\K-043.png,2,"eapon Master's Badge
+Obtain Weapon Master
+Magic Crystal and
+Lapu-Lapu.",False
+purple,Deadeye's Badge,Obtain Deadeye Magic Crystal and Irithel.,equipment,GoGoCards\Purple_Cards\K-043.png,3,"Deadeye's Badge
+Obtain Deadeye Magic
+Crystal and Irithel.",False
+purple,Stargazer's Badge,Obtain Stargazer Magic Crystal and Selena.,equipment,GoGoCards\Purple_Cards\K-043.png,4,"Stargazer's Badge
+Obtain Stargazer Magic
+Crystal and Selena.",False
+purple,Swiftblade's Badge,Obtain Swiftblade Magic Crystal and Yi Sun-shin.,equipment,GoGoCards\Purple_Cards\K-044.png,1,"Swiftblade's Badge
+Obtain Swiftblade
+Magic Crystal and Yi
+Sun-shin.",False
+purple,Mage's Badge,Obtain Mage Magic Crystal and Zhuxin.,equipment,GoGoCards\Purple_Cards\K-044.png,2,"Mage's Badge
+Obtain Mage Magic
+Crystal and Zhuxin.",False
+purple,Titan's Badge,Obtain Titan Magic Crystal and Helcurt.,equipment,GoGoCards\Purple_Cards\K-044.png,3,"Titan's Badge
+Obtain Titan Magic
+Crystal and Helcurt.",False
+purple,Eéhomancer's Badge,Obtain Echomancer I Magic Crystal and Harley.,equipment,GoGoCards\Purple_Cards\K-044.png,4,"Eéhomancer's Badge
+Obtain Echomancer
+I Magic Crystal and
+Harley.",False
+purple,TAIL's Badge,Obtain FAIRY TAIL Magic Crystal and Juvia.,equipment,GoGoCards\Purple_Cards\K-045.png,1,"TAIL's Badge
+Obtain FAIRY TAIL
+Magic Crystal and
+Juvia.",False
+purple,SPECTRE's Badge,Obtain SPECTRE Magic Crystal and Yi Sun-shin.,equipment,GoGoCards\Purple_Cards\K-045.png,2,"SPECTRE's Badge
+Obtain SPECTRE Magic
+Crystal and Yi Sun-shin.",False
+purple,Starbelle's Badge,Obtain Starbelle Magic Crystal and Zhuxin.,equipment,GoGoCards\Purple_Cards\K-045.png,3,"Starbelle's Badge
+Obtain Starbelle Magic
+Crystal and Zhuxin.",False
+purple,Dawnbringer's Badge,Obtain Dawnbringer iMagic Crystal and Lapu-Lapu.,equipment,GoGoCards\Purple_Cards\K-045.png,4,"Dawnbringer's Badge
+Obtain Dawnbringer
+iMagic Crystal and
+Lapu-Lapu.",False
+purple,Titan Uplink,"When battle starts, the Hero on the Mech Platform gains 10% of other Titan Heroes' base Hybrid ATK and HP.",hero_recruit,GoGoCards\Purple_Cards\K-046.png,1,"Titan Uplink
+When battle starts, the
+Hero on the Mech
+Platform gains 10% of
+other Titan Heroes' base
+Hybrid ATK and HP.",False
+purple,Kindred Flames,"After a FAIRY TAIL Hero casts a skill, they inspire the FAIRY TAIL Hero with the highest current Mana, restoring 18 Mana to that",hero_recruit,GoGoCards\Purple_Cards\K-046.png,2,"Kindred Flames
+After a FAIRY TAIL Hero
+casts a skill, they inspire the
+FAIRY TAIL Hero with the
+highest current Mana,
+restoring 18 Mana to that",False
+purple,Glacial Charge,"After combining with a Mount, Frostriders gain 10% DMG Increase and 5% Max HP.",combat_buff,GoGoCards\Purple_Cards\K-046.png,3,"Glacial Charge
+After combining with a
+Mount, Frostriders gain
+10% DMG Increase and
+5% Max HP.",False
+purple,Turret of Sentinel,Obtain a ranged Turret with random Synergy,hero_recruit,GoGoCards\Purple_Cards\K-046.png,4,"Turret of Sentinel
+Obtain a ranged Turret
+with random Synergy",False
+purple,Cyclone Sigil,Obtain a 3-Star Vale and enhance your Vale's skill and attributes.,hero_recruit,GoGoCards\Purple_Cards\K-047.png,1,"Cyclone Sigil
+Obtain a 3-Star Vale and
+enhance your Vale's
+skill and attributes.",False
+purple,Yo-yo Virtuoso,Obtain a 3-Star Cici and enhance your Cici's skill and attributes.,hero_recruit,GoGoCards\Purple_Cards\K-047.png,2,"Yo-yo Virtuoso
+Obtain a 3-Star Cici and
+enhance your Cici's
+skill and attributes.",False
+purple,Vengeful Aegis,Obtain a 3-Star Uranus and enhance your Uranus's skill and attributes.,hero_recruit,GoGoCards\Purple_Cards\K-047.png,3,"Vengeful Aegis
+Obtain a 3-Star Uranus
+and enhance your
+Uranus's skill and
+attributes.",False
+purple,Strings Attached,Obtain a 3-Star Angela and enhance your Angela's skill and attributes.,hero_recruit,GoGoCards\Purple_Cards\K-047.png,4,"Strings Attached
+Obtain a 3-Star Angela
+and enhance your
+Angela's skill and
+attributes.",False
+purple,Tidal Crush,Obtain a 3-Star Grock and enhance your Grock's skill and t attributes.,hero_recruit,GoGoCards\Purple_Cards\K-048.png,1,"Tidal Crush
+Obtain a 3-Star Grock
+and enhance your
+Grock's skill and
+t attributes.",False
+purple,Steel Cyclone,Obtain a 3-Star Jawhead and enhance your Jawhead's skill and attributes.,hero_recruit,GoGoCards\Purple_Cards\K-048.png,2,"Steel Cyclone
+Obtain a 3-Star
+Jawhead and enhance
+your Jawhead's skill
+and attributes.",False

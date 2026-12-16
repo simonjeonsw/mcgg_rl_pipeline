@@ -1,0 +1,51 @@
+[
+  {
+    "id": "onslaught",
+    "name": "Onslaught",
+    "description": "Increase your Heroes' DMG by 2%.",
+    "dmg_inc_pct": 0.02,
+    "source_image": "data/Commander/Emblem (1).png"
+  },
+  {
+    "id": "aegis",
+    "name": "Aegis",
+    "description": "Reduce your Heroes' DMG taken by 2%.",
+    "dmg_red_pct": 0.02,
+    "source_image": "data/Commander/Emblem (2).png"
+  },
+  {
+    "id": "longevity",
+    "name": "Longevity",
+    "description": "Increase your Heroes' Max HP by 2%.",
+    "hp_pct": 0.02,
+    "source_image": "data/Commander/Emblem (3).png"
+  },
+  {
+    "id": "rejuvenate",
+    "name": "Rejuvenate",
+    "description": "Restore your Heroes' HP by 12 per second.",
+    "hp_regen_per_sec": 12.0,
+    "source_image": "data/Commander/Emblem (4).png"
+  },
+  {
+    "id": "thunderbolt",
+    "name": "Thunderbolt",
+    "description": "Increase your Heroes' Crit Rate by 4%.",
+    "crit_chance": 0.04,
+    "source_image": "data/Commander/Emblem (5).png"
+  },
+  {
+    "id": "gale",
+    "name": "Gale",
+    "description": "Increase your Heroes' ATK Speed by 2%.",
+    "aspd_pct": 0.02,
+    "source_image": "data/Commander/Emblem (6).png"
+  },
+  {
+    "id": "bloodthirst",
+    "name": "Bloodthirst",
+    "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
+    "lifesteal_pct": 0.02,
+    "source_image": "data/Commander/Emblem (7).png"
+  }
+]

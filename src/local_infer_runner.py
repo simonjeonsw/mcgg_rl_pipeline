@@ -1,0 +1,499 @@
+"""Advisory-only local inference runner for MCGG RL pipeline (v2)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.config_loader import MCGGConfig, load_config, resolve_project_root
+from src.cv_stub_and_guard import (
+    DEFAULT_SAFETY_POLICY,
+    assert_advisory_only,
+    parse_cv_observation_stub,
+)
+from src.state_schema import (
+    GameState,
+    can_buy_and_merge,
+    compute_active_synergies,
+    encode_observation,
+    get_action_layout,
+    get_merge_count_for_unit,
+    legal_action_mask,
+)
+
+
+def describe_action(action: int, state: GameState, config: MCGGConfig) -> str:
+    """Translate discrete action index into a human-readable advisory label."""
+    layout = get_action_layout(config)
+    shop_slots = layout["shop_slots"]
+
+    if action == 0:
+        return "END_PREP (start combat round)"
+    if 1 <= action <= shop_slots:
+        slot = action - 1
+        uid = state.shop[slot] if slot < len(state.shop) else None
+        name = config.unit_by_id[uid].name if uid and uid in config.unit_by_id else str(uid)
+        return f"BUY_SHOP_SLOT_{slot + 1} ({name})"
+    if action == layout["reroll_idx"]:
+        return "REROLL_SHOP"
+    if action == layout["xp_idx"]:
+        return "BUY_XP"
+    if layout["deploy_offset"] <= action < layout["sell_offset"]:
+        b_idx = action - layout["deploy_offset"]
+        inst = state.bench[b_idx] if b_idx < len(state.bench) else None
+        extra = f" ({config.unit_by_id[inst.unit_id].name} {inst.star}★)" if inst and inst.unit_id in config.unit_by_id else ""
+        return f"DEPLOY_BENCH_SLOT_{b_idx + 1}{extra}"
+    if layout["sell_offset"] <= action < layout["recall_board_offset"]:
+        b_idx = action - layout["sell_offset"]
+        inst = state.bench[b_idx] if b_idx < len(state.bench) else None
+        extra = f" ({config.unit_by_id[inst.unit_id].name} {inst.star}★)" if inst and inst.unit_id in config.unit_by_id else ""
+        return f"SELL_BENCH_SLOT_{b_idx + 1}{extra}"
+    if layout["recall_board_offset"] <= action < layout["sell_board_offset"]:
+        k = action - layout["recall_board_offset"]
+        inst = state.board[k] if k < len(state.board) else None
+        extra = f" ({config.unit_by_id[inst.unit_id].name} {inst.star}★)" if inst and inst.unit_id in config.unit_by_id else ""
+        return f"RECALL_BOARD_SLOT_{k + 1}{extra}"
+    if layout["sell_board_offset"] <= action < layout["formation_offset"]:
+        k = action - layout["sell_board_offset"]
+        inst = state.board[k] if k < len(state.board) else None
+        extra = f" ({config.unit_by_id[inst.unit_id].name} {inst.star}★)" if inst and inst.unit_id in config.unit_by_id else ""
+        return f"SELL_BOARD_SLOT_{k + 1}{extra}"
+    if layout["formation_offset"] <= action < layout["equip_offset"]:
+        f_id = action - layout["formation_offset"]
+        return "FORMATION_STANDARD_PROTECT" if f_id == 0 else "FORMATION_ANTI_ASSASSIN"
+    if layout["item_bag_size"] > 0 and layout["equip_offset"] <= action < layout["equip_offset"] + layout["item_bag_size"]:
+        i_idx = action - layout["equip_offset"]
+        return f"EQUIP_ITEM_SLOT_{i_idx + 1}"
+    if layout["crystal_idx"] >= 0 and action == layout["crystal_idx"]:
+        return "USE_CHOICE_MAGIC_CRYSTAL"
+    if layout["card_offset"] >= 0 and layout["card_offset"] <= action < layout["card_offset"] + 3:
+        c_act = action - layout["card_offset"]
+        if c_act in (0, 1):
+            offer_name = state.card_offers[c_act] if c_act < len(state.card_offers) else "unknown"
+            return f"PICK_GOGO_CARD_{c_act + 1} ({offer_name})"
+        return "REROLL_GOGO_CARDS"
+    if layout.get("cmd_skill_idx", -1) >= 0 and action == layout["cmd_skill_idx"]:
+        cmd_name = next(
+            (str(c.get("name", c.get("id"))) for c in config.raw.get("commander_archetypes", []) if c.get("id") == state.commander_id),
+            state.commander_id or "Commander",
+        )
+        return f"USE_COMMANDER_SKILL ({cmd_name})"
+    return f"UNKNOWN_ACTION_{action}"
+
+
+def _heuristic_fallback_action(state: GameState, mask: List[int], config: MCGGConfig) -> int:
+    """Pair/synergy/interest-aware deterministic baseline (`GreedyEconomyMergeBaseline`)."""
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+
+    # 1. Pick highest-priority Go Go Card archetype
+    if layout["card_offset"] >= 0 and state.card_phase_active:
+        pref = {
+            "exp_or_capacity": 6,
+            "combat_buff": 5,
+            "equipment": 4,
+            "economy": 3,
+            "synergy": 2,
+            "hero_recruit": 1,
+        }
+        best_c = None
+        best_score = -1
+        for k in range(2):
+            act = layout["card_offset"] + k
+            if mask[act] == 1:
+                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                sc = pref.get(c_key, 0)
+                if sc > best_score:
+                    best_score = sc
+                    best_c = act
+        if best_c is not None:
+            return best_c
+
+    # 2. Use crystal, equip items, & trigger active Commander Skill when legal
+    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
+        return layout["crystal_idx"]
+
+    for k in range(layout["item_bag_size"]):
+        if mask[layout["equip_offset"] + k] == 1:
+            return layout["equip_offset"] + k
+
+    cmd_idx = layout.get("cmd_skill_idx", -1)
+    if cmd_idx >= 0 and mask[cmd_idx] == 1:
+        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+            return cmd_idx
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+
+    # 3. Deploy strongest bench unit if board has space
+    best_deploy: Optional[Tuple[Tuple[int, int, int], int]] = None
+    for j in range(layout["bench_size"]):
+        act = layout["deploy_offset"] + j
+        if mask[act] == 1 and j < len(state.bench) and state.bench[j] is not None:
+            inst = state.bench[j]
+            udef = unit_map[inst.unit_id]
+            syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+            key = (inst.star, syn_overlap, udef.cost)
+            if best_deploy is None or key > best_deploy[0]:
+                best_deploy = (key, act)
+    if best_deploy is not None:
+        return best_deploy[1]
+
+    # Count owned copies of each unit across board + bench
+    owned_counts: Dict[str, int] = {}
+    for u in state.board:
+        owned_counts[u.unit_id] = owned_counts.get(u.unit_id, 0) + 1
+    for u in state.bench:
+        if u is not None:
+            owned_counts[u.unit_id] = owned_counts.get(u.unit_id, 0) + 1
+
+    # 4. Always buy any shop unit that triggers an immediate merge (2★ or 3★)
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] == 1:
+            uid = state.shop[i]
+            if uid is not None and can_buy_and_merge(state, uid, config):
+                return act
+
+    # 5. Buy pairs (toward 2★/3★) or high-synergy units while preserving economy interest when healthy
+    interest_step = int(config.economy.get("interest_step", 10))
+    max_interest = int(config.economy.get("max_interest", 4))
+    interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
+    max_interest_gold = (max_interest // interest_per) * interest_step
+    gold_floor = 0 if (state.hp <= 40 or state.round_num <= 4) else min(max_interest_gold, 20)
+    board_cap = state.level + state.bonus_capacity
+
+    best_buy: Optional[Tuple[float, int]] = None
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] != 1:
+            continue
+        uid = state.shop[i]
+        if uid is None or uid not in unit_map:
+            continue
+        udef = unit_map[uid]
+        owned = owned_counts.get(uid, 0)
+        syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+
+        # Buy if building a pair/3-star, filling empty board, or staying above interest floor with synergy
+        if owned >= 1:
+            score = 20.0 + owned * 5.0 + udef.cost * 1.5
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif len(state.board) < board_cap or (state.gold - udef.cost >= gold_floor and syn_overlap >= 1):
+            score = syn_overlap * 3.0 + udef.cost * 1.2
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+    if best_buy is not None:
+        return best_buy[1]
+
+    # 6. Buy XP when above interest floor and below target level curve
+    xp_cost = int(config.economy["xp_buy_cost"])
+    if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    return 0
+
+
+def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGConfig) -> int:
+    """Interest-disciplined, clutter-clearing, 2★/3★ slow-roll baseline (`SmartRerollMergeBaseline`)."""
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+
+    # 1. Pick highest-priority Go Go Card archetype
+    if layout["card_offset"] >= 0 and state.card_phase_active:
+        pref = {
+            "economy": 6,
+            "exp_or_capacity": 5,
+            "combat_buff": 4,
+            "equipment": 3,
+            "hero_recruit": 2,
+            "synergy": 1,
+        }
+        best_c = None
+        best_score = -1
+        for k in range(2):
+            act = layout["card_offset"] + k
+            if mask[act] == 1:
+                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                sc = pref.get(c_key, 0)
+                if sc > best_score:
+                    best_score = sc
+                    best_c = act
+        if best_c is not None:
+            return best_c
+
+    # 2. Use crystal, equip items, & trigger active Commander Skill when legal
+    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
+        return layout["crystal_idx"]
+    for k in range(layout["item_bag_size"]):
+        if mask[layout["equip_offset"] + k] == 1:
+            return layout["equip_offset"] + k
+    cmd_idx = layout.get("cmd_skill_idx", -1)
+    if cmd_idx >= 0 and mask[cmd_idx] == 1:
+        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+            return cmd_idx
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+
+    # 3. Deploy strongest bench unit if board has space
+    best_deploy: Optional[Tuple[Tuple[int, int, int], int]] = None
+    for j in range(layout["bench_size"]):
+        act = layout["deploy_offset"] + j
+        if mask[act] == 1 and j < len(state.bench) and state.bench[j] is not None:
+            inst = state.bench[j]
+            udef = unit_map[inst.unit_id]
+            syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+            key = (inst.star, syn_overlap, udef.cost)
+            if best_deploy is None or key > best_deploy[0]:
+                best_deploy = (key, act)
+    if best_deploy is not None:
+        return best_deploy[1]
+
+    # Count copies & stars owned across board + bench using config-driven merge counts
+    copies_by_uid: Dict[str, int] = {}
+    has_3star: set[str] = set()
+    has_2star: set[str] = set()
+    for u in state.board:
+        mc = get_merge_count_for_unit(u.unit_id, config)
+        copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+        if u.star >= 3:
+            has_3star.add(u.unit_id)
+        elif u.star == 2:
+            has_2star.add(u.unit_id)
+    for u in state.bench:
+        if u is not None:
+            mc = get_merge_count_for_unit(u.unit_id, config)
+            copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+            if u.star >= 3:
+                has_3star.add(u.unit_id)
+            elif u.star == 2:
+                has_2star.add(u.unit_id)
+
+    # 4. Always buy any shop unit that triggers an immediate merge (2★ or 3★)
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] == 1:
+            uid = state.shop[i]
+            if uid is not None and uid not in has_3star and can_buy_and_merge(state, uid, config):
+                return act
+
+    # 5. Clear non-pair 1-star bench clutter when bench >= 7 so 3★ hunting never clogs
+    occupied_bench = sum(1 for b in state.bench if b is not None)
+    if occupied_bench >= 7:
+        clutter_cands: List[Tuple[Tuple[int, int], int]] = []
+        for j in range(layout["bench_size"]):
+            inst = state.bench[j]
+            if inst is not None and inst.star == 1 and copies_by_uid.get(inst.unit_id, 0) == 1:
+                act = layout["sell_offset"] + j
+                if mask[act] == 1:
+                    udef = unit_map[inst.unit_id]
+                    syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+                    clutter_cands.append(((syn_overlap, udef.cost), act))
+        if clutter_cands:
+            clutter_cands.sort(key=lambda item: item[0])
+            return clutter_cands[0][1]
+
+    # Interest discipline
+    interest_step = int(config.economy.get("interest_step", 10))
+    max_interest = int(config.economy.get("max_interest", 4))
+    interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
+    max_interest_gold = (max_interest // interest_per) * interest_step
+    gold_floor = 0 if (state.hp <= 35 or state.round_num <= 3) else min(max_interest_gold, 20)
+    board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
+
+    # 6. Buy copies of owned units (prioritizing 2★ units chasing 3★, then pairs)
+    best_buy: Optional[Tuple[float, int]] = None
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] != 1:
+            continue
+        uid = state.shop[i]
+        if uid is None or uid not in unit_map or uid in has_3star:
+            continue
+        udef = unit_map[uid]
+        owned_copies = copies_by_uid.get(uid, 0)
+        syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+
+        if owned_copies >= 3:
+            # Actively chasing 3★ on a 2★ hero
+            score = 60.0 + owned_copies * 8.0 + udef.cost * 1.5
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif owned_copies >= 1 and (state.gold - udef.cost >= gold_floor or state.round_num <= 6 or owned_copies >= 2):
+            score = 30.0 + owned_copies * 6.0 + syn_overlap * 2.0
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif len(state.board) < board_cap or (occupied_bench < 5 and state.gold - udef.cost >= gold_floor and syn_overlap >= 1):
+            score = syn_overlap * 3.0 + udef.cost * 1.2
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+    if best_buy is not None:
+        return best_buy[1]
+
+    # 7. Level up to stable reroll bracket (Lv.6-7), then slow-roll above interest floor for 3★ upgrades
+    xp_cost = int(config.economy["xp_buy_cost"])
+    reroll_cost = int(config.economy["reroll_cost"])
+    target_roll_level = 6 if state.round_num <= 14 else 7
+    if state.level < target_roll_level and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    # Slow-roll for 2★/3★ upgrades whenever holding 2★ carries or pairs and above interest floor
+    has_chasing_target = bool(has_2star - has_3star) or any(c >= 2 for uid, c in copies_by_uid.items() if uid not in has_3star)
+    if mask[layout["reroll_idx"]] == 1 and has_chasing_target and occupied_bench < layout["bench_size"]:
+        if state.gold - reroll_cost >= gold_floor:
+            return layout["reroll_idx"]
+
+    if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor + 8:
+        return layout["xp_idx"]
+
+    return 0
+
+
+def _masked_softmax_top_k(logits: List[float], mask: List[int], k: int = 3) -> List[Tuple[int, float]]:
+    legal_indices = [i for i, m in enumerate(mask) if m == 1]
+    if not legal_indices:
+        return []
+    max_logit = max(float(logits[i]) for i in legal_indices)
+    exps = {i: math.exp(max(-50.0, float(logits[i]) - max_logit)) for i in legal_indices}
+    denom = sum(exps.values()) or 1.0
+    probs = [(i, exps[i] / denom) for i in legal_indices]
+    probs.sort(key=lambda pair: pair[1], reverse=True)
+    return probs[:k]
+
+
+def recommend_action(
+    raw_obs: Dict[str, Any],
+    config: MCGGConfig,
+    model_path: Optional[Path] = None,
+    onnx_path: Optional[Path] = None,
+    onnx_session: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Return an advisory-only action recommendation (with top-3 legal actions) for an observation snapshot."""
+    assert_advisory_only(DEFAULT_SAFETY_POLICY)
+    state = parse_cv_observation_stub(raw_obs, config)
+    mask = legal_action_mask(state, config)
+    obs_vec = encode_observation(state, config)
+
+    backend = "heuristic_fallback"
+    chosen_action = smart_reroll_merge_action(state, mask, config)
+    top_actions: List[Tuple[int, float]] = [(chosen_action, 1.0)]
+
+    # 1. Prefer cached or lightweight ONNX Runtime inference if available and dimensions match
+    if onnx_session is not None or (onnx_path is not None and onnx_path.exists()):
+        try:
+            import numpy as np  # type: ignore
+
+            sess = onnx_session
+            if sess is None:
+                import onnxruntime as ort  # type: ignore
+
+                sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+            logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
+            if len(logits) == len(mask):
+                ranked = _masked_softmax_top_k([float(x) for x in logits], mask, k=3)
+                if ranked:
+                    chosen_action = ranked[0][0]
+                    top_actions = ranked
+                    backend = "onnxruntime"
+        except Exception:
+            pass
+
+    # 2. Fall back to MaskablePPO / PPO .zip checkpoint if ONNX wasn't used
+    if backend == "heuristic_fallback" and model_path is not None and model_path.exists():
+        try:
+            import numpy as np  # type: ignore
+
+            try:
+                import torch  # type: ignore
+                from sb3_contrib import MaskablePPO  # type: ignore
+
+                model = MaskablePPO.load(str(model_path))
+                obs_arr = np.asarray(obs_vec, dtype=np.float32)
+                mask_arr = np.asarray(mask, dtype=bool)
+                if int(model.observation_space.shape[0]) == len(obs_vec) and int(model.action_space.n) == len(mask):
+                    with torch.no_grad():
+                        obs_t = torch.as_tensor(obs_arr).unsqueeze(0).to(model.device)
+                        dist = model.policy.get_distribution(obs_t, action_masks=mask_arr[None, :])
+                        probs_np = dist.distribution.probs.cpu().numpy()[0]
+                    legal_ranked = sorted(
+                        [(i, float(probs_np[i])) for i, m in enumerate(mask) if m == 1],
+                        key=lambda p: p[1],
+                        reverse=True,
+                    )[:3]
+                    if legal_ranked:
+                        chosen_action = legal_ranked[0][0]
+                        top_actions = legal_ranked
+                        backend = "maskable_ppo_checkpoint"
+            except ImportError:
+                from stable_baselines3 import PPO  # type: ignore
+
+                model = PPO.load(str(model_path))
+                if int(model.observation_space.shape[0]) == len(obs_vec):
+                    pred, _ = model.predict(np.asarray(obs_vec, dtype=np.float32), deterministic=True)
+                    candidate = int(pred)
+                    if 0 <= candidate < len(mask) and mask[candidate] == 1:
+                        chosen_action = candidate
+                        top_actions = [(chosen_action, 1.0)]
+                        backend = "ppo_checkpoint"
+        except Exception:
+            pass
+
+    if backend == "heuristic_fallback":
+        # Populate up to 3 legal entries for consistent schema
+        others = [i for i, m in enumerate(mask) if m == 1 and i != chosen_action][:2]
+        top_actions = [(chosen_action, 1.0)] + [(idx, 0.0) for idx in others]
+
+    return {
+        "advisory_only": True,
+        "backend": backend,
+        "action_id": chosen_action,
+        "recommendation": describe_action(chosen_action, state, config),
+        "top_3_recommendations": [
+            {
+                "action_id": idx,
+                "probability": round(prob, 4),
+                "recommendation": describe_action(idx, state, config),
+            }
+            for idx, prob in top_actions
+        ],
+        "legal_actions_count": sum(mask),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Advisory-only local inference runner.")
+    parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument("--obs-json", type=str, default=None, help="Path to JSON snapshot.")
+    parser.add_argument("--model", type=str, default=None, help="Optional PPO .zip path.")
+    parser.add_argument("--onnx", type=str, default=None, help="Optional ONNX model path.")
+    args = parser.parse_args()
+
+    root = resolve_project_root(args.project_root)
+    config = load_config(root / "configs" / "mcgg_config.json")
+    model_path = Path(args.model) if args.model else (root / "checkpoints" / "ppo_mcgg.zip")
+    onnx_path = Path(args.onnx) if args.onnx else (root / "checkpoints" / "ppo_mcgg.onnx")
+
+    if args.obs_json:
+        with Path(args.obs_json).open("r", encoding="utf-8") as f:
+            raw_obs = json.load(f)
+    else:
+        raw_obs = {
+            "round_num": 1,
+            "hp": config.board["starting_hp"],
+            "gold": config.economy["starting_gold"],
+            "level": config.economy.get("starting_level", 3),
+            "xp": 0,
+            "shop": [u.id for u in config.units[: int(config.economy["shop_slots"])]],
+            "bench": [],
+            "board": [],
+        }
+
+    result = recommend_action(raw_obs, config, model_path=model_path, onnx_path=onnx_path)
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

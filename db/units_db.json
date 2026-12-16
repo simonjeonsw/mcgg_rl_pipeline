@@ -1,0 +1,4216 @@
+[
+  {
+    "id": "angela",
+    "name": "Angela",
+    "cost": 1,
+    "role": "ranged",
+    "raw_roles": [
+      "Scav"
+    ],
+    "faction": [
+      "Dawn",
+      "Dragon"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "scavenger"
+    ],
+    "hp": 1550,
+    "atk": 80,
+    "physical_atk": 80,
+    "magic_atk": 80,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Love Waves",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Angela.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Angela.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Angela.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Angela.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Angela.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Angela_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Love Waves",
+    "skill_description": "Angela releases Love Energy toward her current target, dealing (+300% Total Magic ATK) Magic DMG to enemies. Allies hit by the skill restore (+100% Total Magic ATK) HP.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Magic Bonus on Restore",
+      "300%",
+      "100%",
+      "300%",
+      "100%",
+      "450%",
+      "150%"
+    ],
+    "initial_mana": 20,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1550,
+        "physical_atk": 80,
+        "magic_atk": 80,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 2790,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 4650,
+        "physical_atk": 160,
+        "magic_atk": 160,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    }
+  },
+  {
+    "id": "cici",
+    "name": "Cici",
+    "cost": 1,
+    "role": "ranged",
+    "raw_roles": [
+      "Weapon"
+    ],
+    "faction": [
+      "Star",
+      "Dragon"
+    ],
+    "synergies": [
+      "starbelle",
+      "weapon_master"
+    ],
+    "hp": 1985,
+    "atk": 110,
+    "physical_atk": 110,
+    "magic_atk": 110,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 2,
+    "mana_max": 50,
+    "row_position": "Front Row",
+    "skill_summary": "Yo-Yo Blitz",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Cici.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Cici.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Cici.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Cici.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Cici.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Cici.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Cici_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1985,
+        "physical_atk": 110,
+        "magic_atk": 110,
+        "atk_speed": 0.75,
+        "atk_range": 2,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 3575,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 0.75,
+        "atk_range": 2,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 6435,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.75,
+        "atk_range": 2,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    },
+    "skill_title": "Yo-Yo Blitz",
+    "skill_description": "Cici attacks the nearest enemy 2 time(s) with Yoyo, dealing (+235% Total Physical ATK) Physical DMG with each hit.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "235%",
+      "235%",
+      "325%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "grock",
+    "name": "Grock",
+    "cost": 1,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Mecha",
+      "Dragon"
+    ],
+    "synergies": [
+      "titan",
+      "defender"
+    ],
+    "hp": 2030,
+    "atk": 105,
+    "physical_atk": 105,
+    "magic_atk": 105,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Bastion of Stone",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Grock.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Grock.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Grock.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Grock_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2030,
+        "physical_atk": 105,
+        "magic_atk": 105,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3655,
+        "physical_atk": 160,
+        "magic_atk": 160,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 6090,
+        "physical_atk": 210,
+        "magic_atk": 210,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Bastion of Stone",
+    "skill_description": "Grock attacks his current target, dealing (+325% Total Physical ATK) Physical DMG and gaining a Shield equal to 10% of his for Passive: When battle starts, grant 6 Hybrid DEF to himself and allies to his left and right. Titan Trait Fffect• When enemies are nearhv Grnr.k Immnng",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "Extra Hybrid DEF",
+      "325%",
+      "6",
+      "325%",
+      "12",
+      "4400/0",
+      "15%",
+      "24"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "jaw",
+    "name": "Jawhead",
+    "cost": 1,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Spec",
+      "Dragon"
+    ],
+    "synergies": [
+      "spectre",
+      "bruiser"
+    ],
+    "hp": 1840,
+    "atk": 110,
+    "physical_atk": 110,
+    "magic_atk": 110,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Ejector",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jaw.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jaw.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Jaw.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Jaw_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1840,
+        "physical_atk": 110,
+        "magic_atk": 110,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3310,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Ejector",
+    "skill_description": "Jawhead enhances his next Basic ATK, dealing (+380% Total Physical ATK) Physical DMG to the target and knocking them airborne for 0.6s. Passive: When battle starts, grant 300 Shield to himself and allies to his left and right.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "380%",
+      "300",
+      "380%",
+      "500",
+      "485%",
+      "850"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "leo",
+    "name": "Leo",
+    "cost": 1,
+    "role": "melee",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Frost"
+    ],
+    "synergies": [
+      "frostrider",
+      "swiftblade"
+    ],
+    "hp": 1550,
+    "atk": 80,
+    "physical_atk": 80,
+    "magic_atk": 80,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 50,
+    "row_position": "Front Row",
+    "skill_summary": "Fang Fortress",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leo.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leo.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Leo.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Leo_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Fang Fortress",
+    "skill_description": "Leo bites the current target, dealing (+465% Total Physical ATK) Physical DMG while gaining a Shield equal to 12% of his HP for",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "465%",
+      "12%",
+      "4650/0",
+      "12%",
+      "625%",
+      "15%"
+    ],
+    "initial_mana": 30,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1550,
+        "physical_atk": 80,
+        "magic_atk": 80,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 2790,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 4650,
+        "physical_atk": 160,
+        "magic_atk": 160,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    }
+  },
+  {
+    "id": "uranus",
+    "name": "Uranus",
+    "cost": 1,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt"
+    ],
+    "faction": [
+      "Mist"
+    ],
+    "synergies": [
+      "mistbender",
+      "dauntless"
+    ],
+    "hp": 2030,
+    "atk": 105,
+    "physical_atk": 105,
+    "magic_atk": 105,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 30,
+    "row_position": "Front Row",
+    "skill_summary": "Energy Awakening",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Uranus.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Uranus.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Uranus.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Uranus.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Uranus.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Uranus.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Uranus_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2030,
+        "physical_atk": 105,
+        "magic_atk": 105,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 3655,
+        "physical_atk": 160,
+        "magic_atk": 160,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 6575,
+        "physical_atk": 210,
+        "magic_atk": 210,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "skill_title": "Energy Awakening",
+    "skill_description": "Uranus releases stored energy within to gain 400 Shield for 4s.",
+    "skill_attributes_raw": [
+      "Shield",
+      "400",
+      "650",
+      "1500"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "vale",
+    "name": "Vale",
+    "cost": 1,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage"
+    ],
+    "faction": [
+      "Echo",
+      "Dragon"
+    ],
+    "synergies": [
+      "echomancer",
+      "mage"
+    ],
+    "hp": 1550,
+    "atk": 80,
+    "physical_atk": 80,
+    "magic_atk": 80,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Wind Blade",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Vale.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Vale.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Vale.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Vale.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Vale_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Wind Blade",
+    "skill_description": "Vale unleashes two wind blades towards the left and right of a target area, dealing (+155% Total Magic ATK) Magic DMG to enemies hit. Passive: When battle starts, Vale grants 10 Mana to himself and adiacent allies",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "1550/0",
+      "1550/0",
+      "205%"
+    ],
+    "initial_mana": 20,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1550,
+        "physical_atk": 80,
+        "magic_atk": 80,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 2790,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 5020,
+        "physical_atk": 160,
+        "magic_atk": 160,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    }
+  },
+  {
+    "id": "wendy",
+    "name": "Wendy",
+    "cost": 1,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "deadeye"
+    ],
+    "hp": 1550,
+    "atk": 100,
+    "physical_atk": 100,
+    "magic_atk": 100,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 50,
+    "row_position": "Back Row",
+    "skill_summary": "Sky Dragon's Roar",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Wendy.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Wendy.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Wendy.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Wendy_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1550,
+        "physical_atk": 100,
+        "magic_atk": 100,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 2790,
+        "physical_atk": 150,
+        "magic_atk": 150,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 4650,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    },
+    "skill_title": "Sky Dragon's Roar",
+    "skill_description": "Wendy fires a Wind Blast at the target, dealing (+365% Total Physical ATK) Physical DMG and stunning them for 0.5s. Elemental Effect - Wind: With FAIRY TAIL Synergy active, skill hits reduce the target's Mana by 5 / 15 / 20 / 25 / 40 / 50 based on the target's Elemental Mark count.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "365%",
+      "365%",
+      "580%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "harley",
+    "name": "Harley",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "Phase"
+    ],
+    "faction": [
+      "Echo"
+    ],
+    "synergies": [
+      "echomancer",
+      "phasewarper"
+    ],
+    "hp": 1705,
+    "atk": 90,
+    "physical_atk": 90,
+    "magic_atk": 90,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 50,
+    "row_position": "Back Row",
+    "skill_summary": "Poker Trick",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Harley.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Harley.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Harley.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Harley.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Harley.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Harley_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Poker Trick",
+    "skill_description": "Harley quickly throws 3 wave(s) of cards forward, 3 card(s) per wave, with each card dealing (+90% Total Magic ATK) Magic DMG to enemies.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "125%"
+    ],
+    "initial_mana": 30,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 90,
+        "magic_atk": 90,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 3070,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    }
+  },
+  {
+    "id": "helcurt",
+    "name": "Helcurt",
+    "cost": 2,
+    "role": "melee",
+    "raw_roles": [
+      "Scav"
+    ],
+    "faction": [
+      "Mecha"
+    ],
+    "synergies": [
+      "titan",
+      "scavenger"
+    ],
+    "hp": 2025,
+    "atk": 120,
+    "physical_atk": 120,
+    "magic_atk": 120,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Deadly Stinger",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Helcurt.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Helcurt.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Helcurt.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Helcurt.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Helcurt.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Helcurt_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Deadly Stinger",
+    "skill_description": "Helcurt gains 50% ATK Speed Boost for 4s, and fires 5 Deadly Stinger(s) forward, each dealing (+85% Total Physical ATK) Physical DMG to enemies. On first skill cast, Helcurt blinks to the furthest enemy within 3 tiles (prioritizes ranged Heroes). Titan Trait Effect: Curse enemies that hurt him, reducing their Hvhrid ATK hv",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "85%",
+      "135%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2025,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3645,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 6550,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "initial_mana": 40
+  },
+  {
+    "id": "hylos",
+    "name": "Hylos",
+    "cost": 2,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Shade"
+    ],
+    "synergies": [
+      "shadeweaver",
+      "defender"
+    ],
+    "hp": 2235,
+    "atk": 115,
+    "physical_atk": 115,
+    "magic_atk": 115,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Law and Order",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hylos.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hylos.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Hylos.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Hylos.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Hylos_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2235,
+        "physical_atk": 115,
+        "magic_atk": 115,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 4020,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 7225,
+        "physical_atk": 230,
+        "magic_atk": 230,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      }
+    },
+    "skill_title": "Law and Order",
+    "skill_description": "Hylos deals (+475% Total Magic ATK) Magic DMG to the target and gains a 360 Shield for 3s.",
+    "skill_attributes_raw": [
+      "Shield",
+      "Magic Bonus",
+      "360",
+      "475%",
+      "640",
+      "475%",
+      "1380",
+      "640%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "juvia",
+    "name": "Juvia",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "stargazer"
+    ],
+    "hp": 1705,
+    "atk": 90,
+    "physical_atk": 90,
+    "magic_atk": 90,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Water Magic",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Juvia.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Juvia.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Juvia.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Juvia_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 90,
+        "magic_atk": 90,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 3070,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    },
+    "skill_title": "Water Magic",
+    "skill_description": "Juvia summons a stream of water to strike the target, dealing (+715% Total Magic ATK) Magic DMG. Elemental Effect - Water: With FAIRY TAIL Synergy active, skill hits reduce the target's ATK Speed by 20% / 25% / 30% / 35% / 40% / 40% based on the target's Elemental Mark counts. (DI 'ration increases from 2 to R based nn the nt Imher nf",
+    "skill_attributes_raw": [
+      "Magic DMG",
+      "715%",
+      "760%",
+      "985%"
+    ],
+    "initial_mana": 20
+  },
+  {
+    "id": "masha",
+    "name": "Masha",
+    "cost": 2,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Dragon"
+    ],
+    "synergies": [
+      "dragonslayer",
+      "bruiser"
+    ],
+    "hp": 2025,
+    "atk": 120,
+    "physical_atk": 120,
+    "magic_atk": 120,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Thunderclap",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Masha.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Masha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Masha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Masha.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Masha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Masha_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2025,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 3645,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 6550,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Thunderclap",
+    "skill_description": "Masha deals (+395% Total Physical ATK) Basic ATK Physical DMG to the current target and adjacent enemies (DMG decreases with the number of enemies hit), gaining 65% ATK Speed and 5% Lifesteal for 2s.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "395%",
+      "400%",
+      "550%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "miya",
+    "name": "Miya",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Star"
+    ],
+    "synergies": [
+      "starbelle",
+      "deadeye"
+    ],
+    "hp": 1705,
+    "atk": 110,
+    "physical_atk": 110,
+    "magic_atk": 110,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 30,
+    "row_position": "Back Row",
+    "skill_summary": "Moon Blessing",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Miya.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Miya.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Miya.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Miya.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Miya.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Miya_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 110,
+        "magic_atk": 110,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 3070,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "skill_title": "Moon Blessing",
+    "skill_description": "Miya increases her ATK Speed by 35% for 5s. Passive: When battle starts, Miya and allies within 1 tile to her left and right gain 15% ATK Speed.",
+    "skill_attributes_raw": [
+      "ATK speed Bonus",
+      "35%",
+      "40%",
+      "45%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "rapu",
+    "name": "Lapu-Lapu",
+    "cost": 2,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt",
+      "Weapon"
+    ],
+    "faction": [
+      "Dawn"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "dauntless",
+      "weapon_master"
+    ],
+    "hp": 2025,
+    "atk": 120,
+    "physical_atk": 120,
+    "magic_atk": 120,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Justice Blades",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Rapu.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Rapu.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Rapu.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Rapu_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2025,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3645,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 6550,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Justice Blades",
+    "skill_description": "Lapu-Lapu releases two boomerangs in the target direction, each boomerang dealing (+145% Total Physical ATK) Physical DMG to enemies hit on its way out and back.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "145%",
+      "145%",
+      "2000/0"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "selena",
+    "name": "Selena",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Echo"
+    ],
+    "synergies": [
+      "echomancer",
+      "stargazer"
+    ],
+    "hp": 1705,
+    "atk": 90,
+    "physical_atk": 90,
+    "magic_atk": 90,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Abyssal Trap",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Selena.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Selena.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Selena.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Selena.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Selena_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 90,
+        "magic_atk": 90,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 3069,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 5524,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    },
+    "skill_title": "Abyssal Trap",
+    "skill_description": "Selena summons an Abyssal Devil to bite the target, dealing (+800% Total Magic ATK) Magic DMG.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "800%",
+      "800%",
+      "950%"
+    ],
+    "initial_mana": 20
+  },
+  {
+    "id": "shin",
+    "name": "Yi Sun-shin",
+    "cost": 2,
+    "role": "melee",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Spec"
+    ],
+    "synergies": [
+      "spectre",
+      "swiftblade"
+    ],
+    "hp": 2025,
+    "atk": 120,
+    "physical_atk": 120,
+    "magic_atk": 120,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 30,
+    "row_position": "Front Row",
+    "skill_summary": "Blood Floods",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Shin.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Shin.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Shin.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Shin_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Blood Floods",
+    "skill_description": "Yi Sun-shin slashes swiftly with his glaive, dealing (+280% Total Physical ATK) Physical DMG to the target.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "280%",
+      "280%",
+      "380%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2025,
+        "physical_atk": 120,
+        "magic_atk": 120,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 3645,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 6550,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "initial_mana": 30
+  },
+  {
+    "id": "zhuxin",
+    "name": "Zhuxin",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage"
+    ],
+    "faction": [
+      "Star"
+    ],
+    "synergies": [
+      "starbelle",
+      "mage"
+    ],
+    "hp": 1705,
+    "atk": 90,
+    "physical_atk": 90,
+    "magic_atk": 90,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 50,
+    "row_position": "Back Row",
+    "skill_summary": "Lantern Flare",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Zhuxin.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Zhuxin.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Zhuxin.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Zhuxin.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Zhuxin.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Zhuxin_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Lantern Flare",
+    "skill_description": "Zhuxin summons Spirit Lantern to deal (+180% Total Magic ATK' Magic DMG to all enemies in range every 0.5s for 1.5s, and gains Control Immunity during skill cast. (DMG decreases with the number of enemies hit.)",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "180%",
+      "180%",
+      "295%"
+    ],
+    "initial_mana": 30,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 90,
+        "magic_atk": 90,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 3070,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    }
+  },
+  {
+    "id": "rithe",
+    "name": "Irithel",
+    "cost": 2,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Frost"
+    ],
+    "synergies": [
+      "frostrider",
+      "deadeye"
+    ],
+    "hp": 1705,
+    "atk": 110,
+    "physical_atk": 110,
+    "magic_atk": 110,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 60,
+    "row_position": "Back Row",
+    "skill_summary": "Heavy Crossbow",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\rithe.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\rithe.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_rithe.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_rithe_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 1705,
+        "physical_atk": 110,
+        "magic_atk": 110,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3070,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 5520,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Heavy Crossbow",
+    "skill_description": "Irithel switches to Heavy Crossbow, dealing (+375% Total Physical ATK) Physical DMG with her Basic ATKs for 5s. Passive: Her Basic ATK deals (+35% Total Physical ATK) Physical DMG 3 time(s).",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "375%",
+      "375%",
+      "490%"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "aldous",
+    "name": "Aldous",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Mist"
+    ],
+    "synergies": [
+      "mistbender",
+      "bruiser"
+    ],
+    "hp": 2575,
+    "atk": 145,
+    "physical_atk": 145,
+    "magic_atk": 145,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 30,
+    "row_position": "Front Row",
+    "skill_summary": "Contract: Soul Steal",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Aldous.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Aldous.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Aldous.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Aldous.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Aldous.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Aldous.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Aldous_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2575,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 4635,
+        "physical_atk": 215,
+        "magic_atk": 215,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 8760,
+        "physical_atk": 330,
+        "magic_atk": 330,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "skill_title": "Contract: Soul Steal",
+    "skill_description": "Aldous unleashes his inner energy to strengthen his next Basic ATK, dealing (+130% Total Physical ATK) Physical DMG to the target and gaining a (+100% Total Physical AT K) Shield for 4s. The third and subsequent casts are further enhanced, dealing (+170% Total Physical ATK) AOE Physical DMG to the target and Irrot Indina enemies (DMG decreases with the nt Imher nf",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield Bonus",
+      "Physical Bonus",
+      "130%",
+      "100%",
+      "170%",
+      "150%",
+      "100%",
+      "180%",
+      "2000/0",
+      "150%",
+      "295%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "barbi",
+    "name": "Barbiel",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Frost"
+    ],
+    "synergies": [
+      "frostrider",
+      "defender"
+    ],
+    "hp": 2840,
+    "atk": 135,
+    "physical_atk": 135,
+    "magic_atk": 135,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Quaking Stomp",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Barbi.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Barbi.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Barbi.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Barbi_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2840,
+        "physical_atk": 135,
+        "magic_atk": 135,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 5115,
+        "physical_atk": 205,
+        "magic_atk": 205,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 9665,
+        "physical_atk": 315,
+        "magic_atk": 315,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      }
+    },
+    "skill_title": "Quaking Stomp",
+    "skill_description": "Barbiel tramples the ground, dealing (+495% Total Physical AT K) Physical DMG (DMG decreases with the number of enemies hit) to nearby enemies and stunning them for 0.5s.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "495%",
+      "495%",
+      "750%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "bruno",
+    "name": "Bruno",
+    "cost": 3,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Mecha"
+    ],
+    "synergies": [
+      "titan",
+      "deadeye"
+    ],
+    "hp": 2170,
+    "atk": 130,
+    "physical_atk": 130,
+    "magic_atk": 130,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Volley Shot",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Bruno.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Bruno.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Bruno.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Bruno_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2170,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 3905,
+        "physical_atk": 195,
+        "magic_atk": 195,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 7380,
+        "physical_atk": 300,
+        "magic_atk": 300,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    },
+    "skill_title": "Volley Shot",
+    "skill_description": "Bruno channels power into his Mecha Legs. His next Basic ATK kicks out a powerball (triggering ATK Effects), dealing (+530% Total Physical ATK) Physical DMG to the target. Titan Trait Effect: Each time Bruno casts his skill, he fires an extre powerball at his current target, dealing 150% DMG. This DMG is r.alr.l llated haged nn the hiaher vall nf his Hvhrid ATK",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "530%",
+      "530%",
+      "1000%"
+    ],
+    "initial_mana": 20
+  },
+  {
+    "id": "edith",
+    "name": "Edith",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Star"
+    ],
+    "synergies": [
+      "starbelle",
+      "defender"
+    ],
+    "hp": 2615,
+    "atk": 135,
+    "physical_atk": 135,
+    "magic_atk": 135,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Onward",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Edith.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Edith.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Edith.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Edith.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Edith.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Edith.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Edith_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2615,
+        "physical_atk": 135,
+        "magic_atk": 135,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 4705,
+        "physical_atk": 205,
+        "magic_atk": 205,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 8890,
+        "physical_atk": 315,
+        "magic_atk": 315,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      }
+    },
+    "skill_title": "Onward",
+    "skill_description": "Edith knocks enemies in a large area in front of her airborne for 0.8s, dealing (+500% Total Physical ATK) Physical DMG (DMG decreases with the number of enemies hit). She also gains a Shield equal to 8% of her Max HP for 4s.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "500%",
+      "8%",
+      "500%",
+      "8%",
+      "890%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "elza",
+    "name": "Erza",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Weapon"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "weapon_master"
+    ],
+    "hp": 2575,
+    "atk": 145,
+    "physical_atk": 145,
+    "magic_atk": 145,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 30,
+    "row_position": "Front Row",
+    "skill_summary": "Armor",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Elza.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Elza.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Elza.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Elza_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2575,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 4850,
+        "physical_atk": 230,
+        "magic_atk": 230,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 8760,
+        "physical_atk": 330,
+        "magic_atk": 330,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "skill_title": "Heaven's Wheel Armor",
+    "skill_description": "Erza becomes briefly untargetable and changes into her Heaven's Wheel Armor, gaining 15% Physical ATK, 30% ATK Speed, and a 375 Shield. While in Heaven's Wheel Armor, her ATKs deal 35% Splash DMG (DMG decreases with the number of enemies hit), which counts as Enhanced Basic ATK. Flemental Fffer.t - Rlade• With FAIRY TAII Svnernv active",
+    "skill_attributes_raw": [
+      "ATK Bonus",
+      "Shield",
+      "splash DMG",
+      "ATK speed Bonus",
+      "375",
+      "300/0",
+      "1050",
+      "2400"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "hilda",
+    "name": "Hilda",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt"
+    ],
+    "faction": [
+      "Spec"
+    ],
+    "synergies": [
+      "spectre",
+      "dauntless"
+    ],
+    "hp": 3295,
+    "atk": 135,
+    "physical_atk": 135,
+    "magic_atk": 135,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 50,
+    "row_position": "Front Row",
+    "skill_summary": "Power of Wildness",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hilda.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Hilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Hilda.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Hilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Hilda_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3295,
+        "physical_atk": 135,
+        "magic_atk": 135,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 5935,
+        "physical_atk": 205,
+        "magic_atk": 205,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 11210,
+        "physical_atk": 315,
+        "magic_atk": 315,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      }
+    },
+    "skill_title": "Power of Wildness",
+    "skill_description": "Hilda slashes powerfully, dealing (+285% Total Physical ATK) Physical DMG to the target and surrounding enemies (DMG decreases with the number of enemies hit), and gaining a Shield equal to 10% of Max HP for 4s.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "285%",
+      "285%",
+      "350%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "john",
+    "name": "Johnson",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt"
+    ],
+    "faction": [
+      "Echo"
+    ],
+    "synergies": [
+      "echomancer",
+      "dauntless"
+    ],
+    "hp": 2840,
+    "atk": 135,
+    "physical_atk": 135,
+    "magic_atk": 135,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Impact Wrench",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\John.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\John.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_John.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_John_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2840,
+        "physical_atk": 135,
+        "magic_atk": 135,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 5115,
+        "physical_atk": 205,
+        "magic_atk": 205,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 9665,
+        "physical_atk": 315,
+        "magic_atk": 315,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "ImPact Wrench",
+    "skill_description": "Johnson throws his Impact Wrench at his current target, dealing (+405% Total Magic ATK) Magic DMG and gaining a Shield equal to 15% of his Max HP for 4s.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Shield",
+      "405%",
+      "15%",
+      "405%",
+      "15%",
+      "615%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "kadita",
+    "name": "Kadita",
+    "cost": 3,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage",
+      "Phase"
+    ],
+    "faction": [
+      "Shade"
+    ],
+    "synergies": [
+      "shadeweaver",
+      "mage",
+      "phasewarper"
+    ],
+    "hp": 2170,
+    "atk": 105,
+    "physical_atk": 105,
+    "magic_atk": 105,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 60,
+    "row_position": "Back Row",
+    "skill_summary": "Ocean Ode",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kadita.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kadita.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Kadita.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Kadita.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kadita.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kadita_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Ocean Ode",
+    "skill_description": "Kadita transforms into a mermaid and summons an ocean wave to wash over enemies, dealing (+250% Total Magic ATK) Magic DMG to targets hit and adjacent enemies. She gains Control Immunity while inside the wave.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "250%",
+      "260%",
+      "325%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2170,
+        "physical_atk": 105,
+        "magic_atk": 105,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3905,
+        "physical_atk": 155,
+        "magic_atk": 155,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 7380,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "initial_mana": 40
+  },
+  {
+    "id": "karina",
+    "name": "Karina",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Dawn"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "swiftblade"
+    ],
+    "hp": 2575,
+    "atk": 145,
+    "physical_atk": 145,
+    "magic_atk": 145,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Dance of Death",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Karina.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Karina.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Karina.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Karina.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Karina.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Karina_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Dance of Death",
+    "skill_description": "Karina uses Dance of Death to deal (+440% Total Magic ATK) Magic DMG to nearby enemies. Enemies hit take 10% increased DMG for the next IOS. Upon first cast, she dashes to the furthest enemy within 3 tile(s). (DMG decreases with the number of enemies hit.)",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "4400/0",
+      "500%",
+      "600%"
+    ],
+    "initial_mana": 60,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2575,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 4635,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 8760,
+        "physical_atk": 300,
+        "magic_atk": 300,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      }
+    }
+  },
+  {
+    "id": "kupa",
+    "name": "Kupa",
+    "cost": 3,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Frost"
+    ],
+    "synergies": [
+      "frostrider",
+      "bruiser"
+    ],
+    "hp": 2575,
+    "atk": 145,
+    "physical_atk": 145,
+    "magic_atk": 145,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Rending Bite",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kupa.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kupa.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kupa.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kupa_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2575,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 4635,
+        "physical_atk": 215,
+        "magic_atk": 215,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 8760,
+        "physical_atk": 330,
+        "magic_atk": 330,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Rending Bite",
+    "skill_description": "Kupa bites the current target, dealing (+525% Total Physical ATK) Basic ATK Physical DMG while gaining 50% ATK Speed for 5s.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "525%",
+      "535%",
+      "870%"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "mathilda",
+    "name": "Mathilda",
+    "cost": 3,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Spec"
+    ],
+    "synergies": [
+      "spectre",
+      "stargazer"
+    ],
+    "hp": 2170,
+    "atk": 105,
+    "physical_atk": 105,
+    "magic_atk": 105,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 70,
+    "row_position": "Back Row",
+    "skill_summary": "Guiding Wind",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mathilda.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mathilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Mathilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Mathilda.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Mathilda.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Mathilda_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2170,
+        "physical_atk": 105,
+        "magic_atk": 105,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 3905,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 7380,
+        "physical_atk": 225,
+        "magic_atk": 225,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Guiding Wind",
+    "skill_description": "Mathilda provides 15% extra ATK Speed to herself and up to 2 nearby allies for 4s, and releases 3 wisp(s) to deal DMG equal to (+310% Total Magic ATK) of her Magic ATK to enemies hit.",
+    "skill_attributes_raw": [
+      "ATK speed Boost",
+      "Magic Bonus",
+      "310%",
+      "310%",
+      "410%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "valir",
+    "name": "Valir",
+    "cost": 3,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Dragon"
+    ],
+    "synergies": [
+      "dragonslayer",
+      "stargazer"
+    ],
+    "hp": 2170,
+    "atk": 105,
+    "physical_atk": 105,
+    "magic_atk": 105,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 60,
+    "row_position": "Back Row",
+    "skill_summary": "Burst Fireball",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valir.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valir.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Valir.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Valir_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 2170,
+        "physical_atk": 105,
+        "magic_atk": 105,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 3905,
+        "physical_atk": 140,
+        "magic_atk": 140,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 7380,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Burst Fireball",
+    "skill_description": "Valir fires a Burst Fireball at the enemy with the most nearby targets, dealing (+145% Total Magic ATK) AOE Magic DMG and leaving flames behind. Flames deal (+100% Total Magic ATK) Magic DMG 3 time(s) over Is, then detonate for (+290% Total Magic ATK) Magic DMG. (DMG decreases with the number of enemies hit",
+    "skill_attributes_raw": [
+      "Detonation DMG",
+      "Sustained DMG",
+      "Final DMG",
+      "145%",
+      "100%",
+      "290%",
+      "150%",
+      "105%",
+      "300%",
+      "2000/0",
+      "1400/0",
+      "395%"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "argus",
+    "name": "Argus",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Weapon"
+    ],
+    "faction": [
+      "Mecha"
+    ],
+    "synergies": [
+      "titan",
+      "weapon_master"
+    ],
+    "hp": 3545,
+    "atk": 180,
+    "physical_atk": 180,
+    "magic_atk": 180,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Warmonger",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Argus.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Argus.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Argus.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Argus_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3545,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 6380,
+        "physical_atk": 270,
+        "magic_atk": 270,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 15770,
+        "physical_atk": 360,
+        "magic_atk": 360,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Warmonger",
+    "skill_description": "Argus enhances his next Basic ATK and launches a Demonic Slash, dealing (+135% Total Physical ATK) Physical DMG twice. (DMG decreases with the number of enemies hit). Passive: When taking fatal DMG for the first time, Argus enters the Fallen Angel state and gains 40% ATK Speed for 3s, hernmin('l immi tn death for Is",
+    "skill_attributes_raw": [
+      "ATK speed Boost",
+      "Physical Bonus",
+      "Death Immunity Duration",
+      "400/0",
+      "135%",
+      "1",
+      "200%",
+      "1.2",
+      "1400/0",
+      "700%",
+      "1.5"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "atlas",
+    "name": "Atlas",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Spec"
+    ],
+    "synergies": [
+      "spectre",
+      "defender"
+    ],
+    "hp": 3770,
+    "atk": 175,
+    "physical_atk": 175,
+    "magic_atk": 175,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Annihilate",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Atlas.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Atlas.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Atlas.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Atlas.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Atlas.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Atlas_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3770,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 6785,
+        "physical_atk": 260,
+        "magic_atk": 260,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 16775,
+        "physical_atk": 390,
+        "magic_atk": 390,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Annihilate",
+    "skill_description": "Atlas leaps and smashes down, dealing (+700% Total Magic ATK) Magic DMG to enemies in a large area (DMG decreases with the number of enemies hit) and stunning them for 0.8s. He also gains 20 Hybrid DEF for IOS.",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "7000/0",
+      "10000/0",
+      "2700%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "eudora",
+    "name": "Eudora",
+    "cost": 4,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Dawn"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "stargazer"
+    ],
+    "hp": 3100,
+    "atk": 130,
+    "physical_atk": 130,
+    "magic_atk": 130,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 30,
+    "row_position": "Back Row",
+    "skill_summary": "Thunder's Wrath",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Eudora.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Eudora.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Eudora.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Eudora.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Eudora.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Eudora_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3100,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "2_star": {
+        "hp": 5580,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      },
+      "3_star": {
+        "hp": 13795,
+        "physical_atk": 295,
+        "magic_atk": 295,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 30,
+        "mana_cap": 30
+      }
+    },
+    "skill_title": "Thunder's Wrath",
+    "skill_description": "Eudora calls down a blast of lightning on the target area, dealing (+245% Total Magic ATK) Magic DMG (DMG decreases with the number of enemies hit) and inflicting Superconductor effect to enemies hit. When Thunder's Wrath hits a target with Superconductor effect, it deals (+130% Total Magic ATK) Magic DMG tn the taraet after short delav",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Magic Bonus",
+      "245%",
+      "130%",
+      "295%",
+      "160%",
+      "800%",
+      "400%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "gray",
+    "name": "Gray",
+    "cost": 4,
+    "role": "ranged",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "swiftblade"
+    ],
+    "hp": 3100,
+    "atk": 165,
+    "physical_atk": 165,
+    "magic_atk": 165,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 100,
+    "row_position": "Back Row",
+    "skill_summary": "Ice-Make: Sword",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Gray.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Gray.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Gray.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Gray_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Ice-Make: Sword",
+    "skill_description": "Gray creates 5 ice blade(s) to lock onto up to 5 enemy target(s) within his ATK Range, dealing (+360% Total Physical ATK) Physical DMG to them. Elemental Effect - Ice: With FAIRY TAIL Synergy active, skill hits Freeze the target for 0.2 / 0.4 / 0.6 / 0.75 / 1.05 / 1.4s based on the taraet'g Flemental Mark Int",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "360%",
+      "360%",
+      "1165%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3100,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 80,
+        "mana_cap": 100
+      },
+      "2_star": {
+        "hp": 5580,
+        "physical_atk": 250,
+        "magic_atk": 250,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 80,
+        "mana_cap": 100
+      },
+      "3_star": {
+        "hp": 13795,
+        "physical_atk": 370,
+        "magic_atk": 370,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 80,
+        "mana_cap": 100
+      }
+    },
+    "initial_mana": 80
+  },
+  {
+    "id": "jhong",
+    "name": "Yu Zhong",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Dawn"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "bruiser"
+    ],
+    "hp": 3760,
+    "atk": 180,
+    "physical_atk": 180,
+    "magic_atk": 180,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Soul Grip",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jhong.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jhong.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Jhong.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Jhong_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3760,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 6765,
+        "physical_atk": 275,
+        "magic_atk": 275,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 16715,
+        "physical_atk": 395,
+        "magic_atk": 395,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      }
+    },
+    "skill_title": "Soul Grip",
+    "skill_description": "Yu Zhong unleashes 3 Dragon Soul ATKs. The first 2 ATKs deal (+240% Total Physical ATK) Physical DMG to enemies in front. The 3rd ATK has enhanced range and deals (+320% Total Physical ATK) Physical DMG. DMG decreases with the number of enemies hit. Passive• nraann 11 ATK Inte Rasir ATK and has a",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Enhanced DMG",
+      "240%",
+      "320%",
+      "300%",
+      "420%",
+      "1050%",
+      "1300%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "kimmy",
+    "name": "Kimmy",
+    "cost": 4,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Dragon"
+    ],
+    "synergies": [
+      "dragonslayer",
+      "deadeye"
+    ],
+    "hp": 3100,
+    "atk": 165,
+    "physical_atk": 165,
+    "magic_atk": 165,
+    "def": 24,
+    "attack_speed": 2.5,
+    "attack_range": 4,
+    "mana_max": 270,
+    "row_position": "Back Row",
+    "skill_summary": "Traction Pulse",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kimmy.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kimmy.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Kimmy.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Kimmy_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3100,
+        "physical_atk": 165,
+        "magic_atk": 165,
+        "atk_speed": 2.5,
+        "atk_range": 4,
+        "initial_mana": 195,
+        "mana_cap": 270
+      },
+      "2_star": {
+        "hp": 5580,
+        "physical_atk": 250,
+        "magic_atk": 250,
+        "atk_speed": 2.5,
+        "atk_range": 4,
+        "initial_mana": 195,
+        "mana_cap": 270
+      },
+      "3_star": {
+        "hp": 13795,
+        "physical_atk": 370,
+        "magic_atk": 370,
+        "atk_speed": 2.5,
+        "atk_range": 4,
+        "initial_mana": 195,
+        "mana_cap": 270
+      }
+    },
+    "skill_title": "Traction Pulse",
+    "skill_description": "Kimmy charges and fires a Traction Pulse that explodes upon hitting an enemy or reaching its maximum range, dealing (+575% Total Magic ATK) Magic DMG to nearby enemies (DMG decreases with the number of enemies hit) and leaving a force field behind. After Is, the field contracts, dealing (+245% Total Manie AT K) Maair. DMG (DMG decreases with the nt nf",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Magic Bonus",
+      "575%",
+      "245%",
+      "5750/0",
+      "245%",
+      "2450%",
+      "1050%"
+    ],
+    "initial_mana": 195
+  },
+  {
+    "id": "leomord",
+    "name": "Leomord",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Weapon"
+    ],
+    "faction": [
+      "Frost"
+    ],
+    "synergies": [
+      "frostrider",
+      "weapon_master"
+    ],
+    "hp": 3545,
+    "atk": 200,
+    "physical_atk": 200,
+    "magic_atk": 200,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Momentum",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leomord.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leomord.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Leomord.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Leomord.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Leomord_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3545,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 6380,
+        "physical_atk": 275,
+        "magic_atk": 275,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 15770,
+        "physical_atk": 410,
+        "magic_atk": 410,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Momentum",
+    "skill_description": "Leomord swings his sword in a circular strike, dealing (+275% Total Physical ATK) DMG to nearby enemies (DMG decreases with the number of enemies hit; triggers ATK Effects). He also gains a Shield equal to 9% of his Max HP. Passive: While mounted, Leomord's Basic ATK becomes an AOE ATK.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield",
+      "275%",
+      "9%",
+      "275%",
+      "9%",
+      "710%",
+      "15%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "ling",
+    "name": "Ling",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Dragon"
+    ],
+    "synergies": [
+      "dragonslayer",
+      "swiftblade"
+    ],
+    "hp": 3545,
+    "atk": 180,
+    "physical_atk": 180,
+    "magic_atk": 180,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 110,
+    "row_position": "Front Row",
+    "skill_summary": "Tempest of Blades",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Ling.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Ling.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Ling.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Ling.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Ling_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Tempest of Blades",
+    "skill_description": "Ling leaps up and unleashes his superb sword skills, during which he becomes invincible. He then lands and deals (+490% Total Physical ATK) DMG to enemies within the area (DMG decreases with the number of enemies hit).",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "4900/0",
+      "490%",
+      "1180%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3545,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 90,
+        "mana_cap": 110
+      },
+      "2_star": {
+        "hp": 6380,
+        "physical_atk": 270,
+        "magic_atk": 270,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 90,
+        "mana_cap": 110
+      },
+      "3_star": {
+        "hp": 15770,
+        "physical_atk": 405,
+        "magic_atk": 405,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 90,
+        "mana_cap": 110
+      }
+    },
+    "initial_mana": 90
+  },
+  {
+    "id": "lita",
+    "name": "Lolita",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt"
+    ],
+    "faction": [
+      "Star"
+    ],
+    "synergies": [
+      "starbelle",
+      "dauntless"
+    ],
+    "hp": 4070,
+    "atk": 175,
+    "physical_atk": 175,
+    "magic_atk": 175,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 80,
+    "row_position": "Front Row",
+    "skill_summary": "Noumenon Blast",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Lita.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Lita.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Lita.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Lita_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4070,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "2_star": {
+        "hp": 7330,
+        "physical_atk": 260,
+        "magic_atk": 260,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 60,
+        "mana_cap": 80
+      },
+      "3_star": {
+        "hp": 18115,
+        "physical_atk": 390,
+        "magic_atk": 390,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "Noumenon Blast",
+    "skill_description": "Lolita begins charging. Upon completion, she slams the ground, dealing Physical DMG equal to (+435% Total Physical ATK) of her Physical ATK and (+5% Total HP) of her HP to enemies in range (DMG decreases with the number of enemies hit) and stunning them for Is. At the start of the charge, she gains a Shield tn IRO/n nf her May HP for and 400/0 DMG Redi letinn for",
+    "skill_attributes_raw": [
+      "Stun Duration",
+      "Shield",
+      "Physical Bonus",
+      "HP-Based DMG",
+      "1",
+      "15%",
+      "435%",
+      "50/0",
+      "1",
+      "15%",
+      "435%",
+      "50/0",
+      "2",
+      "25%",
+      "1950%"
+    ],
+    "initial_mana": 60
+  },
+  {
+    "id": "luci",
+    "name": "Lucy",
+    "cost": 4,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "mage"
+    ],
+    "hp": 3100,
+    "atk": 145,
+    "physical_atk": 145,
+    "magic_atk": 145,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 70,
+    "row_position": "Back Row",
+    "skill_summary": "Taurus Impact",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Luci.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Luci.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Luci.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Luci_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Taurus Impact",
+    "skill_description": "Lucy locks onto the target with the most nearby enemies and summons Taurus to smash down on enemies, dealing (+210% Total Magic ATK) Magic DMG to enemies in range (DMG decreases with the number of enemies hit) and knocking them airborne for 0.6s. Taurus's Basic ATK deals (+195% Total Magic AT K) with the Of",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Basic ATK DMG",
+      "210%",
+      "195%",
+      "300%",
+      "300%",
+      "600%",
+      "650%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3100,
+        "physical_atk": 145,
+        "magic_atk": 145,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 5580,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 13795,
+        "physical_atk": 325,
+        "magic_atk": 325,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "initial_mana": 50
+  },
+  {
+    "id": "pharsa",
+    "name": "Pharsa",
+    "cost": 4,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage"
+    ],
+    "faction": [
+      "Mecha"
+    ],
+    "synergies": [
+      "titan",
+      "mage"
+    ],
+    "hp": 3100,
+    "atk": 130,
+    "physical_atk": 130,
+    "magic_atk": 130,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 70,
+    "row_position": "Back Row",
+    "skill_summary": "Feathered Air Strike",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Pharsa.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Pharsa.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Pharsa.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Pharsa.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Pharsa_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Feathered Air Strike",
+    "skill_description": "Pharsa floats into mid-air. Over the next 4s, she launches up to 4 bombardments prioritizing the location with the most enemies, each dealing (+440% Total Magic ATK) Magic DMG to enemies in range. (DMG decreases with the number of enemies hit.) Titan Trait Effect: Every 6s, Pharsa sends a crow to deal 200% DMG tn the taraet This DMG is r.alr.l llated based nn the hiaher",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "4400/0",
+      "505%",
+      "1035%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3100,
+        "physical_atk": 130,
+        "magic_atk": 130,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 5580,
+        "physical_atk": 200,
+        "magic_atk": 200,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 13795,
+        "physical_atk": 295,
+        "magic_atk": 295,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "initial_mana": 50
+  },
+  {
+    "id": "sora",
+    "name": "Sora",
+    "cost": 4,
+    "role": "melee",
+    "raw_roles": [
+      "Scav"
+    ],
+    "faction": [
+      "Echo"
+    ],
+    "synergies": [
+      "echomancer",
+      "scavenger"
+    ],
+    "hp": 3545,
+    "atk": 180,
+    "physical_atk": 180,
+    "magic_atk": 180,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Sundering Strike",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Sora.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Sora.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Sora.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Sora.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Sora_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Sundering Strike",
+    "skill_description": "Sora leaps into the air and strikes the target area 3 time(s), dealing (+200% Total Physical ATK) Physical DMG (DMG decreases with the number of enemies hit) and briefly stunning enemies with each hit.",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "200%",
+      "200%",
+      "1200%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3545,
+        "physical_atk": 180,
+        "magic_atk": 180,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 6380,
+        "physical_atk": 275,
+        "magic_atk": 275,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 17345,
+        "physical_atk": 410,
+        "magic_atk": 410,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "initial_mana": 40
+  },
+  {
+    "id": "balmond",
+    "name": "Balmond",
+    "cost": 5,
+    "role": "melee",
+    "raw_roles": [
+      "Daunt"
+    ],
+    "faction": [
+      "Mecha",
+      "Dragon"
+    ],
+    "synergies": [
+      "titan",
+      "dauntless"
+    ],
+    "hp": 4335,
+    "atk": 230,
+    "physical_atk": 230,
+    "magic_atk": 230,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Lethal Counter",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Balmond.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Balmond.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Balmond.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Balmond.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Balmond.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Balmond_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4335,
+        "physical_atk": 230,
+        "magic_atk": 230,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 7805,
+        "physical_atk": 345,
+        "magic_atk": 345,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 53760,
+        "physical_atk": 740,
+        "magic_atk": 740,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Lethal Counter",
+    "skill_description": "Balmond smashes forward, dealing (+370% Total Physical ATK) Physical DMG to enemies in a large area. For each target hit, he gains a Shield equal to 5% of his Max HP for 4s. At 3-Star, Balmond instead moves off the battlefield to charge a powerful smash, dealing DMG to all enemies. (DMG decreases with the Imher Of hit",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Shield per Hit",
+      "Spin DMG per Second",
+      "370%",
+      "5%",
+      "370%",
+      "5%",
+      "1200%",
+      "7%",
+      "165%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "fanny",
+    "name": "Fanny",
+    "cost": 5,
+    "role": "melee",
+    "raw_roles": [
+      "Swift"
+    ],
+    "faction": [
+      "Star"
+    ],
+    "synergies": [
+      "starbelle",
+      "swiftblade"
+    ],
+    "hp": 4075,
+    "atk": 255,
+    "physical_atk": 255,
+    "magic_atk": 255,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Steel Cable",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Fanny.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Fanny.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Fanny.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Fanny.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Fanny.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Fanny.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Fanny_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Steel Cable",
+    "skill_description": "Fanny shoots a cable that pulls her toward the target direction. If she hits an enemy while flying, she triggers Tornado Strike, dealing (+70% Total Physical ATK) Physical DMG (DMG decreases with the number of enemies hit). She also fires Tornado Bullets in 4 direction(s), dealing (+100% Total Physical AT K) Phvqiral DMG tn enemies hit After flvinn 5 time(s) Fannv",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Physical Bonus",
+      "Physical Bonus",
+      "100%",
+      "270%",
+      "100%",
+      "280%",
+      "160%",
+      "4000/0",
+      "670%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4075,
+        "physical_atk": 255,
+        "magic_atk": 255,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 7335,
+        "physical_atk": 385,
+        "magic_atk": 385,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 50535,
+        "physical_atk": 820,
+        "magic_atk": 820,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 20,
+        "mana_cap": 70
+      }
+    },
+    "initial_mana": 50
+  },
+  {
+    "id": "mel",
+    "name": "Melissa",
+    "cost": 5,
+    "role": "ranged",
+    "raw_roles": [
+      "MM"
+    ],
+    "faction": [
+      "Shade"
+    ],
+    "synergies": [
+      "shadeweaver",
+      "deadeye"
+    ],
+    "hp": 3565,
+    "atk": 220,
+    "physical_atk": 220,
+    "magic_atk": 220,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 12,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Eyes on You!",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mel.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mel.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Mel.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Mel.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Mel_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3565,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.8,
+        "atk_range": 12,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 6415,
+        "physical_atk": 330,
+        "magic_atk": 330,
+        "atk_speed": 0.8,
+        "atk_range": 12,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 44205,
+        "physical_atk": 705,
+        "magic_atk": 705,
+        "atk_speed": 0.8,
+        "atk_range": 12,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    },
+    "skill_title": "Eyes on You!",
+    "skill_description": "\"Here's the plan: When I cast my skill, I'll summon 1 Muddles! I only brought 1, so that's all I've got! For the next 5s, I'll throw dolls with my Basic ATKs. Watch this!\" (Throwing dolls deals (+160% Total Physical ATK) AoE Basic ATK Physical DMG upon hit. DMG decreases with the number of hit",
+    "skill_attributes_raw": [
+      "Summons per Cast",
+      "Physical Bonus",
+      "ATK speed Bonus",
+      "Coordinated ATK DMG",
+      "1",
+      "160%",
+      "300/0",
+      "2",
+      "160%",
+      "3",
+      "320%",
+      "200%",
+      "125%"
+    ],
+    "initial_mana": 20
+  },
+  {
+    "id": "nana",
+    "name": "Nana",
+    "cost": 5,
+    "role": "ranged",
+    "raw_roles": [
+      "Gazer"
+    ],
+    "faction": [
+      "Mist"
+    ],
+    "synergies": [
+      "mistbender",
+      "stargazer"
+    ],
+    "hp": 3565,
+    "atk": 185,
+    "physical_atk": 185,
+    "magic_atk": 185,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 40,
+    "row_position": "Back Row",
+    "skill_summary": "Magic Boomerang",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Nana.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Nana.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Nana.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Nana.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Nana_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3565,
+        "physical_atk": 185,
+        "magic_atk": 185,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "2_star": {
+        "hp": 6415,
+        "physical_atk": 285,
+        "magic_atk": 285,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      },
+      "3_star": {
+        "hp": 44205,
+        "physical_atk": 605,
+        "magic_atk": 605,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 20,
+        "mana_cap": 40
+      }
+    },
+    "skill_title": "Magic Boomerang",
+    "skill_description": "Nana hurls her Magic Boomerang, dealing (+300% Total Magic ATK) Magic DMG to enemies hit on its way out and back. Upon hitting the first enemy, Nana deals (+280% Total Magic AT K) Magic DMG to the target and nearby enemies. (DMG decreases with the number of enemies hit.) At 3-Star, Nana summons a Kirir after r.astintl her Skill for the first time The Kirin leans tn the area",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "Magic Bonus",
+      "Magic Bonus",
+      "300%",
+      "280%",
+      "600%",
+      "300%",
+      "280%",
+      "600%",
+      "2000%",
+      "1100%",
+      "600%"
+    ],
+    "initial_mana": 20
+  },
+  {
+    "id": "natsu",
+    "name": "Natsu",
+    "cost": 5,
+    "role": "melee",
+    "raw_roles": [
+      "Bruser"
+    ],
+    "faction": [
+      "Fairy"
+    ],
+    "synergies": [
+      "fairy_tail",
+      "bruiser"
+    ],
+    "hp": 4075,
+    "atk": 240,
+    "physical_atk": 240,
+    "magic_atk": 240,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 60,
+    "row_position": "Front Row",
+    "skill_summary": "Fire Dragon's Roar",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Natsu.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Natsu.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Natsu.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Natsu_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4075,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 7335,
+        "physical_atk": 345,
+        "magic_atk": 345,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 50535,
+        "physical_atk": 775,
+        "magic_atk": 775,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "skill_title": "4)",
+    "skill_description": "Fire Dragon's Roar Natsu unleashes \"Fire Dragon's Roar\" forward, dealing (+165% Total Physical ATK) plus 20% of the target's Lost HP as Physical DMG (DMG decreases with the number of enemies hit) to enemy targets, and enters the Enhanced state: reduces the Basic ATKs required to trigger Circle Strike by 1. Nat.<ll Hvhrid I After",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Fewer Circle Strikes",
+      "Hybrid Lifesteal",
+      "Physical Bonus",
+      "165%",
+      "65%",
+      "170%",
+      "30%",
+      "1465%",
+      "3",
+      "450/0",
+      "1265%"
+    ],
+    "initial_mana": 40
+  },
+  {
+    "id": "popol",
+    "name": "Popol",
+    "cost": 5,
+    "role": "ranged",
+    "raw_roles": [
+      "Phase"
+    ],
+    "faction": [
+      "Frost",
+      "Dragon"
+    ],
+    "synergies": [
+      "frostrider",
+      "phasewarper"
+    ],
+    "hp": 3565,
+    "atk": 220,
+    "physical_atk": 220,
+    "magic_atk": 220,
+    "def": 24,
+    "attack_speed": 0.8,
+    "attack_range": 4,
+    "mana_max": 60,
+    "row_position": "Back Row",
+    "skill_summary": "Icefield Strike",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Popol.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Popol.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Popol.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Popol_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Icefield Strike",
+    "skill_description": "Popol throws a spear at surrounding targets 18 time(s), dealing (+50% Total Physical ATK) Physical DMG and freezing the targets for 0.3s. Frozen enemies that take DMG immediately have the Freeze effect removed and take (+50% Total Physical ATK) Physical DMG. Q-Star Skill• Ponol Immong a wolf nark to onntinl Charoe",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "DMG Increase",
+      "Physical Bonus",
+      "800%",
+      "800%",
+      "400%",
+      "240%",
+      "800%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3565,
+        "physical_atk": 220,
+        "magic_atk": 220,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "2_star": {
+        "hp": 6415,
+        "physical_atk": 300,
+        "magic_atk": 300,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      },
+      "3_star": {
+        "hp": 44205,
+        "physical_atk": 705,
+        "magic_atk": 705,
+        "atk_speed": 0.8,
+        "atk_range": 4,
+        "initial_mana": 40,
+        "mana_cap": 60
+      }
+    },
+    "initial_mana": 40
+  },
+  {
+    "id": "terizla",
+    "name": "Terizla",
+    "cost": 5,
+    "role": "melee",
+    "raw_roles": [
+      "Defend"
+    ],
+    "faction": [
+      "Dawn",
+      "Dragon"
+    ],
+    "synergies": [
+      "dawnbringer",
+      "defender"
+    ],
+    "hp": 4335,
+    "atk": 245,
+    "physical_atk": 245,
+    "magic_atk": 245,
+    "def": 36,
+    "attack_speed": 0.65,
+    "attack_range": 1,
+    "mana_max": 70,
+    "row_position": "Front Row",
+    "skill_summary": "Penalty Zone",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Terizla.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Terizla.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Terizla.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Terizla.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Terizla_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4335,
+        "physical_atk": 245,
+        "magic_atk": 245,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 7805,
+        "physical_atk": 365,
+        "magic_atk": 365,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 53760,
+        "physical_atk": 785,
+        "magic_atk": 785,
+        "atk_speed": 0.65,
+        "atk_range": 1,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Penalty Zone",
+    "skill_description": "Terizla leaps up and smashes down at the area with the most enemies within 3 tile(s). He gains a Shield equal to 10% Max HP for 4s, while dealing (+85% Total Physical AT K) Physical DMG (DMG decreases with the number of enemies hit) and knocking enemies airborne for 0.6s in a large area. He then leaves behind Sraffnld r.hainin('l damaaed taraete tn it",
+    "skill_attributes_raw": [
+      "Physical Bonus",
+      "Percentage Shield",
+      "Scaffold DMG Per Hit",
+      "Basic ATK AoE DMG",
+      "85%",
+      "300/0",
+      "15%",
+      "660%",
+      "50%",
+      "500%"
+    ],
+    "initial_mana": 50
+  },
+  {
+    "id": "thamuz",
+    "name": "Thamuz",
+    "cost": 5,
+    "role": "melee",
+    "raw_roles": [
+      "Weapon"
+    ],
+    "faction": [
+      "Echo",
+      "Dragon"
+    ],
+    "synergies": [
+      "echomancer",
+      "weapon_master"
+    ],
+    "hp": 4685,
+    "atk": 240,
+    "physical_atk": 240,
+    "magic_atk": 240,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 1,
+    "mana_max": 50,
+    "row_position": "Front Row",
+    "skill_summary": "' ' Cauterant Inferno",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Thamuz.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Thamuz.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Thamuz.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Thamuz.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Thamuz_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "stats_by_star": {
+      "1_star": {
+        "hp": 4685,
+        "physical_atk": 240,
+        "magic_atk": 240,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "2_star": {
+        "hp": 8435,
+        "physical_atk": 365,
+        "magic_atk": 365,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 30,
+        "mana_cap": 50
+      },
+      "3_star": {
+        "hp": 58115,
+        "physical_atk": 775,
+        "magic_atk": 775,
+        "atk_speed": 0.75,
+        "atk_range": 1,
+        "initial_mana": 20,
+        "mana_cap": 70
+      }
+    },
+    "skill_title": "Cauterant Inferno",
+    "skill_description": "Thamuz leaps to the area with the most enemies within a 7x7 area centered on himself, dealing (+50% Total Physical ATK) Physical DMG to surrounding enemies. He then detonates his Lava Energy, entering an enhanced state for 4s. During this state, he gains 110% ATK Speed and deals (+55% Total Physical ATK) Phvqiral to n At he",
+    "skill_attributes_raw": [
+      "Slam DMG",
+      "ATK Speed Bonus",
+      "Sustained DMG",
+      "Passive DMG",
+      "500/0",
+      "110%",
+      "65%",
+      "110%",
+      "750/0",
+      "1650%",
+      "200%",
+      "235%",
+      "1500%"
+    ],
+    "initial_mana": 30
+  },
+  {
+    "id": "valen",
+    "name": "Valentina",
+    "cost": 5,
+    "role": "ranged",
+    "raw_roles": [
+      "Mage"
+    ],
+    "faction": [
+      "Spec",
+      "Dragon"
+    ],
+    "synergies": [
+      "spectre",
+      "mage"
+    ],
+    "hp": 3565,
+    "atk": 175,
+    "physical_atk": 175,
+    "magic_atk": 175,
+    "def": 24,
+    "attack_speed": 0.75,
+    "attack_range": 4,
+    "mana_max": 70,
+    "row_position": "Back Row",
+    "skill_summary": "Arcane Shade",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valen.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valen.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Valen.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Valen_details.png"
+    ],
+    "needs_manual_check": false,
+    "star_stats_captured": true,
+    "star_2_3_status": "verified_from_hero_details",
+    "skill_title": "Arcane Shade",
+    "skill_description": "Valentina dashes to a safe position within ATK Range and leaves behind a copy of herself (Max Copies: 3). She then fires 6 missiles at nearby enemies, prioritizing different targets. Each missile deals (+140% Total Magic ATK) Magic DMG. At 3-Star, Valentina immediately creates 3 copies at the start of battle and them",
+    "skill_attributes_raw": [
+      "Magic Bonus",
+      "copy DMG Dealt",
+      "140%",
+      "190%",
+      "610%",
+      "80%"
+    ],
+    "stats_by_star": {
+      "1_star": {
+        "hp": 3565,
+        "physical_atk": 175,
+        "magic_atk": 175,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "2_star": {
+        "hp": 6415,
+        "physical_atk": 265,
+        "magic_atk": 265,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      },
+      "3_star": {
+        "hp": 44205,
+        "physical_atk": 565,
+        "magic_atk": 565,
+        "atk_speed": 0.75,
+        "atk_range": 4,
+        "initial_mana": 50,
+        "mana_cap": 70
+      }
+    },
+    "initial_mana": 50
+  },
+  {
+    "id": "alpha",
+    "name": "Alpha",
+    "cost": 7,
+    "role": "ranged",
+    "raw_roles": [],
+    "faction": [
+      "Spec"
+    ],
+    "synergies": [
+      "spectre"
+    ],
+    "hp": 5400,
+    "atk": 295,
+    "physical_atk": 295,
+    "magic_atk": 295,
+    "def": 36,
+    "attack_speed": 0.75,
+    "attack_range": 2,
+    "mana_max": 40,
+    "row_position": "Front Row",
+    "skill_summary": "Alpha, Charge!",
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Alpha.png",
+    "all_icon_variants": [
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Alpha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Alpha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Alpha.png"
+    ],
+    "source_files": [
+      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\7G_Alpha.png",
+      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py"
+    ],
+    "needs_manual_check": true,
+    "star_stats_captured": [
+      "1_star"
+    ],
+    "star_2_3_status": "UNREADABLE / NOT_IN_SCREENSHOTS (estimated via star_multipliers)",
+    "skill_title": "Alpha, Charge!",
+    "skill_description": "NOT_IN_HERO_DETAILS_SCREENSHOTS",
+    "skill_attributes_raw": [],
+    "initial_mana": 0,
+    "stats_by_star": {
+      "1_star": {
+        "hp": 5400,
+        "physical_atk": 295,
+        "magic_atk": 295,
+        "atk_speed": 0.75,
+        "atk_range": 2,
+        "initial_mana": 0,
+        "mana_cap": 40
+      }
+    }
+  }
+]

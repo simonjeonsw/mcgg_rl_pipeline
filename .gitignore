@@ -1,0 +1,27 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Training checkpoints, logs, and backup archives (large binary artifacts)
+checkpoints/
+checkpoints_*/
+*.zip
+*.onnx
+*.onnx.tmp.*
+*.npz
+
+# Debug screenshots and offline replay traces
+debug_snapshots/
+data/replay_traces/
+
+# Notebooks / IDE / OS
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

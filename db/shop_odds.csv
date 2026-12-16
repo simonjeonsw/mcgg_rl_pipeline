@@ -1,0 +1,11 @@
+﻿level,cost_1_pct,cost_2_pct,cost_3_pct,cost_4_pct,cost_5_pct,source,needs_manual_check
+1,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
+2,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
+3,60,30,10,0,0,Encyclopedia/K-004.png,False
+4,50,35,15,0,0,Encyclopedia/K-004.png,False
+5,34,35,30,1,0,Encyclopedia/K-004.png,False
+6,25,30,40,5,0,Encyclopedia/K-004.png,False
+7,19,28,42,10,1,Encyclopedia/K-004.png,False
+8,16,26,35,18,5,Encyclopedia/K-004.png,False
+9,13,22,25,26,14,Encyclopedia/K-004.png,False
+10,6,12,22,35,25,Encyclopedia/K-004.png,False

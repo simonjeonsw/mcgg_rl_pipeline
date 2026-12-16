@@ -1,0 +1,681 @@
+"""State, observation, and action schema for MCGG simulation and RL (v2.1)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+from src.config_loader import MCGGConfig, UnitDef
+
+
+@dataclass
+class UnitInstance:
+    unit_id: str
+    star: int = 1
+    row: int = -1
+    col: int = -1
+    items: List[str] = field(default_factory=list)
+    bonus_synergies: List[str] = field(default_factory=list)
+    enhanced_items: int = 0
+    alice_stacks: int = 0
+    shadow_empowered: bool = False
+    blessed_synergy: Optional[str] = None
+
+
+@dataclass
+class GameState:
+    round_num: int
+    hp: int
+    gold: int
+    level: int
+    xp: int
+    shop: List[Optional[str]]  # unit_id or None (purchased)
+    bench: List[Optional[UnitInstance]]
+    board: List[UnitInstance]
+    pool_remaining: Dict[str, int]
+    active_synergies: Dict[str, int] = field(default_factory=dict)
+    match_bonus_synergies: Dict[str, List[str]] = field(default_factory=dict)
+    shop_free_slots: List[bool] = field(default_factory=list)
+    free_shop_buys_left: int = 0
+    item_bag: List[str] = field(default_factory=list)
+    crystal_bag: int = 0
+    active_cards: List[str] = field(default_factory=list)
+    card_phase_active: bool = False
+    card_offers: List[str] = field(default_factory=list)
+    card_rerolls_left: int = 0
+    current_card_rarity: str = "blue"
+    extra_card_picks_pending: int = 0
+    bonus_capacity: int = 0
+    team_atk_bonus_pct: float = 0.0
+    team_hp_bonus_pct: float = 0.0
+    commander_id: str = ""
+    commander_shield: int = 0
+    commander_skill_charges: int = 0
+    commander_skill_ready: bool = False
+    commander_special_progress: float = 0.0
+    commander_state: Dict[str, Any] = field(default_factory=dict)
+    alive_bots_count: int = 7
+    max_synergy_tiers_achieved: int = 0
+    echo_energy: int = 0
+    echo_milestones_claimed: List[int] = field(default_factory=list)
+    spirit_sand: int = 0
+    spectre_tiers_claimed: List[int] = field(default_factory=list)
+    dawnbringer_tiers_claimed: List[int] = field(default_factory=list)
+    next_opponent_id: str = ""
+    lobby_assassin_threat_ratio: float = 0.0
+    next_opp_assassin_count: int = -1
+    next_opp_avg_star: float = -1.0
+    next_opp_board_size: int = -1
+    wins: int = 0
+    losses: int = 0
+    win_streak: int = 0
+    loss_streak: int = 0
+    star_2_upgrades: int = 0
+    star_3_upgrades: int = 0
+    placement: int = 0
+    formation_id: int = 0  # 0 = STANDARD_PROTECT, 1 = ANTI_ASSASSIN
+    prep_actions_this_round: int = 0
+    formation_changed_this_round: bool = False
+    done: bool = False
+
+
+def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
+    meta = getattr(config, "_schema_meta_cache", None)
+    if meta is not None:
+        return meta
+
+    shop_slots = int(config.economy["shop_slots"])
+    bench_size = int(config.board["bench_size"])
+    max_board_slots = int(config.economy["max_level"]) + 4
+    item_bag_size = int(config.board.get("item_bag_size", 6)) if config.feature_flags.use_items else 0
+    crystal_actions = 1 if config.feature_flags.use_items else 0
+    card_actions = 3 if config.feature_flags.use_cards else 0  # PICK_0, PICK_1, REROLL_CARD
+
+    reroll_idx = 1 + shop_slots
+    xp_idx = reroll_idx + 1
+    deploy_offset = xp_idx + 1
+    sell_offset = deploy_offset + bench_size
+    recall_board_offset = sell_offset + bench_size
+    sell_board_offset = recall_board_offset + max_board_slots
+    formation_offset = sell_board_offset + max_board_slots
+    formation_actions = 2  # FORMATION_STANDARD_PROTECT, FORMATION_ANTI_ASSASSIN
+    equip_offset = formation_offset + formation_actions
+    crystal_idx = equip_offset + item_bag_size
+    card_offset = crystal_idx + crystal_actions
+    cmd_skill_actions = 1 if config.feature_flags.use_commanders else 0
+    cmd_skill_idx = card_offset + card_actions
+    total_actions = cmd_skill_idx + cmd_skill_actions
+
+    layout = {
+        "shop_slots": shop_slots,
+        "bench_size": bench_size,
+        "max_board_slots": max_board_slots,
+        "item_bag_size": item_bag_size,
+        "reroll_idx": reroll_idx,
+        "xp_idx": xp_idx,
+        "deploy_offset": deploy_offset,
+        "sell_offset": sell_offset,
+        "recall_board_offset": recall_board_offset,
+        "sell_board_offset": sell_board_offset,
+        "formation_offset": formation_offset,
+        "formation_actions": formation_actions,
+        "equip_offset": equip_offset,
+        "crystal_idx": crystal_idx if crystal_actions else -1,
+        "card_offset": card_offset if card_actions else -1,
+        "cmd_skill_idx": cmd_skill_idx if cmd_skill_actions else -1,
+        "total": total_actions,
+    }
+
+    card_keys = list(config.raw.get("card_effect_archetypes", {}).keys()) or ["economy", "combat_buff"]
+    item_keys = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
+    exclusive_to_obs_archetype: Dict[str, str] = {
+        str(ex["id"]): str(ex.get("obs_archetype_id", ""))
+        for ex in config.raw.get("exclusive_items", [])
+        if isinstance(ex, dict) and ex.get("id") and ex.get("obs_archetype_id")
+    }
+
+    num_units = len(config.units)
+    base_dim = 7
+    shop_slot_dim = 5 + num_units
+    bench_slot_dim = 5 + num_units
+    board_slot_dim = 7 + num_units
+
+    shop_offset = base_dim
+    bench_offset = shop_offset + shop_slots * shop_slot_dim
+    board_offset = bench_offset + bench_size * bench_slot_dim
+    tail_offset = board_offset + max_board_slots * board_slot_dim
+
+    num_synergies = len(config.synergies) if config.feature_flags.use_synergies else 0
+    extra_items = (3 + item_bag_size * (1 + len(item_keys))) if config.feature_flags.use_items else 0
+    extra_cards = (4 + 2 * len(card_keys)) if config.feature_flags.use_cards else 0
+    extra_cmd = (len(config.raw.get("commander_archetypes", [])) + 4) if config.feature_flags.use_commanders else 0
+    extra_lobby = 5 if config.feature_flags.use_lobby_bots else 0
+    tail_dim = num_synergies + extra_items + extra_cards + extra_cmd + extra_lobby
+    obs_total = tail_offset + tail_dim
+
+    obs_layout = {
+        "base_dim": base_dim,
+        "shop_offset": shop_offset,
+        "shop_slots": shop_slots,
+        "shop_slot_dim": shop_slot_dim,
+        "bench_offset": bench_offset,
+        "bench_size": bench_size,
+        "bench_slot_dim": bench_slot_dim,
+        "board_offset": board_offset,
+        "max_board_slots": max_board_slots,
+        "board_slot_dim": board_slot_dim,
+        "tail_offset": tail_offset,
+        "tail_dim": tail_dim,
+        "total": obs_total,
+    }
+
+    meta = {
+        "layout": layout,
+        "obs_layout": obs_layout,
+        "unit_index": {u.id: idx for idx, u in enumerate(config.units)},
+        "raw_units_by_id": {str(u["id"]): u for u in config.raw.get("units", [])},
+        "commander_map": {str(c["id"]): c for c in config.raw.get("commander_archetypes", [])},
+        "card_keys": card_keys,
+        "card_idx": {ck: i for i, ck in enumerate(card_keys)},
+        "item_keys": item_keys,
+        "item_idx": {ik: i for i, ik in enumerate(item_keys)},
+        "exclusive_to_obs_archetype": exclusive_to_obs_archetype,
+        "row_pref": {"Front Row": 2, "Mid Row": 1, "Back Row": 0},
+    }
+    setattr(config, "_schema_meta_cache", meta)
+    return meta
+
+
+def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
+    """Return True if the unified USE_COMMANDER_SKILL action is currently legal."""
+    if not config.feature_flags.use_commanders or not state.commander_id:
+        return False
+    cmd_def = _get_cached_meta(config)["commander_map"].get(state.commander_id)
+    if not cmd_def or not bool(cmd_def.get("is_active", False)):
+        return False
+    if state.commander_skill_charges <= 0:
+        return False
+    if state.round_num < int(cmd_def.get("unlock_round", 1)):
+        return False
+
+    stype = str(cmd_def.get("skill_type", ""))
+    has_bench = any(b is None for b in state.bench)
+    if stype == "mirror_shard_economy":
+        return bool(state.board) and any(
+            state.pool_remaining.get(u.unit_id, 0) > 0 and (has_bench or can_buy_and_merge(state, u.unit_id, config))
+            for u in state.board
+        )
+    if stype == "alice_stat_stacking":
+        max_st = int(cmd_def.get("max_stacks", 12))
+        return bool(state.board) and any(
+            u.alice_stacks < max_st and state.pool_remaining.get(u.unit_id, 0) > 0 for u in state.board
+        )
+    if stype == "active_devour_upgrade":
+        return any(b is not None and b.star == 1 for b in state.bench) or (
+            len(state.board) >= 2 and any(u.star == 1 for u in state.board)
+        )
+    if stype == "active_loot_hook":
+        loot = state.commander_state.get("franco_loot", [])
+        return bool(loot)
+    if stype == "active_role_sigil":
+        return any(len(u.bonus_synergies) == 0 for u in state.board)
+    if stype == "active_blessing_grant":
+        return any(u.blessed_synergy is None for u in state.board)
+    if stype == "active_enhance_equipment":
+        return any(len(u.items) > u.enhanced_items for u in state.board)
+    if stype == "active_five_cost_shop":
+        return any(
+            u.shop_rollable and u.cost == int(cmd_def.get("shop_cost_tier", 5)) and state.pool_remaining.get(u.id, 0) > 0
+            for u in config.units
+        )
+    if stype == "active_synergy_shop":
+        return bool(state.board)
+    if stype == "boxing_glove_clones":
+        gloves = state.commander_state.get("paquito_gloves", [])
+        if not gloves:
+            return False
+        unit_map = config.unit_by_id
+        all_u = list(state.board) + [b for b in state.bench if b is not None]
+        return any(
+            unit_map[u.unit_id].cost in gloves and state.pool_remaining.get(u.unit_id, 0) > 0
+            for u in all_u
+            if u.unit_id in unit_map
+        )
+    return True
+
+
+def get_merge_count_for_unit(uid: str, config: MCGGConfig) -> int:
+    """Return how many copies of a hero are required to merge to the next star level."""
+    udef = config.unit_by_id.get(uid)
+    cost = udef.cost if udef is not None else 1
+    by_cost = config.combat.get("merge_count_by_cost", {})
+    if str(cost) in by_cost:
+        return int(by_cost[str(cost)])
+    return int(config.combat.get("merge_count", 3))
+
+
+def can_buy_and_merge(state: GameState, uid: str, config: MCGGConfig) -> bool:
+    """Return True if buying one 1-star copy of `uid` triggers an immediate merge."""
+    mc = get_merge_count_for_unit(uid, config)
+    owned_1star = sum(1 for u in state.board if u.unit_id == uid and u.star == 1) + sum(
+        1 for u in state.bench if u is not None and u.unit_id == uid and u.star == 1
+    )
+    return owned_1star >= (mc - 1)
+
+
+def get_card_archetype_keys(config: MCGGConfig) -> List[str]:
+    """Return ordered list of Go Go Card archetype keys from config."""
+    return list(_get_cached_meta(config)["card_keys"])
+
+
+def get_item_archetype_keys(config: MCGGConfig) -> List[str]:
+    """Return ordered list of item archetype IDs from config."""
+    return list(_get_cached_meta(config)["item_keys"])
+
+
+def get_action_layout(config: MCGGConfig) -> Dict[str, int]:
+    """Return action offsets and total size derived dynamically from config."""
+    return dict(_get_cached_meta(config)["layout"])
+
+
+def get_observation_layout(config: MCGGConfig) -> Dict[str, int]:
+    """Return structured observation slice offsets and dimensions (used by SlotSharedMCGGExtractor)."""
+    return dict(_get_cached_meta(config)["obs_layout"])
+
+
+def get_action_space_size(config: MCGGConfig) -> int:
+    """Compute discrete action space size from config dimensions."""
+    return get_action_layout(config)["total"]
+
+
+def get_observation_size(config: MCGGConfig) -> int:
+    """Compute flat observation vector length from config dimensions."""
+    return get_observation_layout(config)["total"]
+
+
+def compute_active_synergies(
+    board: List[UnitInstance],
+    config: MCGGConfig,
+    match_bonus_synergies: Optional[Dict[str, List[str]]] = None,
+) -> Dict[str, int]:
+    """Count unique unit types per synergy on the board (plus crystal & match bonuses)."""
+    if not config.feature_flags.use_synergies:
+        return {}
+    unit_map = config.unit_by_id
+    counts: Dict[str, int] = {s.id: 0 for s in config.synergies}
+    seen_pairs: set[tuple[str, str]] = set()
+
+    for inst in board:
+        udef = unit_map.get(inst.unit_id)
+        if udef is None:
+            continue
+        syns = list(udef.synergies)
+        if match_bonus_synergies and inst.unit_id in match_bonus_synergies:
+            for extra in match_bonus_synergies[inst.unit_id]:
+                if extra not in syns:
+                    syns.append(extra)
+        for extra in inst.bonus_synergies:
+            if extra not in syns:
+                syns.append(extra)
+        for syn in syns:
+            if syn in counts and (inst.unit_id, syn) not in seen_pairs:
+                seen_pairs.add((inst.unit_id, syn))
+                counts[syn] += 1
+        if inst.blessed_synergy and inst.blessed_synergy in counts:
+            counts[inst.blessed_synergy] += 1
+    return counts
+
+
+def _clamp01(val: float) -> float:
+    return 0.0 if val < 0.0 else (1.0 if val > 1.0 else val)
+
+
+def apply_team_formation(board: List[UnitInstance], formation_id: int, config: MCGGConfig) -> None:
+    """Assign collision-free (row, col) on 7x3 half-board for STANDARD_PROTECT (0) or ANTI_ASSASSIN (1)."""
+    if not board:
+        return
+    cols = int(config.board.get("cols", 7))
+    unit_map = config.unit_by_id
+    raw_units_by_id = _get_cached_meta(config)["raw_units_by_id"]
+    tank_syns = {"defender", "dauntless", "bruiser", "titan"}
+
+    carries: List[UnitInstance] = []
+    mids: List[UnitInstance] = []
+    tanks: List[UnitInstance] = []
+
+    for inst in board:
+        udef = unit_map.get(inst.unit_id)
+        raw_u = raw_units_by_id.get(inst.unit_id, {})
+        row_pos = raw_u.get("row_position", "Front Row")
+        if udef is not None and (udef.role == "ranged" or row_pos == "Back Row"):
+            carries.append(inst)
+        elif row_pos == "Mid Row" and (udef is None or not any(s in tank_syns for s in udef.synergies)):
+            mids.append(inst)
+        else:
+            tanks.append(inst)
+
+    # Sort each group so highest-star / highest-cost units claim priority tiles
+    def _prio(u: UnitInstance) -> tuple[int, int]:
+        udef = unit_map.get(u.unit_id)
+        return (u.star, udef.cost if udef is not None else 1)
+
+    carries.sort(key=_prio, reverse=True)
+    mids.sort(key=_prio, reverse=True)
+    tanks.sort(key=_prio, reverse=True)
+
+    used: set[tuple[int, int]] = set()
+    all_tiles = [(r, c) for r in (2, 1, 0) for c in range(cols)]
+
+    def _place(u: UnitInstance, pref_tiles: List[tuple[int, int]]) -> None:
+        for r, c in pref_tiles:
+            if 0 <= r <= 2 and 0 <= c < cols and (r, c) not in used:
+                u.row, u.col = r, c
+                used.add((r, c))
+                return
+        for r, c in all_tiles:
+            if (r, c) not in used:
+                u.row, u.col = r, c
+                used.add((r, c))
+                return
+        u.row, u.col = 2, 0
+
+    if formation_id == 1:
+        # ANTI_ASSASSIN: clump carries tightly in back-left corner, wrap with protective off-tanks
+        carry_tiles = [(0, 0), (0, 1), (1, 0), (0, 2), (1, 1), (0, 3)]
+        guard_tiles = [
+            (0, 2), (1, 1), (1, 2), (2, 1), (2, 2), (2, 0), (2, 3), (0, 3),
+            (1, 3), (2, 4), (2, 5), (2, 6), (1, 4), (0, 4), (0, 5), (0, 6),
+        ]
+        mid_tiles = [(1, 2), (1, 1), (1, 3), (2, 2), (2, 3), (0, 3), (1, 4)]
+        for u in carries:
+            _place(u, carry_tiles)
+        for u in tanks:
+            _place(u, guard_tiles)
+        for u in mids:
+            _place(u, mid_tiles)
+    else:
+        # STANDARD_PROTECT: frontline tanks across row=2 center-out, carries in safe back corners row=0 {0,6,1,5}
+        tank_tiles = [(2, c) for c in (3, 2, 4, 1, 5, 0, 6)] + [(1, c) for c in (3, 2, 4, 1, 5, 0, 6)]
+        carry_tiles = [(0, c) for c in (0, 6, 1, 5, 2, 4, 3)] + [(1, c) for c in (0, 6, 1, 5, 2, 4, 3)]
+        mid_tiles = [(1, c) for c in (3, 2, 4, 1, 5, 0, 6)] + [(2, c) for c in (0, 6, 1, 5)]
+        for u in tanks:
+            _place(u, tank_tiles)
+        for u in carries:
+            _place(u, carry_tiles)
+        for u in mids:
+            _place(u, mid_tiles)
+
+
+def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
+    """Encode GameState into a normalized [0.0, 1.0] float vector with full hero, item-bag & card observability."""
+    meta = _get_cached_meta(config)
+    layout = meta["layout"]
+    max_rounds = max(1, int(config.board["max_rounds"]))
+    max_hp = max(1, int(config.board["max_hp"]))
+    max_level = max(1, int(config.economy["max_level"]))
+    max_board_slots = layout["max_board_slots"]
+    shop_slots = layout["shop_slots"]
+    bench_size = layout["bench_size"]
+    unit_map = config.unit_by_id
+    unit_index = meta["unit_index"]
+    num_units = len(config.units)
+    raw_units_by_id = meta["raw_units_by_id"]
+    row_pref = meta["row_pref"]
+
+    # Precompute owned 1-star-equivalent copies per unit across board + bench
+    copies_owned_map: Dict[str, int] = {}
+    for inst in state.board:
+        mc = get_merge_count_for_unit(inst.unit_id, config)
+        copies_owned_map[inst.unit_id] = copies_owned_map.get(inst.unit_id, 0) + (mc ** (inst.star - 1))
+    for inst in state.bench:
+        if inst is not None:
+            mc = get_merge_count_for_unit(inst.unit_id, config)
+            copies_owned_map[inst.unit_id] = copies_owned_map.get(inst.unit_id, 0) + (mc ** (inst.star - 1))
+
+    board_cap = state.level + state.bonus_capacity
+    obs: List[float] = [
+        _clamp01(state.round_num / max_rounds),
+        _clamp01(state.hp / max_hp),
+        _clamp01(state.gold / 100.0),
+        _clamp01(state.level / max_level),
+        _clamp01(state.xp / 116.0),
+        _clamp01(len(state.board) / max(1, max_board_slots)),
+        _clamp01(board_cap / max(1, max_board_slots)),
+    ]
+
+    # Shop slots: [occupied, cost/7.0, copies_owned_norm, copies_needed_for_next_star_norm, pool_remaining_norm, one_hot]
+    for i in range(shop_slots):
+        uid = state.shop[i] if i < len(state.shop) else None
+        slot_vec = [0.0] * (5 + num_units)
+        if uid is not None and uid in unit_index:
+            udef = unit_map[uid]
+            mc = get_merge_count_for_unit(uid, config)
+            max_copies_3star = float(mc * mc)
+            owned = copies_owned_map.get(uid, 0)
+            if owned < mc:
+                needed = mc - owned
+            elif owned < mc * mc:
+                needed = (mc * mc) - owned
+            else:
+                needed = 0
+            max_pool = max(1, int(config.pool_sizes_by_cost.get(udef.cost, 10)))
+            slot_vec[0] = 1.0
+            slot_vec[1] = _clamp01(udef.cost / 7.0)
+            slot_vec[2] = _clamp01(owned / max_copies_3star)
+            slot_vec[3] = _clamp01(needed / max_copies_3star)
+            slot_vec[4] = _clamp01(state.pool_remaining.get(uid, 0) / float(max_pool))
+            slot_vec[5 + unit_index[uid]] = 1.0
+        obs.extend(slot_vec)
+
+    # Bench slots: [occupied, star/3.0, cost/7.0, copies_owned_norm, pool_remaining_norm, one_hot]
+    for j in range(bench_size):
+        inst = state.bench[j] if j < len(state.bench) else None
+        slot_vec = [0.0] * (5 + num_units)
+        if inst is not None and inst.unit_id in unit_index:
+            uid = inst.unit_id
+            udef = unit_map[uid]
+            mc = get_merge_count_for_unit(uid, config)
+            max_pool = max(1, int(config.pool_sizes_by_cost.get(udef.cost, 10)))
+            slot_vec[0] = 1.0
+            slot_vec[1] = _clamp01(inst.star / 3.0)
+            slot_vec[2] = _clamp01(udef.cost / 7.0)
+            slot_vec[3] = _clamp01(copies_owned_map.get(uid, 0) / float(mc * mc))
+            slot_vec[4] = _clamp01(state.pool_remaining.get(uid, 0) / float(max_pool))
+            slot_vec[5 + unit_index[uid]] = 1.0
+        obs.extend(slot_vec)
+
+    # Board slots (max_board_slots=14): [occupied, star/3.0, cost/7.0, copies_owned_norm, pool_remaining_norm, row/2.0, col/6.0, one_hot]
+    for k in range(max_board_slots):
+        slot_vec = [0.0] * (7 + num_units)
+        if k < len(state.board):
+            inst = state.board[k]
+            uid = inst.unit_id
+            if uid in unit_index:
+                udef = unit_map[uid]
+                mc = get_merge_count_for_unit(uid, config)
+                max_pool = max(1, int(config.pool_sizes_by_cost.get(udef.cost, 10)))
+                raw_u = raw_units_by_id.get(uid, {})
+                default_r = row_pref.get(raw_u.get("row_position", "Front Row"), 2)
+                row_val = inst.row if 0 <= inst.row <= 2 else default_r
+                col_val = inst.col if 0 <= inst.col <= 6 else 3
+                slot_vec[0] = 1.0
+                slot_vec[1] = _clamp01(inst.star / 3.0)
+                slot_vec[2] = _clamp01(udef.cost / 7.0)
+                slot_vec[3] = _clamp01(copies_owned_map.get(uid, 0) / float(mc * mc))
+                slot_vec[4] = _clamp01(state.pool_remaining.get(uid, 0) / float(max_pool))
+                slot_vec[5] = _clamp01(row_val / 2.0)
+                slot_vec[6] = _clamp01(col_val / 6.0)
+                slot_vec[7 + unit_index[uid]] = 1.0
+        obs.extend(slot_vec)
+
+    if config.feature_flags.use_synergies:
+        syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+        for syn in config.synergies:
+            obs.append(_clamp01(syn_counts.get(syn.id, 0) / 6.0))
+
+    if config.feature_flags.use_items:
+        item_bag_cap = max(1, int(config.board.get("item_bag_size", 6)))
+        crystal_cap = max(1, int(config.board.get("crystal_bag_size", 3)))
+        equipped_total = sum(len(u.items) for u in state.board)
+        obs.extend([
+            _clamp01(len(state.item_bag) / item_bag_cap),
+            _clamp01(state.crystal_bag / crystal_cap),
+            _clamp01(equipped_total / max(1, max_board_slots * 3)),
+        ])
+        # Per-slot item bag archetype one-hot encoding: [occupied, archetype_one_hot...]
+        # Exclusive items & Battle Spells map via config-driven `obs_archetype_id` (keeps obs_n unchanged).
+        item_keys = meta["item_keys"]
+        item_idx = meta["item_idx"]
+        ex_map = meta.get("exclusive_to_obs_archetype", {})
+        num_item_types = len(item_keys)
+        for slot_i in range(layout["item_bag_size"]):
+            it_vec = [0.0] * (1 + num_item_types)
+            if slot_i < len(state.item_bag):
+                it_id = state.item_bag[slot_i]
+                mapped_id = it_id if it_id in item_idx else ex_map.get(it_id, "")
+                it_vec[0] = 1.0
+                if mapped_id in item_idx:
+                    it_vec[1 + item_idx[mapped_id]] = 1.0
+            obs.extend(it_vec)
+
+    if config.feature_flags.use_cards:
+        card_keys = meta["card_keys"]
+        card_idx = meta["card_idx"]
+        obs.extend([
+            1.0 if state.card_phase_active else 0.0,
+            _clamp01(state.card_rerolls_left / 2.0),
+            _clamp01(state.team_atk_bonus_pct),
+            _clamp01(state.team_hp_bonus_pct),
+        ])
+        for offer_pos in range(2):
+            offer_vec = [0.0] * len(card_keys)
+            if state.card_phase_active and offer_pos < len(state.card_offers):
+                c_key = state.card_offers[offer_pos]
+                if c_key in card_idx:
+                    offer_vec[card_idx[c_key]] = 1.0
+            obs.extend(offer_vec)
+
+    if config.feature_flags.use_commanders:
+        cmd_list = config.raw.get("commander_archetypes", [])
+        cmd_vec = [1.0 if c.get("id") == state.commander_id else 0.0 for c in cmd_list]
+        obs.extend(cmd_vec)
+        obs.extend([
+            1.0 if can_use_commander_skill(state, config) else 0.0,
+            _clamp01(state.commander_skill_charges / 3.0),
+            _clamp01(state.free_shop_buys_left / 2.0),
+            _clamp01(state.commander_special_progress),
+        ])
+
+    if config.feature_flags.use_lobby_bots:
+        num_bots = max(1, int(config.raw.get("lobby_bots", {}).get("num_bots", 7)))
+        alive_norm = _clamp01(state.alive_bots_count / num_bots)
+        threat_ratio = _clamp01(state.lobby_assassin_threat_ratio)
+        opp_assn_norm = (
+            _clamp01(state.next_opp_assassin_count / 4.0)
+            if state.next_opp_assassin_count >= 0
+            else threat_ratio
+        )
+        opp_star_norm = (
+            _clamp01(state.next_opp_avg_star / 3.0)
+            if state.next_opp_avg_star >= 0.0
+            else 0.5
+        )
+        opp_size_norm = (
+            _clamp01(state.next_opp_board_size / max(1, max_board_slots))
+            if state.next_opp_board_size >= 0
+            else 0.5
+        )
+        obs.extend([alive_norm, threat_ratio, opp_assn_norm, opp_star_norm, opp_size_norm])
+
+    return obs
+
+
+def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
+    """Return binary mask (1=legal, 0=illegal) for all discrete actions."""
+    layout = get_action_layout(config)
+    mask = [0] * layout["total"]
+    if state.done:
+        return mask
+
+    # During Go Go Card selection phase, only card pick/reroll actions are legal
+    if config.feature_flags.use_cards and state.card_phase_active and layout["card_offset"] >= 0:
+        c_off = layout["card_offset"]
+        if len(state.card_offers) >= 1:
+            mask[c_off] = 1
+        if len(state.card_offers) >= 2:
+            mask[c_off + 1] = 1
+        if state.card_rerolls_left > 0:
+            mask[c_off + 2] = 1
+        return mask
+
+    shop_slots = layout["shop_slots"]
+    bench_size = layout["bench_size"]
+    max_board_slots = layout["max_board_slots"]
+    reroll_cost = int(config.economy["reroll_cost"])
+    xp_cost = int(config.economy["xp_buy_cost"])
+    max_level = int(config.economy["max_level"])
+    unit_map: Dict[str, UnitDef] = config.unit_by_id
+
+    # 0: END_PREP is always legal while match is active
+    mask[0] = 1
+
+    # Enforce per-round prep action cap to prevent infinite zero-cost action loops
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+    if state.prep_actions_this_round >= max_prep:
+        return mask
+
+    has_bench_space = any(b is None for b in state.bench)
+    alice_fav = str(state.commander_state.get("alice_fav_uid", ""))
+    for i in range(shop_slots):
+        uid = state.shop[i] if i < len(state.shop) else None
+        if uid is not None and uid in unit_map:
+            is_free = (state.free_shop_buys_left > 0) or (
+                i < len(state.shop_free_slots) and bool(state.shop_free_slots[i])
+            )
+            eff_cost = 0 if is_free else unit_map[uid].cost
+            alice_stackable = bool(alice_fav and uid == alice_fav and any(u.unit_id == uid for u in state.board))
+            if state.gold >= eff_cost and (has_bench_space or can_buy_and_merge(state, uid, config) or alice_stackable):
+                mask[1 + i] = 1
+
+    if state.gold >= reroll_cost:
+        mask[layout["reroll_idx"]] = 1
+
+    if state.level < max_level and state.gold >= xp_cost:
+        mask[layout["xp_idx"]] = 1
+
+    can_deploy = len(state.board) < min(max_board_slots, state.level + state.bonus_capacity)
+    for j in range(bench_size):
+        if j < len(state.bench) and state.bench[j] is not None:
+            if can_deploy:
+                mask[layout["deploy_offset"] + j] = 1
+            mask[layout["sell_offset"] + j] = 1
+
+    # Board recall & direct board sell actions
+    for k in range(min(len(state.board), max_board_slots)):
+        if has_bench_space:
+            mask[layout["recall_board_offset"] + k] = 1
+        mask[layout["sell_board_offset"] + k] = 1
+
+    # Compact 2-action team formations (at most one switch per round to prevent oscillation loops)
+    if len(state.board) >= 2 and not state.formation_changed_this_round:
+        f_off = layout["formation_offset"]
+        if state.formation_id != 0:
+            mask[f_off] = 1
+        if state.formation_id != 1:
+            mask[f_off + 1] = 1
+
+    if config.feature_flags.use_items:
+        max_items_per_unit = int(config.board.get("max_items_per_unit", 3))
+        has_item_slot = any(len(u.items) < max_items_per_unit for u in state.board)
+        if has_item_slot:
+            for k in range(min(len(state.item_bag), layout["item_bag_size"])):
+                mask[layout["equip_offset"] + k] = 1
+
+        if layout["crystal_idx"] >= 0 and state.crystal_bag > 0 and len(state.board) > 0:
+            if any(len(u.bonus_synergies) == 0 for u in state.board):
+                mask[layout["crystal_idx"]] = 1
+
+    if layout["cmd_skill_idx"] >= 0 and can_use_commander_skill(state, config):
+        mask[layout["cmd_skill_idx"]] = 1
+
+    return mask

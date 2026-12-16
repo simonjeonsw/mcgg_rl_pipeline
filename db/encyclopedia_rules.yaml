@@ -1,0 +1,64 @@
+schema_version: 1.0.0
+generated_at_utc: '2026-12-12T14:20:19.438262+00:00'
+economy:
+  starting_level: 3
+  starting_gold: 2
+  base_round_income: 5
+  interest_step: 10
+  interest_per_step: 2
+  max_interest: 4
+  victory_gold_reward: 1
+  round_auto_xp: 2
+  streak_bonus_by_length:
+    '3': 1
+    '4': 2
+    5+: 3
+  streak_applies_to_losses: true
+  upgrade_gold_cost_by_level:
+    3_to_4: 3
+    4_to_5: 8
+    5_to_6: 20
+    6_to_7: 32
+    7_to_8: 40
+    8_to_9: 54
+    9_to_10: 74
+pool_sizes_by_cost:
+  '1': 25
+  '2': 21
+  '3': 18
+  '4': 14
+  '5': 9
+  '7': 18
+combat:
+  merge_count_1_to_5_gold: 3
+  merge_count_7_gold: 4
+  commander_dmg_formula: round_base_dmg + total_star_levels_of_surviving_units
+  round_base_dmg_table:
+    I-2_to_I-4: 3
+    II-1_to_II-4: 5
+    II-5_to_II-6: 6
+    III-1_to_III-3: 7
+    III-4_to_III-6: 11
+    IV-1_to_IV-3: 13
+    IV-4_to_IV-6: 14
+    V-1_to_V-5: 15
+  base_def_by_row_position:
+    Front Row: 36
+    Back Row: 24
+  defense_constant: 120
+  defense_formula: DEF / (DEF + 120)
+conflicts_and_notes:
+  lv1_lv2_shop_odds: UNREADABLE / NOT_IN_K004 (game starts at Lv.3)
+  k006_inset_lv3_example: 65%/30%/5%/0%/0% (differs from K-004 table 60%/30%/10%/0%/0%;
+    K-004 confirmed authoritative)
+  max_rounds: 32
+  defense_constant: 120
+  defense_formula: DEF / (DEF + 120)
+board:
+  bench_size: 8
+  full_board_cols: 7
+  full_board_rows: 6
+  player_half_cols: 7
+  player_half_rows: 3
+  opponent_half_cols: 7
+  opponent_half_rows: 3

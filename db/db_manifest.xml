@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<db_manifest generated_at_utc="2026-12-14T13:52:26.127136+00:00">
+  <dataset file="units_db.json" format="json" record_count="53" source_folder="Unit_stats + Hero_DB.py + Hero_Images + unit_stats_by_name/*_details.png" needs_manual_check_count="1" />
+  <dataset file="units_db.csv" format="csv" record_count="53" source_folder="Unit_stats + Hero_DB.py + Hero_Images + unit_stats_by_name/*_details.png" needs_manual_check_count="1" />
+  <dataset file="synergies_db.json" format="json" record_count="20" source_folder="Synergy + Templates_Captured" needs_manual_check_count="0" />
+  <dataset file="synergies_db.csv" format="csv" record_count="20" source_folder="Synergy + Templates_Captured" needs_manual_check_count="0" />
+  <dataset file="cards_db.json" format="json" record_count="212" source_folder="GoGoCards" needs_manual_check_count="0" />
+  <dataset file="cards_db.csv" format="csv" record_count="212" source_folder="GoGoCards" needs_manual_check_count="0" />
+  <dataset file="items_db.json" format="json" record_count="120" source_folder="Items + Unit_stats/K-014..K-047" needs_manual_check_count="0" />
+  <dataset file="items_db.csv" format="csv" record_count="120" source_folder="Items + Unit_stats/K-014..K-047" needs_manual_check_count="0" />
+  <dataset file="commanders_db.json" format="json" record_count="20" source_folder="Commander" needs_manual_check_count="0" />
+  <dataset file="commanders_db.csv" format="csv" record_count="20" source_folder="Commander" needs_manual_check_count="0" />
+  <dataset file="encyclopedia_rules.yaml" format="yaml" record_count="1" source_folder="Encyclopedia" needs_manual_check_count="0" />
+  <dataset file="shop_odds.csv" format="csv" record_count="10" source_folder="Encyclopedia/K-004.png" needs_manual_check_count="2" />
+  <dataset file="unmapped_stat_tables.json" format="json" record_count="35" source_folder="Items/K-089..K-123 (reclassified hero stat tables)" needs_manual_check_count="35" />
+</db_manifest>

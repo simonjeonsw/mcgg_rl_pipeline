@@ -1,0 +1,376 @@
+[
+  {
+    "id": "aamon",
+    "name": "Aamon",
+    "skills": [
+      {
+        "title": "Blade of Resonance",
+        "description": "Obtain 1 Mirror Device at the start of the match. When a Hero reaches 2-Star, you'll get 1 Shard(s). 7 Shard(s) will",
+        "trigger": "Passive"
+      },
+      {
+        "title": "be automatically converted into 1 Mirror Device(s). You",
+        "description": "can Obtain up to 2 Mirror Devices. Skybreaker Blade Gain 12 extra Gold each time a Mirror Device is created.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Blade of Resonance\nObtain 1 Mirror Device at the start of the match. When a\nHero reaches 2-Star, you'll get 1 Shard(s). 7 Shard(s) will\nPassive\nbe automatically converted into 1 Mirror Device(s). You\ncan Obtain up to 2 Mirror Devices.\nSkybreaker Blade\nGain 12 extra Gold each time a Mirror Device is created.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Aamon.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "alice",
+    "name": "Alice",
+    "skills": [
+      {
+        "title": "Abyssal Gaze",
+        "description": "they no longer require three identical Heroes to Star up. Instead, obtaining an identical Hero increases the Hero's attributes, up to 8 times. Crimson Grace use the skill to obtain a I-Star version of the selected Hero. The Hero can receive 4 additional attribute boosts, gaining 10% Hybrid ATK and 10% Max HP each time.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nAbyssal Gaze\nthey no longer require three identical Heroes to Star up.\nInstead, obtaining an identical Hero increases the Hero's\nattributes, up to 8 times.\nCrimson Grace\nuse the skill to obtain a I-Star version of the selected\nHero. The Hero can receive 4 additional attribute boosts,\ngaining 10% Hybrid ATK and 10% Max HP each time.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Alice.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "chou",
+    "name": "Chou",
+    "skills": [
+      {
+        "title": "Warrior's Honor",
+        "description": "Gain 2 Gold after winning a round.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Win or Lose",
+        "description": "Additionally, gain 2 Gold after losing a round.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Warrior's Honor\nGain 2 Gold after winning a round.\nPassive\nWin or Lose\nAdditionally, gain 2 Gold after losing a round.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Chou.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "dyroth",
+    "name": "Dyrroth",
+    "skills": [
+      {
+        "title": "Abyssal Devourer",
+        "description": "From Round 1-3, Dyrroth can devour a I-Star Hero every 3 round(s) and return a Hero with higher quality (Gold cost +1, max 5-Gold). Abyssal Favor Dyrroth gains 2 Commander EXP per devour. After every 1 devour(s), the next devour grants 2 Heroes, each",
+        "trigger": "Passive"
+      },
+      {
+        "title": "sharing one Synergy as the devoured one. (Devouring",
+        "description": "5-Gold Heroes grants 2 random 5-Gold Heroes.)",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nAbyssal Devourer\nFrom Round 1-3, Dyrroth can devour a I-Star Hero every 3\nround(s) and return a Hero with higher quality (Gold cost\n+1, max 5-Gold).\nAbyssal Favor\nDyrroth gains 2 Commander EXP per devour. After every\n1 devour(s), the next devour grants 2 Heroes, each\nPassive\nsharing one Synergy as the devoured one. (Devouring\n5-Gold Heroes grants 2 random 5-Gold Heroes.)",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Dyroth.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "franco",
+    "name": "Franco",
+    "skills": [
+      {
+        "title": "Hook Plunder",
+        "description": "Starting from Round 1-3, when battle starts, launch an Iron Hook at a random enemy to obtain Loot of corresponding Quality. Up to 3 pieces of Loot can exist at a time. Tap the Skill button at any time to open the Loot interface and manually convert Loot into Gold. Bountiful Return Gain 1 Gold and 1 Commander Shield from Loot fusion.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nHook Plunder\nStarting from Round 1-3, when battle starts, launch an\nIron Hook at a random enemy to obtain Loot of\ncorresponding Quality. Up to 3 pieces of Loot can exist at\na time. Tap the Skill button at any time to open the Loot\ninterface and manually convert Loot into Gold.\nBountiful Return\nGain 1 Gold and 1 Commander Shield from Loot fusion.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Franco.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "guinevere",
+    "name": "Guinevere",
+    "skills": [
+      {
+        "title": "Super Magic",
+        "description": "Obtain Equipment x1 at match start. 14% chance for 1 free Hero(es) to appear in Shop after auto-refresh. Mystic Evolution Chance of finding free Hero(es) increases to 23%.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Passive\nPassive\nSuper Magic\nObtain Equipment x1 at match start. 14% chance for 1\nfree Hero(es) to appear in Shop after auto-refresh.\nMystic Evolution\nChance of finding free Hero(es) increases to 23%.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Guinevere.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "gusion",
+    "name": "Gusion",
+    "skills": [
+      {
+        "title": "Light Sigil",
+        "description": "Gusion summons a Light Sigil displaying a random Role Synergy. Drag a Hero onto the Sigil to grant that Hero the",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Synergy. The Sigil then expires, granting 8 Gold. You",
+        "description": "have 3 chance(s) to refresh the Role Synergy. When other players inherit Heroes from Gusion, Synergies granted by the Light Sigil will not be inherited. Sigil Resonance After Stage II, the Sigil can be used one additional time.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Light Sigil\nGusion summons a Light Sigil displaying a random Role\nSynergy. Drag a Hero onto the Sigil to grant that Hero the\nPassive\nSynergy. The Sigil then expires, granting 8 Gold. You\nhave 3 chance(s) to refresh the Role Synergy.\nWhen other players inherit Heroes from Gusion,\nSynergies granted by the Light Sigil will not be inherited.\nSigil Resonance\nAfter Stage II, the Sigil can be used one additional time.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Gusion.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "harley",
+    "name": "Harley",
+    "skills": [
+      {
+        "title": "Midas Touch!",
+        "description": "Usable from Round 11-3. Refresh the Shop 1 time(s) to fill it with 5-Gold Hero x3. Gain 2 free Hero purchase(s) this round. Gold! Gold! Gold! The Shop refresh in the Active Skill now fills the Shop with 5-Gold Hero x5.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nMidas Touch!\nUsable from Round 11-3. Refresh the Shop 1 time(s) to fill\nit with 5-Gold Hero x3. Gain 2 free Hero purchase(s) this\nround.\nGold! Gold! Gold!\nThe Shop refresh in the Active Skill now fills the Shop\nwith 5-Gold Hero x5.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Harley.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "kagura",
+    "name": "Kagura",
+    "skills": [
+      {
+        "title": "Shield Umbrella",
+        "description": "During Preparation Stage, you can select a Hero to gain Shield. When that Hero's HP first drops below 50% in battle, they gain a Shield equal to 60% of their Max HP. Yin Yang Gathering Shield value increases to 135% Of Max HP.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nShield Umbrella\nDuring Preparation Stage, you can select a Hero to gain\nShield. When that Hero's HP first drops below 50% in\nbattle, they gain a Shield equal to 60% of their Max HP.\nYin Yang Gathering\nShield value increases to 135% Of Max HP.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Kagura.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "lancelot",
+    "name": "Lancelot",
+    "skills": [
+      {
+        "title": "Golden Legacy",
+        "description": "No longer earns Interest. Starting from 1/11/111 and subsequent stages, gain 213/3 bonus Gold each round.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "At the end of each round, all Gold is consumed to",
+        "description": "upgrade Lancelot. Golden Blade From Stage 1/11/111 onward, bonus Gold increases to 4/5/5.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Golden Legacy\nNo longer earns Interest. Starting from 1/11/111 and\nsubsequent stages, gain 213/3 bonus Gold each round.\nPassive\nAt the end of each round, all Gold is consumed to\nupgrade Lancelot.\nGolden Blade\nFrom Stage 1/11/111 onward, bonus Gold increases to 4/5/5.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Lancelot.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "layla",
+    "name": "Layla",
+    "skills": [
+      {
+        "title": "Hologram: Destruction Rush",
+        "description": "Layla generates a hologram that emits lasers to penetrate enemies, dealing 400 Physical DMG, and increasing ATK speed by 3% each round. Hologram: Synergy Freedom For every 6500 DMG dealt, obtain a Hero from your highest activated Synergy in the next round.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Passive\nPassive\nHologram: Destruction Rush\nLayla generates a hologram that emits lasers to penetrate\nenemies, dealing 400 Physical DMG, and increasing ATK\nspeed by 3% each round.\nHologram: Synergy Freedom\nFor every 6500 DMG dealt, obtain a Hero from your\nhighest activated Synergy in the next round.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Layla.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "ling",
+    "name": "Ling",
+    "skills": [
+      {
+        "title": "Showdown",
+        "description": "Ling creates a Dueling Ring on the Chessboard that lasts for 25s. When battle starts, the ally in this ring will drag the farthest enemy into the ring and fight with only Basic ATKs. The ally in the Dueling Ring gains 100% extra ATK Speed.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Transcendent Stance",
+        "description": "After winning a duel, permanently gain 8% extra Hybrid ATK (up to 11 stacks).",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Showdown\nLing creates a Dueling Ring on the Chessboard that lasts for 25s. When battle starts, the ally in this ring will drag the farthest enemy into the ring and fight with only Basic ATKs. The ally in the Dueling Ring gains 100% extra ATK Speed.\nTranscendent Stance\nAfter winning a duel, permanently gain 8% extra Hybrid ATK (up to 11 stacks).",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Unit_Skills\\Ling (2).png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "lunox",
+    "name": "Lunox",
+    "skills": [
+      {
+        "title": "Power of Chaos",
+        "description": "Usable after Stage 1-2. Lunox selects a Hero without a Blessing and grants them a random Blessing. Can be used 1 time(s). Blessing: The Hero with the Blessing effect adds 1 count to their Role or Faction Synergy. Blessings granted by Lunox cannot be transferred using the Blessing Shifter. Power of Order After Lunox casts her skill, gain 2 random Hero(es) from the Synergy it grants (affected by current Shop refresh probabilities) and 2 Gold.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nPower of Chaos\nUsable after Stage 1-2. Lunox selects a Hero without a\nBlessing and grants them a random Blessing. Can be\nused 1 time(s).\nBlessing: The Hero with the Blessing effect adds 1 count\nto their Role or Faction Synergy.\nBlessings granted by Lunox cannot be transferred using\nthe Blessing Shifter.\nPower of Order\nAfter Lunox casts her skill, gain 2 random Hero(es) from\nthe Synergy it grants (affected by current Shop refresh\nprobabilities) and 2 Gold.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Lunox.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "minotaour",
+    "name": "Minotaur",
+    "skills": [
+      {
+        "title": "Molten Decree",
+        "description": "Select an Equipment to enhance. Can be used 3 time(s). (Special Equipment and Enhanced Equipment cannot be enhanced.) Bloodline Resonance Obtain 1 Equipment Chest(s). Gain 3 Gold for every Equipment enhanced by the skill.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nMolten Decree\nSelect an Equipment to enhance. Can be used 3 time(s).\n(Special Equipment and Enhanced Equipment cannot be\nenhanced.)\nBloodline Resonance\nObtain 1 Equipment Chest(s). Gain 3 Gold for every\nEquipment enhanced by the skill.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Minotaour.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "moscov",
+    "name": "Moskov",
+    "skills": [
+      {
+        "title": "Power of Shadow",
+        "description": "Creates a Shadow Field on the side of the Battle Area. Place the designated I-Gold, 2-Gold, 3-Gold, and 4-Gold",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Heroes one by one (gain 5 Gold each time) to complete",
+        "description": "the ritual. Then place a Hero in it to gain Power Of Shadows, enhancing their Hybrid ATK by 15% and HP by 15%. Dark Star Generates two additional I-Star copies of the enhanced Hero.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Power of Shadow\nCreates a Shadow Field on the side of the Battle Area.\nPlace the designated I-Gold, 2-Gold, 3-Gold, and 4-Gold\nPassive\nHeroes one by one (gain 5 Gold each time) to complete\nthe ritual. Then place a Hero in it to gain Power Of\nShadows, enhancing their Hybrid ATK by 15% and HP by\n15%.\nDark Star\nGenerates two additional I-Star copies of the enhanced\nHero.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Moscov.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "nana",
+    "name": "Nana",
+    "skills": [
+      {
+        "title": "Molina's Blessing",
+        "description": "Nana avoids her first death, surviving with 1 HP.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Molina's Gift",
+        "description": "Gain 8 Gold for every 10 DMG taken, up to 3 times. Triggering this effect 3 times grants extra Equipment",
+        "trigger": "Passive"
+      },
+      {
+        "title": "Chest xl.",
+        "description": "",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Molina's Blessing\nNana avoids her first death, surviving with 1 HP.\nPassive\nMolina's Gift\nGain 8 Gold for every 10 DMG taken, up to 3 times.\nTriggering this effect 3 times grants extra Equipment\nPassive\nChest xl.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Nana.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "paquito",
+    "name": "Paquito",
+    "skills": [
+      {
+        "title": "Fist of Glory",
+        "description": "In Round 1-4 and Round 11-6, obtain Boxing Gloves for 3-Gold and 4-Gold Heroes respectively. Equip the Glove",
+        "trigger": "Passive"
+      },
+      {
+        "title": "to a Hero of the corresponding cost to obtain their I-Star",
+        "description": "copy x2. Champ Stance In Round 111-6, obtain a Boxing Glove for 5-Gold Heroes. Equip the Glove to a Hero of this cost to obtain their",
+        "trigger": "Passive"
+      },
+      {
+        "title": "I-Star copy x2.",
+        "description": "",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Fist of Glory\nIn Round 1-4 and Round 11-6, obtain Boxing Gloves for\n3-Gold and 4-Gold Heroes respectively. Equip the Glove\nPassive\nto a Hero of the corresponding cost to obtain their I-Star\ncopy x2.\nChamp Stance\nIn Round 111-6, obtain a Boxing Glove for 5-Gold Heroes.\nEquip the Glove to a Hero of this cost to obtain their\nPassive\nI-Star copy x2.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Paquito.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "ruby",
+    "name": "Ruby",
+    "skills": [
+      {
+        "title": "Red Hood's Rage",
+        "description": "Obtain 2 pieces of Equipment: Cloak and Scythe. Cloak: The Cloak carrier's Basic ATKs apply a Rage Mark",
+        "trigger": "Passive"
+      },
+      {
+        "title": "to the current target. When the marked enemy dies, the",
+        "description": "carrier restores 10% HP. (Only 1 Rage Mark can exist at a time. It transfers to a new target when the carrier switches targets.) Scythe: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Life from Death Cloak and Scythe both gain additional Passive effects: Cloak: upon death, the Cloak carrier resurrects with 30%",
+        "trigger": "Passive"
+      },
+      {
+        "title": "HP (once per round).",
+        "description": "Scythe: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid AT K.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Red Hood's Rage\nObtain 2 pieces of Equipment: Cloak and Scythe.\nCloak: The Cloak carrier's Basic ATKs apply a Rage Mark\nPassive\nto the current target. When the marked enemy dies, the\ncarrier restores 10% HP. (Only 1 Rage Mark can exist at a\ntime. It transfers to a new target when the carrier\nswitches targets.)\nScythe: Deal 260% Physical DMG based on Adaptive ATK\nto the enemy with the Rage Mark every 2s.\nLife from Death\nCloak and Scythe both gain additional Passive effects:\nCloak: upon death, the Cloak carrier resurrects with 30%\nPassive\nHP (once per round).\nScythe: After the Cloak carrier resurrects, the Scythe\ncarrier gains 55% Hybrid AT K.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Ruby.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "vale",
+    "name": "Vale",
+    "skills": [
+      {
+        "title": "Updraft",
+        "description": "Select a Hero. Refresh the Shop to display Heroes that share at least one Synergy with the selected Hero, and gain 1 chance(s) to purchase a Hero for free. Gain one skill charge upon reaching each Of Commander Levels 41 618110. Shifting Wind Gain one additional skill charge upon reaching each of Commander Levels 51719.",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Active\nPassive\nUpdraft\nSelect a Hero. Refresh the Shop to display Heroes that\nshare at least one Synergy with the selected Hero, and\ngain 1 chance(s) to purchase a Hero for free. Gain one\nskill charge upon reaching each Of Commander Levels 41\n618110.\nShifting Wind\nGain one additional skill charge upon reaching each of\nCommander Levels 51719.",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Vale.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "valir",
+    "name": "Valir",
+    "skills": [
+      {
+        "title": "Blazing Inferno",
+        "description": "Valir can choose GO GO Cards twice in the GO GO Card Stage of Round 11-3.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "(Skill effect adjusted in Magic Crystal: Rune mode: Gain",
+        "description": "15 Commander EXP at the start of Round 11-3.) Incinerate Gain extra Commander EXP based on Card Quality in Round 11-3: 16 EXP for purple card. 26 EXP for blue card.",
+        "trigger": "Passive"
+      },
+      {
+        "title": "(Skill effect adjusted in Magic Crystal: Rune mode: Gain",
+        "description": "15 extra Commander EXP at the start of Round 11-3.)",
+        "trigger": "unknown"
+      }
+    ],
+    "raw_ocr": "Blazing Inferno\nValir can choose GO GO Cards twice in the GO GO Card\nStage of Round 11-3.\nPassive\n(Skill effect adjusted in Magic Crystal: Rune mode: Gain\n15 Commander EXP at the start of Round 11-3.)\nIncinerate\nGain extra Commander EXP based on Card Quality in\nRound 11-3: 16 EXP for purple card. 26 EXP for blue card.\nPassive\n(Skill effect adjusted in Magic Crystal: Rune mode: Gain\n15 extra Commander EXP at the start of Round 11-3.)",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Valir.png",
+    "needs_manual_check": false
+  },
+  {
+    "id": "wanwan",
+    "name": "Wanwan",
+    "skills": [
+      {
+        "title": "Tiger Pounce",
+        "description": "The first time an enemy Hero's HP drops below 30%, Wanwan attacks the enemy Hero with the lowest HP 20",
+        "trigger": "Passive"
+      },
+      {
+        "title": "time(s), dealing 180 1 310 1 430 1 550 Physical DMG",
+        "description": "depending on the current stage. Reinforcement Gain 1 Gold when killing an enemy Hero, up to 3 times.",
+        "trigger": "Passive"
+      }
+    ],
+    "raw_ocr": "Tiger Pounce\nThe first time an enemy Hero's HP drops below 30%,\nWanwan attacks the enemy Hero with the lowest HP 20\nPassive\ntime(s), dealing 180 1 310 1 430 1 550 Physical DMG\ndepending on the current stage.\nReinforcement\nGain 1 Gold when killing an enemy Hero, up to 3 times.\nPassive",
+    "source_image": "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Commander\\Wanwan.png",
+    "needs_manual_check": false
+  }
+]

@@ -1,0 +1,579 @@
+{
+  "scanned_at_utc": "2026-12-12T07:40:51.455113+00:00",
+  "input_dir": "C:\\Program Files (x86)\\MagicChessGoGo",
+  "allowed_extensions": [
+    ".csv",
+    ".ini",
+    ".json",
+    ".xml",
+    ".yaml",
+    ".yml"
+  ],
+  "ingested_count": 31,
+  "skipped_by_extension": {
+    ".dll": 56,
+    ".lib": 3,
+    ".log": 6,
+    ".txt": 4,
+    ".bat": 1,
+    ".exe": 11,
+    ".exp": 1,
+    ".so": 1,
+    ".dat": 8,
+    ".z": 1,
+    ".ico": 1,
+    ".otf": 1,
+    ".ttf": 20,
+    ".png": 91,
+    ".frag": 1,
+    "<no_ext>": 46,
+    ".crc": 3,
+    ".crt": 1,
+    ".pdb": 6,
+    ".tgrp_0": 1,
+    ".json": 1,
+    ".info": 1,
+    ".config": 7,
+    ".assets": 5,
+    ".ress": 2,
+    ".activitynew_view_signin2021_png": 1,
+    ".uishoppagecommendmc": 14,
+    ".2083actcdn_png": 6,
+    ".avatar": 56,
+    ".go2nodereward_png": 8,
+    ".50263actcdn_png": 1,
+    ".jpg": 1,
+    ".50216actcdn_png": 7,
+    ".activitynew_view_adpushmc_png": 10,
+    ".11172actcdn_png": 4,
+    ".2772actcdn_png": 6,
+    ".hotactmergetabpage": 1,
+    ".50420actcdn_png": 2,
+    ".50698actcdn_png": 2,
+    ".11593actcdn_png": 2,
+    ".50686actcdn": 1,
+    ".m2activitytaskview": 1,
+    ".sign21daytabpage": 1,
+    ".2689actcdn_png": 1,
+    ".bytes": 22,
+    ".unity3d": 41800,
+    ".bin": 4,
+    ".aspx": 3,
+    ".map": 3,
+    ".browser": 3,
+    ".vuplex": 1,
+    ".pak": 58,
+    ".mp4": 9,
+    ".bnk": 3019,
+    ".pem": 1
+  },
+  "parse_errors": [
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\dragon2017\\assets\\version\\windows\\checkversion.xml",
+      "error": "syntax error: line 1, column 0"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\il2cpp_data\\etc\\mono\\browscap.ini",
+      "error": "'utf-8' codec can't decode byte 0xe2 in position 81885: invalid continuation byte"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Art\\windows\\Unity5Resource.ini",
+      "error": "File contains no section headers.\nfile: '<string>', line: 1\n'War_Pbs_Hero_C_Optimize.shader\\n'"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-aliyun.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-indev.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-production.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\ResCheckConf.xml",
+      "error": "junk after document element: line 2649, column 0"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\UI\\windows\\uiatlas.ini",
+      "error": "File contains no section headers.\nfile: '<string>', line: 1\n'<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n'"
+    }
+  ],
+  "ingested_files": [
+    {
+      "relative_path": "com_mobilechess_gp_moonton_moonton_launcherVersion.json",
+      "format": "json",
+      "size_bytes": 20,
+      "top_keys": [
+        "version"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "global.ini",
+      "format": "ini",
+      "size_bytes": 45,
+      "top_keys": [
+        "global_config"
+      ],
+      "sample_data": {
+        "global_config": {
+          "channel": "moonton",
+          "language": "-1"
+        }
+      }
+    },
+    {
+      "relative_path": "manifest.json",
+      "format": "json",
+      "size_bytes": 22758,
+      "top_keys": [
+        "version",
+        "channel",
+        "files"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\AssetManifest.json",
+      "format": "json",
+      "size_bytes": 3157,
+      "top_keys": [
+        "assets/app_icon.ico",
+        "assets/lang_config.json",
+        "packages/cupertino_icons/assets/CupertinoIcons.ttf",
+        "packages/file_icon/fonts/seti.ttf",
+        "packages/flutter_icons/fonts/AntDesign.ttf",
+        "packages/flutter_icons/fonts/Entypo.ttf",
+        "packages/flutter_icons/fonts/EvilIcons.ttf",
+        "packages/flutter_icons/fonts/Feather.ttf",
+        "packages/flutter_icons/fonts/FontAwesome.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Brands.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Regular.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Solid.ttf",
+        "packages/flutter_icons/fonts/Foundation.ttf",
+        "packages/flutter_icons/fonts/Ionicons.ttf",
+        "packages/flutter_icons/fonts/MaterialCommunityIcons.ttf",
+        "packages/flutter_icons/fonts/MaterialIcons.ttf",
+        "packages/flutter_icons/fonts/Octicons.ttf",
+        "packages/flutter_icons/fonts/SimpleLineIcons.ttf",
+        "packages/flutter_icons/fonts/Zocial.ttf",
+        "packages/flutter_icons/fonts/weathericons.ttf"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\FontManifest.json",
+      "format": "json",
+      "size_bytes": 2167,
+      "top_keys": [
+        "list[19]"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\assets\\lang_config.json",
+      "format": "json",
+      "size_bytes": 410,
+      "top_keys": [
+        "global",
+        "asia_pacific",
+        "china",
+        "win_*"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang\\en_US.json",
+      "format": "json",
+      "size_bytes": 199,
+      "top_keys": [
+        "home-title",
+        "welcome",
+        "login-label",
+        "password-label",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang\\pt_BR.json",
+      "format": "json",
+      "size_bytes": 197,
+      "top_keys": [
+        "home-title",
+        "welcome",
+        "login-label",
+        "password-label",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang2\\en_US.json",
+      "format": "json",
+      "size_bytes": 73,
+      "top_keys": [
+        "test",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang2\\pt_BR.json",
+      "format": "json",
+      "size_bytes": 69,
+      "top_keys": [
+        "test",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\il2cpp_data\\etc\\mono\\mconfig\\config.xml",
+      "format": "xml",
+      "size_bytes": 25817,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\Plugins\\Muf\\Runtime\\Msdk\\MSDKApp-Config.json",
+      "format": "json",
+      "size_bytes": 3579,
+      "top_keys": [
+        "data_compliance",
+        "domain_ip",
+        "event",
+        "login",
+        "report",
+        "report_strategy",
+        "version"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\Plugins\\Muf\\Runtime\\Msdk\\MSDKApp-Info.json",
+      "format": "json",
+      "size_bytes": 280,
+      "top_keys": [
+        "app_id",
+        "app_name",
+        "store",
+        "package_name",
+        "region_id",
+        "region_en",
+        "store_id",
+        "store_en",
+        "environment",
+        "msdk_key",
+        "payment_sign_key"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mode_versions_build.xml",
+      "format": "xml",
+      "size_bytes": 51,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_en.json",
+      "format": "json",
+      "size_bytes": 15438,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_id.json",
+      "format": "json",
+      "size_bytes": 15748,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_zh-CN.json",
+      "format": "json",
+      "size_bytes": 13499,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_zh-TW.json",
+      "format": "json",
+      "size_bytes": 13513,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\iplist.xml",
+      "format": "xml",
+      "size_bytes": 200,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\realversion.xml",
+      "format": "xml",
+      "size_bytes": 88,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\usrinfo.xml",
+      "format": "xml",
+      "size_bytes": 60,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\version.xml",
+      "format": "xml",
+      "size_bytes": 366,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\confirm.json",
+      "format": "json",
+      "size_bytes": 2609,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\confirm_update.json",
+      "format": "json",
+      "size_bytes": 4980,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "margin",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\download_font.json",
+      "format": "json",
+      "size_bytes": 2192,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\fonts.json",
+      "format": "json",
+      "size_bytes": 3,
+      "top_keys": [],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\launcher_update.json",
+      "format": "json",
+      "size_bytes": 2221,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\main_ui.json",
+      "format": "json",
+      "size_bytes": 48996,
+      "top_keys": [
+        "name",
+        "type",
+        "child",
+        "backgroundImageName",
+        "alignment",
+        "height"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\select_path.json",
+      "format": "json",
+      "size_bytes": 5138,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\setting.json",
+      "format": "json",
+      "size_bytes": 67629,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\tr.json",
+      "format": "json",
+      "size_bytes": 317140,
+      "top_keys": [
+        "sa",
+        "bn",
+        "zh",
+        "CNSimplified",
+        "zh_Hant",
+        "cz",
+        "nl",
+        "en",
+        "fr",
+        "de",
+        "in",
+        "hu",
+        "id",
+        "it",
+        "kr",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "es"
+      ],
+      "sample_data": null
+    }
+  ]
+}

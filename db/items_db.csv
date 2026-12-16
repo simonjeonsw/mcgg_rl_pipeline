@@ -1,0 +1,1113 @@
+category,item_name,stat_or_effect_text,parsed_modifiers,source_image,raw_ocr,needs_manual_check
+item,Skywrath Spear,"Dawnbringer Exclusive +15% Hybrid ATK Unique Passive - Thundergod's Spear: 8s after battle starts, 5 lightning bolts strike to deal 300 + 15% Hybrid ATK True DMG to random enemies. Provide Equipment with 1 stack after each win to increase the number of lightning bolts by 1.","[""+15% Hybrid ATK"", ""15% Hybrid ATK""]",Items\K-048.png,"Basic
+Enhanced
+Skywrath Spear
+Dawnbringer Exclusive
++15% Hybrid ATK
+Unique Passive - Thundergod's Spear: 8s
+after battle starts, 5 lightning bolts strike
+to deal 300 + 15% Hybrid ATK True DMG
+to random enemies. Provide Equipment
+with 1 stack after each win to increase the
+number of lightning bolts by 1.",False
+item,Enhanced Skywrath Spear,"Dawnbringer Exclusive +22% Hybrid ATK Unique Passive - Thundergod's Spear: 8s after battle starts, 5 lightning bolts strike to deal 300 + 15% Hybrid ATK True DMG to random enemies. Provide Equipment with 1 stack after each win to increase the number of lightning bolts by 1.","[""+22% Hybrid ATK"", ""15% Hybrid ATK""]",Items\K-049.png,"Basic
+Enhanced
+Enhanced Skywrath Spear
+Dawnbringer Exclusive
++22% Hybrid ATK
+Unique Passive - Thundergod's Spear: 8s
+after battle starts, 5 lightning bolts strike
+to deal 300 + 15% Hybrid ATK True DMG
+to random enemies. Provide Equipment
+with 1 stack after each win to increase the
+number of lightning bolts by 1.",False
+item,Horn of Prosperity,"Dawnbringer Exclusive +15% ATK Speed Unique Passive - Wheat Spike: If the carrier survives until the end of this round, gain 1 Gold and 1 Equipment stack. Each stack permanently increases the carrier's ATK Speed by 5%.","[""+15% ATK Speed""]",Items\K-050.png,"Basic
+Enhanced
+Horn of Prosperity
+Dawnbringer Exclusive
++15% ATK Speed
+Unique Passive - Wheat Spike: If the
+carrier survives until the end of this
+round, gain 1 Gold and 1 Equipment
+stack. Each stack permanently increases
+the carrier's ATK Speed by 5%.",False
+item,Enhanced Horn of Prosperity,"Dawnbringer Exclusive +22% ATK Speed Unique Passive - Wheat Spike: If the carrier survives until the end of this round, gain 1 Gold and 1 Equipment stack. Each stack permanently increases the carrier's ATK Speed by 5%.","[""+22% ATK Speed""]",Items\K-051.png,"Basic
+Enhanced
+Enhanced Horn of Prosperity
+Dawnbringer Exclusive
++22% ATK Speed
+Unique Passive - Wheat Spike: If the
+carrier survives until the end of this
+round, gain 1 Gold and 1 Equipment
+stack. Each stack permanently increases
+the carrier's ATK Speed by 5%.",False
+item,Direwolf's Devastator,"Dawnbringer Exclusive +25% Hybrid ATK +10% Max HP Unique Passive - Giant Spirit God: After getting 1 kill(s) for the first time each round, gain 1 Equipment stack. Each stack increases the carrier's HP by 1% and DMG Increase by 5%.","[""+25% Hybrid ATK""]",Items\K-052.png,"Basic
+Enhanced
+Direwolf's Devastator
+Dawnbringer Exclusive
++25% Hybrid ATK
++10% Max HP
+Unique Passive - Giant Spirit God: After
+getting 1 kill(s) for the first time each
+round, gain 1 Equipment stack. Each
+stack increases the carrier's HP by 1%
+and DMG Increase by 5%.",False
+item,Enhanced Direwolf's,"Devastator Dawnbringer Exclusive +35% Hybrid ATK +25% Max HP Unique Passive - Giant Spirit God: After getting 1 kill(s) for the first time each round, gain 1 Equipment stack. Each stack increases the carrier's HP by 1% and DMG Increase by 5%.","[""+35% Hybrid ATK""]",Items\K-053.png,"Basic
+Enhanced
+Enhanced Direwolf's
+Devastator
+Dawnbringer Exclusive
++35% Hybrid ATK
++25% Max HP
+Unique Passive - Giant Spirit God: After
+getting 1 kill(s) for the first time each
+round, gain 1 Equipment stack. Each
+stack increases the carrier's HP by 1%
+and DMG Increase by 5%.",False
+item,Supreme Crown,"Dawnbringer Exclusive +180% Hybrid ATK +500% Max HP Unique Passive - Supreme: When battle starts, the carrier awakens the Power of Thunder, growing larger and gaining 150% DMG Increase. Each Basic ATK hit summons lightning that deals 500% Adaptive DMG to the target. The lightning also deals 800% Adaptive DMG to nearby enemies. (Cooldown: Is.)","[""+180% Hybrid ATK"", ""150% DMG Increase""]",Items\K-054.png,"Basic
+Enhanced
+Supreme Crown
+Dawnbringer Exclusive
++180% Hybrid ATK
++500% Max HP
+Unique Passive - Supreme: When battle
+starts, the carrier awakens the Power of
+Thunder, growing larger and gaining
+150% DMG Increase. Each Basic ATK hit
+summons lightning that deals 500%
+Adaptive DMG to the target. The lightning
+also deals 800% Adaptive DMG to nearby
+enemies. (Cooldown: Is.)",False
+item,Enhanced Supreme Crown,"Dawnbringer Exclusive +270% Hybrid ATK +525% Max HP Unique Passive - Supreme: When battle starts, the carrier awakens the Power of Thunder, growing larger and gaining 150% DMG Increase. Each Basic ATK hit summons lightning that deals 500% Adaptive DMG to the target. The lightning also deals 800% Adaptive DMG to nearby enemies. (Cooldown: Is.)","[""+270% Hybrid ATK"", ""150% DMG Increase""]",Items\K-055.png,"Basic
+Enhanced
+Enhanced Supreme Crown
+Dawnbringer Exclusive
++270% Hybrid ATK
++525% Max HP
+Unique Passive - Supreme: When battle
+starts, the carrier awakens the Power of
+Thunder, growing larger and gaining
+150% DMG Increase. Each Basic ATK hit
+summons lightning that deals 500%
+Adaptive DMG to the target. The lightning
+also deals 800% Adaptive DMG to nearby
+enemies. (Cooldown: Is.)",False
+item,Lightstick,"Must-have for fans! +25% Hybrid ATK Unique Passive - Cheer: When battle starts, the Fan with Lightstick provide Hybrid ATK bonuses to Starbelles and themselves based on their current Hybrid ATK. 2-StarbelIe: 15% of the Fan's Hybrid ATK. 4-Starbelle: 25% of the Fan's Hybrid ATK. 6-Starbelle: 500/0 of the Fan's Hybrid ATK. IO-Starbelle: 100% of the Fan's Hybrid","[""+25% Hybrid ATK""]",Items\K-056.png,"Basic
+Enhanced
+Lightstick
+Must-have for fans!
++25% Hybrid ATK
+Unique Passive - Cheer: When battle
+starts, the Fan with Lightstick provide
+Hybrid ATK bonuses to Starbelles and
+themselves based on their current Hybrid
+ATK.
+2-StarbelIe: 15% of the Fan's Hybrid ATK.
+4-Starbelle: 25% of the Fan's Hybrid ATK.
+6-Starbelle: 500/0 of the Fan's Hybrid ATK.
+IO-Starbelle: 100% of the Fan's Hybrid",False
+item,Enhanced Lightstick,"Must-have for fans! +25% Hybrid ATK +15% Max HP Unique Passive - Cheer: When battle starts, the Fan with Lightstick provide Hybrid ATK bonuses to Starbelles and themselves based on their current Hybrid ATK. 2-StarbelIe: 15% of the Fan's Hybrid ATK. 4-Starbelle: 25% of the Fan's Hybrid ATK. 6-StarbelIe: 50% of the Fan's Hybrid ATK.","[""+25% Hybrid ATK""]",Items\K-057.png,"Basic
+Enhanced
+Enhanced Lightstick
+Must-have for fans!
++25% Hybrid ATK
++15% Max HP
+Unique Passive - Cheer: When battle
+starts, the Fan with Lightstick provide
+Hybrid ATK bonuses to Starbelles and
+themselves based on their current Hybrid
+ATK.
+2-StarbelIe: 15% of the Fan's Hybrid ATK.
+4-Starbelle: 25% of the Fan's Hybrid ATK.
+6-StarbelIe: 50% of the Fan's Hybrid ATK.",False
+item,Crimson Cloak,"I-Star Ruby's Cloak +20% Max HP Unique Passive - Mastery: The Cloak carrier's Basic ATKs apply a Rage Mark to up to 1 enemy. When the marked enemy dies, the carrier restores 10% HP. (The mark is always applied to the currently targeted enemy.)","[""10% HP""]",Items\K-058.png,"Basic
+Enhanced
+Crimson Cloak
+I-Star Ruby's Cloak
++20% Max HP
+Unique Passive - Mastery: The Cloak
+carrier's Basic ATKs apply a Rage Mark
+to up to 1 enemy. When the marked
+enemy dies, the carrier restores 10% HP.
+(The mark is always applied to the
+currently targeted enemy.)",False
+item,Enhanced Crimson Cloak,"I-Star Ruby's Cloak +40% Max HP Unique Passive - Mastery: The Cloak carrier's Basic ATKs apply a Rage Mark to up to 1 enemy. When the marked enemy dies, the carrier restores 10% HP. (The mark is always applied to the currently targeted enemy.)","[""10% HP""]",Items\K-059.png,"Basic
+Enhanced
+Enhanced Crimson Cloak
+I-Star Ruby's Cloak
++40% Max HP
+Unique Passive - Mastery: The Cloak
+carrier's Basic ATKs apply a Rage Mark
+to up to 1 enemy. When the marked
+enemy dies, the carrier restores 10% HP.
+(The mark is always applied to the
+currently targeted enemy.)",False
+item,Raging Cloak,"2-Star Ruby's Cloak +20% Max HP Unique Passive - Mastery: The Cloak carrier's Basic ATKs apply a Rage Mark to up to 1 enemy. When the marked enemy dies, the carrier restores 10% HP. (The mark is always applied to the currently targeted enemy.) Unique Passive - Life from Death: Upon death, the Cloak carrier resurrects with 30% HP (once per round).","[""10% HP"", ""30% HP""]",Items\K-060.png,"Basic
+Enhanced
+Raging Cloak
+2-Star Ruby's Cloak
++20% Max HP
+Unique Passive - Mastery: The Cloak
+carrier's Basic ATKs apply a Rage Mark
+to up to 1 enemy. When the marked
+enemy dies, the carrier restores 10% HP.
+(The mark is always applied to the
+currently targeted enemy.)
+Unique Passive - Life from Death: Upon
+death, the Cloak carrier resurrects with
+30% HP (once per round).",False
+item,Enhanced Raging Cloak,"2-Star Ruby's Cloak +40% Max HP Unique Passive - Mastery: The Cloak carrier's Basic ATKs apply a Rage Mark to up to 1 enemy. When the marked enemy dies, the carrier restores 10% HP. (The mark is always applied to the currently targeted enemy.) Unique Passive - Life from Death: Upon death, the Cloak carrier resurrects with 30% HP (once per round).","[""10% HP"", ""30% HP""]",Items\K-061.png,"Basic
+Enhanced
+Enhanced Raging Cloak
+2-Star Ruby's Cloak
++40% Max HP
+Unique Passive - Mastery: The Cloak
+carrier's Basic ATKs apply a Rage Mark
+to up to 1 enemy. When the marked
+enemy dies, the carrier restores 10% HP.
+(The mark is always applied to the
+currently targeted enemy.)
+Unique Passive - Life from Death: Upon
+death, the Cloak carrier resurrects with
+30% HP (once per round).",False
+item,Lunar Longbow,Ally Heal on Enemy Kill +20% ATK Speed Unique Passive - Moonlight: Heal the ally with the lowest HP percentage for 20% HP when killing enemies. (Miya's Power Card Exclusive Equipment),"[""+20% ATK Speed"", ""20% HP""]",Items\K-062.png,"Basic
+Enhanced
+Lunar Longbow
+Ally Heal on Enemy Kill
++20% ATK Speed
+Unique Passive - Moonlight: Heal the ally
+with the lowest HP percentage for 20% HP
+when killing enemies.
+(Miya's Power Card Exclusive Equipment)",False
+item,Enhanced Lunar Longbow,Ally Heal on Enemy Kill +20% ATK Speed Unique Passive - Moonlight: Heal the ally with the lowest HP percentage for 30% HP when killing enemies. (Miya's Power Card Exclusive Equipment),"[""+20% ATK Speed"", ""30% HP""]",Items\K-063.png,"Basic
+Enhanced
+Enhanced Lunar Longbow
+Ally Heal on Enemy Kill
++20% ATK Speed
+Unique Passive - Moonlight: Heal the ally
+with the lowest HP percentage for 30% HP
+when killing enemies.
+(Miya's Power Card Exclusive Equipment)",False
+item,Chou's Sash,"Hybrid ATK + Kill Bonus +50% Hybrid ATK Unique Passive - Martial Arts: After killing 4 enemies, obtain 1 Equipment Chest. (Max: 4 chests) (Chou's Power Card Exclusive Equipment)","[""+50% Hybrid ATK""]",Items\K-064.png,"Basic
+Enhanced
+Chou's Sash
+Hybrid ATK + Kill Bonus
++50% Hybrid ATK
+Unique Passive - Martial Arts: After killing
+4 enemies, obtain 1 Equipment Chest.
+(Max: 4 chests)
+(Chou's Power Card Exclusive
+Equipment)",False
+item,Enhanced Chou's Sash,"Hybrid ATK + Kill Bonus +50% Hybrid ATK +20% ATK Speed Unique Passive - Martial Arts: After killing 4 enemies, obtain 1 Equipment Chest. (Max: 4 chests) (Chou's Power Card Exclusive Equipment)","[""+50% Hybrid ATK"", ""+20% ATK Speed""]",Items\K-065.png,"Basic
+Enhanced
+Enhanced Chou's Sash
+Hybrid ATK + Kill Bonus
++50% Hybrid ATK
++20% ATK Speed
+Unique Passive - Martial Arts: After killing
+4 enemies, obtain 1 Equipment Chest.
+(Max: 4 chests)
+(Chou's Power Card Exclusive
+Equipment)",False
+item,Great Dragon Spear,Enhanceable Heavenly Artifact Unique Passive - Dragon Flurry: Each Basic ATK has a 20% chance of being followed by 2 extra ATK(s).,[],Items\K-066.png,"Basic
+Enhanced
+Great Dragon Spear
+Enhanceable Heavenly
+Artifact
+Unique Passive - Dragon Flurry: Each
+Basic ATK has a 20% chance of being
+followed by 2 extra ATK(s).",False
+item,Enhanced Great Dragon Spear,Enhanceable Heavenly Artifact +20% Hybrid ATK Unique Passive - Dragon Flurry: Each Basic ATK has a 20% chance of being followed by 2 extra ATK(s).,"[""+20% Hybrid ATK""]",Items\K-067.png,"Basic
+Enhanced
+Enhanced Great Dragon Spear
+Enhanceable Heavenly
+Artifact
++20% Hybrid ATK
+Unique Passive - Dragon Flurry: Each
+Basic ATK has a 20% chance of being
+followed by 2 extra ATK(s).",False
+item,Essence Core,"Hero's Power Inherited +10% Hybrid ATK +10% Max HP Unique Passive - Duality Transformation: If the power of a Hero with Blessing effect is transformed, the Synergy granted by the Blessing is counted, but the Essence Core carrier does not gain a Blessing effect.","[""+10% Hybrid ATK""]",Items\K-068.png,"Basic
+Enhanced
+Essence Core
+Hero's Power Inherited
++10% Hybrid ATK
++10% Max HP
+Unique Passive - Duality Transformation:
+If the power of a Hero with Blessing effect
+is transformed, the Synergy granted by
+the Blessing is counted, but the Essence
+Core carrier does not gain a Blessing
+effect.",False
+item,Enhanced Essence Core,") Hero's Power Inherited +20% Hybrid ATK +20% Max HP Unique Passive - Duality Transformation: If the power of a Hero with Blessing effect is transformed, the Synergy granted by the Blessing is counted, but the Essence Core carrier does not gain a Blessing effect.","[""+20% Hybrid ATK""]",Items\K-069.png,"Basic
+Enhanced
+Enhanced Essence Core
+) Hero's Power Inherited
++20% Hybrid ATK
++20% Max HP
+Unique Passive - Duality Transformation:
+If the power of a Hero with Blessing effect
+is transformed, the Synergy granted by
+the Blessing is counted, but the Essence
+Core carrier does not gain a Blessing
+effect.",False
+item,Shadow Twinblades,I-Star Karina's Twinblades +35% Hybrid ATK +25% Max HP Unique Passive - Execute: Karina executes adjacent enemy Heroes when their HP falls below 18%.,"[""+35% Hybrid ATK""]",Items\K-070.png,"Basic
+Enhanced
+Shadow Twinblades
+I-Star Karina's Twinblades
++35% Hybrid ATK
++25% Max HP
+Unique Passive - Execute: Karina
+executes adjacent enemy Heroes when
+their HP falls below 18%.",False
+item,Enhanced Shadow,Twinblades I-Star Karina's Twinblades +55% Hybrid ATK +30% Max HP Unique Passive - Execute: Karina executes adjacent enemy Heroes when their HP falls below 18%.,"[""+55% Hybrid ATK""]",Items\K-071.png,"Basic
+Enhanced
+Enhanced Shadow
+Twinblades
+I-Star Karina's Twinblades
++55% Hybrid ATK
++30% Max HP
+Unique Passive - Execute: Karina
+executes adjacent enemy Heroes when
+their HP falls below 18%.",False
+item,Supreme Blades,"2-Star Karina's Twinblades +35% Hybrid ATK +25% Max HP Unique Passive - Gift: When adjacent enemy's HP falls below 18%, Karina will execute them. After execution, the carrier gains 2% extra DMG, up to 36%. Current Increase: 0%.","[""+35% Hybrid ATK""]",Items\K-072.png,"Basic
+Enhanced
+Supreme Blades
+2-Star Karina's Twinblades
++35% Hybrid ATK
++25% Max HP
+Unique Passive - Gift: When adjacent
+enemy's HP falls below 18%, Karina will
+execute them. After execution, the carrier
+gains 2% extra DMG, up to 36%. Current
+Increase: 0%.",False
+item,Enhanced Supreme Blades,"2-Star Karina's Twinblades +55% Hybrid ATK +30% Max HP Unique Passive - Gift: When adjacent enemy's HP falls below 18%, Karina will execute them. After execution, the carrier gains 2% extra DMG, up to 36%. Current Increase: 0%.","[""+55% Hybrid ATK""]",Items\K-073.png,"Basic
+Enhanced
+Enhanced Supreme Blades
+2-Star Karina's Twinblades
++55% Hybrid ATK
++30% Max HP
+Unique Passive - Gift: When adjacent
+enemy's HP falls below 18%, Karina will
+execute them. After execution, the carrier
+gains 2% extra DMG, up to 36%. Current
+Increase: 0%.",False
+item,Raging Scythe,"2-Star Ruby's Scythe +20% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.","[""+20% Hybrid ATK"", ""55% Hybrid ATK""]",Items\K-074.png,"Basic
+Enhanced
+Raging Scythe
+2-Star Ruby's Scythe
++20% Hybrid ATK
+Unique Passive - Hunt: Deal 260%
+Physical DMG based on Adaptive ATK to
+the enemy with the Rage Mark every 2s.
+Unique Passive - Life from Death: After
+the Cloak carrier resurrects, the Scythe
+carrier gains 55% Hybrid ATK.",False
+item,Enhanced Raging Scythe,"2-Star Ruby's Scythe +40% Hybrid ATK Unique Passive - Hunt: Deal 260% Physical DMG based on Adaptive ATK to the enemy with the Rage Mark every 2s. Unique Passive - Life from Death: After the Cloak carrier resurrects, the Scythe carrier gains 55% Hybrid ATK.","[""+40% Hybrid ATK"", ""55% Hybrid ATK""]",Items\K-075.png,"Basic
+Enhanced
+Enhanced Raging Scythe
+2-Star Ruby's Scythe
++40% Hybrid ATK
+Unique Passive - Hunt: Deal 260%
+Physical DMG based on Adaptive ATK to
+the enemy with the Rage Mark every 2s.
+Unique Passive - Life from Death: After
+the Cloak carrier resurrects, the Scythe
+carrier gains 55% Hybrid ATK.",False
+item,Plunderer's Claw,"Franco's Gift +20% Hybrid ATK +20% Max HP Unique Passive - Gold Plunder: When battle starts, launch an Iron Hook at the nearest enemy, stunning them for 1.5s and granting Gold based on their cost. The Equipment upgrades after accumulating 26 Gold, granting 25% DMG Increase and no longer granting Gold. (Franco's Power Card Exclusive","[""+20% Hybrid ATK"", ""25% DMG Increase""]",Items\K-076.png,"Basic
+Enhanced
+Plunderer's Claw
+Franco's Gift
++20% Hybrid ATK
++20% Max HP
+Unique Passive - Gold Plunder: When
+battle starts, launch an Iron Hook at the
+nearest enemy, stunning them for 1.5s
+and granting Gold based on their cost.
+The Equipment upgrades after
+accumulating 26 Gold, granting 25% DMG
+Increase and no longer granting Gold.
+(Franco's Power Card Exclusive",False
+item,Enhanced Plunderer's Claw,"Franco's Gift +40% Hybrid ATK +40% Max HP Unique Passive - Gold Plunder: When battle starts, launch an Iron Hook at the nearest enemy, stunning them for 1.5s and granting Gold based on their cost. The Equipment upgrades after accumulating 26 Gold, granting 25% DMG Increase and no longer granting Gold. (Franco's Power Card Exclusive","[""+40% Hybrid ATK"", ""25% DMG Increase""]",Items\K-077.png,"Basic
+Enhanced
+Enhanced Plunderer's Claw
+Franco's Gift
++40% Hybrid ATK
++40% Max HP
+Unique Passive - Gold Plunder: When
+battle starts, launch an Iron Hook at the
+nearest enemy, stunning them for 1.5s
+and granting Gold based on their cost.
+The Equipment upgrades after
+accumulating 26 Gold, granting 25% DMG
+Increase and no longer granting Gold.
+(Franco's Power Card Exclusive",False
+item,Divine Nuo Mask,"Suyou•s Gift +20% Hybrid ATK +20% Max HP Unique Passive - Immortal Power: When battle starts, the carrier gains the Altar's Role bonus.","[""+20% Hybrid ATK""]",Items\K-078.png,"Basic
+Enhanced
+Divine Nuo Mask
+Suyou•s Gift
++20% Hybrid ATK
++20% Max HP
+Unique Passive - Immortal Power: When
+battle starts, the carrier gains the Altar's
+Role bonus.",False
+item,Enhanced Divine Nuo Mask,"Suyou•s Gift +40% Hybrid ATK +40% Max HP Unique Passive - Immortal Power: When battle starts, the carrier gains the Altar's Role bonus.","[""+40% Hybrid ATK""]",Items\K-079.png,"Basic
+Enhanced
+Enhanced Divine Nuo Mask
+Suyou•s Gift
++40% Hybrid ATK
++40% Max HP
+Unique Passive - Immortal Power: When
+battle starts, the carrier gains the Altar's
+Role bonus.",False
+item,Glory Gloves,Copy Low-Cost Hero and Gain Gold Unique Passive - Glory: Copy 1- to 3-Gold Hero and gain Gold.,[],Items\K-080.png,"Glory Gloves
+Copy Low-Cost Hero and Gain
+Gold
+Unique Passive - Glory: Copy 1- to 3-Gold
+Hero and gain Gold.",False
+item,Tier 3 Boxing Glove,Copy 3-Gold Hero Unique Passive - Glory: Copy Hero of specific cost.,[],Items\K-081.png,"Tier 3 Boxing Glove
+Copy 3-Gold Hero
+Unique Passive - Glory: Copy Hero of
+specific cost.",False
+item,Tier 4 Boxing Glove,Copy 4-Gold Hero Unique Passive - Glory: Copy Hero of specific cost.,[],Items\K-082.png,"Tier 4 Boxing Glove
+Copy 4-Gold Hero
+Unique Passive - Glory: Copy Hero of
+specific cost.",False
+item,Tier 5 Boxing Glove,Copy 5-Gold Hero Unique Passive - Glory: Copy Hero of specific cost.,[],Items\K-083.png,"Tier 5 Boxing Glove
+Copy 5-Gold Hero
+Unique Passive - Glory: Copy Hero of
+specific cost.",False
+item,Choice Magic Crystal,Extra Synergy Unique Passive - Choice: Grants Heroes an additional Synergy.,[],Items\K-084.png,"Choice Magic Crystal
+Extra Synergy
+Unique Passive - Choice: Grants Heroes
+an additional Synergy.",False
+item,Mirror Device,Copy Any Hero Unique Passive - Mirror: Copy Hero of specific cost.,[],Items\K-085.png,"Mirror Device
+Copy Any Hero
+Unique Passive - Mirror: Copy Hero of
+specific cost.",False
+item,Equipment Reforger,Reforge Equipment Unique Passive - Reforge: Reforges a piece of Equipment into a new one.,[],Items\K-086.png,"Equipment Reforger
+Reforge Equipment
+Unique Passive - Reforge: Reforges a
+piece of Equipment into a new one.",False
+item,Enhance & Duplicate Device,"Enhance and Copy Equipment Unique Passive - Enhance & Duplicate Device: Use it to enhance the current Equipment, then create 2 duplicate(s) of it. (Special Equipment cannot be copied.)",[],Items\K-087.png,"Enhance & Duplicate Device
+Enhance and Copy Equipment
+Unique Passive - Enhance & Duplicate
+Device: Use it to enhance the current
+Equipment, then create 2 duplicate(s) of
+it. (Special Equipment cannot be copied.)",False
+item,Demon Hunter Sword,Tank Killer +10% ATK Speed Unique Passive - Engulf: Basic ATKs deal extra Physical DMG equal to 2% of the target's max HP.,"[""+10% ATK Speed""]",Items\K-124.png,"Basic
+Enhanced
+Demon Hunter Sword
+Tank Killer
++10% ATK Speed
+Unique Passive - Engulf: Basic ATKs deal
+extra Physical DMG equal to 2% of the
+target's max HP.",False
+item,Enhanced Demon Hunter,Sword Tank Killer +10% ATK Speed Unique Passive - Engulf: Basic ATKs deal extra Physical DMG equal to 4% of the target's max HP.,"[""+10% ATK Speed""]",Items\K-125.png,"Basic
+Enhanced
+Enhanced Demon Hunter
+Sword
+Tank Killer
++10% ATK Speed
+Unique Passive - Engulf: Basic ATKs deal
+extra Physical DMG equal to 4% of the
+target's max HP.",False
+item,Golden Staff,"Extremely High ATK Speed +15% ATK Speed Unique Passive - Impulsive: Each Basic ATK increases ATK Speed by 2%, stacking up to 50 time(s).","[""+15% ATK Speed""]",Items\K-126.png,"Basic
+Enhanced
+Golden Staff
+Extremely High ATK Speed
++15% ATK Speed
+Unique Passive - Impulsive: Each Basic
+ATK increases ATK Speed by 2%,
+stacking up to 50 time(s).",False
+item,Enhanced Golden Staff,"Extremely High ATK Speed +15% ATK Speed Unique Passive - Impulsive: Each Basic ATK increases ATK Speed by 3.5%, stacking up to 50 time(s).","[""+15% ATK Speed""]",Items\K-127.png,"Basic
+Enhanced
+Enhanced Golden Staff
+Extremely High ATK Speed
++15% ATK Speed
+Unique Passive - Impulsive: Each Basic
+ATK increases ATK Speed by 3.5%,
+stacking up to 50 time(s).",False
+item,War Axe,"Spell Vamp +10% Physical ATK +15% spell vamp Unique Passive - Fighting Spirit: When dealing DMG, increase 4 Hybrid DEF for 3s, stacking up to 5 time(s). At max stacks, gain 10% extra DMG.","[""+10% Physical ATK"", ""+15% spell vamp"", ""4 Hybrid DEF""]",Items\K-128.png,"Basic
+War Axe
+Spell Vamp
+Enhanced
++10% Physical ATK
++15% spell vamp
+Unique Passive - Fighting Spirit: When
+dealing DMG, increase 4 Hybrid DEF for
+3s, stacking up to 5 time(s). At max
+stacks, gain 10% extra DMG.",False
+item,Enhanced War Axe,"Enhanced War Axe Spell Vamp +10% Physical ATK +15% spell vamp Unique Passive - Fighting Spirit: When dealing DMG, increase 6 Hybrid DEF for 3s, stacking up to 5 time(s). At max stacks, gain 30% extra DMG.","[""+10% Physical ATK"", ""+15% spell vamp"", ""6 Hybrid DEF""]",Items\K-129.png,"Basic
+Enhanced
+(O
+Enhanced War Axe
+Spell Vamp
++10% Physical ATK
++15% spell vamp
+Unique Passive - Fighting Spirit: When
+dealing DMG, increase 6 Hybrid DEF for
+3s, stacking up to 5 time(s). At max
+stacks, gain 30% extra DMG.",False
+item,Sea Halberd,Counter Lifesteal +15% Physical ATK Unique Attribute: +40% Physical Penetration Unique Passive - Lifebane: Deal DMG to reduce the target's HP Regen by 30% for,"[""+15% Physical ATK""]",Items\K-130.png,"Basic
+Enhanced
+Sea Halberd
+Counter Lifesteal
++15% Physical ATK
+Unique Attribute: +40% Physical
+Penetration
+Unique Passive - Lifebane: Deal DMG to
+reduce the target's HP Regen by 30% for",False
+item,Enhanced Sea Halberd,Counter Lifesteal +15% Physical ATK Unique Attribute: +40% Physical Penetration Unique Passive - Lifebane: Deal DMG to reduce the target's HP Regen by 30% for Unique Passive - Pierce: Gain 25% Physical PEN and Physical ATK.,"[""+15% Physical ATK""]",Items\K-131.png,"Basic
+Enhanced
+Enhanced Sea Halberd
+Counter Lifesteal
++15% Physical ATK
+Unique Attribute: +40% Physical
+Penetration
+Unique Passive - Lifebane: Deal DMG to
+reduce the target's HP Regen by 30% for
+Unique Passive - Pierce: Gain 25%
+Physical PEN and Physical ATK.",False
+item,Berserker's Fury,Increase Crit +10% Physical ATK +20% Crit Chance +40% Crit DMG,"[""+10% Physical ATK"", ""+20% Crit Chance"", ""+40% Crit DMG""]",Items\K-132.png,"Basic
+Enhanced
+Berserker's Fury
+Increase Crit
++10% Physical ATK
++20% Crit Chance
++40% Crit DMG",False
+item,Enhanced Berserker's Fury,Increase Crit +10% Physical ATK +20% Crit Chance +40% Crit DMG Unique Passive - Valiant: Gain 15% Crit Chance.,"[""+10% Physical ATK"", ""+20% Crit Chance"", ""+40% Crit DMG"", ""15% Crit Chance""]",Items\K-133.png,"Basic
+Enhanced
+Enhanced Berserker's Fury
+Increase Crit
++10% Physical ATK
++20% Crit Chance
++40% Crit DMG
+Unique Passive - Valiant: Gain 15% Crit
+Chance.",False
+item,Blade of Despair,Extra DMG +20% Physical ATK Unique Passive - Despair: Deal 25% extra DMG for 2s when hitting targets with HP below 50%. (Applies before damage is calculated.),"[""+20% Physical ATK""]",Items\K-134.png,"Basic
+Enhanced
+Blade of Despair
+Extra DMG
++20% Physical ATK
+Unique Passive - Despair: Deal 25% extra
+DMG for 2s when hitting targets with HP
+below 50%. (Applies before damage is
+calculated.)",False
+item,Enhanced Blade of Despair,Extra DMG +20% Physical ATK Unique Passive - Despair: Deal 50% extra DMG for 2s when hitting targets with HP below 50%. (Applies before damage is calculated.),"[""+20% Physical ATK""]",Items\K-135.png,"Basic
+Enhanced
+Enhanced Blade of Despair
+Extra DMG
++20% Physical ATK
+Unique Passive - Despair: Deal 50% extra
+DMG for 2s when hitting targets with HP
+below 50%. (Applies before damage is
+calculated.)",False
+item,Haas' Claws,Lifesteal +20% Physical ATK +15% Crit Chance Unique Attribute: +15% Lifesteal,"[""+20% Physical ATK"", ""+15% Crit Chance"", ""+15% Lifesteal""]",Items\K-136.png,"Basic
+Enhanced
+Haas' Claws
+Lifesteal
++20% Physical ATK
++15% Crit Chance
+Unique Attribute: +15% Lifesteal",False
+item,Enhanced Haas' Claws,Lifesteal +20% Physical ATK +15% Crit Chance Unique Attribute: +15% Lifesteal Unique Passive - Frenzy: Gain 10% Lifesteal and 10% Physical ATK.,"[""+20% Physical ATK"", ""+15% Crit Chance"", ""+15% Lifesteal"", ""10% Lifesteal"", ""10% Physical ATK""]",Items\K-137.png,"Basic
+Enhanced
+Enhanced Haas' Claws
+Lifesteal
++20% Physical ATK
++15% Crit Chance
+Unique Attribute: +15% Lifesteal
+Unique Passive - Frenzy: Gain 10%
+Lifesteal and 10% Physical ATK.",False
+item,Divine Glaive,Magic Penetration +25% Magic ATK Unique Attribute: +40% Magic Penetration,"[""+25% Magic ATK""]",Items\K-138.png,"Basic
+Enhanced
+Divine Glaive
+Magic Penetration
++25% Magic ATK
+Unique Attribute: +40% Magic Penetration",False
+item,Enhanced Divine Glaive,Magic Penetration +25% Magic ATK Unique Attribute: +40% Magic Penetration Unique Passive - Spellbreaker: Gain 25% Magic Penetration and 15% Magic ATK.,"[""+25% Magic ATK"", ""15% Magic ATK""]",Items\K-139.png,"Basic
+Enhanced
+Enhanced Divine Glaive
+Magic Penetration
++25% Magic ATK
+Unique Attribute: +40% Magic Penetration
+Unique Passive - Spellbreaker: Gain 25%
+Magic Penetration and 15% Magic ATK.",False
+item,Glowing Wand,"Skill Burn +15% Magic ATK Unique Passive - Scorch: Skill DMG burns the target for 3s, dealing Magic DMG equal to 2.5% of their Max HP (10 DMG minimum) per second. Skill also reduces the target's Healing Received by 30% for 3s.","[""+15% Magic ATK""]",Items\K-140.png,"Basic
+Enhanced
+Glowing Wand
+Skill Burn
++15% Magic ATK
+Unique Passive - Scorch: Skill DMG burns
+the target for 3s, dealing Magic DMG
+equal to 2.5% of their Max HP (10 DMG
+minimum) per second. Skill also reduces
+the target's Healing Received by 30% for
+3s.",False
+item,Enhanced Glowing Wand,"Skill Burn +15% Magic ATK Unique Passive - Scorch: Skill DMG burns the target for 3s, dealing Magic DMG equal to 5% of their Max HP (10 DMG minimum) per second. Skill also reduces the target's Healing Received by 30% for 3s.","[""+15% Magic ATK""]",Items\K-141.png,"Basic
+Enhanced
+Enhanced Glowing Wand
+Skill Burn
++15% Magic ATK
+Unique Passive - Scorch: Skill DMG burns
+the target for 3s, dealing Magic DMG
+equal to 5% of their Max HP (10 DMG
+minimum) per second. Skill also reduces
+the target's Healing Received by 30% for
+3s.",False
+item,Ice Queen Wand,"Spell Vamp +15% Magic ATK +15% spell vamp Unique Passive - Ice Bound: After dealing skill DMG, reduces target's ATK Speed by 15% for 5s.","[""+15% Magic ATK"", ""+15% spell vamp""]",Items\K-142.png,"Basic
+Enhanced
+Ice Queen Wand
+Spell Vamp
++15% Magic ATK
++15% spell vamp
+Unique Passive - Ice Bound: After dealing
+skill DMG, reduces target's ATK Speed by
+15% for 5s.",False
+item,Enhanced Ice Queen Wand,"Spell Vamp +15% Magic ATK +15% spell vamp Unique Passive - Ice Bound: After dealing skill DMG, reduces target's ATK Speed by 15% for 5s. Unique Passive - Extract: Gain 10% Spell Vamp and 10% Magic ATK.","[""+15% Magic ATK"", ""+15% spell vamp"", ""10% Spell Vamp"", ""10% Magic ATK""]",Items\K-143.png,"Basic
+Enhanced
+Enhanced Ice Queen Wand
+Spell Vamp
++15% Magic ATK
++15% spell vamp
+Unique Passive - Ice Bound: After dealing
+skill DMG, reduces target's ATK Speed by
+15% for 5s.
+Unique Passive - Extract: Gain 10% Spell
+Vamp and 10% Magic ATK.",False
+item,Holy Crystal,Highest Magic DMG +20% Magic ATK Unique Passive - Mystery: Increases Skill DMG by 10%.,"[""+20% Magic ATK""]",Items\K-144.png,"Basic
+Enhanced
+Holy Crystal
+Highest Magic DMG
++20% Magic ATK
+Unique Passive - Mystery: Increases Skill
+DMG by 10%.",False
+item,Enhanced Holy Crystal,Highest Magic DMG +20% Magic ATK Unique Passive - Mystery: Increases Skill DMG by 30%.,"[""+20% Magic ATK""]",Items\K-145.png,"Basic
+Enhanced
+Enhanced Holy Crystal
+Highest Magic DMG
++20% Magic ATK
+Unique Passive - Mystery: Increases Skill
+DMG by 30%.",False
+item,Blade Armor,Physical DMG Bounce +50 Physical DEF Unique Passive - Vengeance: Deal 30% of DMG received as Physical DMG to the attacker when hit by a Basic ATK.,"[""+50 Physical DEF""]",Items\K-146.png,"Basic
+Enhanced
+Blade Armor
+Physical DMG Bounce
++50 Physical DEF
+Unique Passive - Vengeance: Deal 30% of
+DMG received as Physical DMG to the
+attacker when hit by a Basic ATK.",False
+item,Enhanced Blade Armor,Physical DMG Bounce +50 Physical DEF Unique Passive - Vengeance: Deal 30% of DMG received as Physical DMG to the attacker when hit by a Basic ATK. Unique Passive - Defiance: Gain 25 Physical DEF.,"[""+50 Physical DEF"", ""25 Physical DEF""]",Items\K-147.png,"Basic
+Enhanced
+Enhanced Blade Armor
+Physical DMG Bounce
++50 Physical DEF
+Unique Passive - Vengeance: Deal 30% of
+DMG received as Physical DMG to the
+attacker when hit by a Basic ATK.
+Unique Passive - Defiance: Gain 25
+Physical DEF.",False
+item,Guardian Helmet,High Base HP +15% Max HP Unique Passive - Recovery: Regen 1.5% of Max HP every second.,[],Items\K-148.png,"Basic
+Enhanced
+Guardian Helmet
+High Base HP
++15% Max HP
+Unique Passive - Recovery: Regen 1.5%
+of Max HP every second.",False
+item,High Base HP,Enhanced Guardian Helmet +15% Max HP Unique Passive - Recovery: Regen 1.5% of Max HP every second. Unique Passive - Titan: Gain 20% Max HP.,[],Items\K-149.png,"Basic
+Enhanced
+High Base HP
+Enhanced Guardian Helmet
++15% Max HP
+Unique Passive - Recovery: Regen 1.5%
+of Max HP every second.
+Unique Passive - Titan: Gain 20% Max HP.",False
+item,Enhanm,Antique Cuirass Reduce Target's Hybrid ATK +10% Max HP +10% DMG Reduction Unique Passive - Deter: Reduce the enemy's Hybrid ATK by 4% for 3s when damaged by them. Stacks up to 5 time(s).,"[""+10% DMG Reduction""]",Items\K-150.png,"Basic
+Enhanm
+Antique Cuirass
+Reduce Target's Hybrid ATK
++10% Max HP
++10% DMG Reduction
+Unique Passive - Deter: Reduce the
+enemy's Hybrid ATK by 4% for 3s when
+damaged by them. Stacks up to 5 time(s).",False
+item,Enhanced Antique Cuirass,Reduce Target's Hybrid ATK +10% Max HP +10% DMG Reduction Unique Passive - Deter: Reduce the enemy's Hybrid ATK by 7% for 4s when damaged by them. Stacks up to 5 time(s).,"[""+10% DMG Reduction""]",Items\K-151.png,"Basic
+Enhanced
+Enhanced Antique Cuirass
+Reduce Target's Hybrid ATK
++10% Max HP
++10% DMG Reduction
+Unique Passive - Deter: Reduce the
+enemy's Hybrid ATK by 7% for 4s when
+damaged by them. Stacks up to 5 time(s).",False
+item,Thunder Belt,"Tank DMG +20 Hybrid DEF Unique Passive - Power of Thunder: Every 3s, the next Basic ATK deals extra Magic DMG equal to 8% of Max HP to the target and nearby enemies.","[""+20 Hybrid DEF""]",Items\K-152.png,"Basic
+Enhanced
+Thunder Belt
+Tank DMG
++20 Hybrid DEF
+Unique Passive - Power of Thunder:
+Every 3s, the next Basic ATK deals extra
+Magic DMG equal to 8% of Max HP to the
+target and nearby enemies.",False
+item,Enhanced Thunder Belt,"Tank DMG +20 Hybrid DEF +20% Max HP Unique Passive - Power of Thunder: Every 3s, the next Basic ATK deals extra Magic DMG equal to 8% of Max HP to the target and nearby enemies.","[""+20 Hybrid DEF""]",Items\K-153.png,"Basic
+Enhanced
+Enhanced Thunder Belt
+Tank DMG
++20 Hybrid DEF
++20% Max HP
+Unique Passive - Power of Thunder:
+Every 3s, the next Basic ATK deals extra
+Magic DMG equal to 8% of Max HP to the
+target and nearby enemies.",False
+item,Oracle,"Group DEF +20 Hybrid DEF Unique Passive - Magic Resist: When battle starts, allied Heroes in the same row gain 20 Hybrid DEF.","[""+20 Hybrid DEF"", ""20 Hybrid DEF""]",Items\K-154.png,"Basic
+Oracle
+Group DEF
++20 Hybrid DEF
+Enhanced
+Unique Passive - Magic Resist: When
+battle starts, allied Heroes in the same
+row gain 20 Hybrid DEF.",False
+item,Enhanced Oracle,"Group DEF +20 Hybrid DEF Unique Passive - Magic Resist: When battle starts, allied Heroes in the same row gain 20 Hybrid DEF and 6% HP.","[""+20 Hybrid DEF"", ""20 Hybrid DEF"", ""6% HP""]",Items\K-155.png,"Basic
+Enhanced
+Enhanced Oracle
+Group DEF
++20 Hybrid DEF
+Unique Passive - Magic Resist: When
+battle starts, allied Heroes in the same
+row gain 20 Hybrid DEF and 6% HP.",False
+item,Dominance Ice,Tank Mana Regen +50 Magic DEF +10% Max HP Unique Passive - Arctic Cold: Reduce nearby enemy Heroes' ATK Speed by 20%. Increase Mana Regen by 25% when taking DMG.,"[""+50 Magic DEF""]",Items\K-156.png,"Basic
+Enhanced
+Dominance Ice
+Tank Mana Regen
++50 Magic DEF
++10% Max HP
+Unique Passive - Arctic Cold: Reduce
+nearby enemy Heroes' ATK Speed by
+20%. Increase Mana Regen by 25% when
+taking DMG.",False
+item,Enhanced Dominance Ice,Tank Mana Regen +50 Magic DEF +10% Max HP Unique Passive - Arctic Cold: Reduce nearby enemy Heroes' ATK Speed by 20%. Increase Mana Regen by 50% when taking DMG.,"[""+50 Magic DEF""]",Items\K-157.png,"Basic
+Enhanced
+Enhanced Dominance Ice
+Tank Mana Regen
++50 Magic DEF
++10% Max HP
+Unique Passive - Arctic Cold: Reduce
+nearby enemy Heroes' ATK Speed by
+20%. Increase Mana Regen by 50% when
+taking DMG.",False
+item,Ancient Wrath,"Taunt & DEF +15% Max HP Unique Passive - Provocation: When battle starts, taunt nearby enemies. The carrier gains 10 Hybrid DEF for each enemy targeting them.","[""10 Hybrid DEF""]",Items\K-158.png,"Basic
+Enhanced
+Ancient Wrath
+Taunt & DEF
++15% Max HP
+Unique Passive - Provocation: When
+battle starts, taunt nearby enemies. The
+carrier gains 10 Hybrid DEF for each
+enemy targeting them.",False
+item,Enhanced Ancient Wrath,"Taunt & DEF +15% Max HP Unique Passive - Provocation: When battle starts, taunt nearby enemies. The carrier gains 18 Hybrid DEF for each enemy targeting them.","[""18 Hybrid DEF""]",Items\K-159.png,"Basic
+Enhanced
+Enhanced Ancient Wrath
+Taunt & DEF
++15% Max HP
+Unique Passive - Provocation: When
+battle starts, taunt nearby enemies. The
+carrier gains 18 Hybrid DEF for each
+enemy targeting them.",False
+item,Spellblade Talisman,"Rapid Skill Cast +15% Hybrid ATK Unique Passive - Recharge: When battle starts, immediately recover 55% Mana.","[""+15% Hybrid ATK"", ""55% Mana""]",Items\K-160.png,"Basic
+Enhanced
+Spellblade Talisman
+Rapid Skill Cast
++15% Hybrid ATK
+Unique Passive - Recharge: When battle
+starts, immediately recover 55% Mana.",False
+item,Enhanced Spellblade,"Talisman Rapid Skill Cast +15% Hybrid ATK Unique Passive - Recharge: When battle starts, restore 80% Mana and increase Skill DMG dealt by 15%.","[""+15% Hybrid ATK"", ""80% Mana""]",Items\K-161.png,"Basic
+Enhanced
+Enhanced Spellblade
+Talisman
+Rapid Skill Cast
++15% Hybrid ATK
+Unique Passive - Recharge: When battle
+starts, restore 80% Mana and increase
+Skill DMG dealt by 15%.",False
+item,Winter Crown,"Invincible at Low HP +10% Hybrid ATK +10% Max HP Unique Passive - Freeze: When HP drops below 25% or when taking lethal DMG, becomes frozen and restores 10% Max HP over Is.","[""+10% Hybrid ATK""]",Items\K-162.png,"Basic
+Enhanced
+Winter Crown
+Invincible at Low HP
++10% Hybrid ATK
++10% Max HP
+Unique Passive - Freeze: When HP drops
+below 25% or when taking lethal DMG,
+becomes frozen and restores 10% Max
+HP over Is.",False
+item,Enhanced Winter Crown,"Invincible at Low HP +10% Hybrid ATK +10% Max HP Unique Passive - Freeze: Become frozen when HP drops below 25% or when taking fatal DMG, and restore 25% HP and 10% Mana over Is.","[""+10% Hybrid ATK"", ""25% HP"", ""10% Mana""]",Items\K-163.png,"Basic
+Enhanced
+Enhanced Winter Crown
+Invincible at Low HP
++10% Hybrid ATK
++10% Max HP
+Unique Passive - Freeze: Become frozen
+when HP drops below 25% or when taking
+fatal DMG, and restore 25% HP and 10%
+Mana over Is.",False
+item,Feline Blade,"Single Control +15% Hybrid ATK +10% Max HP Unique Passive - Witchcraft: When battle starts, transforms the enemy Hero with the highest Star Level into a Leonin for 3s. When Basic ATKs deal DMG, turns the current target into a Leonin for 1.5s. This effect can be triggered once every 12s.","[""+15% Hybrid ATK""]",Items\K-164.png,"Basic
+Feline Blade
+Single Control
+Enhanced
++15% Hybrid ATK
++10% Max HP
+Unique Passive - Witchcraft: When battle
+starts, transforms the enemy Hero with
+the highest Star Level into a Leonin for
+3s. When Basic ATKs deal DMG, turns the
+current target into a Leonin for 1.5s. This
+effect can be triggered once every 12s.",False
+item,Enhanced Feline Blade,"Single Control +15% Hybrid ATK +10% Max HP Unique Passive - Witchcraft: When battle starts, transforms the enemy Hero with the highest Star Level into a Leonin for 3s. Heroes in Leonin state take 60% increased DMG. When Basic ATKs deal DMG, turns the current target into a Leonin for 1.5s. This effect can be triggered once every 12s.","[""+15% Hybrid ATK""]",Items\K-165.png,"Basic
+Enhanced
+Enhanced Feline Blade
+Single Control
++15% Hybrid ATK
++10% Max HP
+Unique Passive - Witchcraft: When battle
+starts, transforms the enemy Hero with
+the highest Star Level into a Leonin for
+3s. Heroes in Leonin state take 60%
+increased DMG. When Basic ATKs deal
+DMG, turns the current target into a
+Leonin for 1.5s. This effect can be
+triggered once every 12s.",False
+item,Purple Buff,Additional Mana Regen +10% Hybrid ATK Unique Passive - Elemental Power: Gain IO Mana after casting a Skill.,"[""+10% Hybrid ATK""]",Items\K-166.png,"Basic
+Enhanced
+Purple Buff
+Additional Mana Regen
++10% Hybrid ATK
+Unique Passive - Elemental Power: Gain
+IO Mana after casting a Skill.",False
+item,Enhanced Purple Buff,Additional Mana Regen +10% Hybrid ATK Unique Passive - Elemental Power: Gain IO Mana after casting a Skill. Unique Passive - Malefic: Gain 20% Hybrid ATK.,"[""+10% Hybrid ATK"", ""20% Hybrid ATK""]",Items\K-167.png,"Basic
+Enhanced
+Enhanced Purple Buff
+Additional Mana Regen
++10% Hybrid ATK
+Unique Passive - Elemental Power: Gain
+IO Mana after casting a Skill.
+Unique Passive - Malefic: Gain 20%
+Hybrid ATK.",False
+item,• Claude's Theft Device,"Copy Equipment +10% Hybrid ATK Unique Passive - Neat Pick: When battle starts, copy 2 pieces of random Equipment from the Equipment pool. Counts as equipping 3 pieces of Equipment.","[""+10% Hybrid ATK""]",Items\K-168.png,"Basic
+Enhanced
+• Claude's Theft Device
+Copy Equipment
++10% Hybrid ATK
+Unique Passive - Neat Pick: When battle
+starts, copy 2 pieces of random
+Equipment from the Equipment pool.
+Counts as equipping 3 pieces of
+Equipment.",False
+item,Enhanced Claude's Theft,"Device Copy Equipment +10% Hybrid ATK Unique Passive - Neat Pick: When battle starts, copy 2 pieces of random Equipment from the Equipment pool and gain 15% DMG. (Counts as equipping 3 pieces of Equipment.)","[""+10% Hybrid ATK""]",Items\K-169.png,"Basic
+Enhanced
+Enhanced Claude's Theft
+Device
+Copy Equipment
++10% Hybrid ATK
+Unique Passive - Neat Pick: When battle
+starts, copy 2 pieces of random
+Equipment from the Equipment pool and
+gain 15% DMG.
+(Counts as equipping 3 pieces of
+Equipment.)",False
+battle_spell_or_crystal,Inspire — Burning Will,"Extra ATK Speed Unique Passive - Burning Will: Provide 15/ 20/25/300/0 ATK Speed (increases with Stage progression). Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""0 ATK Speed"", ""20% Hybrid ATK""]",Unit_stats\K-014.png,"Basic
+Enhanced
+Inspire — Burning Will
+Extra ATK Speed
+Unique Passive - Burning Will: Provide 15/
+20/25/300/0 ATK Speed (increases with
+Stage progression).
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Enhanced Inspire - Burning,"Will Extra ATK Speed +20% Hybrid ATK Unique Passive - Burning Will: Provide 15/ 20/25/300/0 ATK Speed (increases with Stage progression). Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""+20% Hybrid ATK"", ""0 ATK Speed"", ""20% Hybrid ATK""]",Unit_stats\K-015.png,"Basic
+Enhanced
+Enhanced Inspire - Burning
+Will
+Extra ATK Speed
++20% Hybrid ATK
+Unique Passive - Burning Will: Provide 15/
+20/25/300/0 ATK Speed (increases with
+Stage progression).
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Purify — Dragonblood Ritual,"Control Immunity +20% ATK Speed Unique Passive - Purify: When battle starts, gain control and displacement immunity for the first 30s. Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""+20% ATK Speed"", ""20% Hybrid ATK""]",Unit_stats\K-016.png,"Basic
+Enhanced
+Purify — Dragonblood Ritual
+Control Immunity
++20% ATK Speed
+Unique Passive - Purify: When battle
+starts, gain control and displacement
+immunity for the first 30s.
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Enhanced Purify -,"Dragonblood Ritual Control Immunity +20% ATK Speed +20% Max HP Unique Passive - Purify: When battle starts, gain control and displacement immunity for the first 30s. Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""+20% ATK Speed"", ""20% Hybrid ATK""]",Unit_stats\K-017.png,"Basic
+Enhanced
+Enhanced Purify -
+Dragonblood Ritual
+Control Immunity
++20% ATK Speed
++20% Max HP
+Unique Passive - Purify: When battle
+starts, gain control and displacement
+immunity for the first 30s.
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Retribution o— Crimson Hunt,"DMG Increase Unique Passive - Crimson Hunt: Gain 20/2 5/30/400/0 extra DMG (increases with Stage progression). Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""20% Hybrid ATK""]",Unit_stats\K-018.png,"Basic
+Enhanced
+Retribution o— Crimson Hunt
+DMG Increase
+Unique Passive - Crimson Hunt: Gain 20/2
+5/30/400/0 extra DMG (increases with
+Stage progression).
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Enhanced Retribution - Crimson Hunt,"Enhanced Retribution - Crimson Hunt DMG Increase +20% Hybrid ATK Unique Passive - Crimson Hunt: Gain 20/25/30/40% extra DMG (increases with Stage progression). Unique Passive - Evolution: Molten Grace activates after the Creep Round in Stage II, granting the carrier an extra 20% Hybrid ATK.","[""+20% Hybrid ATK"", ""20% Hybrid ATK""]",Unit_stats\K-019.png,"Basic
+Enhanced
+M
+Enhanced Retribution -
+Crimson Hunt
+DMG Increase
++20% Hybrid ATK
+Unique Passive - Crimson Hunt: Gain 20/2
+5/30/400/0 extra DMG (increases with
+Stage progression).
+Unique Passive - Evolution: Molten Grace
+activates after the Creep Round in Stage
+II, granting the carrier an extra 20%
+Hybrid ATK.",False
+battle_spell_or_crystal,Revitalize — Sacred Offering,"HP Regen Unique Passive - Crimson Chalcedony: When HP falls below 50%, restore 10% HP every Is for 5s. Unique Passive - Evolution: Raging Pulse activates after the Creep Round in Stage II, granting an extra 25% Max HP.","[""10% HP""]",Unit_stats\K-020.png,"Basic
+Enhanced
+Revitalize — Sacred Offering
+HP Regen
+Unique Passive - Crimson Chalcedony:
+When HP falls below 50%, restore 10% HP
+every Is for 5s.
+Unique Passive - Evolution: Raging Pulse
+activates after the Creep Round in Stage
+II, granting an extra 25% Max HP.",False
+battle_spell_or_crystal,Enhanced Revitalize - Sacred,"Offering HP Regen +30 Hybrid DEF Unique Passive - Crimson Chalcedony: When HP falls below 50%, restore 10% HP every Is for 5s. Unique Passive - Evolution: Raging Pulse activates after the Creep Round in Stage II, granting an extra 25% Max HP.","[""+30 Hybrid DEF"", ""10% HP""]",Unit_stats\K-021.png,"Basic
+Enhanced
+Enhanced Revitalize - Sacred
+Offering
+HP Regen
++30 Hybrid DEF
+Unique Passive - Crimson Chalcedony:
+When HP falls below 50%, restore 10% HP
+every Is for 5s.
+Unique Passive - Evolution: Raging Pulse
+activates after the Creep Round in Stage
+II, granting an extra 25% Max HP.",False
+battle_spell_or_crystal,Aegis — Ember Fortress,"High Shield Unique Passive - Dragonsoul Shield: When battle starts, gain a Shield equal to HP that lasts 25s. Unique Passive - Evolution: Raging Pulse activates after the Creep Round in Stage II, granting an extra 25% Max HP.",[],Unit_stats\K-022.png,"Basic
+Enhanced
+Aegis — Ember Fortress
+High Shield
+Unique Passive - Dragonsoul Shield:
+When battle starts, gain a Shield equal to
+HP that lasts 25s.
+Unique Passive - Evolution: Raging Pulse
+activates after the Creep Round in Stage
+II, granting an extra 25% Max HP.",False
+battle_spell_or_crystal,Enhanced Aegis - Ember,"Fortress High Shield +30 Hybrid DEF Unique Passive - Dragonsoul Shield: When battle starts, gain a Shield equal to HP that lasts 25s. Unique Passive - Evolution: Raging Pulse activates after the Creep Round in Stage II, granting an extra 25% Max HP.","[""+30 Hybrid DEF""]",Unit_stats\K-023.png,"Basic
+Enhanced
+Enhanced Aegis - Ember
+Fortress
+High Shield
++30 Hybrid DEF
+Unique Passive - Dragonsoul Shield:
+When battle starts, gain a Shield equal to
+HP that lasts 25s.
+Unique Passive - Evolution: Raging Pulse
+activates after the Creep Round in Stage
+II, granting an extra 25% Max HP.",False
+battle_spell_or_crystal,Inspire — Thunderous Will,"Allied ATK Speed Boost Unique Passive - Thunderous Will: When battle starts, grants 10/12115120% ATK Speed to self and adjacent allied Heroes. This bonus increases with Stage progression. Unique Passive - Evolution: Prismatic Grace activates after the Creep Round in Stage II, granting an extra 10% Hybrid ATK to self and adjacent allies.","[""12115120% ATK Speed"", ""10% Hybrid ATK""]",Unit_stats\K-024.png,"Basic
+Enhanced
+Inspire — Thunderous Will
+Allied ATK Speed Boost
+Unique Passive - Thunderous Will: When
+battle starts, grants 10/12115120% ATK
+Speed to self and adjacent allied Heroes.
+This bonus increases with Stage
+progression.
+Unique Passive - Evolution: Prismatic
+Grace activates after the Creep Round in
+Stage II, granting an extra 10% Hybrid
+ATK to self and adjacent allies.",False
+battle_spell_or_crystal,Enhanced Inspire -,"Thunderous Will Allied ATK Speed Boost +20% Hybrid ATK Unique Passive - Thunderous Will: When battle starts, grants 10/12115120% ATK Speed to self and adjacent allied Heroes. This bonus increases with Stage progression. Unique Passive - Evolution: Prismatic Grace activates after the Creep Round in Stage II, granting an extra 10% Hybrid ATK to self and adjacent allies.","[""+20% Hybrid ATK"", ""12115120% ATK Speed"", ""10% Hybrid ATK""]",Unit_stats\K-025.png,"Basic
+Enhanced
+Enhanced Inspire -
+Thunderous Will
+Allied ATK Speed Boost
++20% Hybrid ATK
+Unique Passive - Thunderous Will: When
+battle starts, grants 10/12115120% ATK
+Speed to self and adjacent allied Heroes.
+This bonus increases with Stage
+progression.
+Unique Passive - Evolution: Prismatic
+Grace activates after the Creep Round in
+Stage II, granting an extra 10% Hybrid
+ATK to self and adjacent allies.",False
+battle_spell_or_crystal,Purify — Frost Immune,"Allied Control Immunity Unique Passive - Frost Immune: When battle starts, grants self and adjacent allied Heroes 15s of Control Resistance and 100/0 ATK Speed. Unique Passive - Evolution: Prismatic Grace activates after the Creep Round in Stage II, granting an extra 10% Hybrid ATK to self and adjacent allies.","[""0 ATK Speed"", ""10% Hybrid ATK""]",Unit_stats\K-026.png,"Basic
+Enhanced
+Purify — Frost Immune
+Allied Control Immunity
+Unique Passive - Frost Immune: When
+battle starts, grants self and adjacent
+allied Heroes 15s of Control Resistance
+and 100/0 ATK Speed.
+Unique Passive - Evolution: Prismatic
+Grace activates after the Creep Round in
+Stage II, granting an extra 10% Hybrid
+ATK to self and adjacent allies.",False
+battle_spell_or_crystal,Enhanced Purify - Frost,"Immune Allied Control Immunity +20% Max HP Unique Passive - Frost Immune: When battle starts, grants self and adjacent allied Heroes 15s of Control Resistance and 100/0 ATK Speed. Unique Passive - Evolution: Prismatic Grace activates after the Creep Round in Stage II, granting an extra 10% Hybrid ATK to self and adjacent allies.","[""0 ATK Speed"", ""10% Hybrid ATK""]",Unit_stats\K-027.png,"Basic
+Enhanced
+Enhanced Purify - Frost
+Immune
+Allied Control Immunity
++20% Max HP
+Unique Passive - Frost Immune: When
+battle starts, grants self and adjacent
+allied Heroes 15s of Control Resistance
+and 100/0 ATK Speed.
+Unique Passive - Evolution: Prismatic
+Grace activates after the Creep Round in
+Stage II, granting an extra 10% Hybrid
+ATK to self and adjacent allies.",False
+battle_spell_or_crystal,Revitalize — Sacred Tide,"Allied HP Restore Unique Passive - Azure Spring: When HP falls below 50%, restore 8% HP every Is to nearby allies within the area for 5s. Unique Passive - Evolution: Azure Healing activates after the Creep Round in Stage II, restoring an extra 4% HP per second.","[""8% HP"", ""4% HP""]",Unit_stats\K-028.png,"Basic
+Enhanced
+Revitalize — Sacred Tide
+Allied HP Restore
+Unique Passive - Azure Spring: When HP
+falls below 50%, restore 8% HP every Is
+to nearby allies within the area for 5s.
+Unique Passive - Evolution: Azure
+Healing activates after the Creep Round
+in Stage II, restoring an extra 4% HP per
+second.",False
+battle_spell_or_crystal,Enhanced Revitalize - Sacred,"Tide Allied HP Restore +30 Hybrid DEF Unique Passive - Azure Spring: When HP falls below 50%, restore 8% HP every Is to nearby allies within the area for 5s. Unique Passive - Evolution: Azure Healing activates after the Creep Round in Stage II, restoring an extra 4% HP per second.","[""+30 Hybrid DEF"", ""8% HP"", ""4% HP""]",Unit_stats\K-029.png,"Basic
+Enhanced
+Enhanced Revitalize - Sacred
+Tide
+Allied HP Restore
++30 Hybrid DEF
+Unique Passive - Azure Spring: When HP
+falls below 50%, restore 8% HP every Is
+to nearby allies within the area for 5s.
+Unique Passive - Evolution: Azure
+Healing activates after the Creep Round
+in Stage II, restoring an extra 4% HP per
+second.",False
+battle_spell_or_crystal,Aegis — Azure Guardian,"Allied Shield Unique Passive - Froststeel Shield: When battle starts, grants a Shield equal to 20% HP that lasts 25s to self and allied Heroes within 1 tile to the left and right. Unique Passive - Evolution: Azure Guardian activates after the Creep Round in Stage II, granting an extra 15% Max HP to self and adjacent allies.","[""20% HP""]",Unit_stats\K-030.png,"Basic
+Enhanced
+Aegis — Azure Guardian
+Allied Shield
+Unique Passive - Froststeel Shield: When
+battle starts, grants a Shield equal to 20%
+HP that lasts 25s to self and allied Heroes
+within 1 tile to the left and right.
+Unique Passive - Evolution: Azure
+Guardian activates after the Creep Round
+in Stage II, granting an extra 15% Max HP
+to self and adjacent allies.",False
+battle_spell_or_crystal,Enhanced Aegis - Azure,"Guardian Allied Shield +30 Hybrid DEF Unique Passive - Froststeel Shield: When battle starts, grants a Shield equal to 20% HP that lasts 25s to self and allied Heroes within 1 tile to the left and right. Unique Passive - Evolution: Azure Guardian activates after the Creep Round in Stage II, granting an extra 15% Max HP to self and adjacent allies.","[""+30 Hybrid DEF"", ""20% HP""]",Unit_stats\K-031.png,"Basic
+Enhanced
+Enhanced Aegis - Azure
+Guardian
+Allied Shield
++30 Hybrid DEF
+Unique Passive - Froststeel Shield: When
+battle starts, grants a Shield equal to 20%
+HP that lasts 25s to self and allied Heroes
+within 1 tile to the left and right.
+Unique Passive - Evolution: Azure
+Guardian activates after the Creep Round
+in Stage II, granting an extra 15% Max HP
+to self and adjacent allies.",False
+battle_spell_or_crystal,Bruiser Magic Crystal,Gain Bruiser Synergy Unique Passive - Potent: Equip on a hero to grant Bruiser Synergy.,[],Unit_stats\K-032.png,"Bruiser Magic Crystal
+Gain Bruiser Synergy
+Unique Passive - Potent: Equip on a hero
+to grant Bruiser Synergy.",False
+battle_spell_or_crystal,Dauntless Magic Crystal,Gain Dauntless Synergy Unique Passive - Fearless: Equip on a Hero to grant Dauntless Synergy.,[],Unit_stats\K-033.png,"Dauntless Magic Crystal
+Gain Dauntless Synergy
+Unique Passive - Fearless: Equip on a
+Hero to grant Dauntless Synergy.",False
+battle_spell_or_crystal,Defender Magic Crystal,V Gain Defender Synergy Unique Passive - Fortitude: Equip on a Hero to grant Defender Synergy.,[],Unit_stats\K-034.png,"Defender Magic Crystal
+V Gain Defender Synergy
+Unique Passive - Fortitude: Equip on a
+Hero to grant Defender Synergy.",False
+battle_spell_or_crystal,Weapon Master Magic Crystal,Gain Weapon Master Synergy Unique Passive - Frenzy: Equip on a Hero to grant Weapon Master Synergy.,[],Unit_stats\K-035.png,"Weapon Master Magic Crystal
+Gain Weapon Master Synergy
+Unique Passive - Frenzy: Equip on a Hero
+to grant Weapon Master Synergy.",False
+battle_spell_or_crystal,Deadeye Magic Crystal,Gain Deadeye Synergy Unique Passive - Eagle Eye: Equip on a Hero to grant Deadeye Synergy.,[],Unit_stats\K-036.png,"Deadeye Magic Crystal
+Gain Deadeye Synergy
+Unique Passive - Eagle Eye: Equip on a
+Hero to grant Deadeye Synergy.",False
+battle_spell_or_crystal,Mage Magic Crystal,Gain Mage Synergy Unique Passive - Mysticism: Equip on a Hero to grant Mage Synergy.,[],Unit_stats\K-037.png,"Mage Magic Crystal
+Gain Mage Synergy
+Unique Passive - Mysticism: Equip on a
+Hero to grant Mage Synergy.",False
+battle_spell_or_crystal,Stargazer Magic Crystal,Gain Stargazer Synergy Unique Passive - Universe: Equip on a Hero to grant Stargazer Synergy.,[],Unit_stats\K-038.png,"Stargazer Magic Crystal
+Gain Stargazer Synergy
+Unique Passive - Universe: Equip on a
+Hero to grant Stargazer Synergy.",False
+battle_spell_or_crystal,Swiftblade Magic Crystal,Gain Swiftblade Synergy Unique Passive - Conceal: Equip on a Hero to grant Swiftblade Synergy.,[],Unit_stats\K-039.png,"Swiftblade Magic Crystal
+Gain Swiftblade Synergy
+Unique Passive - Conceal: Equip on a
+Hero to grant Swiftblade Synergy.",False
+battle_spell_or_crystal,Echomancer Magic Crystal,Gain Echomancer Synergy Unique Passive - Echo: Equip on a Hero to grant Echomancer Synergy.,[],Unit_stats\K-040.png,"Echomancer Magic Crystal
+Gain Echomancer Synergy
+Unique Passive - Echo: Equip on a Hero
+to grant Echomancer Synergy.",False
+battle_spell_or_crystal,SPECTRE Magic Crystal,Gain SPECTRE Synergy Unique Passive - Haunt: Equip on a Hero to grant SPECTRE Synergy.,[],Unit_stats\K-041.png,"SPECTRE Magic Crystal
+Gain SPECTRE Synergy
+Unique Passive - Haunt: Equip on a Hero
+to grant SPECTRE Synergy.",False
+battle_spell_or_crystal,FAIRY TAIL Magic Crystal,"Gain FAIRY TAIL Synergy Unique Passive - Friendship: When equipped, the Hero gains FAIRY TAIL Synergy. Dealing DMG inflicts Elemental Mark - Mystic on the target. Elemental Effect - Mystic: Skill DMG reduces the target's Healing Received by 40% / 40% / 40% / 40% / 40% / 40% for 4s based on the target's Elemental Mark count.",[],Unit_stats\K-042.png,"FAIRY TAIL Magic Crystal
+Gain FAIRY TAIL Synergy
+Unique Passive - Friendship: When
+equipped, the Hero gains FAIRY TAIL
+Synergy. Dealing DMG inflicts Elemental
+Mark - Mystic on the target. Elemental
+Effect - Mystic: Skill DMG reduces the
+target's Healing Received by 40% / 40% /
+40% / 40% / 40% / 40% for 4s based on the
+target's Elemental Mark count.",False
+battle_spell_or_crystal,Titan Magic Crystal,"Gain Titan Synergy Unique Passive - Mecha Suit: When equipped, the Hero gains Titan Synergy and Titan Trait Effect: Increases the mecha's Hybrid ATK by 10%. When a non-Titan Hero transforms into a mecha, their Basic ATK, Skill, and Passive Skill are replaced with standard A TKs and Skills.",[],Unit_stats\K-043.png,"Titan Magic Crystal
+Gain Titan Synergy
+Unique Passive - Mecha Suit: When
+equipped, the Hero gains Titan Synergy
+and Titan Trait Effect: Increases the
+mecha's Hybrid ATK by 10%. When a
+non-Titan Hero transforms into a mecha,
+their Basic ATK, Skill, and Passive Skill
+are replaced with standard A TKs and
+Skills.",False
+battle_spell_or_crystal,Starbelle Magic Crystal,Gain Starbelle Synergy Unique Passive - Spotlight: Equip on a Hero to grant Starbelle Synergy.,[],Unit_stats\K-044.png,"Starbelle Magic Crystal
+Gain Starbelle Synergy
+Unique Passive - Spotlight: Equip on a
+Hero to grant Starbelle Synergy.",False
+battle_spell_or_crystal,Dawnbringer Magic Crystal,Obtain Dawnbringer Synergy Unique Passive - Illumination: Equip on a Hero to grant Dawnbringer Synergy.,[],Unit_stats\K-045.png,"Dawnbringer Magic Crystal
+Obtain Dawnbringer Synergy
+Unique Passive - Illumination: Equip on a
+Hero to grant Dawnbringer Synergy.",False
+battle_spell_or_crystal,Dragonslayer Magic Crystal,Obtain Dragonslayer Synergy Unique Passive - Slay: Equip on a Hero to grant Dragonslayer Synergy.,[],Unit_stats\K-046.png,"Dragonslayer Magic Crystal
+Obtain Dragonslayer Synergy
+Unique Passive - Slay: Equip on a Hero to
+grant Dragonslayer Synergy.",False
+battle_spell_or_crystal,Go Go Magic Crystal,Capacity +1 Unique Passive - Expansion: Increase Capacity by 1.,[],Unit_stats\K-047.png,"Go Go Magic Crystal
+Capacity +1
+Unique Passive - Expansion: Increase
+Capacity by 1.",False

@@ -1,0 +1,628 @@
+[
+  {
+    "id": "shadeweaver",
+    "display_name": "Shadeweaver",
+    "code": "Shade",
+    "category": "faction",
+    "thresholds": [
+      2,
+      3
+    ],
+    "description": "When battle starts, fierce winds sweep across the battlefield from the last tile of each column where Shadeweaver Heroes are placed, granting ATK Speed to allies and knocking enemies in their path airborne for 1s.",
+    "tier_effects": {
+      "2": "25% ATK Speed along path",
+      "3": "50% ATK Speed along path"
+    },
+    "units": [
+      "Hylos",
+      "Kadita",
+      "Mel"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Shade.png",
+    "source_images": [
+      "Synergy/Faction (1).png"
+    ],
+    "raw_ocr": "Synergy Guide Shadeweaver When battle starts, fierce winds sweep across the battlefield from the last tile of each column where Shadeweaver Heroes are placed, granting ATK Speed to allies and knocking enemies in their path airborne for Is. Lite ATK Speed Granted to Allies along the Path 250/0< View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "titan",
+    "display_name": "Titan",
+    "code": "Mecha",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      10
+    ],
+    "description": "Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At battle start, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase; Super Mecha gains DMG Increase and DMG Reduction.",
+    "tier_effects": {
+      "2": "Titan +5% DMG, Super Mecha +15% DMG / 5% DMG Reduction",
+      "4": "Titan +15% DMG, Super Mecha +30% DMG / 10% DMG Reduction",
+      "6": "Titan +30% DMG, Super Mecha +45% DMG / 25% DMG Reduction",
+      "10": "All Titan Heroes suit up in fully equipped Super Mecha, +50% Hybrid ATK and +300% HP"
+    },
+    "units": [
+      "Grock",
+      "Helcurt",
+      "Bruno",
+      "Argus",
+      "Pharsa",
+      "Balmond"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mecha.png",
+    "source_images": [
+      "Synergy/Faction (2).png"
+    ],
+    "raw_ocr": "Synergy Guide Titan Generate a Mech Platform in the Battle Area on which a Titan Hero can be placed. At the start of battle, the placed Titan Hero transforms into a Super Mecha. Titan Heroes gain DMG Increase. The Super Mecha gains DMG Increase and DMG Reduction. At the start of battle, Titan Heroes enhance the Super Mecha. DMG Increase for Titan Heroes 150/0.4 DMG Increase for Super Mecha 150/0\" 300/0\" 450/0\" 10 Lite When battle starts. all Titan Heroes aain all effects of 6-Titan and suit uD in fullv eauiDDed Suoer Mecha. Thev also aain 50% X and 300% • . DMG Reduction for Super Mecha 50/0é 100\" 250/0é View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "echomancer",
+    "display_name": "Echomancer",
+    "code": "Echo",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      10
+    ],
+    "description": "Gain Echo Energy Points when battle ends. Each deployed ally grants extra Echo Energy at battle start. At 100, Chrono Wanderer enters battle; at 300/600/999 gain Stage Rewards. Each Echo point grants +0.03% Skill DMG Increase and +0.03% HP.",
+    "tier_effects": {
+      "2": "6 Echo Energy end of battle (+1 per ally)",
+      "4": "16 Echo Energy end of battle (+2 per ally)",
+      "6": "22 Echo Energy end of battle (+3 per ally)",
+      "10": "Echo Energy immediately reaches cap; +45 Gold, then +10 Gold per round"
+    },
+    "units": [
+      "Vale",
+      "Harley",
+      "Selena",
+      "John",
+      "Sora",
+      "Thamuz"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Echo.png",
+    "source_images": [
+      "Synergy/Faction (3).png",
+      "Encyclopedia/K-011.png"
+    ],
+    "raw_ocr": "Synergy Guide Echomancer reaches 100, Chrono Wanderer enters battle. The first time it reaches 300 1 600 1 999, gain Staqe Rewards. Each point of grants all Echomancers and Chrono Wanderer 0.03% Skill DMG Increase and 0.03% HP. Echo Energy Gained at the End of Battle 22 Y Echo Energy Granted per Ally 10 Lite immediately reaches its cap. Gain an extra 45 Gold, then an extra IO Gold per round. View Lineup Recommendation || Game Rules Round Hero Commander Gold Advanced Tutorial Synergy Gu ide Season Information 'Echomancer Point Rewards Echomancer Synergy grants rewards at 300, 600, and 999 points. 300-Point Reward 3 Gold, Equipment Chest x1 10 Gold 12 EXP 4-Gold I-Star Echomancer xl, 4 Gold. 600-Point Reward 8 Gold, Equipment Chest x1 15 Gold 5-Gold I-Star Echomancer 5 Gold. • 999-Point Reward Mirror Device 30 Gold",
+    "needs_manual_check": false
+  },
+  {
+    "id": "fairy_tail",
+    "display_name": "FAIRY TAIL",
+    "code": "Fairy",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      10
+    ],
+    "description": "FAIRY TAIL Heroes apply their Elemental Mark to enemies when dealing DMG. Skill DMG triggers additional elemental effects. FAIRY TAIL Heroes gain DMG Increase and Hybrid DEF.",
+    "tier_effects": {
+      "2": "Max 2 Marks, +20% DMG Increase, +10 Hybrid DEF",
+      "4": "Max 4 Marks, +40% DMG Increase, +25 Hybrid DEF",
+      "6": "Max 6 Marks, +60% DMG Increase, +40 Hybrid DEF",
+      "10": "Max 6 Marks, +100% DMG Increase, +300 Hybrid DEF; Ice/Fire Magic ATKs rain down (0.8s freeze + 10%/20% HP True DMG)"
+    },
+    "units": [
+      "Wendy",
+      "Juvia",
+      "Elza",
+      "Gray",
+      "Luci",
+      "Natsu"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Fairy.png",
+    "source_images": [
+      "Synergy/Faction (4).png",
+      "Synergy/Faction (5).png"
+    ],
+    "raw_ocr": "Synergy Guide FAIRY TAIL FAIRY TAIL Heroes apply their Elemental Mark to enemies when dealing DMG. Each type of can only be applied once to the same enemy. The maximum number of different Y on an enemy increases with the Synergy count. FAIRY TAIL Heroes' Skill DMG triggers additional elemental effects based on the number of on the enemy. When a marked enemy falls, their transfer to enemies without those types of Y. FAIRY TAIL Heroes gain DMG Increase and @ Hvbrid DEF. Max Elemental Marks per Enemy DMG Increase for FAIRY TAIL Heroes 200/0\" 400/0\" Lite Hybrid DEF Gained by FAIRY TAIL Heroes 100 250 View Lineup Recommendation || FAIRY TAIL Max Elemental Marks per Enemy Synergy Guide DMG Increase for FAIRY TAIL Heroes 200/0\" 400/0\" 600/0\" 1000/0*+ O Hybrid DEF Gained by FAIRY TAIL Heroes 100 250 400 3000 @ 10 Lite Ice and fire Magic AT Ks continuously rain down on all enemies. Each wave of ice rain freezes enemies for 0.8s and deals True DMG equal to 10% HP. Each wave of fire rain deals True DMG equal to 20% View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "spectre",
+    "display_name": "SPECTRE",
+    "code": "Spec",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      11
+    ],
+    "description": "The first time you obtain a 2-Star SPECTRE Hero, receive a higher-cost SPECTRE Hero. SPECTRE Heroes gain DMG Increase.",
+    "tier_effects": {
+      "2": "1/2-Gold 2-Star -> receive 2/3-Gold Hero; +20% DMG Increase",
+      "4": "3/4-Gold 2-Star -> receive 4/5-Gold Hero; +40% DMG Increase",
+      "6": "5-Gold 2-Star -> unlock & receive 7-Gold Alpha; +60% DMG Increase",
+      "11": "+400% DMG Increase & +400% HP; highest-Star Alpha gains +1 Star level"
+    },
+    "units": [
+      "Jaw",
+      "Shin",
+      "Hilda",
+      "Mathilda",
+      "Atlas",
+      "Valen",
+      "Alpha"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Spec.png",
+    "source_images": [
+      "Synergy/Faction (6).png",
+      "Synergy/Faction (7).png"
+    ],
+    "raw_ocr": "Synergy Guide SPECTRE The first time you obtain a 2-Star SPECTRE Hero, receive a higher-cost SPECTRE Hero. SPECTRE Heroes gain DMG Increase. Eligible SPECTRE Hero Costs for First-Time 2-Star Acquisitions 1 -Gold or 2-Gold 3-Gold or 4-Gold 5-Gold 5-Gold SPECTRE Hero Received or Unlocked Receive a 2-Gold or 3-Gold Hero Receive a 4-Gold or 5-Gold Hero Unlock and receive 7-Gold Alpha Unlock and receive 7-Gold Alpha Lite DMG Increase for SPECTRE Heroes 200/0*+ 400/0*+ 600/0X+ 4000/0* View Lineup Recommendation || SPECTRE Eligible SPECTRE Hero Costs for First-Time 2-Star Acquisitions 1 -Gold or 2-Gold 3-Gold or 4-Gold 5-Gold 5-Gold Synergy Guide SPECTRE Hero Received or Unlocked Receive a 2-Gold or 3-Gold Hero Receive a 4-Gold or 5-Gold Hero Unlock and receive 7-Gold Alpha Unlock and receive 7-Gold Alpha DMG Increase for SPECTRE Heroes 200/0X+ 400/0X+ 600/0*+ 4000/0* 11 Lite When battle starts, the highest-Star Alpha deployed gains 1 Star level; SPECTRE Heroes gain 400% HP. View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "frostrider",
+    "display_name": "Frostrider",
+    "code": "Frost",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "Deploy Riders and pair them with Mounts (Leo, Barbiel, or Kupa). At battle start, each Rider gains 80% of paired Mount's HP and a portion of its Hybrid ATK. Frostriders gain ATK Speed.",
+    "tier_effects": {
+      "2": "+15% ATK Speed, 20% Mount Hybrid ATK Inheritance",
+      "4": "+20% ATK Speed, 30% Mount Hybrid ATK Inheritance",
+      "6": "+30% ATK Speed, 80% Mount Hybrid ATK Inheritance"
+    },
+    "units": [
+      "Leo",
+      "rithe",
+      "Barbi",
+      "Kupa",
+      "Leomord",
+      "Popol"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Frost.png",
+    "source_images": [
+      "Synergy/Faction (8).png"
+    ],
+    "raw_ocr": "Synergy Guide Frostrider Deploy Riders and pair them with Mounts. At the start of battle, each Rider gains 80% of their paired Mount's HP and a portion of that Mount's X Hvbrid ATK. Each Rider's skills are enhanced according to their paired Mount (Leo, Barbiel, or KU.Q2). Frostriders gain ATK Speed. ATK Speed Gained by Frostriders 150/0< 300/0 < Lite Mount's X Hybrid ATK Inheritance Ratio 800/0 x View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "starbelle",
+    "display_name": "Starbelle",
+    "code": "Star",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      10
+    ],
+    "description": "Obtain special Equipment Lightstick. The Hero equipped with it becomes a Fan. Starbelles and Fans gain Hybrid DEF and bonuses based on the Fan's Hybrid ATK.",
+    "tier_effects": {
+      "2": "+10 Hybrid DEF, 15% Fan Hybrid ATK Bonus",
+      "4": "+20 Hybrid DEF, 25% Fan Hybrid ATK Bonus",
+      "6": "+35 Hybrid DEF, 50% Fan Hybrid ATK Bonus",
+      "10": "+400 Hybrid DEF, 100% Fan Bonus; Starbelles +300% Hybrid ATK, 3 beams reduce enemy ATK by 15% & deal 20% HP True DMG"
+    },
+    "units": [
+      "Cici",
+      "Miya",
+      "Zhuxin",
+      "Edith",
+      "Lita",
+      "Fanny"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Star.png",
+    "source_images": [
+      "Synergy/Faction (9).png",
+      "Synergy/Faction (10).png"
+    ],
+    "raw_ocr": "Synergy Guide Starbelle Obtain special Equipment Liqhtstick. The Hero equipped with it becomes a Fan. When battle starts, Starbelles and the Fan gain @ Hvbrid DEF. The Fan also cheers for Starbelles, providing bonuses to Starbelles and themselves based on the higher of the Fan's X Hvbrid ATK values. Hybrid DEF Gained by Starbelles and Fans 100 200 350 4000 Bonus Based on the Fan's 150/0* 25% x 1000/0* X Hybrid ATK Lite View Lineup Recommendation || Synergy Guide Starbelle @ Hybrid DEF Gained by Starbelles and Fans 100 200 350 4000 Bonus Based on the Fan's X Hybrid ATK 150/0* 500/0 x 1000/0* 0 10 Lite Starbelles gain extra 300% X. At the start of battle, 3 beam(s) sweep across the battlefield, each reducing all enemies' X by 15% and dealing True DMG equal to 20% HP. View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "dragonslayer",
+    "display_name": "Dragonslayer",
+    "code": "Dragon",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "Dragonslayers gain Hybrid ATK. At round start and after participating in a kill, they gain Dragon Soul's Power stacks (Shield based on Max HP + extra Hybrid ATK). At match start, one 5-Gold and one 1-Gold Hero randomly gain Dragonslayer Synergy.",
+    "tier_effects": {
+      "2": "+10% Hybrid ATK; +5% HP Shield & +5% Hybrid ATK per stack",
+      "4": "+15% Hybrid ATK; +10% HP Shield & +10% Hybrid ATK per stack",
+      "6": "+25% Hybrid ATK; +15% HP Shield & +15% Hybrid ATK per stack"
+    },
+    "units": [
+      "Angela",
+      "Cici",
+      "Grock",
+      "Jaw",
+      "Vale",
+      "Masha",
+      "Valir",
+      "Kimmy",
+      "Ling",
+      "Balmond",
+      "Popol",
+      "Terizla",
+      "Thamuz",
+      "Valen"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dragon.png",
+    "source_images": [
+      "Synergy/Faction (11).png"
+    ],
+    "raw_ocr": "Synergy Guide Dragonslayer Dragonslayers gain X Hvbrid A TK. At the start of each round and after participating in a kill, they gain Draqon Soul's Power. Each stack of grants a Shield based on the Dragonslayer's Max HP and increases X. At the start of each match, a 5-Gold Hero and a I-Gold Hero are randomly selected from all Heroes to gain the Dragonslayer Synergy. X Hybrid ATK Gained by Dragonslayers 100/0* 150/0* 250/0 x Shield Granted per Stack of Dragon Soul's Power (Based on HP) 50/0. 100/0* 150/0* Lite X Hybrid ATK Granted per Stack of Dragon Soul's Power 100/0* 150/0* View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "mistbender",
+    "display_name": "Mistbender",
+    "code": "Mist",
+    "category": "faction",
+    "thresholds": [
+      1,
+      3
+    ],
+    "description": "When a Mistbender casts a skill, Spirit Sand is generated in the Shop (Storage Limit: 99, up to 60 per round) to buy items.",
+    "tier_effects": {
+      "1": "1 Spirit Sand per skill cast",
+      "3": "2 Spirit Sand per skill cast"
+    },
+    "units": [
+      "Uranus",
+      "Aldous",
+      "Nana"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mist.png",
+    "source_images": [
+      "Synergy/Faction (12).png"
+    ],
+    "raw_ocr": "Synergy Guide Mistbender When a Mistbender casts a skill, O Spirit Sand is generated in the Shop (Storage Limit: 99, up to 60 per round). Tap to open the O Shop and buy items. Lite O Spirit Sand Gained per Skill Cast 10 20 View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "dawnbringer",
+    "display_name": "Dawnbringer",
+    "code": "Dawn",
+    "category": "faction",
+    "thresholds": [
+      2,
+      4,
+      6,
+      10
+    ],
+    "description": "Obtain 1 Dawnbringer Equipment each time Synergy Count reaches 2, 4, or 6. Equipment grows stronger by gaining Enhancement stacks.",
+    "tier_effects": {
+      "2": "1 Dawnbringer Equipment",
+      "4": "2 Dawnbringer Equipment (+9 Enhancement stacks on new)",
+      "6": "3 Dawnbringer Equipment (+15 Enhancement stacks on new)",
+      "10": "Additional Supreme Crown; all Dawnbringer Equipment gains +32 Enhancement stacks"
+    },
+    "units": [
+      "Angela",
+      "Rapu",
+      "Karina",
+      "Eudora",
+      "Jhong",
+      "Terizla"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dawn.png",
+    "source_images": [
+      "Synergy/Faction (13).png",
+      "Synergy/Faction (14).png"
+    ],
+    "raw_ocr": "Synergy Guide Dawnbringer Obtain 1 -W Dawnbrinqer Equipment each time Synergy Count reaches 2, 4, or 6. Dawnbrinqer Equipment grows stronger by gaining Enhancement stacks. When Synergy Count reaches 4 or 6, newly obtained Dawnbrinqer Equipment gains extra Enhancement stacks. Total Dawnbringer Equipment Count Lite Enhancement Stacks on New Dawnbringer Equipment 9 15 32 View Lineup Recommendation || Synergy Guide Dawnbringer Total Dawnbringer Equipment Count Enhancement Stacks on New Dawnbringer Equipment 9 15 32 @ 10 Lite Obtain an additional Supreme Crown. All Dawnbringer Equipment gains 32 stack(s) of Enhancement. View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "scavenger",
+    "display_name": "Scavenger",
+    "code": "Scav",
+    "category": "role",
+    "thresholds": [
+      2,
+      3
+    ],
+    "description": "Obtain a random Hero from the Shop at the start of each round.",
+    "tier_effects": {
+      "2": "1 random Hero with lowest Gold cost",
+      "3": "1 random Hero + 1 Gold"
+    },
+    "units": [
+      "Angela",
+      "Helcurt",
+      "Sora"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Scav.png",
+    "source_images": [
+      "Synergy/Role (1).png"
+    ],
+    "raw_ocr": "Synergy Guide 900 Obtain a random Hero from the Shop at the start of each round. Hero Obtained 1 random Hero(es) with the lowest Gold cost 1 random Hero(es) Lite @ Gold Gained 10 View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "bruiser",
+    "display_name": "Bruiser",
+    "code": "Bruser",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "Bruisers gain Basic ATK DMG Increase, and their Basic and Enhanced Basic ATKs have a chance to hit twice.",
+    "tier_effects": {
+      "2": "+15% Basic ATK DMG, 20% Double Hit Chance",
+      "4": "+30% Basic ATK DMG, 40% Double Hit Chance",
+      "6": "+55% Basic ATK DMG, 60% Double Hit Chance"
+    },
+    "units": [
+      "Jaw",
+      "Masha",
+      "Aldous",
+      "Kupa",
+      "Jhong",
+      "Natsu"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Bruser.png",
+    "source_images": [
+      "Synergy/Role (2).png"
+    ],
+    "raw_ocr": "Synergy Guide Bruiser Bruisers gain Basic ATK DMG Increase, and their Basic and Enhanced Basic ATKs have a chance to hit twice. Basic ATK DMG Increase for Bruisers 150/Ä+ 300/Ä+ 550/0A+ Lite Double Hit Chance 400/0 View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "defender",
+    "display_name": "Defender",
+    "code": "Defend",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Hybrid DEF. Defenders gain extra Hybrid DEF, doubled in the first 20s.",
+    "tier_effects": {
+      "2": "Allies +6 Hybrid DEF, Defenders +20 extra",
+      "4": "Allies +12 Hybrid DEF, Defenders +30 extra",
+      "6": "Allies +24 Hybrid DEF, Defenders +60 extra"
+    },
+    "units": [
+      "Grock",
+      "Hylos",
+      "Barbi",
+      "Edith",
+      "Atlas",
+      "Terizla"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Defend.png",
+    "source_images": [
+      "Synergy/Role (3).png"
+    ],
+    "raw_ocr": "Synergy Guide V Defender oseoeo All allies gain @ Hvbrid DEF. Defenders gain extra O, and this bonus is doubled in the first 20s. Hybrid DEF Gained by All Allies 60 120 240 Lite Extra Hybrid DEF Gained by Defenders 200 300 600 View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "dauntless",
+    "display_name": "Dauntless",
+    "code": "Daunt",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Shield (based on Max HP). Dauntless Heroes gain extra Shield.",
+    "tier_effects": {
+      "2": "Allies +5% Max HP Shield, Dauntless +20% extra",
+      "4": "Allies +10% Max HP Shield, Dauntless +40% extra",
+      "6": "Allies +20% Max HP Shield, Dauntless +85% extra"
+    },
+    "units": [
+      "Uranus",
+      "Rapu",
+      "Hilda",
+      "John",
+      "Lita",
+      "Balmond"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Daunt.png",
+    "source_images": [
+      "Synergy/Role (4).png"
+    ],
+    "raw_ocr": "Synergy Guide Dauntless All allies gain Shield. Dauntless Heroes gain extra Shield. Shield for All Allies (Based on Max HP) 50/0* 100/0* 200/0* Lite Extra Shield for Dauntless Heroes (Based on 200/0* 400/0* 850/0* View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "weapon_master",
+    "display_name": "Weapon Master",
+    "code": "Weapon",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Hybrid Lifesteal. Weapon Masters gain extra Hybrid Lifesteal and Physical ATK.",
+    "tier_effects": {
+      "2": "Allies +5% Lifesteal; WM +5% extra Lifesteal & +40% Physical ATK",
+      "4": "Allies +10% Lifesteal; WM +10% extra Lifesteal & +60% Physical ATK",
+      "6": "Allies +15% Lifesteal; WM +15% extra Lifesteal & +120% Physical ATK"
+    },
+    "units": [
+      "Cici",
+      "Rapu",
+      "Elza",
+      "Argus",
+      "Leomord",
+      "Thamuz"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Weapon.png",
+    "source_images": [
+      "Synergy/Role (5).png"
+    ],
+    "raw_ocr": "Synergy Guide Weapon Master All allies gain Hvbrid Lifesteal. Weapon Masters gain extra X• and k Phvsical ATK. 2 4 6) 6 Lite X• Hybrid Lifesteal Gained by All Allies 50/ox• 100/ox• 150/ox• Extra X• Hybrid Lifesteal Gained by Weapon Masters 50/ox• 100/ox• 150/ox• Extra k Physical ATK Gained by Weapon Masters 400/0' 600/0' 1200/0' View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "deadeye",
+    "display_name": "Deadeye",
+    "code": "MM",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Crit Chance. Deadeyes gain extra Crit Chance and Crit DMG.",
+    "tier_effects": {
+      "2": "Allies +5% Crit; Deadeyes +15% Crit & +30% Crit DMG",
+      "4": "Allies +10% Crit; Deadeyes +25% Crit & +60% Crit DMG",
+      "6": "Allies +20% Crit; Deadeyes +40% Crit & +120% Crit DMG"
+    },
+    "units": [
+      "Wendy",
+      "Miya",
+      "rithe",
+      "Bruno",
+      "Kimmy",
+      "Mel"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\MM.png",
+    "source_images": [
+      "Synergy/Role (6).png"
+    ],
+    "raw_ocr": "Synergy Guide Deadeye All allies gain Crit Chance. Deadeyes gain extra and L?' Crit DMG. Crit Chance Gained by All Allies 10% 20% Extra Crit Chance Gained by Deadeyes 15% 25% 400/0 Lite Extra Crit DMG Gained by Deadeyes 120% View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "stargazer",
+    "display_name": "Stargazer",
+    "code": "Gazer",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Mana per second. Stargazers gain extra Mana per second.",
+    "tier_effects": {
+      "2": "Allies +2 Mana/s, Stargazers +6 extra Mana/s",
+      "4": "Allies +3 Mana/s, Stargazers +12 extra Mana/s",
+      "6": "Allies +5 Mana/s, Stargazers +16 extra Mana/s"
+    },
+    "units": [
+      "Juvia",
+      "Selena",
+      "Mathilda",
+      "Valir",
+      "Eudora",
+      "Nana"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Gazer.png",
+    "source_images": [
+      "Synergy/Role (7).png"
+    ],
+    "raw_ocr": "Synergy Guide Stargazer All allies gain Mana per second. Stargazers gain extra b. Mana Gained per Second by All Allies Lite Extra Mana Gained per Second by Stargazers View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "swiftblade",
+    "display_name": "Swiftblade",
+    "code": "Swift",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Hybrid Penetration. Swiftblades gain extra Hybrid Penetration.",
+    "tier_effects": {
+      "2": "Allies +10 Hybrid Pen, Swiftblades +35 extra",
+      "4": "Allies +15 Hybrid Pen, Swiftblades +65 extra",
+      "6": "Allies +25 Hybrid Pen, Swiftblades +130 extra"
+    },
+    "units": [
+      "Leo",
+      "Shin",
+      "Karina",
+      "Gray",
+      "Ling",
+      "Fanny"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Swift.png",
+    "source_images": [
+      "Synergy/Role (8).png"
+    ],
+    "raw_ocr": "Synergy Guide Swiftblade All allies gain Hvbrid Penetration. Swiftblades gain extra W. Hybrid Penetration Gained by All Allies 100 150 250 Lite Extra Hybrid Penetration Gained by Swiftblades 354 650 1300 View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "mage",
+    "display_name": "Mage",
+    "code": "Mage",
+    "category": "role",
+    "thresholds": [
+      2,
+      4,
+      6
+    ],
+    "description": "All allies gain Magic ATK. Mages gain extra Magic ATK.",
+    "tier_effects": {
+      "2": "Allies +10% Magic ATK, Mages +40% extra",
+      "4": "Allies +20% Magic ATK, Mages +80% extra",
+      "6": "Allies +30% Magic ATK, Mages +120% extra"
+    },
+    "units": [
+      "Vale",
+      "Zhuxin",
+      "Kadita",
+      "Luci",
+      "Pharsa",
+      "Valen"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mage.png",
+    "source_images": [
+      "Synergy/Role (9).png"
+    ],
+    "raw_ocr": "Synergy Guide Mage All allies gain P Maqic A TK. Mages gain extra P. Magic ATK Gained by All Allies 100/0' 200/0' 300/0' Lite Extra p Magic ATK Gained by Mages 400/0* 800/0* 1200/0* View Lineup Recommendation",
+    "needs_manual_check": false
+  },
+  {
+    "id": "phasewarper",
+    "display_name": "Phasewarper",
+    "code": "Phase",
+    "category": "role",
+    "thresholds": [
+      2,
+      3
+    ],
+    "description": "Phasewarpers gain DMG Increase. First time HP drops below 30%, they warp to a safe location and restore HP.",
+    "tier_effects": {
+      "2": "+10% DMG Increase, 30% HP Restored",
+      "3": "+15% DMG Increase, 50% HP Restored"
+    },
+    "units": [
+      "Harley",
+      "Kadita",
+      "Popol"
+    ],
+    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Phase.png",
+    "source_images": [
+      "Synergy/Role (10).png"
+    ],
+    "raw_ocr": "Synergy Guide Phasewarper eoe Phasewarpers gain DMG Increase. The first time their HP drops below 30%, they warp to a safe location and restore Lite DMG Increase for Phasewarpers 150/0*+ HP Restored 300/0' 500/0' View Lineup Recommendation",
+    "needs_manual_check": false
+  }
+]

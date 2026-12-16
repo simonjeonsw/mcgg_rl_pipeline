@@ -1,0 +1,657 @@
+"""Advisory-only real-time HUD overlay for Magic Chess: Go Go (v2).
+
+Strict Safety Policy:
+- Passive screen capture via `MCGGScreenCapturer` (`mss` + Win32 client rect).
+- ZERO process memory reading, ZERO DLL injection, ZERO input automation.
+- Always-on-top semi-transparent HUD with toggleable Win32 click-through (`F8`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import queue
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import cv2
+import numpy as np
+
+from src.config_loader import MCGGConfig, load_config, resolve_project_root
+from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
+from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
+from src.local_infer_runner import recommend_action
+from src.state_schema import compute_active_synergies, get_action_space_size, get_observation_size
+
+
+# Win32 constants for click-through & global hotkeys
+_GWL_EXSTYLE = -20
+_WS_EX_LAYERED = 0x00080000
+_WS_EX_TRANSPARENT = 0x00000020
+_VK_F7 = 0x76
+_VK_F8 = 0x77
+_VK_F9 = 0x78
+_VK_F10 = 0x79
+
+
+def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Optional[Any], str]:
+    """Load ONNX Runtime session once if file exists and matches current v2 obs_n/action_n."""
+    if not onnx_path.exists():
+        return None, "HEURISTIC (no ppo_mcgg.onnx)"
+    try:
+        import onnxruntime as ort  # type: ignore
+
+        sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        in_shape = sess.get_inputs()[0].shape
+        out_shape = sess.get_outputs()[0].shape
+        exp_obs = get_observation_size(config)
+        exp_act = get_action_space_size(config)
+        in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
+        out_dim = out_shape[-1] if isinstance(out_shape, list) and len(out_shape) >= 2 else None
+        if in_dim != exp_obs or out_dim != exp_act:
+            return None, f"HEURISTIC (ONNX mismatch {in_dim}->{out_dim} != {exp_obs}->{exp_act})"
+        return sess, f"ONNX v{config.schema_version}"
+    except Exception as exc:
+        return None, f"HEURISTIC ({exc.__class__.__name__})"
+
+
+def run_headless_image(
+    project_root: Path,
+    image_path: Path,
+    onnx_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Run full CV -> Tracker -> Inference pipeline on an offline image without opening a GUI."""
+    assert_advisory_only(DEFAULT_SAFETY_POLICY)
+    config = load_config(project_root / "configs" / "mcgg_config.json")
+    adapter = MCGGCVAdapter(project_root=project_root, config=config)
+    tracker = LiveGameTracker(config, roi_cfg=adapter.roi_cfg)
+    resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
+    sess, backend_label = load_validated_onnx_session(resolved_onnx, config)
+
+    bgr = cv2.imdecode(np.fromfile(str(image_path), dtype=np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise FileNotFoundError(f"Could not read image: {image_path}")
+
+    parsed = adapter.parse_frame(bgr)
+    raw_obs = tracker.update(parsed)
+    rec = recommend_action(raw_obs, config, onnx_session=sess)
+    eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
+
+    return {
+        "advisory_only": True,
+        "image": str(image_path),
+        "backend_status": backend_label,
+        "screen_mode": parsed.screen_mode,
+        "latency_ms": parsed.latency_ms,
+        "hud": {
+            "stage_round": tracker.stage_round_label,
+            "round_num": tracker.round_num,
+            "hp": tracker.hp,
+            "gold": tracker.gold,
+            "level": tracker.level,
+            "alive_bots_count": tracker.alive_bots_count,
+        },
+        "shop_slots": [
+            {
+                "slot": sl.slot_index + 1,
+                "unit_id": sl.unit_id,
+                "unit_name": sl.unit_name,
+                "cost": sl.cost,
+                "pool": f"{sl.pool_remaining}/{sl.pool_total}" if sl.pool_remaining is not None else None,
+                "alert": sl.alert,
+            }
+            for sl in tracker.last_shop_slots
+        ],
+        "bench_count": len(raw_obs["bench"]),
+        "board_count": len(raw_obs["board"]),
+        "cards": {
+            "active": tracker.card_phase_active,
+            "titles": tracker.card_titles,
+            "archetypes": tracker.card_offers,
+            "rerolls_left": tracker.card_rerolls_left,
+        },
+        "equipment_choices": parsed.equipment_choices,
+        "equipment_recommendation": eq_rec,
+        "recommendation": rec,
+    }
+
+
+class MCGGOverlayApp:
+    """Always-on-top dark transparent advisory HUD with background CV polling & Win32 click-through."""
+
+    def __init__(
+        self,
+        project_root: Path,
+        onnx_path: Optional[Path] = None,
+        interval_ms: int = 350,
+        pos_x: int = 16,
+        pos_y: int = 60,
+        preview_image: Optional[Path] = None,
+    ) -> None:
+        assert_advisory_only(DEFAULT_SAFETY_POLICY)
+        import tkinter as tk
+
+        self.tk = tk
+        self.project_root = project_root
+        self.config = load_config(project_root / "configs" / "mcgg_config.json")
+        self.adapter = MCGGCVAdapter(project_root=project_root, config=self.config)
+        self.tracker = LiveGameTracker(self.config, roi_cfg=self.adapter.roi_cfg)
+        self.capturer = MCGGScreenCapturer(self.adapter.roi_cfg.get("window_title_keywords"))
+
+        resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
+        self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
+
+        self.interval_s = max(0.15, interval_ms / 1000.0)
+        self.preview_image = preview_image
+        self.paused = False
+        self.click_through = False
+        self.stop_event = threading.Event()
+        self.ui_queue: "queue.Queue[Dict[str, Any]]" = queue.Queue(maxsize=4)
+        self._last_frame_lock = threading.Lock()
+        self._last_bgr: Optional[np.ndarray] = None
+        self._last_parsed: Optional[FrameParseResult] = None
+        self._prev_key_down: Dict[int, bool] = {_VK_F7: False, _VK_F8: False, _VK_F9: False, _VK_F10: False}
+        self._drag_offset = (0, 0)
+
+        self._build_ui(pos_x, pos_y)
+        self._worker_thread = threading.Thread(target=self._poll_loop, daemon=True)
+        self._worker_thread.start()
+
+    def _build_ui(self, pos_x: int, pos_y: int) -> None:
+        tk = self.tk
+        self.root = tk.Tk()
+        self.root.title("MCGG RL Advisor Overlay")
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        self.root.attributes("-alpha", 0.89)
+        self.root.configure(bg="#0F172A")
+        self.root.geometry(f"378x495+{pos_x}+{pos_y}")
+
+        # Outer border frame
+        outer = tk.Frame(self.root, bg="#1E293B", padx=1, pady=1)
+        outer.pack(fill="both", expand=True)
+        body = tk.Frame(outer, bg="#0F172A", padx=10, pady=8)
+        body.pack(fill="both", expand=True)
+
+        # Draggable header
+        hdr = tk.Frame(body, bg="#1E293B", padx=8, pady=5)
+        hdr.pack(fill="x")
+        hdr.bind("<ButtonPress-1>", self._start_drag)
+        hdr.bind("<B1-Motion>", self._do_drag)
+
+        title_lbl = tk.Label(
+            hdr, text="MCGG Advisor (Read-Only)", fg="#38BDF8", bg="#1E293B", font=("Segoe UI", 10, "bold")
+        )
+        title_lbl.pack(side="left")
+        title_lbl.bind("<ButtonPress-1>", self._start_drag)
+        title_lbl.bind("<B1-Motion>", self._do_drag)
+
+        is_onnx = self.onnx_session is not None
+        onnx_tag = f"ONNX v{self.config.schema_version}"
+        self.backend_lbl = tk.Label(
+            hdr,
+            text=f"[{onnx_tag if is_onnx else 'HEURISTIC'}]",
+            fg="#34D399" if is_onnx else "#FBBF24",
+            bg="#1E293B",
+            font=("Consolas", 8, "bold"),
+        )
+        self.backend_lbl.pack(side="right")
+
+        # Commander selector row (passes selected commander_id into LiveGameTracker)
+        cmd_row = tk.Frame(body, bg="#0F172A")
+        cmd_row.pack(fill="x", pady=(4, 0))
+        tk.Label(cmd_row, text="Commander:", fg="#94A3B8", bg="#0F172A", font=("Segoe UI", 8, "bold")).pack(side="left")
+        cmd_entries = self.config.raw.get("commander_archetypes", [])
+        self._cmd_label_to_id: Dict[str, str] = {"(Auto / None)": ""}
+        cmd_labels: List[str] = ["(Auto / None)"]
+        for c_raw in cmd_entries:
+            cid = str(c_raw.get("id", ""))
+            cname = str(c_raw.get("name", cid))
+            if cid:
+                self._cmd_label_to_id[cname] = cid
+                cmd_labels.append(cname)
+        self._cmd_var = tk.StringVar(value=cmd_labels[0])
+        cmd_menu = tk.OptionMenu(cmd_row, self._cmd_var, *cmd_labels, command=self._on_commander_selected)
+        cmd_menu.config(
+            bg="#1E293B", fg="#E2E8F0", activebackground="#334155", activeforeground="#FFFFFF",
+            bd=0, highlightthickness=0, font=("Segoe UI", 8), padx=6, pady=1,
+        )
+        cmd_menu["menu"].config(bg="#1E293B", fg="#E2E8F0", font=("Segoe UI", 8))
+        cmd_menu.pack(side="left", padx=(6, 0))
+
+        # Telemetry bar
+        self.status_lbl = tk.Label(
+            body,
+            text="Waiting for MagicChessGoGo window...",
+            fg="#E2E8F0",
+            bg="#0F172A",
+            font=("Consolas", 9),
+            anchor="w",
+            justify="left",
+        )
+        self.status_lbl.pack(fill="x", pady=(6, 4))
+
+        # Optional [ITEM PICK] advisory banner (shown when 3-choice equipment popup is visible)
+        self.item_pick_lbl = tk.Label(
+            body,
+            text="",
+            fg="#34D399",
+            bg="#064E3B",
+            font=("Consolas", 8, "bold"),
+            anchor="w",
+            padx=6,
+            pady=3,
+        )
+
+        # Top-3 Recommendations Section
+        tk.Label(
+            body, text="TOP-3 RECOMMENDED ACTIONS", fg="#94A3B8", bg="#0F172A", font=("Segoe UI", 8, "bold"), anchor="w"
+        ).pack(fill="x")
+
+        self.rec_rows: List[Tuple[Any, Any]] = []
+        rec_frame = tk.Frame(body, bg="#111827", padx=6, pady=5)
+        rec_frame.pack(fill="x", pady=(2, 6))
+        for i in range(3):
+            row = tk.Frame(rec_frame, bg="#111827")
+            row.pack(fill="x", pady=1)
+            lbl = tk.Label(
+                row,
+                text=f"#{i + 1} -",
+                fg="#F8FAFC" if i == 0 else "#CBD5E1",
+                bg="#111827",
+                font=("Consolas", 9, "bold" if i == 0 else "normal"),
+                anchor="w",
+            )
+            lbl.pack(side="left", fill="x", expand=True)
+            pct = tk.Label(
+                row,
+                text="",
+                fg="#34D399" if i == 0 else "#64748B",
+                bg="#111827",
+                font=("Consolas", 9, "bold"),
+                width=7,
+                anchor="e",
+            )
+            pct.pack(side="right")
+            self.rec_rows.append((lbl, pct))
+
+        # Shop / Go Go Cards Section
+        self.context_hdr = tk.Label(
+            body, text="SHOP SLOTS & MERGE ALERTS", fg="#94A3B8", bg="#0F172A", font=("Segoe UI", 8, "bold"), anchor="w"
+        )
+        self.context_hdr.pack(fill="x")
+
+        shop_frame = tk.Frame(body, bg="#111827", padx=6, pady=5)
+        shop_frame.pack(fill="x", pady=(2, 6))
+        self.shop_rows: List[Tuple[Any, Any]] = []
+        for i in range(5):
+            row = tk.Frame(shop_frame, bg="#111827")
+            row.pack(fill="x", pady=1)
+            left_l = tk.Label(row, text=f"[{i + 1}] -", fg="#E2E8F0", bg="#111827", font=("Consolas", 9), anchor="w")
+            left_l.pack(side="left", fill="x", expand=True)
+            right_l = tk.Label(row, text="", fg="#FACC15", bg="#111827", font=("Consolas", 8, "bold"), anchor="e")
+            right_l.pack(side="right")
+            self.shop_rows.append((left_l, right_l))
+
+        # Board, Bench & Synergies Summary
+        tk.Label(
+            body, text="BOARD / BENCH / SYNERGIES", fg="#94A3B8", bg="#0F172A", font=("Segoe UI", 8, "bold"), anchor="w"
+        ).pack(fill="x")
+        self.roster_lbl = tk.Label(
+            body,
+            text="Board: -\nBench: -\nSynergies: -",
+            fg="#CBD5E1",
+            bg="#111827",
+            font=("Consolas", 8),
+            anchor="nw",
+            justify="left",
+            padx=6,
+            pady=5,
+            wraplength=340,
+        )
+        self.roster_lbl.pack(fill="both", expand=True, pady=(2, 6))
+
+        # Controls bar
+        ctrl = tk.Frame(body, bg="#0F172A")
+        ctrl.pack(fill="x")
+        btn_style = {"bg": "#1E293B", "fg": "#E2E8F0", "activebackground": "#334155", "activeforeground": "#FFFFFF", "bd": 0, "font": ("Segoe UI", 8), "padx": 6, "pady": 3}
+        tk.Button(ctrl, text="F7 Reset", command=self.reset_match, **btn_style).pack(side="left", padx=(0, 3))
+        self.lock_btn = tk.Button(ctrl, text="F8 Lock", command=self.toggle_click_through, **btn_style)
+        self.lock_btn.pack(side="left", padx=3)
+        self.pause_btn = tk.Button(ctrl, text="F9 Pause", command=self.toggle_pause, **btn_style)
+        self.pause_btn.pack(side="left", padx=3)
+        tk.Button(ctrl, text="F10 Snap", command=self.save_debug_snapshot, **btn_style).pack(side="left", padx=3)
+        tk.Button(ctrl, text="Quit", command=self.shutdown, bg="#7F1D1D", fg="#FEE2E2", bd=0, font=("Segoe UI", 8), padx=7, pady=3).pack(side="right")
+
+        self.footer_note = tk.Label(
+            body,
+            text=f"Backend: {self.backend_label}",
+            fg="#64748B",
+            bg="#0F172A",
+            font=("Segoe UI", 7),
+            anchor="w",
+        )
+        self.footer_note.pack(fill="x", pady=(4, 0))
+
+        self.root.after(100, self._ui_tick)
+
+    def _on_commander_selected(self, label: str) -> None:
+        cid = self._cmd_label_to_id.get(label, "")
+        self.tracker.commander_id = cid
+        self.footer_note.config(text=f"Commander set: {label} ({cid or 'none'})")
+
+    def _start_drag(self, event: Any) -> None:
+        if not self.click_through:
+            self._drag_offset = (event.x, event.y)
+
+    def _do_drag(self, event: Any) -> None:
+        if not self.click_through:
+            nx = self.root.winfo_x() + event.x - self._drag_offset[0]
+            ny = self.root.winfo_y() + event.y - self._drag_offset[1]
+            self.root.geometry(f"+{nx}+{ny}")
+
+    def _apply_win32_click_through(self, enable: bool) -> None:
+        if not hasattr(ctypes, "windll"):
+            return
+        try:
+            hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            style = ctypes.windll.user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
+            if enable:
+                style = style | _WS_EX_LAYERED | _WS_EX_TRANSPARENT
+            else:
+                style = (style | _WS_EX_LAYERED) & ~_WS_EX_TRANSPARENT
+            ctypes.windll.user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, style)
+        except Exception:
+            pass
+
+    def toggle_click_through(self) -> None:
+        self.click_through = not self.click_through
+        self._apply_win32_click_through(self.click_through)
+        self.lock_btn.config(
+            text="F8 UNLOCK" if self.click_through else "F8 Lock",
+            bg="#0369A1" if self.click_through else "#1E293B",
+        )
+        self.footer_note.config(
+            text=("CLICK-THROUGH LOCKED (press F8 to unlock)" if self.click_through else f"Backend: {self.backend_label}")
+        )
+
+    def toggle_pause(self) -> None:
+        self.paused = not self.paused
+        self.pause_btn.config(
+            text="F9 Resume" if self.paused else "F9 Pause",
+            bg="#B45309" if self.paused else "#1E293B",
+        )
+
+    def reset_match(self) -> None:
+        self.tracker.reset()
+        self.footer_note.config(text="Match tracker reset for new game.")
+
+    def save_debug_snapshot(self) -> None:
+        with self._last_frame_lock:
+            bgr = None if self._last_bgr is None else self._last_bgr.copy()
+            parsed = self._last_parsed
+        if bgr is None or parsed is None:
+            self.footer_note.config(text="No captured frame yet to snapshot.")
+            return
+        snap_dir = self.project_root / "debug_snapshots"
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        out_path = snap_dir / f"snap_{ts}_{parsed.screen_mode}.png"
+        vis = self.adapter.draw_debug_overlay(bgr, parsed)
+        ok, buf = cv2.imencode(".png", vis)
+        if ok:
+            out_path.write_bytes(buf.tobytes())
+            self.footer_note.config(text=f"Saved debug snapshot: {out_path.name}")
+
+    def _poll_global_hotkeys(self) -> None:
+        if not hasattr(ctypes, "windll"):
+            return
+        user32 = ctypes.windll.user32
+        mapping = {
+            _VK_F7: self.reset_match,
+            _VK_F8: self.toggle_click_through,
+            _VK_F9: self.toggle_pause,
+            _VK_F10: self.save_debug_snapshot,
+        }
+        for vk, fn in mapping.items():
+            is_down = bool(user32.GetAsyncKeyState(vk) & 0x8000)
+            if is_down and not self._prev_key_down[vk]:
+                fn()
+            self._prev_key_down[vk] = is_down
+
+    def _poll_loop(self) -> None:
+        preview_done = False
+        while not self.stop_event.is_set():
+            if self.paused:
+                time.sleep(0.15)
+                continue
+
+            bgr: Optional[np.ndarray] = None
+            if self.preview_image is not None:
+                if preview_done:
+                    time.sleep(0.3)
+                    continue
+                bgr = cv2.imdecode(np.fromfile(str(self.preview_image), dtype=np.uint8), cv2.IMREAD_COLOR)
+                preview_done = True
+            else:
+                bgr, _ = self.capturer.capture_client_bgr()
+
+            if bgr is None:
+                self._push_ui({"waiting": True})
+                time.sleep(0.5)
+                continue
+
+            try:
+                parsed = self.adapter.parse_frame(bgr)
+                raw_obs = self.tracker.update(parsed)
+                rec = recommend_action(raw_obs, self.config, onnx_session=self.onnx_session)
+                with self._last_frame_lock:
+                    self._last_bgr = bgr
+                    self._last_parsed = parsed
+
+                state_now = self.tracker.to_game_state()
+                syns = compute_active_synergies(state_now.board, self.config)
+                active_syns = sorted([(k, v) for k, v in syns.items() if v > 0], key=lambda kv: kv[1], reverse=True)
+                eq_rec = (
+                    self.adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"])
+                    if parsed.equipment_choices
+                    else None
+                )
+
+                payload = {
+                    "waiting": False,
+                    "mode": parsed.screen_mode,
+                    "latency_ms": parsed.latency_ms,
+                    "stage_round": self.tracker.stage_round_label,
+                    "round_num": self.tracker.round_num,
+                    "hp": self.tracker.hp,
+                    "gold": self.tracker.gold,
+                    "level": self.tracker.level,
+                    "alive_total": self.tracker.alive_bots_count + (1 if self.tracker.hp > 0 else 0),
+                    "top_3": rec.get("top_3_recommendations", []),
+                    "equipment_rec": eq_rec,
+                    "equipment_choices": list(parsed.equipment_choices),
+                    "commander_skill_ready": bool(self.tracker.commander_skill_ready_hint),
+                    "card_active": self.tracker.card_phase_active,
+                    "card_titles": list(self.tracker.card_titles),
+                    "card_offers": list(self.tracker.card_offers),
+                    "card_rerolls": self.tracker.card_rerolls_left,
+                    "shop_slots": [
+                        (sl.slot_index + 1, sl.unit_name, sl.cost, sl.pool_remaining, sl.pool_total, sl.alert)
+                        for sl in self.tracker.last_shop_slots
+                    ],
+                    "board_names": [
+                        f"{self.config.unit_by_id[u.unit_id].name}({u.star}★)"
+                        for u in state_now.board
+                        if u.unit_id in self.config.unit_by_id
+                    ],
+                    "bench_names": [
+                        f"{self.config.unit_by_id[u.unit_id].name}({u.star}★)"
+                        for u in state_now.bench
+                        if u is not None and u.unit_id in self.config.unit_by_id
+                    ],
+                    "active_syns": active_syns[:6],
+                }
+                self._push_ui(payload)
+            except Exception as exc:
+                self._push_ui({"waiting": True, "error": str(exc)})
+
+            time.sleep(self.interval_s)
+
+    def _push_ui(self, payload: Dict[str, Any]) -> None:
+        try:
+            while self.ui_queue.full():
+                self.ui_queue.get_nowait()
+            self.ui_queue.put_nowait(payload)
+        except Exception:
+            pass
+
+    def _ui_tick(self) -> None:
+        if self.stop_event.is_set():
+            return
+        self._poll_global_hotkeys()
+        latest = None
+        while not self.ui_queue.empty():
+            try:
+                latest = self.ui_queue.get_nowait()
+            except queue.Empty:
+                break
+
+        if latest is not None:
+            if latest.get("waiting"):
+                err = latest.get("error")
+                self.status_lbl.config(
+                    text=f"Error: {err}" if err else "Waiting for MagicChessGoGo window... (launch game)",
+                    fg="#F87171" if err else "#94A3B8",
+                )
+            else:
+                mode = latest["mode"]
+                cmd_tag = " | [CMD READY]" if latest.get("commander_skill_ready") else ""
+                self.status_lbl.config(
+                    text=(
+                        f"{mode} | {latest['stage_round']}(R{latest['round_num']}) "
+                        f"| HP:{latest['hp']} | {latest['gold']}G | Lv.{latest['level']} "
+                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}"
+                    ),
+                    fg="#E2E8F0",
+                )
+                top3 = latest.get("top_3", [])
+                eq_rec = latest.get("equipment_rec")
+                if mode == "GO_GO_BOX":
+                    self.item_pick_lbl.config(
+                        text="★ GO GO BOX — SELECT REWARD (Lowest-HP Draft Order) ★",
+                        fg="#FDE047",
+                        bg="#78350F",
+                    )
+                    if not self.item_pick_lbl.winfo_ismapped():
+                        self.item_pick_lbl.pack(fill="x", pady=(0, 4), after=self.status_lbl)
+                elif eq_rec:
+                    self.item_pick_lbl.config(
+                        text=f"[ITEM PICK] #{eq_rec['slot']} {eq_rec['item_name']} -> {eq_rec['carrier']} ({eq_rec['archetype']})",
+                        fg="#34D399",
+                        bg="#064E3B",
+                    )
+                    if not self.item_pick_lbl.winfo_ismapped():
+                        self.item_pick_lbl.pack(fill="x", pady=(0, 4), after=self.status_lbl)
+                else:
+                    if self.item_pick_lbl.winfo_ismapped():
+                        self.item_pick_lbl.pack_forget()
+                for idx, (lbl, pct) in enumerate(self.rec_rows):
+                    if idx < len(top3):
+                        item = top3[idx]
+                        lbl.config(text=f"#{idx + 1} {item['recommendation']}")
+                        p_val = float(item.get("probability", 0.0)) * 100.0
+                        pct.config(text=f"{p_val:5.1f}%" if p_val > 0 else "  -")
+                    else:
+                        lbl.config(text=f"#{idx + 1} -")
+                        pct.config(text="")
+
+                if latest.get("card_active"):
+                    self.context_hdr.config(text=f"GO GO CARD SELECTION (Rerolls: {latest['card_rerolls']})")
+                    titles = latest.get("card_titles", [])
+                    archs = latest.get("card_offers", [])
+                    for idx, (left_l, right_l) in enumerate(self.shop_rows):
+                        if idx < len(titles):
+                            arch = archs[idx] if idx < len(archs) else "?"
+                            left_l.config(text=f"[Card {idx + 1}] {titles[idx]}", fg="#38BDF8")
+                            right_l.config(text=f"[{arch}]", fg="#A78BFA")
+                        else:
+                            left_l.config(text="", fg="#64748B")
+                            right_l.config(text="")
+                else:
+                    self.context_hdr.config(text="SHOP SLOTS & MERGE ALERTS")
+                    s_slots = latest.get("shop_slots", [])
+                    for idx, (left_l, right_l) in enumerate(self.shop_rows):
+                        if idx < len(s_slots):
+                            s_num, uname, cost, prem, ptot, alert = s_slots[idx]
+                            if uname:
+                                pool_s = f"{prem}/{ptot}" if prem is not None else "?/?"
+                                left_l.config(text=f"[{s_num}] {uname:<10s} {cost or '?'}G  ({pool_s})", fg="#F8FAFC")
+                                alert_color = "#FB923C" if "3★" in alert else ("#FACC15" if "2★" in alert else "#38BDF8")
+                                right_l.config(text=alert, fg=alert_color)
+                            else:
+                                left_l.config(text=f"[{s_num}] (empty / bought)", fg="#64748B")
+                                right_l.config(text="")
+                        else:
+                            left_l.config(text=f"[{idx + 1}] (open Shop [Space] to scan)", fg="#64748B")
+                            right_l.config(text="")
+
+                b_txt = ", ".join(latest.get("board_names", [])) or "-"
+                bn_txt = ", ".join(latest.get("bench_names", [])) or "-"
+                syn_txt = ", ".join(f"{k}:{v}" for k, v in latest.get("active_syns", [])) or "-"
+                self.roster_lbl.config(text=f"Board({len(latest.get('board_names', []))}): {b_txt}\nBench({len(latest.get('bench_names', []))}): {bn_txt}\nSynergies: {syn_txt}")
+
+        self.root.after(100, self._ui_tick)
+
+    def shutdown(self) -> None:
+        self.stop_event.set()
+        self.capturer.close()
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
+
+    def run(self) -> None:
+        try:
+            self.root.mainloop()
+        finally:
+            self.stop_event.set()
+            self.capturer.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MCGG Advisory-Only Real-Time HUD Overlay.")
+    parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument("--onnx", type=str, default=None, help="Optional path to v2 ppo_mcgg.onnx.")
+    parser.add_argument("--interval-ms", type=int, default=350, help="Screen capture polling interval in ms.")
+    parser.add_argument("--x", type=int, default=16, help="Initial overlay X position.")
+    parser.add_argument("--y", type=int, default=60, help="Initial overlay Y position.")
+    parser.add_argument("--image", type=str, default=None, help="Open HUD previewing a static screenshot.")
+    parser.add_argument("--headless-image", type=str, default=None, help="Run headless CV+Advisor on image and print JSON.")
+    args = parser.parse_args()
+
+    root = resolve_project_root(args.project_root)
+    onnx_path = Path(args.onnx) if args.onnx else None
+
+    if args.headless_image:
+        res = run_headless_image(root, Path(args.headless_image), onnx_path=onnx_path)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return
+
+    app = MCGGOverlayApp(
+        project_root=root,
+        onnx_path=onnx_path,
+        interval_ms=args.interval_ms,
+        pos_x=args.x,
+        pos_y=args.y,
+        preview_image=Path(args.image) if args.image else None,
+    )
+    app.run()
+
+
+if __name__ == "__main__":
+    main()

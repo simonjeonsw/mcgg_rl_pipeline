@@ -1,0 +1,1855 @@
+"""Standalone verification suite (v2) for MCGG RL pipeline.
+
+Independent from train_ppo.py and any RL policy: verifies data extraction
+safety boundaries, config validation, v2 observability, full-bench auto-merge,
+board recall/sell, pool conservation, early 1st-place termination, collision-free
+7x6 combat, advisory-only inference guards, and 30-episode baseline benchmarks.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import math
+import random
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List
+
+# Ensure project root is importable when run as `python verification/verify_pipeline.py`
+_THIS_DIR = Path(__file__).resolve().parent
+_DEFAULT_ROOT = _THIS_DIR.parent
+if str(_DEFAULT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_DEFAULT_ROOT))
+
+from src.combat_sim import CombatActor, _pick_step_tile, resolve_spatial_combat_detailed
+from src.config_loader import load_config, resolve_project_root
+from src.cv_stub_and_guard import SafetyPolicy, assert_advisory_only
+from src.local_infer_runner import _heuristic_fallback_action, recommend_action, smart_reroll_merge_action
+from src.safe_data_extractor import (
+    build_normalized_config,
+    is_plain_text_file,
+    load_manual_notes,
+    scan_directory,
+)
+from src.sim_env import MCGGSimEnv
+from src.state_schema import (
+    GameState,
+    UnitInstance,
+    encode_observation,
+    get_action_layout,
+    get_action_space_size,
+    get_observation_size,
+    legal_action_mask,
+)
+
+
+def _assert(cond: bool, msg: str) -> None:
+    if not cond:
+        raise AssertionError(msg)
+
+
+def _run_baseline(
+    cfg: Any,
+    mode: str,
+    episodes: int = 30,
+    base_seed: int = 1000,
+) -> Dict[str, float]:
+    """Run a deterministic baseline policy ('random', 'greedy_economy', 'smart_reroll') over N episodes."""
+    env = MCGGSimEnv(config=cfg, seed=base_seed)
+    rng = random.Random(777)
+    tot_rew = 0.0
+    tot_round = 0
+    tot_wins = 0
+    tot_placement = 0
+    top4_cnt = 0
+    win1_cnt = 0
+    tot_2star = 0
+    tot_3star = 0
+    for ep in range(episodes):
+        _, inf = env.reset(seed=base_seed + ep)
+        done_ep = False
+        steps_ep = 0
+        while not done_ep and steps_ep < 800:
+            mask = inf["action_mask"]
+            if mode == "random":
+                legal = [i for i, m in enumerate(mask) if m == 1]
+                act = rng.choice(legal)
+            elif mode in ("greedy", "greedy_economy"):
+                act = _heuristic_fallback_action(env.state, mask, cfg)
+            else:
+                act = smart_reroll_merge_action(env.state, mask, cfg)
+            _, r, term, trunc, inf = env.step(act)
+            tot_rew += float(r)
+            done_ep = term or trunc
+            steps_ep += 1
+        rank = int(inf.get("placement", 0)) or 8
+        tot_placement += rank
+        if rank <= 4:
+            top4_cnt += 1
+        if rank == 1:
+            win1_cnt += 1
+        tot_2star += int(inf.get("star_2_upgrades", 0))
+        tot_3star += int(inf.get("star_3_upgrades", 0))
+        tot_round += int(inf.get("round", 1))
+        tot_wins += int(inf.get("wins", 0))
+    return {
+        "avg_placement": round(tot_placement / episodes, 3),
+        "top4_rate": round(top4_cnt / episodes, 4),
+        "win1_rate": round(win1_cnt / episodes, 4),
+        "avg_3star_per_game": round(tot_3star / episodes, 3),
+        "avg_3star_units_per_game": round(tot_3star / episodes, 3),
+        "avg_2star_per_game": round(tot_2star / episodes, 3),
+        "avg_round": round(tot_round / episodes, 2),
+        "avg_wins": round(tot_wins / episodes, 2),
+        "avg_reward": round(tot_rew / episodes, 3),
+    }
+
+
+def verify_safe_extractor(project_root: Path) -> Dict[str, Any]:
+    """Verify allowlist-only scanning, binary skipping, and manual notes merging."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        (tmp_dir / "sample.json").write_text('{"a": 1}', encoding="utf-8")
+        (tmp_dir / "sample.ini").write_text("[sec]\nk=v\n", encoding="utf-8")
+        (tmp_dir / "sample.csv").write_text("col1,col2\n1,2\n", encoding="utf-8")
+        (tmp_dir / "sample.xml").write_text("<root><item/></root>", encoding="utf-8")
+        (tmp_dir / "sample.yaml").write_text("key: value\n", encoding="utf-8")
+        # Protected/binary files that MUST be skipped
+        (tmp_dir / "GameAssembly.dll").write_bytes(b"MZ\x90\x00\x03\x00\x00\x00")
+        (tmp_dir / "archive.unity3d").write_bytes(b"UnityFS\x00\x00\x00")
+        (tmp_dir / "corrupt.json").write_bytes(b"\x00\x01\x02\x03")
+
+        _assert(not is_plain_text_file(tmp_dir / "GameAssembly.dll"), "DLL must be rejected")
+        _assert(not is_plain_text_file(tmp_dir / "archive.unity3d"), "unity3d must be rejected")
+        _assert(not is_plain_text_file(tmp_dir / "corrupt.json"), "NUL-byte JSON must be rejected")
+
+        summary = scan_directory(tmp_dir)
+        _assert(summary["ingested_count"] == 5, f"Expected 5 plain-text files, got {summary['ingested_count']}")
+        _assert(summary["skipped_by_extension"].get(".dll") == 1, "Expected 1 skipped .dll")
+        _assert(summary["skipped_by_extension"].get(".unity3d") == 1, "Expected 1 skipped .unity3d")
+
+        notes_file = tmp_dir / "notes.json"
+        notes_file.write_text(
+            json.dumps(
+                {
+                    "feature_flags": {"use_items": True},
+                    "observations": ["Observed 5 shop slots per round"],
+                }
+            ),
+            encoding="utf-8",
+        )
+        notes = load_manual_notes(notes_file)
+        merged = build_normalized_config(
+            base_config_path=project_root / "configs" / "mcgg_config.json",
+            raw_summary=summary,
+            manual_notes=notes,
+            notes_source=str(notes_file),
+        )
+        _assert(merged["feature_flags"]["use_items"] is True, "Manual note override failed")
+
+    return {"status": "passed", "checked_extensions": 5, "binary_rejection": True}
+
+
+def verify_config_and_feature_flags(project_root: Path) -> Dict[str, Any]:
+    """Verify mcgg_config.json loads cleanly and supports all required feature flags & v2 rewards."""
+    cfg_path = project_root / "configs" / "mcgg_config.json"
+    cfg = load_config(cfg_path)
+    for flag_name in (
+        "use_melee_ranged_roles",
+        "use_items",
+        "use_cards",
+        "use_synergies",
+        "use_commanders",
+        "use_lobby_bots",
+        "use_spatial_combat",
+    ):
+        _assert(hasattr(cfg.feature_flags, flag_name), f"Missing feature flag: {flag_name}")
+
+    for rew_key in (
+        "star_2_upgrade_bonus",
+        "star_3_upgrade_bonus",
+        "star_3_high_cost_multiplier",
+        "interest_earned_weight",
+        "placement_rewards",
+    ):
+        _assert(rew_key in cfg.rewards, f"Missing v2 reward parameter: {rew_key}")
+
+    return {
+        "status": "passed",
+        "schema_version": cfg.schema_version,
+        "units_count": len(cfg.units),
+        "synergies_count": len(cfg.synergies),
+    }
+
+
+def verify_simulation_env(project_root: Path) -> Dict[str, Any]:
+    """Run independent legal-random rollouts and check merge, economy, and termination."""
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    env = MCGGSimEnv(config=cfg, seed=12345)
+
+    obs, info = env.reset(seed=12345)
+    expected_obs_n = get_observation_size(cfg)
+    expected_act_n = get_action_space_size(cfg)
+    _assert(len(obs) == expected_obs_n, f"Obs len {len(obs)} != {expected_obs_n}")
+    _assert(len(info["action_mask"]) == expected_act_n, "Action mask size mismatch")
+    _assert(all(0.0 <= float(x) <= 1.0 and math.isfinite(float(x)) for x in obs), "Obs out of bounds")
+
+    # Verify 3-of-a-kind merge invariant when buying 3rd copy from shop
+    first_uid = cfg.units[0].id
+    merge_state = GameState(
+        round_num=1,
+        hp=100,
+        gold=10,
+        level=2,
+        xp=0,
+        shop=[first_uid, None, None, None, None],
+        bench=[UnitInstance(first_uid, star=1), UnitInstance(first_uid, star=1)] + [None] * (int(cfg.board["bench_size"]) - 2),
+        board=[],
+        pool_remaining={u.id: 10 for u in cfg.units},
+    )
+    env.state = merge_state
+    _, merge_r, _, _, _ = env.step(1)  # Buy 3rd copy from shop slot 1
+    stars = [b.star for b in env.state.bench if b is not None]
+    _assert(stars == [2], f"Expected single 2-star unit after merge, got {stars}")
+    _assert(merge_r >= float(cfg.rewards["star_2_upgrade_bonus"]) - 1e-6, "Expected 2-star merge shaping reward")
+
+    # Run full random-legal episode
+    rng = random.Random(99)
+    obs, info = env.reset(seed=99)
+    steps = 0
+    done = False
+    while not done and steps < 600:
+        legal = [idx for idx, m in enumerate(info["action_mask"]) if m == 1]
+        _assert(len(legal) > 0, "No legal actions available during active match")
+        action = rng.choice(legal)
+        obs, reward, terminated, truncated, info = env.step(action)
+        _assert(math.isfinite(reward), "Non-finite reward encountered")
+        _assert(all(0.0 <= float(x) <= 1.0 and math.isfinite(float(x)) for x in obs), "Step obs out of bounds")
+        done = terminated or truncated
+        steps += 1
+
+    _assert(done, "Episode did not terminate within 600 steps")
+
+    # Verify toggling feature flags works without errors
+    raw_copy = copy.deepcopy(cfg.raw)
+    raw_copy["feature_flags"]["use_melee_ranged_roles"] = False
+    raw_copy["feature_flags"]["use_synergies"] = False
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+        json.dump(raw_copy, tf)
+        tf_path = Path(tf.name)
+    try:
+        alt_cfg = load_config(tf_path)
+        alt_env = MCGGSimEnv(config=alt_cfg, seed=7)
+        alt_obs, _ = alt_env.reset(seed=7)
+        _assert(len(alt_obs) == get_observation_size(alt_cfg), "Alt obs size mismatch")
+        alt_env.step(0)
+    finally:
+        tf_path.unlink(missing_ok=True)
+
+    return {"status": "passed", "episode_steps": steps, "final_round": info.get("round")}
+
+
+def _total_pool_copies_accounted(env: MCGGSimEnv) -> int:
+    """Count every unit copy in pool_remaining + agent board/bench/shop + lobby bots."""
+    assert env.state is not None
+    total = sum(env.state.pool_remaining.values())
+    for uid in env.state.shop:
+        if uid is not None:
+            total += 1
+    for inst in env.state.board:
+        mc = env._merge_count_for_unit(inst.unit_id)
+        total += (mc ** (inst.star - 1)) + inst.alice_stacks
+    for inst in env.state.bench:
+        if inst is not None:
+            mc = env._merge_count_for_unit(inst.unit_id)
+            total += (mc ** (inst.star - 1)) + inst.alice_stacks
+    if env.lobby is not None:
+        total += env.lobby.total_units_held_copies()
+    return total
+
+
+def verify_v2_mechanics_and_baselines(project_root: Path) -> Dict[str, Any]:
+    """Verify v2 observability, full-bench auto-merge, recall/sell, pool conservation, early win, collision-free combat, and 30-ep baselines."""
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    layout = get_action_layout(cfg)
+    env = MCGGSimEnv(config=cfg, seed=2026)
+    expected_pool_total = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+
+    # 1. Observability checks: Bench hero identity & Go Go Card offers
+    u_a = cfg.units[0].id
+    u_b = cfg.units[1].id
+    bench_size = int(cfg.board["bench_size"])
+    base_pool = {u.id: 10 for u in cfg.units}
+    st_bench_a = GameState(
+        round_num=3, hp=90, gold=15, level=4, xp=10,
+        shop=[u_a, None, None, None, None],
+        bench=[UnitInstance(u_a, star=1)] + [None] * (bench_size - 1),
+        board=[], pool_remaining=dict(base_pool),
+    )
+    st_bench_b = copy.deepcopy(st_bench_a)
+    st_bench_b.bench[0] = UnitInstance(u_b, star=1)
+    obs_a = encode_observation(st_bench_a, cfg)
+    obs_b = encode_observation(st_bench_b, cfg)
+    _assert(obs_a != obs_b, "Observability failed: changing bench hero did not change encoded observation")
+
+    st_card_1 = copy.deepcopy(st_bench_a)
+    st_card_1.card_phase_active = True
+    st_card_1.card_offers = ["economy", "combat_buff"]
+    st_card_2 = copy.deepcopy(st_card_1)
+    st_card_2.card_offers = ["equipment", "synergy"]
+    obs_c1 = encode_observation(st_card_1, cfg)
+    obs_c2 = encode_observation(st_card_2, cfg)
+    _assert(obs_c1 != obs_c2, "Observability failed: changing card_offers did not change encoded observation")
+
+    # 2. Full-bench auto-merge check (8/8 bench full, 2 copies owned, 3rd in shop[0])
+    filler_uid = cfg.units[2].id
+    full_bench_state = GameState(
+        round_num=4, hp=85, gold=20, level=4, xp=10,
+        shop=[u_a, None, None, None, None],
+        bench=[UnitInstance(u_a, star=1), UnitInstance(u_a, star=1)] + [UnitInstance(filler_uid, star=1) for _ in range(bench_size - 2)],
+        board=[], pool_remaining=dict(base_pool),
+    )
+    _assert(all(b is not None for b in full_bench_state.bench), "Test bench must be 8/8 full")
+    fb_mask = legal_action_mask(full_bench_state, cfg)
+    _assert(fb_mask[1] == 1, "Full-bench auto-merge failed: BUY_SHOP_SLOT_1 should be legal when completing 2-star")
+    env.state = full_bench_state
+    _, fb_rew, _, _, _ = env.step(1)
+    u_a_units = [b for b in env.state.bench if b is not None and b.unit_id == u_a]
+    _assert(len(u_a_units) == 1 and u_a_units[0].star == 2, f"Expected merged 2-star {u_a} on full bench, got {u_a_units}")
+    _assert(any(b is None for b in env.state.bench), "Expected freed bench slot after full-bench merge")
+    _assert(fb_rew > 0.0, "Expected positive merge shaping reward on full-bench auto-merge")
+
+    # 3. Board Recall & Board Sell check
+    recall_state = GameState(
+        round_num=5, hp=80, gold=10, level=4, xp=10,
+        shop=[None] * int(cfg.economy["shop_slots"]),
+        bench=[None] * bench_size,
+        board=[UnitInstance(u_a, star=1), UnitInstance(u_b, star=2)],
+        pool_remaining=dict(base_pool),
+    )
+    r_mask = legal_action_mask(recall_state, cfg)
+    _assert(r_mask[layout["recall_board_offset"]] == 1, "RECALL_BOARD_1 should be legal")
+    _assert(r_mask[layout["sell_board_offset"] + 1] == 1, "SELL_BOARD_2 should be legal")
+    env.state = recall_state
+    env.step(layout["recall_board_offset"])  # Recall board[0] (u_a) to bench
+    _assert(len(env.state.board) == 1 and env.state.board[0].unit_id == u_b, "RECALL_BOARD failed to remove unit from board")
+    _assert(env.state.bench[0] is not None and env.state.bench[0].unit_id == u_a, "RECALL_BOARD failed to move unit to bench")
+
+    gold_before_sell = env.state.gold
+    pool_before_sell = env.state.pool_remaining[u_b]
+    expected_copies = env._merge_count_for_unit(u_b) ** (2 - 1)
+    env.step(layout["sell_board_offset"])  # Sell remaining board[0] (u_b 2-star)
+    _assert(len(env.state.board) == 0, "SELL_BOARD failed to remove unit from board")
+    _assert(env.state.gold > gold_before_sell, "SELL_BOARD failed to refund gold")
+    _assert(
+        env.state.pool_remaining[u_b] == pool_before_sell + expected_copies,
+        f"SELL_BOARD pool return mismatch: {env.state.pool_remaining[u_b]} != {pool_before_sell + expected_copies}",
+    )
+
+    # 4. Pool conservation across a full episode + commander check
+    obs, info = env.reset(seed=2026)
+    _assert(len(obs) == env.obs_n == get_observation_size(cfg), "obs_n mismatch")
+    _assert(len(info["action_mask"]) == env.action_n == get_action_space_size(cfg), "action_n mismatch")
+    if cfg.feature_flags.use_commanders:
+        _assert(bool(env.state and env.state.commander_id), "Commander must be assigned on reset()")
+    if cfg.feature_flags.use_lobby_bots:
+        _assert(env.lobby is not None and len(env.lobby.bots) == 7, "Expected 7 lobby bots")
+        accounted = _total_pool_copies_accounted(env)
+        _assert(accounted == expected_pool_total, f"Pool conservation failed at reset: {accounted} != {expected_pool_total}")
+
+    done = False
+    ep_steps = 0
+    while not done and ep_steps < 600:
+        act = _heuristic_fallback_action(env.state, info["action_mask"], cfg)
+        _, _, term, trunc, info = env.step(act)
+        if cfg.feature_flags.use_lobby_bots:
+            accounted = _total_pool_copies_accounted(env)
+            _assert(accounted == expected_pool_total, f"Pool conservation failed at step {ep_steps}: {accounted} != {expected_pool_total}")
+        done = term or trunc
+        ep_steps += 1
+    _assert(done, "Full conservation test episode did not terminate")
+
+    # 5. Early 1st-place termination when all 7 bots are eliminated while player HP > 0
+    env.reset(seed=3030)
+    assert env.state is not None and env.lobby is not None
+    # Eliminate all 7 bots and return their units cleanly
+    for b in env.lobby.bots:
+        env.lobby.damage_bot(b, 999, env.state.pool_remaining)
+    env.state.alive_bots_count = 0
+    _, win1_rew, term_early, _, info_early = env.step(0)
+    _assert(term_early is True, "Expected immediate termination when all 7 bots are eliminated")
+    _assert(info_early["placement"] == 1, f"Expected placement == 1 on early win, got {info_early['placement']}")
+    _assert(info_early["round"] < int(cfg.board["max_rounds"]), "Expected termination well before max_rounds")
+    _assert(win1_rew >= float(cfg.rewards["placement_rewards"]["1"]), "Expected 1st-place placement reward")
+
+    # 6. Collision-free 7x6 spatial combat check (with backline-access & full boards) + melee sidestep check
+    swift_ids = [u.id for u in cfg.units if "swiftblade" in u.synergies or "phasewarper" in u.synergies]
+    other_ids = [u.id for u in cfg.units if u.id not in swift_ids]
+    combat_rng = random.Random(4242)
+    for b_idx in range(15):
+        p_board = [UnitInstance(uid, star=2) for uid in (swift_ids[:3] + other_ids[b_idx : b_idx + 5])]
+        e_board = [UnitInstance(uid, star=2) for uid in (swift_ids[3:6] + other_ids[b_idx + 5 : b_idx + 10])]
+        c_res = resolve_spatial_combat_detailed(
+            player_board=p_board,
+            opponent_board=e_board,
+            round_num=10 + b_idx,
+            config=cfg,
+            rng=combat_rng,
+            match_bonus_synergies={},
+        )
+        _assert(c_res["collision_detected"] is False, f"Combat collision detected in battle {b_idx}")
+
+    # Verify melee pathfinding sidestep around a wall of allied tanks (does not freeze!)
+    blocked_melee = CombatActor(
+        team=0, unit_id=u_a, star=1, row=1, col=3, hp=1000, max_hp=1000, atk=100, aspd=1.0,
+        arange=1, defense=20, mana=0, mana_cap=60, backline_access=False, skill_effect={},
+    )
+    enemy_target = CombatActor(
+        team=1, unit_id=u_b, star=1, row=3, col=3, hp=1000, max_hp=1000, atk=100, aspd=1.0,
+        arange=1, defense=20, mana=0, mana_cap=60, backline_access=False, skill_effect={},
+    )
+    # Block all 3 forward tiles (2,2), (2,3), (2,4) with allied tanks
+    wall_occupied = {(1, 3), (3, 3), (2, 2), (2, 3), (2, 4)}
+    step_tile = _pick_step_tile(blocked_melee, enemy_target, wall_occupied, total_rows=6, cols=7)
+    _assert(step_tile is not None and step_tile in {(1, 2), (1, 4)}, f"Blocked melee froze instead of sidestepping: {step_tile}")
+
+    # 7. Verify 7-cost Alpha (shop_rollable=False) NEVER leaks into normal shop or bot shop (even under pool depletion)
+    alpha_def = cfg.unit_by_id.get("alpha")
+    _assert(alpha_def is not None and alpha_def.shop_rollable is False, "Alpha must be marked shop_rollable=False")
+    depleted_pool = {u.id: (0 if u.shop_rollable else 18) for u in cfg.units}
+    # Leave only 1 copy of one rollable unit so fallback path is exercised
+    rollable_first = next(u.id for u in cfg.units if u.shop_rollable)
+    depleted_pool[rollable_first] = 1
+    rolled_depleted = env._roll_shop(level=10, pool=dict(depleted_pool))
+    _assert("alpha" not in rolled_depleted, f"Alpha leaked into depleted normal shop: {rolled_depleted}")
+    for lvl_try in (3, 7, 10):
+        fresh_pool = env._init_pool()
+        for _ in range(100):
+            s_roll = env._roll_shop(lvl_try, fresh_pool)
+            _assert("alpha" not in s_roll, f"Alpha leaked into normal shop at lv.{lvl_try}")
+            env._return_shop_to_pool(s_roll, fresh_pool)
+    if env.lobby is not None:
+        fresh_pool = env._init_pool()
+        env.lobby.init_lobby(fresh_pool)
+        bot0 = env.lobby.bots[0]
+        bot0.level = 10
+        for _ in range(100):
+            b_roll = env.lobby._roll_bot_shop(bot0, fresh_pool)
+            _assert("alpha" not in b_roll, "Alpha leaked into bot shop")
+            for u_id in b_roll:
+                if u_id is not None:
+                    fresh_pool[u_id] += 1
+
+    # 8. Verify 14 board slots (capacity > 12), Item Bag one-hot observability, role-aware equip, & TOGGLE_BOARD_ROW
+    _assert(layout["max_board_slots"] == int(cfg.economy["max_level"]) + 4 == 14, f"Expected 14 max_board_slots, got {layout['max_board_slots']}")
+    st_item_1 = copy.deepcopy(st_bench_a)
+    st_item_1.item_bag = ["item_phys_atk"]
+    st_item_2 = copy.deepcopy(st_bench_a)
+    st_item_2.item_bag = ["item_defense"]
+    _assert(
+        encode_observation(st_item_1, cfg) != encode_observation(st_item_2, cfg),
+        "Item bag observability failed: changing item archetype in bag did not change observation",
+    )
+
+    ranged_carry_uid = next(u.id for u in cfg.units if u.role == "ranged" and u.shop_rollable)
+    melee_tank_uid = next(u.id for u in cfg.units if u.role == "melee" and u.shop_rollable)
+    eq_state = GameState(
+        round_num=6, hp=90, gold=10, level=4, xp=10,
+        shop=[None] * int(cfg.economy["shop_slots"]),
+        bench=[None] * bench_size,
+        board=[
+            UnitInstance(melee_tank_uid, star=2, row=2, col=3),
+            UnitInstance(ranged_carry_uid, star=2, row=0, col=3),
+        ],
+        pool_remaining=dict(base_pool),
+        item_bag=["item_phys_atk", "item_defense"],
+    )
+    env.state = eq_state
+    env.step(layout["equip_offset"])  # Equip item_phys_atk -> should go to ranged carry
+    _assert("item_phys_atk" in env.state.board[1].items, "Offensive item should equip onto ranged carry")
+    env.step(layout["equip_offset"])  # Equip item_defense -> should go to melee tank
+    _assert("item_defense" in env.state.board[0].items, "Defensive item should equip onto melee tank")
+
+    # Verify FORMATION_ANTI_ASSASSIN & FORMATION_STANDARD_PROTECT compact team formations + 1-per-round anti-loop cap
+    f_off = layout["formation_offset"]
+    eq_state.formation_id = 0
+    eq_state.formation_changed_this_round = False
+    eq_state.prep_actions_this_round = 0
+    f_mask0 = legal_action_mask(eq_state, cfg)
+    _assert(f_mask0[f_off] == 0 and f_mask0[f_off + 1] == 1, "Only non-active formation should be legal")
+    env.step(f_off + 1)  # Switch to FORMATION_ANTI_ASSASSIN
+    _assert(env.state.formation_id == 1, "Expected formation_id == 1 after FORMATION_ANTI_ASSASSIN")
+    _assert(env.state.formation_changed_this_round is True, "formation_changed_this_round must be True after switching")
+    _assert((env.state.board[1].row, env.state.board[1].col) == (0, 0), f"Carry should clump to (0,0) in ANTI_ASSASSIN, got {(env.state.board[1].row, env.state.board[1].col)}")
+    f_mask_after = legal_action_mask(env.state, cfg)
+    _assert(f_mask_after[f_off] == 0 and f_mask_after[f_off + 1] == 0, "Cannot oscillate formation twice in the same round")
+    # Reset flag to verify switching back works on next round
+    env.state.formation_changed_this_round = False
+    env.step(f_off)  # Switch back to FORMATION_STANDARD_PROTECT
+    _assert(env.state.formation_id == 0, "Expected formation_id == 0 after FORMATION_STANDARD_PROTECT")
+    _assert(env.state.board[0].row == 2 and env.state.board[1].row == 0 and env.state.board[1].col in (0, 6), "STANDARD_PROTECT should place tank at row=2 and carry in back corner row=0")
+
+    # Verify per-round prep_actions_this_round cap enforces END_PREP-only masking after max_prep_actions_per_round (15)
+    max_prep = int(cfg.economy.get("max_prep_actions_per_round", 15))
+    _assert(max_prep == 15, f"Expected max_prep_actions_per_round == 15, got {max_prep}")
+    env.state.prep_actions_this_round = max_prep
+    cap_mask = legal_action_mask(env.state, cfg)
+    _assert(cap_mask[0] == 1 and sum(cap_mask) == 1, f"Expected END_PREP-only mask after {max_prep} prep actions, got sum={sum(cap_mask)}")
+    env.state.prep_actions_this_round = 0
+
+    # Verify miya/rithe 3★ atk_speed outlier fix, items_db cleanup, and signature commander hooks (chou, lancelot, non-zero all)
+    raw_u_map = {u["id"]: u for u in cfg.raw.get("units", [])}
+    for uid_chk in ("miya", "rithe"):
+        s3_aspd = float(raw_u_map[uid_chk]["stats_by_star"]["3_star"]["atk_speed"])
+        _assert(s3_aspd <= 1.5, f"{uid_chk} 3_star atk_speed outlier still present: {s3_aspd}")
+
+    # Verify Front Row = 36 DEF, Back Row = 24 DEF, mana_max sanity (<=150 non-Kimmy, Kimmy 195/270), and 52/52 2★/3★ stats
+    verified_23_count = 0
+    for u_raw in cfg.raw.get("units", []):
+        uid = u_raw["id"]
+        exp_def = 36.0 if u_raw.get("row_position") == "Front Row" else 24.0
+        _assert(float(u_raw.get("base_def", -1)) == exp_def, f"mcgg_config base_def mismatch for {uid}")
+        m_cap = u_raw.get("mana_max")
+        _assert(m_cap is not None and int(m_cap) >= 15, f"Missing/invalid mana_max for {uid}: {m_cap}")
+        if uid == "kimmy":
+            _assert(int(m_cap) == 270 and int(u_raw.get("initial_mana", -1)) == 195, f"Kimmy mana mismatch: {u_raw.get('initial_mana')}/{m_cap}")
+        else:
+            _assert(int(m_cap) <= 150, f"Non-Kimmy hero {uid} has corrupted mana_max > 150: {m_cap}")
+        sbs = u_raw.get("stats_by_star") or {}
+        for sk_chk, sd_chk in sbs.items():
+            patk = sd_chk.get("physical_atk")
+            if patk is not None:
+                _assert(int(patk) >= 50, f"{uid}.{sk_chk}.physical_atk outlier < 50: {patk}")
+            mc_star = sd_chk.get("mana_cap")
+            if mc_star is not None and uid != "kimmy":
+                _assert(int(mc_star) <= 150, f"{uid}.{sk_chk}.mana_cap outlier > 150: {mc_star}")
+            im_star = sd_chk.get("initial_mana")
+            if im_star is not None:
+                _assert(int(im_star) == 0 or int(im_star) >= 15, f"{uid}.{sk_chk}.initial_mana outlier (1..14): {im_star}")
+        if uid != "alpha":
+            s1, s2, s3 = sbs.get("1_star") or {}, sbs.get("2_star") or {}, sbs.get("3_star") or {}
+            _assert(s1.get("hp") and s2.get("hp") and s3.get("hp") and s1["hp"] < s2["hp"] < s3["hp"], f"Missing/invalid 1-3★ HP for {uid}")
+            verified_23_count += 1
+    _assert(verified_23_count == 52, f"Expected 52/52 non-Alpha heroes with verified 2★/3★ stats, got {verified_23_count}")
+
+    udb_rows = json.loads((project_root / "db" / "units_db.json").read_text(encoding="utf-8"))
+    for u_row in udb_rows:
+        exp_def = 36 if u_row.get("row_position") == "Front Row" else 24
+        _assert(u_row.get("def") == exp_def, f"units_db def mismatch for {u_row.get('id')}")
+
+    # Verify --resume CLI hyperparameter override helper in train_ppo.py
+    from types import SimpleNamespace
+    from src.train_ppo import _apply_resume_hyperparams
+
+    mock_model = SimpleNamespace(ent_coef=0.0, target_kl=None, learning_rate=1e-3, lr_schedule=lambda _: 1e-3)
+    _apply_resume_hyperparams(mock_model, learning_rate=2.5e-4, ent_coef=0.02, target_kl=0.025)
+    _assert(abs(mock_model.ent_coef - 0.02) < 1e-9, "Resume ent_coef override failed")
+    _assert(abs(mock_model.target_kl - 0.025) < 1e-9, "Resume target_kl override failed")
+    _assert(abs(mock_model.lr_schedule(0.5) - 2.5e-4) < 1e-9, "Resume lr_schedule override failed")
+
+    # Verify economy bot XP leveling conservation (cannot jump Lv.8->9 for 4 gold!)
+    econ_env = MCGGSimEnv(config=cfg, seed=6060)
+    econ_env.reset(seed=6060)
+    assert econ_env.lobby is not None and econ_env.state is not None
+    econ_bot = next((b for b in econ_env.lobby.bots if b.bot_style == "economy"), econ_env.lobby.bots[0])
+    econ_bot.bot_style = "economy"
+    econ_bot.commander_id = "alice"  # no extra gold/exp commander bonus
+    econ_bot.level = 8
+    econ_bot.xp = 64  # Lv.8 threshold (needs 24 XP to reach Lv.9 at 88)
+    econ_bot.gold = 9  # +5 base = 14G -> only 1 XP buy (4G = +4 XP) + 2 auto XP = 70 XP < 88
+    econ_env.lobby.step_bots_prep(round_num=20, pool_remaining=econ_env.state.pool_remaining)
+    _assert(econ_bot.level == 8 and econ_bot.xp < 88, f"Economy bot jumped Lv.8->9 cheaply: lv={econ_bot.level}, xp={econ_bot.xp}")
+
+    # Verify Go Go Box bot rewards ("equipment" & "crystal") actually grant items/crystals to bots
+    box_env = MCGGSimEnv(config=cfg, seed=6161)
+    box_env.reset(seed=6161)
+    assert box_env.lobby is not None and box_env.state is not None
+    for b in box_env.lobby.bots:
+        b.item_bag.clear()
+        b.crystal_bag = 0
+        for u in b.board:
+            u.items.clear()
+    box_env.lobby.resolve_gogo_box_round(round_num=11, player_hp=999, pool_remaining=box_env.state.pool_remaining)
+    total_bot_items = sum(len(b.item_bag) + sum(len(u.items) for u in b.board) for b in box_env.lobby.bots)
+    total_bot_crystals = sum(b.crystal_bag for b in box_env.lobby.bots)
+    _assert(total_bot_items >= 1 and total_bot_crystals >= 1, f"Bots did not receive Go Go Box equipment/crystal rewards: items={total_bot_items}, crystals={total_bot_crystals}")
+
+    # Verify active formation is preserved when deploying a new unit from bench
+    form_state = GameState(
+        round_num=5, hp=90, gold=10, level=4, xp=10, formation_id=1,
+        shop=[None] * int(cfg.economy["shop_slots"]),
+        bench=[UnitInstance(ranged_carry_uid, star=2)] + [None] * (bench_size - 1),
+        board=[UnitInstance(melee_tank_uid, star=1, row=2, col=3)],
+        pool_remaining=dict(base_pool),
+    )
+    env.state = form_state
+    env.step(layout["deploy_offset"])  # Deploy ranged carry while ANTI_ASSASSIN (1) is active
+    deployed_carry = next(u for u in env.state.board if u.unit_id == ranged_carry_uid)
+    _assert((deployed_carry.row, deployed_carry.col) == (0, 0), f"Deployed carry did not obey active ANTI_ASSASSIN formation: {(deployed_carry.row, deployed_carry.col)}")
+
+    items_db_rows = json.loads((project_root / "db" / "items_db.json").read_text(encoding="utf-8"))
+    _assert(
+        all(str(r.get("item_name", "")).strip().lower() != "butes" for r in items_db_rows),
+        "db/items_db.json still contains misclassified 'butes' hero stat rows",
+    )
+    unmapped_rows = json.loads((project_root / "db" / "unmapped_stat_tables.json").read_text(encoding="utf-8"))
+    _assert(len(unmapped_rows) == 35, f"Expected 35 rows in unmapped_stat_tables.json, got {len(unmapped_rows)}")
+
+    for c_arch in cfg.raw.get("commander_archetypes", []):
+        non_zero = [v for k, v in c_arch.items() if k not in ("id", "name") and v not in (0, 0.0, False, None)]
+        _assert(len(non_zero) > 0, f"Commander {c_arch.get('id')} has all-zero effects")
+
+    # Test Chou (+2G on win/loss) and Lancelot (0 interest + Stage 4G/round + unspent gold -> XP) hooks directly
+    cmd_test_env = MCGGSimEnv(config=cfg, seed=7777)
+    cmd_test_env.reset(seed=7777)
+    assert cmd_test_env.state is not None
+    cmd_test_env.state.commander_id = "chou"
+    cmd_test_env.state.gold = 5
+    cmd_test_env.step(0)  # Round 1 (Creep wave win -> base 5 + victory 1 + chou win bonus 2 = +8G -> 13G)
+    _assert(cmd_test_env.state.gold >= 12, f"Chou bonus gold hook failed: gold={cmd_test_env.state.gold}")
+
+    cmd_test_env.reset(seed=7778)
+    assert cmd_test_env.state is not None
+    cmd_test_env.state.commander_id = "lancelot"
+    cmd_test_env.state.gold = 10
+    xp_before_lance = cmd_test_env.state.xp
+    cmd_test_env.step(0)
+    # Lancelot earns 0 interest, converts unspent gold into XP (+10 -> total +12 with auto_xp), gains Stage-1 +4G + base 5G + victory 1G
+    _assert(cmd_test_env.state.xp >= xp_before_lance + 10, f"Lancelot unspent-gold-to-XP hook failed: {xp_before_lance} -> {cmd_test_env.state.xp}")
+    _assert(cmd_test_env.state.gold <= 12, f"Lancelot should consume unspent gold and earn 0 interest (got {cmd_test_env.state.gold})")
+
+    # Verify 13-unit board (capacity > 12) encodes cleanly & masks RECALL/SELL for index 12
+    big_board = [UnitInstance(u_a, star=1, row=i % 3, col=i % 7) for i in range(13)]
+    big_state = GameState(
+        round_num=20, hp=80, gold=20, level=10, xp=116, bonus_capacity=3,
+        shop=[None] * int(cfg.economy["shop_slots"]),
+        bench=[None] * bench_size,
+        board=big_board,
+        pool_remaining=dict(base_pool),
+    )
+    big_mask = legal_action_mask(big_state, cfg)
+    _assert(big_mask[layout["sell_board_offset"] + 12] == 1, "13th board unit should be sellable with max_board_slots=14")
+    big_obs = encode_observation(big_state, cfg)
+    _assert(len(big_obs) == get_observation_size(cfg), "13-unit board obs length mismatch")
+
+    # 9. Verify Self-Play Bot Parity (commanders, coords, match_bonus, Go Go Cards), mixed lobby, starting XP, & obs noise
+    sp_env = MCGGSimEnv(config=cfg, seed=8080)
+    sp_calls = {"count": 0}
+    sp_rng = random.Random(8080)
+
+    def _mock_self_play_fn(obs_v: List[float], act_mask: List[int]) -> int:
+        sp_calls["count"] += 1
+        _assert(len(obs_v) == sp_env.obs_n, "Self-Play bot obs_n mismatch")
+        legal_a = [i for i, m in enumerate(act_mask) if m == 1]
+        return sp_rng.choice(legal_a) if legal_a else 0
+
+    assert sp_env.lobby is not None
+    sp_env.lobby.bot_policy_fn = _mock_self_play_fn
+    _, sp_info = sp_env.reset(seed=8080)
+    assert sp_env.state is not None
+    expected_start_xp = int(cfg.economy["level_xp_thresholds"].get(str(sp_env.state.level), 0))
+    _assert(sp_env.state.xp == expected_start_xp, f"Starting XP mismatch: {sp_env.state.xp} != {expected_start_xp}")
+    bot_styles = {b.bot_style for b in sp_env.lobby.bots}
+    _assert("smart_reroll" in bot_styles and "economy" in bot_styles, f"Expected mixed smart_reroll & economy bots, got {bot_styles}")
+    for b in sp_env.lobby.bots:
+        if cfg.feature_flags.use_commanders:
+            _assert(bool(b.commander_id), f"Bot {b.bot_id} missing commander_id")
+        for u in b.board:
+            _assert(0 <= u.row <= 2 and 0 <= u.col <= 6, f"Bot {b.bot_id} unit missing valid (row,col): {(u.row, u.col)}")
+    _assert(sp_env.lobby.match_bonus_synergies == sp_env.state.match_bonus_synergies, "Lobby bots missing shared match_bonus_synergies")
+
+    for _ in range(5):
+        if sp_env.state and sp_env.state.done:
+            break
+        while sp_env.state and sp_env.state.card_phase_active:
+            c_leg = [i for i, m in enumerate(legal_action_mask(sp_env.state, cfg)) if m == 1]
+            sp_env.step(c_leg[0])
+        sp_env.step(0)
+        accounted_sp = _total_pool_copies_accounted(sp_env)
+        _assert(accounted_sp == expected_pool_total, f"Self-Play pool conservation failed: {accounted_sp} != {expected_pool_total}")
+    _assert(sp_calls["count"] > 0, "True Self-Play bot_policy_fn was never invoked inside LobbyManager")
+
+    # Verify optional CV observation noise stays bounded in [0.0, 1.0] and actually perturbs when > 0
+    clean_env = MCGGSimEnv(config=cfg, seed=909, obs_noise_dropout_prob=0.0)
+    noisy_env = MCGGSimEnv(config=cfg, seed=909, obs_noise_dropout_prob=0.5)
+    c_obs, _ = clean_env.reset(seed=909)
+    n_obs, _ = noisy_env.reset(seed=909)
+    _assert(all(0.0 <= float(x) <= 1.0 and math.isfinite(float(x)) for x in n_obs), "Noisy obs out of bounds")
+    _assert(list(c_obs) != list(n_obs), "obs_noise_dropout_prob=0.5 did not perturb observation")
+
+    # 10. Baseline Benchmark (30 episodes): Random vs GreedyEconomyMerge vs SmartRerollMerge
+    random_stats = _run_baseline(cfg, "random", episodes=30, base_seed=1000)
+    greedy_stats = _run_baseline(cfg, "greedy_economy", episodes=30, base_seed=1000)
+    smart_stats = _run_baseline(cfg, "smart_reroll", episodes=30, base_seed=1000)
+    _assert(math.isfinite(random_stats["avg_reward"]) and math.isfinite(greedy_stats["avg_reward"]) and math.isfinite(smart_stats["avg_reward"]), "Non-finite benchmark reward")
+    _assert(
+        smart_stats["avg_3star_per_game"] > 0.2,
+        f"Expected SmartRerollMergeBaseline avg_3star_per_game > 0.2, got {smart_stats['avg_3star_per_game']}",
+    )
+
+    return {
+        "status": "passed",
+        "obs_n": env.obs_n,
+        "action_n": env.action_n,
+        "observability_checks": {
+            "bench_hero_identity": True,
+            "card_offers": True,
+            "item_bag_archetypes": True,
+        },
+        "full_bench_auto_merge": True,
+        "board_recall_sell_and_formations": True,
+        "anti_loop_prep_cap_and_formation_once": True,
+        "data_outliers_and_commanders_verified": True,
+        "verified_2_3_star_heroes": verified_23_count,
+        "mana_sanity_all_53_verified": True,
+        "economy_bot_xp_conservation_verified": True,
+        "resume_hyperparams_override_verified": True,
+        "alpha_shop_leak_blocked": True,
+        "melee_sidestep_pathfinding": True,
+        "self_play_parity_and_mixed_lobby": True,
+        "obs_noise_robustness_verified": True,
+        "true_self_play_bot_calls": sp_calls["count"],
+        "early_first_place_termination": True,
+        "collision_free_spatial_combat": True,
+        "pool_total_conserved": expected_pool_total,
+        "benchmark_30_episodes": {
+            "RandomMaskedPolicy": random_stats,
+            "GreedyEconomyMergeBaseline": greedy_stats,
+            "SmartRerollMergeBaseline": smart_stats,
+        },
+    }
+
+
+def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.6.3 parameterized combat mechanics, 6 item archetypes, 21 commanders, Battle Spells & Water team auras, exact Crystal rules, 7 Emblems, and display names."""
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    _assert(cfg.schema_version == "2.6.3", f"Expected schema_version 2.6.3, got {cfg.schema_version}")
+    _assert(get_observation_size(cfg) == 1712, f"Expected obs_n == 1712, got {get_observation_size(cfg)}")
+    _assert(get_action_space_size(cfg) == 65, f"Expected action_n == 65, got {get_action_space_size(cfg)}")
+
+    # 1. Official display name checks across mcgg_config, units_db, commanders_db
+    expected_hero_names = {
+        "rithe": "Irithel", "jaw": "Jawhead", "rapu": "Lapu-Lapu", "elza": "Erza",
+        "barbi": "Barbiel", "jhong": "Yu Zhong", "lita": "Lolita", "luci": "Lucy",
+        "mel": "Melissa", "valen": "Valentina", "john": "Johnson", "shin": "Yi Sun-shin",
+    }
+    for uid, exp_name in expected_hero_names.items():
+        _assert(cfg.unit_by_id[uid].name == exp_name, f"Hero display name mismatch for {uid}: {cfg.unit_by_id[uid].name} != {exp_name}")
+    cmd_by_id = {c["id"]: c["name"] for c in cfg.raw.get("commander_archetypes", [])}
+    for cid, exp_cname in (("dyroth", "Dyrroth"), ("minotaour", "Minotaur"), ("moscov", "Moskov")):
+        _assert(cmd_by_id.get(cid) == exp_cname, f"Commander display name mismatch for {cid}: {cmd_by_id.get(cid)}")
+
+    # 2. All 6 item archetypes & role-aware targeting (including item_mana_cast & item_lifesteal_crit)
+    item_ids = [str(it["id"]) for it in cfg.raw.get("item_archetypes", [])]
+    _assert(len(item_ids) == 6, f"Expected 6 item archetypes, got {len(item_ids)}")
+    for req_it in ("item_mana_cast", "item_lifesteal_crit"):
+        _assert(req_it in item_ids, f"Missing v2.5 item archetype: {req_it}")
+
+    env = MCGGSimEnv(config=cfg, seed=2500)
+    mage_uid = next(u.id for u in cfg.units if "mage" in u.synergies and u.shop_rollable)
+    deadeye_uid = next(u.id for u in cfg.units if "deadeye" in u.synergies and u.shop_rollable)
+    tank_uid = next(u.id for u in cfg.units if "defender" in u.synergies and "mage" not in u.synergies and "deadeye" not in u.synergies and u.shop_rollable)
+    board_3 = [UnitInstance(tank_uid, star=2), UnitInstance(mage_uid, star=2), UnitInstance(deadeye_uid, star=2)]
+    t_mana = env._select_role_aware_item_target("item_mana_cast", board_3)
+    t_crit = env._select_role_aware_item_target("item_lifesteal_crit", board_3)
+    t_def = env._select_role_aware_item_target("item_defense", board_3)
+    _assert(t_mana.unit_id == mage_uid, f"item_mana_cast should target caster ({mage_uid}), got {t_mana.unit_id}")
+    _assert(t_crit.unit_id == deadeye_uid, f"item_lifesteal_crit should target carry ({deadeye_uid}), got {t_crit.unit_id}")
+    _assert(t_def.unit_id == tank_uid, f"item_defense should target tank ({tank_uid}), got {t_def.unit_id}")
+
+    # 3. Verify EVERY parameterized combat synergy mechanic triggers cleanly with zero collisions
+    def _units_with(syn_id: str, count: int) -> List[UnitInstance]:
+        ids = [u.id for u in cfg.units if syn_id in u.synergies and u.shop_rollable][:count]
+        return [UnitInstance(uid, star=2) for uid in ids]
+
+    dummy_tanks = [UnitInstance(u.id, star=2, row=2, col=i) for i, u in enumerate([u for u in cfg.units if "defender" in u.synergies][:4])]
+    c_rng = random.Random(2525)
+    triggered_all: set[str] = set()
+
+    mechanic_scenarios = [
+        ("deadeye", _units_with("deadeye", 4), dummy_tanks, "crit"),
+        ("bruiser", _units_with("bruiser", 4), dummy_tanks, "double_hit"),
+        ("swiftblade", _units_with("swiftblade", 4), dummy_tanks, "pen_flat"),
+        ("phasewarper", _units_with("phasewarper", 2) + dummy_tanks[:2], [UnitInstance(u.id, star=3) for u in cfg.units[:4]], "low_hp_warp"),
+        ("stargazer", _units_with("stargazer", 4), dummy_tanks, "mana_per_sec"),
+        ("shadeweaver", [UnitInstance(u.id, star=2, row=2, col=i) for i, u in enumerate([u for u in cfg.units if "shadeweaver" in u.synergies][:2])], [UnitInstance(u.id, star=2, row=2, col=i) for i, u in enumerate(cfg.units[:3])], "column_gust_on_start"),
+        ("frostrider", [UnitInstance("barbi", star=2), UnitInstance("leo", star=2), UnitInstance("rithe", star=2), UnitInstance("leomord", star=2)], dummy_tanks, "mount_pair_inheritance"),
+        ("titan", [UnitInstance("grock", star=2), UnitInstance("bruno", star=2), UnitInstance("helcurt", star=2), UnitInstance("pharsa", star=2), UnitInstance("argus", star=2), UnitInstance("balmond", star=2), UnitInstance(mage_uid, star=2, bonus_synergies=["titan"])], [UnitInstance(u.id, star=3) for u in cfg.units[:6]], "mecha_carry_buff"),
+        ("dragonslayer", _units_with("dragonslayer", 4), [UnitInstance(u.id, star=1) for u in cfg.units[:4]], "kill_stack_buff"),
+        ("fairy_tail", _units_with("fairy_tail", 4), dummy_tanks, "mark_skill_amp"),
+        ("starbelle", _units_with("starbelle", 2), dummy_tanks, "fan_aura"),
+        ("defender", dummy_tanks, _units_with("deadeye", 2), "early_def_mult"),
+        ("mistbender", _units_with("mistbender", 3) + dummy_tanks[:2], dummy_tanks, "cast_resource_economy"),
+    ]
+    for label, p_b, e_b, expected_mech in mechanic_scenarios:
+        res = resolve_spatial_combat_detailed(
+            player_board=p_b,
+            opponent_board=e_b,
+            round_num=12,
+            config=cfg,
+            rng=c_rng,
+            match_bonus_synergies={},
+            player_echo_energy=150 if label == "defender" else 0,
+        )
+        _assert(res["collision_detected"] is False, f"Collision detected in {label} scenario")
+        mechs = set(res.get("mechanics_triggered", []))
+        triggered_all |= mechs
+        _assert(expected_mech in mechs, f"Expected mechanic '{expected_mech}' to trigger in '{label}' scenario; got {sorted(mechs)}")
+        if label == "titan":
+            _assert("crystal_dmg_inc" in mechs, f"Expected Titan crystal_dmg_inc; got {sorted(mechs)}")
+            _assert("mecha_followup" in mechs or "mecha_nearby_stun" in mechs, f"Expected Super Mecha unit traits; got {sorted(mechs)}")
+        if label == "mistbender":
+            _assert(int(res.get("player_cast_resource", 0)) > 0, "Expected Mistbender player_cast_resource > 0")
+
+    # 3b. Verify synergy aura scope precision (v2.5.1):
+    #     - Titan team_dmg_inc applies ONLY to Titan units (not non-Titan Angela)
+    #     - Defender early_def_mult applies ONLY to Defender units (not non-Defender Angela)
+    from src.combat_sim import _build_actors
+
+    scope_board = [
+        UnitInstance("grock", star=1),
+        UnitInstance("bruno", star=1),
+        UnitInstance("hylos", star=1),
+        UnitInstance("angela", star=1),
+    ]
+    built_actors, _ = _build_actors(scope_board, 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    by_uid = {a.unit_id: a for a in built_actors}
+    _assert(by_uid["angela"].dmg_inc_pct == 0.0, f"Non-Titan Angela received Titan dmg_inc_pct: {by_uid['angela'].dmg_inc_pct}")
+    _assert(by_uid["bruno"].dmg_inc_pct > 0.0, "Titan Bruno should receive Titan dmg_inc_pct")
+    _assert(by_uid["angela"].early_def_bonus == 0.0, f"Non-Defender Angela received Defender early_def_bonus: {by_uid['angela'].early_def_bonus}")
+    _assert(by_uid["grock"].early_def_bonus == 20.0, f"Defender Grock should receive 20.0 early_def_bonus, got {by_uid['grock'].early_def_bonus}")
+
+    # Verify Mistbender spirit_sand -> gold & Echomancer 300-point milestone reward in sim_env
+    econ_st = GameState(
+        round_num=10, hp=90, gold=10, level=6, xp=20,
+        shop=[None] * 5, bench=[None] * 8,
+        board=_units_with("mistbender", 3) + _units_with("echomancer", 4),
+        pool_remaining={u.id: 10 for u in cfg.units},
+        echo_energy=290,
+    )
+    gold_before = econ_st.gold
+    items_before = len(econ_st.item_bag)
+    env._apply_post_combat_synergy_economies(econ_st, player_cast_resource=30)
+    _assert(300 in econ_st.echo_milestones_claimed, f"Expected Echomancer 300 milestone claimed, echo={econ_st.echo_energy}")
+    _assert(econ_st.gold >= gold_before + 14, f"Expected Mistbender (+4G) + Echo 300 (+10G) gold gain, got {gold_before} -> {econ_st.gold}")
+    _assert(len(econ_st.item_bag) >= items_before + 1, "Expected Echo 300 free item reward")
+
+    # Verify item_lifesteal_crit triggers crit on non-deadeye unit
+    crit_item_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(tank_uid, star=2, items=["item_lifesteal_crit", "item_lifesteal_crit", "item_lifesteal_crit"])],
+        opponent_board=[UnitInstance(tank_uid, star=2)],
+        round_num=5,
+        config=cfg,
+        rng=random.Random(99),
+        match_bonus_synergies={},
+    )
+    _assert("crit" in crit_item_res["mechanics_triggered"], "Expected item_lifesteal_crit to trigger crit in combat")
+
+    # 4. Scouting observation sensitivity check (obs_no_assassins != obs_with_assassins)
+    st_scout_0 = copy.deepcopy(econ_st)
+    st_scout_0.lobby_assassin_threat_ratio = 0.0
+    st_scout_0.next_opp_assassin_count = 0
+    st_scout_1 = copy.deepcopy(st_scout_0)
+    st_scout_1.lobby_assassin_threat_ratio = 0.57
+    st_scout_1.next_opp_assassin_count = 3
+    _assert(
+        encode_observation(st_scout_0, cfg) != encode_observation(st_scout_1, cfg),
+        "Scouting obs failed: changing opponent assassin threat did not change observation",
+    )
+
+    # 5. Exact Round-1 XP parity check (bot.xp == agent.xp == 4 before Round 1 combat)
+    xp_env = MCGGSimEnv(config=cfg, seed=2526)
+    xp_env.reset(seed=2526)
+    assert xp_env.state is not None and xp_env.lobby is not None
+    _assert(xp_env.state.xp == 4, f"Expected agent starting xp==4, got {xp_env.state.xp}")
+    for b in xp_env.lobby.bots:
+        b.gold = 2
+    xp_env.lobby.step_bots_prep(round_num=1, pool_remaining=xp_env.state.pool_remaining)
+    for b in xp_env.lobby.bots:
+        _assert(b.xp == 4, f"Round-1 XP parity failed for {b.bot_id} ({b.bot_style}): bot.xp={b.xp} != 4")
+
+    # 6. Verify ALL 20 Commanders (Tier A Passive, Tier B Active USE_COMMANDER_SKILL, Tier C Alice) + pool conservation
+    from src.commander_engine import apply_commander_hp_damage, init_commander_runtime
+
+    cmd_map = {str(c["id"]): c for c in cfg.raw.get("commander_archetypes", [])}
+    _assert(len(cmd_map) == 21, f"Expected 21 commanders (incl. Ling), got {len(cmd_map)}")
+    cmd_skill_idx = get_action_layout(cfg)["cmd_skill_idx"]
+    _assert(cmd_skill_idx == 64, f"Expected cmd_skill_idx == 64, got {cmd_skill_idx}")
+    expected_pool_total = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+
+    # 6a. Combat commanders: Kagura umbrella, Layla laser, Wanwan pounce, Ruby cloak+scythe, Ling Dueling Ring
+    combat_cmd_checks = [
+        ("kagura", [UnitInstance(tank_uid, star=2)], [UnitInstance(deadeye_uid, star=3), UnitInstance(mage_uid, star=3)], "cmd_kagura_umbrella"),
+        ("layla", [UnitInstance(tank_uid, star=2)], [UnitInstance(tank_uid, star=2)], "cmd_layla_laser"),
+        ("wanwan", [UnitInstance(deadeye_uid, star=3), UnitInstance(tank_uid, star=2)], [UnitInstance(tank_uid, star=2), UnitInstance(mage_uid, star=1)], "cmd_wanwan_pounce"),
+        ("ruby", [UnitInstance(tank_uid, star=1, items=["item_ruby_cloak"]), UnitInstance(deadeye_uid, star=2, items=["item_ruby_scythe"])], [UnitInstance(deadeye_uid, star=3), UnitInstance(tank_uid, star=2)], "cmd_ruby_scythe"),
+        ("ling", [UnitInstance(deadeye_uid, star=2)], [UnitInstance(tank_uid, star=2)], "cmd_ling_duel_ring"),
+    ]
+    for cid_chk, pb, eb, exp_tag in combat_cmd_checks:
+        cres = resolve_spatial_combat_detailed(
+            player_board=pb, opponent_board=eb, round_num=10, config=cfg,
+            rng=random.Random(2600), match_bonus_synergies={},
+            player_cmd_cfg=cmd_map[cid_chk],
+        )
+        _assert(exp_tag in cres["mechanics_triggered"], f"Commander {cid_chk} combat trigger '{exp_tag}' missing: {cres['mechanics_triggered']}")
+        if cid_chk == "layla":
+            _assert(cres["player_commander_dmg"] > 0.0, "Layla must record positive player_commander_dmg")
+
+    # 6b. Nana death-defy & damage-to-gold check
+    nana_env = MCGGSimEnv(config=cfg, seed=2601)
+    nana_env.reset(seed=2601)
+    assert nana_env.state is not None
+    nana_env.state.commander_id = "nana"
+    init_commander_runtime(cmd_map["nana"], nana_env.state, cfg, lambda n: nana_env._grant_random_items(nana_env.state, n))
+    nana_env.state.hp = 15
+    nana_env.state.gold = 0
+    apply_commander_hp_damage(cmd_map["nana"], nana_env.state, 20, lambda n: nana_env._grant_random_items(nana_env.state, n))
+    _assert(nana_env.state.hp == 1, f"Nana should survive lethal damage with 1 HP once, got {nana_env.state.hp}")
+    _assert(nana_env.state.gold == 8, f"Nana should gain +8G after 14 HP lost, got {nana_env.state.gold}")
+
+    # 6c. Active Commanders via USE_COMMANDER_SKILL with exact pool conservation (Harley, Vale, Aamon, Alice, Dyrroth, Lunox, Gusion, Minotaur, Franco, Paquito)
+    active_cmds_tested: List[str] = []
+    for cid_act in ("aamon", "alice", "dyroth", "franco", "gusion", "harley", "lunox", "minotaour", "paquito", "vale"):
+        aenv = MCGGSimEnv(config=cfg, seed=2610)
+        aenv.reset(seed=2610)
+        assert aenv.state is not None
+        st = aenv.state
+        st.commander_id = cid_act
+        st.round_num = 12
+        init_commander_runtime(cmd_map[cid_act], st, cfg, lambda n, s=st: aenv._grant_random_items(s, n))
+        st.commander_skill_charges = max(1, st.commander_skill_charges)
+        if cid_act == "franco":
+            st.commander_state["franco_loot"] = [2, 3]
+        elif cid_act == "minotaour":
+            if st.board and not st.board[0].items:
+                st.board[0].items.append("item_phys_atk")
+        elif cid_act == "paquito":
+            # Ensure player owns a unit matching glove cost
+            c_unit_cost = cfg.unit_by_id[st.board[0].unit_id].cost
+            st.commander_state["paquito_gloves"] = [c_unit_cost]
+        elif cid_act == "dyroth":
+            # Ensure a 1-star bench unit exists
+            u1_id = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 1 and st.pool_remaining.get(u.id, 0) > 0)
+            st.pool_remaining[u1_id] -= 1
+            st.bench[0] = UnitInstance(u1_id, star=1)
+
+        m_act = legal_action_mask(st, cfg)
+        _assert(m_act[cmd_skill_idx] == 1, f"USE_COMMANDER_SKILL should be legal for {cid_act}")
+        aenv.step(cmd_skill_idx)
+        acc_after = _total_pool_copies_accounted(aenv)
+        _assert(acc_after == expected_pool_total, f"Pool conservation failed after {cid_act} skill: {acc_after} != {expected_pool_total}")
+        if cid_act == "harley":
+            _assert(st.free_shop_buys_left == 2 and all(cfg.unit_by_id[u].cost == 5 for u in st.shop if u), "Harley Midas Touch failed")
+        elif cid_act == "alice":
+            _assert(any(u.alice_stacks >= 1 for u in st.board), "Alice stat stacking failed")
+        elif cid_act == "lunox":
+            _assert(any(u.blessed_synergy is not None for u in st.board), "Lunox blessing failed")
+        elif cid_act == "franco":
+            _assert(st.commander_shield == 2, f"Franco shield failed: {st.commander_shield}")
+        elif cid_act == "minotaour":
+            _assert(any(u.enhanced_items >= 1 for u in st.board), "Minotaur item enhance failed")
+        active_cmds_tested.append(cid_act)
+
+    # 6d. Verify Go Go Box round (I-4, round_num=4) skips PvP HP loss and advances to II-1 (round_num=5)
+    box_flow_env = MCGGSimEnv(config=cfg, seed=2620)
+    box_flow_env.reset(seed=2620)
+    assert box_flow_env.state is not None
+    box_flow_env.state.round_num = 4
+    box_flow_env.state.board = []  # Empty board would lose HP if PvP erroneously ran on Box round!
+    box_flow_env.state.bench = [None] * int(cfg.board["bench_size"])
+    hp_before_box = box_flow_env.state.hp
+    box_flow_env.step(0)
+    _assert(box_flow_env.state.hp == hp_before_box, f"Go Go Box round I-4 erroneously dealt PvP damage: {hp_before_box} -> {box_flow_env.state.hp}")
+    _assert(box_flow_env.state.round_num == 5, f"Expected round 5 after I-4 Box, got {box_flow_env.state.round_num}")
+
+    # 6e. Verify Valir double Go Go Card pick on Round 7 (II-3)
+    valir_env = MCGGSimEnv(config=cfg, seed=2621)
+    valir_env.reset(seed=2621)
+    assert valir_env.state is not None
+    valir_env.state.commander_id = "valir"
+    valir_env.state.round_num = 7
+    valir_env._trigger_round_start_events(valir_env.state)
+    _assert(valir_env.state.card_phase_active and valir_env.state.extra_card_picks_pending == 1, "Valir II-3 double card not triggered")
+    c_off = get_action_layout(cfg)["card_offset"]
+    valir_env.step(c_off)  # Pick 1st card -> card phase must remain active for 2nd pick!
+    _assert(valir_env.state.card_phase_active and valir_env.state.extra_card_picks_pending == 0, "Valir 2nd card pick did not stay active")
+    valir_env.step(c_off)  # Pick 2nd card -> card phase finishes
+    _assert(not valir_env.state.card_phase_active, "Valir card phase did not close after 2nd pick")
+
+    # 6f. Verify Phasewarper 3-tier & Fairy Tail base dmg_inc_pct + Echomancer scoped buff + Starbelle Fan def
+    pw_actors, _ = _build_actors([UnitInstance("harley", star=1), UnitInstance("kadita", star=1), UnitInstance("popol", star=1)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    _assert(abs(pw_actors[0].dmg_inc_pct - 0.15) < 1e-6, f"Phasewarper 3-tier permanent dmg_inc_pct mismatch: {pw_actors[0].dmg_inc_pct}")
+    ft_actors, _ = _build_actors([UnitInstance("wendy", star=1), UnitInstance("juvia", star=1)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    _assert(abs(ft_actors[0].dmg_inc_pct - 0.20) < 1e-6, f"FAIRY TAIL 2-tier base dmg_inc_pct mismatch: {ft_actors[0].dmg_inc_pct}")
+    echo_actors, _ = _build_actors([UnitInstance("vale", star=1), UnitInstance("harley", star=1), UnitInstance("angela", star=1)], 0, cfg, {}, 0.0, 0.0, 0.0, 200, set())
+    echo_by_id = {a.unit_id: a for a in echo_actors}
+    angela_base_hp = float(cfg.raw["units"][0]["stats_by_star"]["1_star"]["hp"]) if cfg.raw["units"][0]["id"] == "angela" else float(next(u["stats_by_star"]["1_star"]["hp"] for u in cfg.raw["units"] if u["id"] == "angela"))
+    _assert(abs(echo_by_id["angela"].max_hp - angela_base_hp) < 1.0, f"Non-Echomancer Angela received Echo HP buff: {echo_by_id['angela'].max_hp} vs {angela_base_hp}")
+
+    # 6g. Verify 100% exact 2-star / 3-star sell refund (zero -1 tax)
+    ref_env = MCGGSimEnv(config=cfg, seed=2622)
+    ref_env.reset(seed=2622)
+    assert ref_env.state is not None
+    u3_cost = next(u for u in cfg.units if u.cost == 3 and u.shop_rollable)
+    ref_env.state.gold = 0
+    ref_env.state.board = [UnitInstance(u3_cost.id, star=2)]
+    ref_env.step(get_action_layout(cfg)["sell_board_offset"])
+    _assert(ref_env.state.gold == 9, f"Expected 100% full refund 9G for 2★ 3-cost unit, got {ref_env.state.gold}")
+
+    # 6h. Verify Choice Magic Crystal excludes forbidden synergies + I-1 Fire/Water Battle Spell upgrades in Stage II + 7 Emblems
+    excl_syns = {"mistbender", "shadeweaver", "frostrider", "scavenger", "phasewarper"}
+    crys_env = MCGGSimEnv(config=cfg, seed=2623)
+    crys_env.reset(seed=2623)
+    assert crys_env.state is not None
+    # Verify I-1 granted a Fire or Water Battle Spell
+    _assert(any(it.startswith(f"spell_{crys_env._match_element}_") for it in crys_env.state.item_bag), f"I-1 did not grant {crys_env._match_element} Battle Spell: {crys_env.state.item_bag}")
+    # Verify Stage II Enhanced Battle Spell trigger & Emblem trigger in combat
+    emblems = cfg.raw.get("commander_emblems", [])
+    _assert(len(emblems) == 7, f"Expected 7 commander emblems, got {len(emblems)}")
+    bs_id = next(it for it in crys_env.state.item_bag if it.startswith("spell_"))
+    bs_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(tank_uid, star=2, items=[bs_id])],
+        opponent_board=[UnitInstance(tank_uid, star=2)],
+        round_num=6, config=cfg, rng=random.Random(2624), match_bonus_synergies={},
+        player_emblem_cfg=emblems[3],  # Rejuvenate
+    )
+    _assert("battle_spell_enhanced" in bs_res["mechanics_triggered"], f"Stage II battle_spell_enhanced did not trigger: {bs_res['mechanics_triggered']}")
+    _assert("emblem_rejuvenate" in bs_res["mechanics_triggered"], f"Emblem trigger missing: {bs_res['mechanics_triggered']}")
+    # Force board with only excluded-synergy units & verify Crystal NEVER grants an excluded synergy
+    crys_env.state.board = [UnitInstance("uranus", star=1), UnitInstance("hylos", star=1), UnitInstance("nana", star=1)]
+    crys_env.state.crystal_bag = 3
+    c_idx = get_action_layout(cfg)["crystal_idx"]
+    for _ in range(3):
+        crys_env.step(c_idx)
+    for u in crys_env.state.board:
+        for bs in u.bonus_synergies:
+            _assert(bs not in excl_syns, f"Crystal erroneously granted excluded synergy: {bs}")
+
+    # 6i. v2.6.3 checks:
+    # (1) Battle Spell & exclusive item observation mapping (no blind spot, obs_n==1712)
+    obs_bs_inspire = encode_observation(
+        GameState(
+            round_num=1, hp=100, gold=2, level=3, xp=4, shop=[None] * 5, bench=[None] * 8,
+            board=[], pool_remaining={u.id: 10 for u in cfg.units}, item_bag=["spell_fire_inspire"],
+        ),
+        cfg,
+    )
+    obs_bs_aegis = encode_observation(
+        GameState(
+            round_num=1, hp=100, gold=2, level=3, xp=4, shop=[None] * 5, bench=[None] * 8,
+            board=[], pool_remaining={u.id: 10 for u in cfg.units}, item_bag=["spell_fire_aegis"],
+        ),
+        cfg,
+    )
+    _assert(len(obs_bs_inspire) == 1712 and obs_bs_inspire != obs_bs_aegis, "Battle Spell item_bag blind spot still present!")
+
+    # (2) Water Battle Spell team auras (spell_water_inspire ASPD aura & spell_water_aegis team shield)
+    w_insp_actors, _ = _build_actors(
+        [UnitInstance(tank_uid, star=2, items=["spell_water_inspire"]), UnitInstance(deadeye_uid, star=2)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), round_num=6,
+    )
+    base_actors_ref, _ = _build_actors(
+        [UnitInstance(tank_uid, star=2), UnitInstance(deadeye_uid, star=2)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), round_num=6,
+    )
+    _assert(
+        w_insp_actors[1].aspd > base_actors_ref[1].aspd,
+        f"spell_water_inspire did not boost ally ASPD: {w_insp_actors[1].aspd} <= {base_actors_ref[1].aspd}",
+    )
+    w_aeg_mechs: set[str] = set()
+    w_aeg_actors, _ = _build_actors(
+        [UnitInstance(tank_uid, star=2, items=["spell_water_aegis"]), UnitInstance(deadeye_uid, star=2)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, w_aeg_mechs, round_num=6,
+    )
+    _assert("battle_spell_team_aura" in w_aeg_mechs, f"Expected battle_spell_team_aura in {w_aeg_mechs}")
+    _assert(w_aeg_actors[1].shield_hp > 0.0, f"spell_water_aegis did not shield ally: {w_aeg_actors[1].shield_hp}")
+
+    # (3) Ling win-only PvP trigger (NO stack on Round 1 Creep or lost PvP; +1 stack on won PvP)
+    from src.commander_engine import on_commander_post_combat
+
+    ling_env = MCGGSimEnv(config=cfg, seed=2630)
+    ling_env.reset(seed=2630)
+    assert ling_env.state is not None
+    ling_env.state.commander_id = "ling"
+    ling_env.state.commander_state = {}
+    ling_env.step(0)  # Round 1 is PvE Creep round
+    _assert(
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        f"Ling erroneously gained stack on Round 1 Creep: {ling_env.state.commander_state}",
+    )
+    on_commander_post_combat(
+        cmd_map["ling"], ling_env.state, 2, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
+        won=False, is_creep_round=False,
+    )
+    _assert(
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        "Ling erroneously gained stack on lost PvP round!",
+    )
+    on_commander_post_combat(
+        cmd_map["ling"], ling_env.state, 2, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
+        won=True, is_creep_round=False,
+    )
+    _assert(
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 1,
+        "Ling failed to gain stack on won PvP round!",
+    )
+
+    # (4) Full 21-commander pool conservation stress test across complete episodes
+    for ci, cid_all in enumerate(sorted(cmd_map.keys())):
+        pe = MCGGSimEnv(config=cfg, seed=2700 + ci)
+        _, pinf = pe.reset(seed=2700 + ci)
+        assert pe.state is not None
+        pe.state.commander_id = cid_all
+        pe.state.item_bag.clear()
+        init_commander_runtime(cmd_map[cid_all], pe.state, cfg, lambda n, s=pe.state, e=pe: e._grant_random_items(s, n))
+        done_p = False
+        steps_p = 0
+        while not done_p and steps_p < 500:
+            act_p = cmd_skill_idx if pinf["action_mask"][cmd_skill_idx] == 1 else smart_reroll_merge_action(pe.state, pinf["action_mask"], cfg)
+            _, _, term_p, trunc_p, pinf = pe.step(act_p)
+            acc_p = _total_pool_copies_accounted(pe)
+            _assert(acc_p == expected_pool_total, f"Pool leak for commander '{cid_all}' at step {steps_p}: {acc_p} != {expected_pool_total}")
+            done_p = term_p or trunc_p
+            steps_p += 1
+
+    # (5) Verify v2.6.3 RL reward shaping & training helper integrity
+    rew_cfg = cfg.raw.get("rewards", {})
+    _assert(abs(float(rew_cfg.get("star_2_upgrade_bonus", 0.0)) - 0.75) < 1e-6, f"Expected star_2_upgrade_bonus==0.75, got {rew_cfg.get('star_2_upgrade_bonus')}")
+    _assert(abs(float(rew_cfg.get("star_3_upgrade_bonus", 0.0)) - 4.5) < 1e-6, f"Expected star_3_upgrade_bonus==4.5, got {rew_cfg.get('star_3_upgrade_bonus')}")
+    from src.train_ppo import _detect_hardware_profile, _evaluate_baselines
+
+    hw_chk = _detect_hardware_profile("auto")
+    _assert(hw_chk["n_envs"] >= 1 and hw_chk["batch_size"] >= 256, f"Invalid hardware profile: {hw_chk}")
+    base_chk = _evaluate_baselines(cfg, episodes=2, base_seed=5000)
+    _assert(
+        "SmartRerollMergeBaseline" in base_chk and "GreedyEconomyMergeBaseline" in base_chk,
+        f"Missing baseline comparison keys: {base_chk.keys()}",
+    )
+
+    return {
+        "status": "passed",
+        "schema_version": cfg.schema_version,
+        "obs_n": get_observation_size(cfg),
+        "action_n": get_action_space_size(cfg),
+        "item_archetypes_count": len(item_ids),
+        "combat_mechanics_verified": sorted(triggered_all | w_aeg_mechs),
+        "all_21_commanders_verified": True,
+        "all_21_commanders_full_episode_pool_conserved": True,
+        "battle_spell_obs_distinct_verified": True,
+        "water_battle_spell_team_aura_verified": True,
+        "ling_pvp_win_only_verified": True,
+        "training_eval_and_reward_upgrades_verified": True,
+        "full_sell_refund_verified": True,
+        "battle_spells_and_emblems_verified": True,
+        "crystal_exclusion_verified": True,
+        "active_commanders_tested": active_cmds_tested,
+        "gogo_box_no_pvp_verified": True,
+        "valir_double_card_verified": True,
+        "synergy_7_fixes_verified": True,
+        "scouting_obs_reactive": True,
+        "round1_xp_parity_verified": True,
+        "official_display_names_verified": True,
+    }
+
+
+def verify_safety_guard_and_inference(project_root: Path) -> Dict[str, Any]:
+    """Verify memory/automation guardrails and advisory-only inference with top-3 output."""
+    for bad_policy in (
+        SafetyPolicy(allow_process_memory_read=True, allow_input_automation=False, advisory_only=True),
+        SafetyPolicy(allow_process_memory_read=False, allow_input_automation=True, advisory_only=True),
+        SafetyPolicy(allow_process_memory_read=False, allow_input_automation=False, advisory_only=False),
+    ):
+        raised = False
+        try:
+            assert_advisory_only(bad_policy)
+        except PermissionError:
+            raised = True
+        _assert(raised, f"SafetyPolicy {bad_policy} should have raised PermissionError")
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    rec = recommend_action(
+        {
+            "round_num": 2,
+            "hp": 95,
+            "gold": 12,
+            "level": 3,
+            "xp": 2,
+            "shop": [u.id for u in cfg.units[: int(cfg.economy["shop_slots"])]],
+            "bench": [],
+            "board": [],
+        },
+        cfg,
+    )
+    _assert(rec["advisory_only"] is True, "Inference must be advisory_only")
+    _assert(isinstance(rec["action_id"], int), "action_id must be int")
+    _assert(isinstance(rec.get("top_3_recommendations"), list) and len(rec["top_3_recommendations"]) >= 1, "Expected top_3_recommendations")
+    return {
+        "status": "passed",
+        "sample_recommendation": rec["recommendation"],
+        "top_3_count": len(rec["top_3_recommendations"]),
+    }
+
+
+def verify_cv_adapter_and_overlay(project_root: Path) -> Dict[str, Any]:
+    """Verify CV adapter config, 53-hero unique synergy lookup, and optional live-screenshot parse."""
+    roi_path = project_root / "configs" / "cv_rois.json"
+    _assert(roi_path.exists(), f"Missing CV ROI config: {roi_path}")
+
+    try:
+        from src.cv_adapter import DetectedUnit, FrameParseResult, LiveGameTracker, MCGGCVAdapter
+        from src.overlay_advisor import run_headless_image
+    except ImportError as exc:
+        return {"status": "skipped_missing_optional_cv_deps", "reason": str(exc)}
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    adapter = MCGGCVAdapter(project_root=project_root, config=cfg, roi_config_path=roi_path)
+    # Every hero in mcgg_config must resolve uniquely from its own synergy signature (including Alpha=["spectre"])
+    for u in cfg.units:
+        resolved = adapter.identify_hero_from_synergies(list(u.synergies), cost_hint=u.cost)
+        _assert(resolved == u.id, f"Hero synergy lookup mismatch for {u.id}: got {resolved}")
+    _assert(adapter.identify_hero_from_synergies(["spectre"]) == "alpha", "Expected ['spectre'] to resolve to 'alpha'")
+
+    # Verify LiveGameTracker 3-frame anti-flicker occlusion buffer + commander_id forwarding
+    tracker = LiveGameTracker(cfg, roi_cfg=adapter.roi_cfg)
+    tracker.commander_id = "chou"
+    _assert(tracker.to_raw_obs()["commander_id"] == "chou", "LiveGameTracker failed to forward commander_id")
+    u0 = cfg.units[0]
+    pop_frame = FrameParseResult(
+        screen_mode="PREP", latency_ms=10.0, client_size=(1280, 720),
+        bench_units=[DetectedUnit(unit_id=u0.id, unit_name=u0.name, star=2, slot_index=0)],
+        board_units=[DetectedUnit(unit_id=u0.id, unit_name=u0.name, star=2, row=2, col=3)],
+    )
+    empty_prep_frame = FrameParseResult(screen_mode="PREP", latency_ms=10.0, client_size=(1280, 720))
+    empty_combat_frame = FrameParseResult(screen_mode="COMBAT", latency_ms=10.0, client_size=(1280, 720))
+    tracker.update(pop_frame)
+    _assert(len(tracker.board) == 1 and any(b is not None for b in tracker.bench), "Tracker should populate board/bench")
+    # During COMBAT, board MUST NEVER be wiped even across 5+ empty frames
+    for _ in range(5):
+        tracker.update(empty_combat_frame)
+    _assert(len(tracker.board) == 1, "Tracker wiped board during COMBAT!")
+    # During PREP, require 3 consecutive empty frames before clearing
+    tracker.update(empty_prep_frame)
+    _assert(len(tracker.board) == 1 and any(b is not None for b in tracker.bench), "Tracker wiped board/bench after 1 occluded PREP frame")
+    tracker.update(empty_prep_frame)
+    _assert(len(tracker.board) == 1 and any(b is not None for b in tracker.bench), "Tracker wiped board/bench after 2 occluded PREP frames")
+    tracker.update(empty_prep_frame)
+    _assert(len(tracker.board) == 0 and all(b is None for b in tracker.bench), "Tracker should clear board/bench after 3 consecutive empty PREP frames")
+
+    result: Dict[str, Any] = {
+        "status": "passed",
+        "templates_loaded": len(adapter.templates),
+        "unique_hero_signatures_verified": len(cfg.units),
+        "alpha_spectre_lookup_verified": True,
+        "occlusion_3_frame_buffer_verified": True,
+        "cards_catalog_loaded": len(adapter._card_catalog),
+    }
+
+    # If real local screenshots exist, verify shop parse AND 1★ star-detector zero-false-positive check
+    scr_dir_cands = [
+        project_root / "data" / "In_game_Screen",
+        Path(r"C:\Users\User\Documents\data\In_game_Screen"),
+    ]
+    scr_dir = next((d for d in scr_dir_cands if d.exists()), None)
+    if scr_dir is not None and len(adapter.templates) == len(cfg.synergies):
+        shop_sample = scr_dir / "스크린샷 2026-12-14 202037.png"
+        if shop_sample.exists():
+            out = run_headless_image(project_root, shop_sample)
+            _assert(out["screen_mode"] == "SHOP_OPEN", f"Expected SHOP_OPEN on {shop_sample.name}, got {out['screen_mode']}")
+            detected_shop = [s["unit_id"] for s in out["shop_slots"] if s["unit_id"]]
+            _assert(len(detected_shop) == 5, f"Expected 5 detected shop heroes, got {detected_shop}")
+            _assert(out["bench_count"] == 3, f"Expected 3 bench heroes on shop screenshot, got {out['bench_count']}")
+            result["shop_screenshot_test"] = {
+                "screen_mode": out["screen_mode"],
+                "latency_ms": out["latency_ms"],
+                "detected_shop_heroes": [s["unit_name"] for s in out["shop_slots"]],
+                "bench_count": out["bench_count"],
+            }
+
+        import cv2
+        import numpy as np
+
+        star_checked_files = 0
+        star_checked_units = 0
+        for fname in (
+            "스크린샷 2026-12-14 202037.png",
+            "스크린샷 2026-12-14 202125.png",
+            "스크린샷 2026-12-14 202335.png",
+            "스크린샷 2026-12-14 202359.png",
+        ):
+            fp = scr_dir / fname
+            if not fp.exists():
+                continue
+            bgr = cv2.imdecode(np.fromfile(str(fp), dtype=np.uint8), cv2.IMREAD_COLOR)
+            parsed = adapter.parse_frame(bgr)
+            for u_det in parsed.bench_units + parsed.board_units:
+                _assert(u_det.star == 1, f"False star promotion on 1★ screenshot {fname}: {u_det.unit_name} got {u_det.star}★")
+                star_checked_units += 1
+            star_checked_files += 1
+        _assert(star_checked_files >= 4 and star_checked_units >= 15, f"Expected >=4 screenshots & >=15 units checked, got {star_checked_files}/{star_checked_units}")
+        result["real_screenshot_star_detector_test"] = {
+            "files_checked": star_checked_files,
+            "units_verified_1star": star_checked_units,
+            "false_promotions": 0,
+        }
+
+        # Verify left-side 3-choice equipment popup on test_01 (202031.png)
+        eq_sample = scr_dir / "스크린샷 2026-12-14 202031.png"
+        if eq_sample.exists():
+            eq_out = run_headless_image(project_root, eq_sample)
+            choices = eq_out.get("equipment_choices", [])
+            _assert(len(choices) == 3, f"Expected 3 equipment choices on {eq_sample.name}, got {choices}")
+            _assert(eq_out.get("equipment_recommendation") is not None, "Expected equipment recommendation on popup frame")
+            result["equipment_popup_test"] = {
+                "choices": [f"{c['item_name']} ({c['archetype']})" for c in choices],
+                "recommendation": eq_out["equipment_recommendation"],
+            }
+
+        # Verify bench single-icon temporal persistence on real sequence: 202125.png -> 202330.png (DRAGGING_UNIT)
+        prep_seq_1 = scr_dir / "스크린샷 2026-12-14 202125.png"
+        drag_seq_2 = scr_dir / "스크린샷 2026-12-14 202330.png"
+        if prep_seq_1.exists() and drag_seq_2.exists():
+            seq_tracker = LiveGameTracker(cfg, roi_cfg=adapter.roi_cfg)
+            bgr1 = cv2.imdecode(np.fromfile(str(prep_seq_1), dtype=np.uint8), cv2.IMREAD_COLOR)
+            bgr2 = cv2.imdecode(np.fromfile(str(drag_seq_2), dtype=np.uint8), cv2.IMREAD_COLOR)
+            p1 = adapter.parse_frame(bgr1)
+            p2 = adapter.parse_frame(bgr2)
+            seq_tracker.update(p1)
+            bench_before = [b["unit_id"] if b else None for b in seq_tracker.bench]
+            seq_tracker.update(p2)
+            bench_after = [b["unit_id"] if b else None for b in seq_tracker.bench]
+            _assert("barbi" in bench_before, f"Expected 'barbi' on bench in {prep_seq_1.name}, got {bench_before}")
+            _assert("barbi" in bench_after, f"Single-icon temporal persistence failed to preserve 'barbi' on {drag_seq_2.name}: {bench_after}")
+            result["bench_single_icon_persistence_test"] = {
+                "before_bench": [x for x in bench_before if x],
+                "after_drag_bench": [x for x in bench_after if x],
+                "barbi_preserved": True,
+            }
+
+        # Verify real 2★/3★ star detection & GO_GO_BOX screen mode on data/Unit_Skills screenshots
+        usk_dir = project_root / "data" / "Unit_Skills"
+        if usk_dir.exists():
+            aamon_img = usk_dir / "Aamon.png"
+            alice5_img = usk_dir / "Alice (5).png"
+            box_img = usk_dir / "럭키박스 I-4 (2).png"
+            star23_report: Dict[str, Any] = {}
+            if aamon_img.exists():
+                p_aa = adapter.parse_frame(cv2.imdecode(np.fromfile(str(aamon_img), dtype=np.uint8), cv2.IMREAD_COLOR))
+                ang = next((u for u in p_aa.board_units if u.unit_id == "angela"), None)
+                zhu = next((u for u in p_aa.board_units if u.unit_id == "zhuxin"), None)
+                _assert(ang is not None and ang.star == 2, f"Expected 2★ Angela in Aamon.png, got {ang}")
+                _assert(zhu is not None and zhu.star == 1, f"Expected 1★ Zhuxin in Aamon.png, got {zhu}")
+                star23_report["aamon_angela_star"] = ang.star
+            if alice5_img.exists():
+                p_al = adapter.parse_frame(cv2.imdecode(np.fromfile(str(alice5_img), dtype=np.uint8), cv2.IMREAD_COLOR))
+                cici = next((u for u in p_al.board_units if u.unit_id == "cici"), None)
+                _assert(cici is not None and cici.star == 3, f"Expected 3★ Cici in Alice (5).png, got {cici}")
+                star23_report["alice5_cici_star"] = cici.star
+            if box_img.exists():
+                p_bx = adapter.parse_frame(cv2.imdecode(np.fromfile(str(box_img), dtype=np.uint8), cv2.IMREAD_COLOR))
+                _assert(p_bx.screen_mode == "GO_GO_BOX", f"Expected GO_GO_BOX on {box_img.name}, got {p_bx.screen_mode}")
+                star23_report["gogo_box_mode"] = p_bx.screen_mode
+            result["unit_skills_real_2_3_star_and_box_test"] = star23_report
+    return result
+
+
+def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.6.6 L4/A100 auto-hw tuning, explicit --n-epochs override, mixed_best BC, ActorFreezeWarmupCallback, Self-Play gate, resume best/ preservation, and post-learn ONNX export parity <= 1e-4."""
+    import inspect
+    from types import SimpleNamespace
+    from src.train_ppo import (
+        ActorFreezeWarmupCallback,
+        SlotSharedMCGGExtractor,
+        _check_self_play_quality_gate,
+        _collect_bc_dataset,
+        _export_policy_to_onnx,
+        _load_existing_best_state,
+        _resolve_effective_hw_params,
+        _select_hw_tier_defaults,
+        build_arg_parser,
+    )
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    obs_n = get_observation_size(cfg)
+    act_n = get_action_space_size(cfg)
+    _assert(obs_n == 1712 and act_n == 65, f"Unexpected v2.6.6 dims: obs_n={obs_n}, action_n={act_n}")
+
+    # 1. Verify L4/G4 & A100/H100 auto-hw tuning AND explicit --n-epochs override preservation
+    l4_prof = _select_hw_tier_defaults("NVIDIA L4", 22.03, 12, True, "auto")
+    _assert(
+        l4_prof["tier"] == "L4/G4"
+        and l4_prof["n_envs"] == 12
+        and l4_prof["n_steps"] == 512
+        and l4_prof["batch_size"] == 512
+        and l4_prof["n_epochs"] == 8,
+        f"L4/G4 auto-hw tuning mismatch: {l4_prof}",
+    )
+    eff_default = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, None)
+    eff_override = _resolve_effective_hw_params(l4_prof, True, "auto", 4, 1024, 512, 4)
+    _assert(eff_default["n_epochs"] == 8, f"Expected auto-hw default n_epochs=8, got {eff_default}")
+    _assert(eff_override["n_epochs"] == 4 and eff_override["n_steps"] == 512, f"auto-hw failed to respect explicit --n-epochs=4: {eff_override}")
+
+    a100_prof = _select_hw_tier_defaults("NVIDIA A100-SXM4-40GB", 40.0, 12, True, "auto")
+    _assert(
+        a100_prof["tier"] == "A100/H100"
+        and a100_prof["n_envs"] == 12
+        and a100_prof["n_steps"] == 512
+        and a100_prof["batch_size"] == 512
+        and a100_prof["n_epochs"] == 8,
+        f"A100/H100 auto-hw tuning mismatch: {a100_prof}",
+    )
+    t4_prof = _select_hw_tier_defaults("Tesla T4", 15.0, 4, True, "auto")
+    _assert(t4_prof["tier"] == "T4/CUDA" and t4_prof["n_steps"] == 1024, f"T4 auto-hw mismatch: {t4_prof}")
+
+    # 2. Verify CLI flags (--eval-only, --checkpoint, --resume-checkpoint, --bc-*, --actor-freeze-steps, --self-play-min-avg-place)
+    parser = build_arg_parser()
+    defaults = parser.parse_args([])
+    _assert(
+        defaults.eval_only is False
+        and defaults.checkpoint is None
+        and defaults.resume_checkpoint is None
+        and defaults.n_epochs is None
+        and defaults.actor_freeze_steps == 0
+        and defaults.bc_replay_npz is None
+        and abs(defaults.self_play_min_avg_place - 4.8) < 1e-9,
+        f"Unexpected v2.6.6 CLI defaults: {defaults}",
+    )
+    _assert(
+        defaults.bc_episodes == 0
+        and defaults.bc_epochs == 20
+        and defaults.bc_critic_epochs == 12
+        and abs(defaults.bc_lr - 1e-3) < 1e-9
+        and defaults.bc_batch_size == 512
+        and defaults.bc_teacher == "mixed_best",
+        f"Unexpected BC CLI defaults: {defaults}",
+    )
+    parsed = parser.parse_args(
+        [
+            "--eval-only",
+            "--checkpoint",
+            "checkpoints/ppo_mcgg.zip",
+            "--resume-checkpoint",
+            "checkpoints/best/ppo_mcgg_best.zip",
+            "--bc-episodes",
+            "600",
+            "--bc-critic-epochs",
+            "12",
+            "--bc-teacher",
+            "mixed_best",
+            "--bc-replay-npz",
+            "data/replay_traces/match_bc.npz",
+            "--actor-freeze-steps",
+            "150000",
+            "--self-play-min-avg-place",
+            "4.5",
+            "--n-epochs",
+            "4",
+        ]
+    )
+    _assert(
+        parsed.eval_only is True
+        and parsed.checkpoint == "checkpoints/ppo_mcgg.zip"
+        and parsed.resume_checkpoint == "checkpoints/best/ppo_mcgg_best.zip"
+        and parsed.bc_episodes == 600
+        and parsed.bc_critic_epochs == 12
+        and parsed.bc_teacher == "mixed_best"
+        and parsed.bc_replay_npz == "data/replay_traces/match_bc.npz"
+        and parsed.actor_freeze_steps == 150000
+        and abs(parsed.self_play_min_avg_place - 4.5) < 1e-9
+        and parsed.n_epochs == 4,
+        f"CLI parse mismatch: {parsed}",
+    )
+
+    # 3. Verify _load_existing_best_state & _check_self_play_quality_gate
+    with tempfile.TemporaryDirectory() as tmp:
+        td = Path(tmp)
+        bdir = td / "best"
+        bdir.mkdir(parents=True, exist_ok=True)
+        (bdir / "ppo_mcgg_best.onnx").write_bytes(b"stub")
+        (td / "train_metrics.json").write_text(
+            json.dumps(
+                {
+                    "obs_n": obs_n,
+                    "action_n": act_n,
+                    "best_eval_avg_placement": 4.15,
+                    "best_eval_avg_reward": 19.25,
+                }
+            ),
+            encoding="utf-8",
+        )
+        loaded_ok = _load_existing_best_state(td, bdir, obs_n, act_n)
+        _assert(abs(loaded_ok["best_avg_placement"] - 4.15) < 1e-6, f"Failed to restore best_avg_placement: {loaded_ok}")
+        _assert(abs(loaded_ok["best_avg_reward"] - 19.25) < 1e-6, f"Failed to restore best_avg_reward: {loaded_ok}")
+        loaded_bad = _load_existing_best_state(td, bdir, obs_n - 5, act_n)
+        _assert(loaded_bad["best_avg_placement"] == float("inf"), f"Should ignore mismatched obs_n best/: {loaded_bad}")
+
+        # Self-Play gate allows strong policy (4.15 <= 4.8)
+        sp_m_ok, sp_r_ok, sp_info_ok = _check_self_play_quality_gate(td, "best.onnx", 0.5, min_avg_place=4.8, verbose=False)
+        _assert(sp_m_ok == "best.onnx" and abs(sp_r_ok - 0.5) < 1e-9 and sp_info_ok["gated"] is False, f"Gate erroneously blocked strong policy: {sp_info_ok}")
+
+        # Self-Play gate blocks weak policy (6.40 > 4.8) and falls back to ratio=0.0
+        (td / "train_metrics.json").write_text(
+            json.dumps({"obs_n": obs_n, "action_n": act_n, "best_eval_avg_placement": 6.40}),
+            encoding="utf-8",
+        )
+        sp_m_blk, sp_r_blk, sp_info_blk = _check_self_play_quality_gate(td, "best.onnx", 0.5, min_avg_place=4.8, verbose=False)
+        _assert(sp_m_blk is None and sp_r_blk == 0.0 and sp_info_blk["gated"] is True, f"Gate failed to block weak 6.40 policy: {sp_info_blk}")
+
+    # 3b. Verify ActorFreezeWarmupCallback freeze/unfreeze lifecycle & early-end safety
+    class _MockParam:
+        def __init__(self) -> None:
+            self.requires_grad = True
+
+    class _MockMod:
+        def __init__(self, n: int = 2) -> None:
+            self._params = [_MockParam() for _ in range(n)]
+
+        def parameters(self) -> List[_MockParam]:
+            return list(self._params)
+
+    p_ext = _MockMod(2)
+    p_pi = _MockMod(2)
+    p_act = _MockMod(1)
+    p_vf = _MockMod(2)
+    p_val = _MockMod(1)
+    mock_model = SimpleNamespace(
+        policy=SimpleNamespace(
+            pi_features_extractor=p_ext,
+            vf_features_extractor=p_ext,
+            mlp_extractor=SimpleNamespace(policy_net=p_pi, value_net=p_vf),
+            action_net=p_act,
+            value_net=p_val,
+        )
+    )
+    af_cb = ActorFreezeWarmupCallback(freeze_steps=100, verbose=0)
+    af_cb.model = mock_model
+    af_cb.num_timesteps = 0
+    af_cb._on_training_start()
+    _assert(af_cb.is_frozen is True, "ActorFreezeWarmupCallback did not freeze on start")
+    _assert(all(not p.requires_grad for m in (p_ext, p_pi, p_act) for p in m.parameters()), "Actor params not frozen")
+    _assert(all(p.requires_grad for m in (p_vf, p_val) for p in m.parameters()), "Critic params erroneously frozen")
+    af_cb.num_timesteps = 50
+    af_cb._on_step()
+    _assert(af_cb.is_frozen is True, "Actor unfroze prematurely at 50 < 100")
+    af_cb.num_timesteps = 100
+    af_cb._on_step()
+    _assert(af_cb.is_frozen is False and af_cb.unfreeze_count == 1, "Actor did not unfreeze at step 100")
+    _assert(all(p.requires_grad for m in (p_ext, p_pi, p_act) for p in m.parameters()), "Actor params not restored on unfreeze")
+    # Early termination safety (_on_training_end always restores requires_grad)
+    af_cb2 = ActorFreezeWarmupCallback(freeze_steps=500, verbose=0)
+    af_cb2.model = mock_model
+    af_cb2.num_timesteps = 0
+    af_cb2._on_training_start()
+    _assert(af_cb2.is_frozen is True, "Second freeze callback failed to freeze")
+    af_cb2._on_training_end()
+    _assert(af_cb2.is_frozen is False and all(p.requires_grad for m in (p_ext, p_pi, p_act) for p in m.parameters()), "Early training end left actor frozen")
+
+    # 4. Verify _collect_bc_dataset supports mixed_best (50/50 split), smart_reroll & greedy_economy with finite returns
+    import numpy as _np_bc
+
+    bc_mix = _collect_bc_dataset(cfg, episodes=4, teacher="mixed_best", base_seed=11000)
+    _assert(
+        bc_mix["teacher_episode_counts"] == {"greedy_economy": 2, "smart_reroll": 2},
+        f"mixed_best 50/50 teacher split mismatch: {bc_mix['teacher_episode_counts']}",
+    )
+    _assert(
+        bc_mix["obs"].shape[0] > 0
+        and bc_mix["obs"].shape[1] == obs_n
+        and bc_mix["masks"].shape == (bc_mix["obs"].shape[0], act_n)
+        and bc_mix["actions"].shape == (bc_mix["obs"].shape[0],)
+        and "returns" in bc_mix
+        and bc_mix["returns"].shape == (bc_mix["actions"].shape[0],)
+        and bc_mix["returns"].dtype == _np_bc.float32
+        and bool(_np_bc.isfinite(bc_mix["returns"]).all()),
+        f"mixed_best BC dataset shape/returns mismatch: obs={bc_mix['obs'].shape}",
+    )
+    for row_i in range(min(50, int(bc_mix["actions"].shape[0]))):
+        _assert(bool(bc_mix["masks"][row_i, int(bc_mix["actions"][row_i])]), f"BC teacher selected illegal action at row {row_i}")
+    bc_sr = bc_mix
+
+    # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly
+    export_src = inspect.getsource(_export_policy_to_onnx)
+    _assert("copy.deepcopy(model.policy)" not in export_src, "_export_policy_to_onnx must not deep-copy model.policy")
+
+    # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
+    onnx_test_report: Dict[str, Any]
+    try:
+        import numpy as np  # type: ignore
+        import onnxruntime as ort  # type: ignore
+        import torch  # type: ignore
+        from sb3_contrib import MaskablePPO  # type: ignore
+        from stable_baselines3.common.callbacks import BaseCallback  # type: ignore
+        from stable_baselines3.common.vec_env import DummyVecEnv  # type: ignore
+        from src.state_schema import get_observation_layout
+        from src.train_ppo import _make_masked_env, _pretrain_behavior_cloning
+        import onnx as _onnx_chk  # type: ignore  # noqa: F401
+    except ImportError as exc:
+        onnx_test_report = {"status": "skipped_missing_optional_rl_deps", "reason": str(exc)}
+    else:
+        obs_layout = get_observation_layout(cfg)
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            rollout_onnx = td / "rollout_export.onnx"
+            post_onnx = td / "post_learn_export.onnx"
+
+            vec_env = DummyVecEnv([_make_masked_env(cfg, seed=4242)])
+            policy_kwargs: Dict[str, Any] = {
+                "features_extractor_class": SlotSharedMCGGExtractor,
+                "features_extractor_kwargs": {
+                    "features_dim": 256,
+                    "base_dim": obs_layout["base_dim"],
+                    "shop_offset": obs_layout["shop_offset"],
+                    "shop_slots": obs_layout["shop_slots"],
+                    "shop_slot_dim": obs_layout["shop_slot_dim"],
+                    "bench_offset": obs_layout["bench_offset"],
+                    "bench_size": obs_layout["bench_size"],
+                    "bench_slot_dim": obs_layout["bench_slot_dim"],
+                    "board_offset": obs_layout["board_offset"],
+                    "max_board_slots": obs_layout["max_board_slots"],
+                    "board_slot_dim": obs_layout["board_slot_dim"],
+                    "tail_offset": obs_layout["tail_offset"],
+                    "tail_dim": obs_layout["tail_dim"],
+                    "slot_hidden": 64,
+                },
+                "net_arch": {"pi": [256, 128], "vf": [256, 128]},
+            }
+            model = MaskablePPO(
+                policy="MlpPolicy",
+                env=vec_env,
+                n_steps=16,
+                batch_size=8,
+                n_epochs=2,
+                learning_rate=3e-4,
+                policy_kwargs=policy_kwargs,
+                device="cpu",
+                seed=4242,
+                verbose=0,
+            )
+
+            # Smoke-test Actor + Critic BC pretraining on 1 episode before PPO
+            bc_smoke = _pretrain_behavior_cloning(
+                model=model,
+                config=cfg,
+                bc_episodes=1,
+                bc_epochs=1,
+                bc_critic_epochs=2,
+                bc_lr=1e-3,
+                bc_batch_size=64,
+                bc_teacher="smart_reroll",
+                seed=4242,
+                eval_episodes=1,
+                verbose=False,
+            )
+            _assert(int(bc_smoke.get("samples", 0)) > 0, "BC smoke pretrain had 0 samples")
+            _assert(
+                bc_smoke.get("critic_final_mse") is not None and math.isfinite(float(bc_smoke["critic_final_mse"])),
+                f"BC critic warm-up missing finite MSE: {bc_smoke}",
+            )
+            _assert(
+                all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
+                "pi_features_extractor parameters were left frozen after BC critic warm-up",
+            )
+
+            rollout_exported = {"done": False}
+
+            class _RolloutExportCallback(BaseCallback):
+                def _on_step(self) -> bool:
+                    if not rollout_exported["done"] and self.num_timesteps >= 4:
+                        res_p = _export_policy_to_onnx(self.model, obs_n, rollout_onnx)
+                        _assert(res_p is not None and rollout_onnx.exists(), "Rollout ONNX export failed")
+                        rollout_exported["done"] = True
+                    return True
+
+            from stable_baselines3.common.callbacks import CallbackList  # type: ignore
+
+            freeze_smoke_cb = ActorFreezeWarmupCallback(freeze_steps=8, verbose=0)
+            # Runs rollout + real MaskablePPO gradient update with actor-freeze warmup & rollout export
+            model.learn(total_timesteps=16, callback=CallbackList([_RolloutExportCallback(), freeze_smoke_cb]))
+            vec_env.close()
+            _assert(rollout_exported["done"], "Rollout ONNX export callback did not execute")
+            _assert(
+                freeze_smoke_cb.is_frozen is False
+                and freeze_smoke_cb.unfreeze_count >= 1
+                and all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
+                "ActorFreezeWarmupCallback failed to unfreeze after real MaskablePPO.learn()",
+            )
+
+            # Immediately export after model.learn() (previously crashed with RuntimeError on non-leaf tensors)
+            post_res = _export_policy_to_onnx(model, obs_n, post_onnx)
+            _assert(post_res is not None and post_onnx.exists(), "Post-learn ONNX export failed")
+
+            # Numerical parity check: ONNX Runtime logits vs PyTorch model.policy logits within 1e-4
+            sample_batch = np.asarray(bc_sr["obs"][:4], dtype=np.float32)
+            with torch.no_grad():
+                model.policy.set_training_mode(False)
+                obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
+                feats = model.policy.extract_features(obs_t, model.policy.pi_features_extractor)
+                lat_pi = model.policy.mlp_extractor.forward_actor(feats)
+                pt_logits = model.policy.action_net(lat_pi).cpu().numpy()
+
+            sess = ort.InferenceSession(str(post_onnx), providers=["CPUExecutionProvider"])
+            ort_logits = sess.run(["action_logits"], {"obs": sample_batch})[0]
+            max_abs_diff = float(np.max(np.abs(pt_logits - ort_logits)))
+            _assert(max_abs_diff < 1e-4, f"ONNX vs PyTorch logit drift too large: {max_abs_diff}")
+
+            onnx_test_report = {
+                "status": "passed",
+                "rollout_export_ok": True,
+                "post_learn_export_ok": True,
+                "max_abs_logit_diff": round(max_abs_diff, 8),
+                "bc_smoke_accuracy": bc_smoke.get("final_accuracy"),
+            }
+
+    return {
+        "status": "passed",
+        "auto_hw_l4_a100_512x8_and_n_epochs_override_verified": True,
+        "cli_v266_flags_verified": True,
+        "resume_best_preservation_verified": True,
+        "self_play_quality_gate_verified": True,
+        "actor_freeze_warmup_callback_verified": True,
+        "bc_mixed_best_50_50_verified": True,
+        "bc_dataset_samples_4ep": int(bc_sr["obs"].shape[0]),
+        "bc_dataset_returns_verified": True,
+        "onnx_export_submodule_guard_verified": True,
+        "onnx_post_learn_export_test": onnx_test_report,
+    }
+
+
+def verify_v266_replay_extractor(project_root: Path) -> Dict[str, Any]:
+    """Verify offline passive src/replay_extractor.py state-diff action inference and .jsonl / .npz export without video files."""
+    from src.replay_extractor import extract_trajectory_from_states
+    from src.train_ppo import _load_bc_replay_npz
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    layout = get_action_layout(cfg)
+    obs_n = get_observation_size(cfg)
+    act_n = get_action_space_size(cfg)
+    bench_size = int(cfg.board["bench_size"])
+    base_pool = {u.id: 10 for u in cfg.units}
+    rollable = [u for u in cfg.units if u.shop_rollable and u.cost == 1]
+    u0, u1, u2 = rollable[0].id, rollable[1].id, rollable[2].id
+    u3, u4, u5 = rollable[3].id, rollable[4].id, rollable[5].id
+
+    # Synthetic sequence covering: Card pick -> Buy Shop 1 -> Reroll Shop -> Buy XP -> Deploy Bench 1 -> Sell Bench 2 -> Sell Board 1 -> End Prep (Combat)
+    s0 = GameState(
+        round_num=5, hp=88, gold=14, level=4, xp=8,
+        shop=[u0, u1, u2, u3, u4],
+        bench=[None, UnitInstance(u2, star=1)] + [None] * (bench_size - 2),
+        board=[UnitInstance(u1, star=2, row=2, col=3)],
+        pool_remaining=dict(base_pool),
+        card_phase_active=True, card_offers=["combat_buff", "economy"], card_rerolls_left=1,
+    )
+    # 0->1: Pick card 2 ("economy") -> card phase closes & gold +6
+    s1 = copy.deepcopy(s0)
+    s1.card_phase_active = False
+    s1.card_offers = []
+    s1.gold = 20
+    # 1->2: Buy shop slot 0 (u0, cost 1) -> shop[0]=None, bench[0]=u0, gold=19
+    s2 = copy.deepcopy(s1)
+    s2.shop[0] = None
+    s2.bench[0] = UnitInstance(u0, star=1)
+    s2.gold = 19
+    # 2->3: Reroll shop (-2G) -> shop refreshed, gold=17
+    s3 = copy.deepcopy(s2)
+    s3.shop = [u5, u4, u3, u2, u1]
+    s3.gold = 17
+    # 3->4: Buy XP (-4G) -> xp +4, gold=13
+    s4 = copy.deepcopy(s3)
+    s4.xp = 12
+    s4.gold = 13
+    # 4->5: Deploy bench[0] (u0) to board
+    s5 = copy.deepcopy(s4)
+    s5.bench[0] = None
+    s5.board.append(UnitInstance(u0, star=1, row=2, col=2))
+    # 5->6: Sell bench[1] (u2) -> gold +1
+    s6 = copy.deepcopy(s5)
+    s6.bench[1] = None
+    s6.gold = 14
+    # 6->7: Sell board[0] (u1 2★) -> gold +3
+    s7 = copy.deepcopy(s6)
+    s7.board = [s6.board[1]]
+    s7.gold = 17
+    # 7->8: Enter COMBAT -> END_PREP (0)
+    s8 = copy.deepcopy(s7)
+
+    seq = [
+        (0, 0.0, "GOGO_CARD_SELECT", s0),
+        (1, 0.5, "SHOP_OPEN", s1),
+        (2, 1.0, "SHOP_OPEN", s2),
+        (3, 1.5, "SHOP_OPEN", s3),
+        (4, 2.0, "PREP", s4),
+        (5, 2.5, "PREP", s5),
+        (6, 3.0, "PREP", s6),
+        (7, 3.5, "PREP", s7),
+        (8, 4.0, "COMBAT", s8),
+    ]
+
+    expected_actions = [
+        layout["card_offset"] + 1,   # PICK_GOGO_CARD_2 (economy)
+        1,                           # BUY_SHOP_SLOT_1
+        layout["reroll_idx"],        # REROLL_SHOP
+        layout["xp_idx"],            # BUY_XP
+        layout["deploy_offset"] + 0, # DEPLOY_BENCH_SLOT_1
+        layout["sell_offset"] + 1,   # SELL_BENCH_SLOT_2
+        layout["sell_board_offset"], # SELL_BOARD_SLOT_1
+        0,                           # END_PREP
+    ]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        td = Path(tmp)
+        jsonl_path = td / "trace.jsonl"
+        npz_path = td / "trace_bc.npz"
+        summary = extract_trajectory_from_states(
+            state_sequence=seq,
+            config=cfg,
+            output_jsonl=jsonl_path,
+            output_bc_npz=npz_path,
+            gamma=0.99,
+        )
+        _assert(jsonl_path.exists() and npz_path.exists(), "Replay extractor did not create .jsonl and .npz")
+        _assert(Path(summary["summary_path"]).exists(), "Replay extractor did not create summary JSON")
+
+        trace_rows = [json.loads(line) for line in jsonl_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        inferred_ids = [int(r["action_id"]) for r in trace_rows]
+        _assert(inferred_ids == expected_actions, f"Replay inferred action mismatch: {inferred_ids} != {expected_actions}")
+        _assert(all(bool(r["strictly_legal"]) for r in trace_rows), f"Expected all synthetic transitions strictly legal: {trace_rows}")
+
+        loaded_npz = _load_bc_replay_npz(npz_path, obs_n=obs_n, action_n=act_n)
+        _assert(loaded_npz["valid_samples"] == len(expected_actions), f"Replay NPZ sample count mismatch: {loaded_npz['valid_samples']}")
+        _assert(loaded_npz["obs"].shape == (len(expected_actions), obs_n), f"Replay NPZ obs shape mismatch: {loaded_npz['obs'].shape}")
+
+    return {
+        "status": "passed",
+        "advisory_only": True,
+        "transitions_inferred": len(expected_actions),
+        "strictly_legal_rate": summary["strictly_legal_rate"],
+        "bc_npz_roundtrip_samples": loaded_npz["valid_samples"],
+        "inferred_action_distribution": summary["inferred_action_distribution"],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
+    parser.add_argument("--project-root", type=str, default=None)
+    args = parser.parse_args()
+
+    project_root = resolve_project_root(args.project_root)
+    report = {
+        "project_root": str(project_root),
+        "extractor": verify_safe_extractor(project_root),
+        "config": verify_config_and_feature_flags(project_root),
+        "simulation": verify_simulation_env(project_root),
+        "v2_mechanics_and_baselines": verify_v2_mechanics_and_baselines(project_root),
+        "v25_combat_scouting_and_names": verify_v25_combat_scouting_and_names(project_root),
+        "v264_training_and_onnx": verify_v264_training_and_onnx(project_root),
+        "v266_replay_extractor": verify_v266_replay_extractor(project_root),
+        "safety_and_inference": verify_safety_guard_and_inference(project_root),
+        "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
+    }
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
