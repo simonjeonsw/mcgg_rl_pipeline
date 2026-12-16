@@ -82,6 +82,18 @@ class CombatActor:
     low_hp_regen_pct_per_s: float = 0.0
     low_hp_regen_ticks_left: int = 0
     low_hp_regen_used: bool = False
+    # v2.7.1 Core Late-Game Item Passives
+    item_anti_heal_pct: float = 0.0
+    item_anti_heal_ticks: int = 0
+    item_armor_shred_pct: float = 0.0
+    item_armor_shred_ticks: int = 0
+    item_max_hp_burn_pct: float = 0.0
+    item_revive_hp_pct: float = 0.0
+    item_revived: bool = False
+    anti_heal_debuff_pct: float = 0.0
+    anti_heal_ticks_left: int = 0
+    armor_shred_debuff_pct: float = 0.0
+    armor_shred_ticks_left: int = 0
 
 
 def _assign_default_coords(
@@ -398,6 +410,12 @@ def _build_actors(
         hp_regen_per_sec = 0.0
         low_hp_regen_pct = 0.0
         low_hp_regen_sec = 0.0
+        item_anti_heal_pct = 0.0
+        item_anti_heal_ticks = 0
+        item_armor_shred_pct = 0.0
+        item_armor_shred_ticks = 0
+        item_max_hp_burn_pct = 0.0
+        item_revive_hp_pct = 0.0
         enh_left = max(0, int(inst.enhanced_items))
         if config.feature_flags.use_items:
             for item_id in inst.items:
@@ -416,6 +434,16 @@ def _build_actors(
                     mana_per_atk_bonus += float(it.get("mana_per_atk_bonus", 0.0)) * mult
                     crit_chance += float(it.get("crit_chance", 0.0)) * mult
                     lifesteal_pct += float(it.get("lifesteal_pct", 0.0)) * mult
+                    if float(it.get("anti_heal_pct", 0.0)) > 0.0:
+                        item_anti_heal_pct = min(0.75, max(item_anti_heal_pct, float(it["anti_heal_pct"]) * min(1.25, mult)))
+                        item_anti_heal_ticks = max(item_anti_heal_ticks, int(it.get("anti_heal_ticks", 6)))
+                    if float(it.get("armor_shred_pct", 0.0)) > 0.0:
+                        item_armor_shred_pct = min(0.60, max(item_armor_shred_pct, float(it["armor_shred_pct"]) * min(1.25, mult)))
+                        item_armor_shred_ticks = max(item_armor_shred_ticks, int(it.get("armor_shred_ticks", 6)))
+                    if float(it.get("max_hp_burn_pct", 0.0)) > 0.0:
+                        item_max_hp_burn_pct = min(0.12, item_max_hp_burn_pct + float(it["max_hp_burn_pct"]) * min(1.25, mult))
+                    if float(it.get("revive_once_hp_pct", 0.0)) > 0.0:
+                        item_revive_hp_pct = min(0.60, max(item_revive_hp_pct, float(it["revive_once_hp_pct"]) * min(1.25, mult)))
                     stag = str(it.get("special_tag", ""))
                     if stag == "ruby_cloak":
                         has_ruby_cloak = True
@@ -516,6 +544,12 @@ def _build_actors(
                 hp_regen_per_sec=hp_regen_per_sec,
                 low_hp_regen_pct_per_s=low_hp_regen_pct,
                 low_hp_regen_ticks_left=int(round(low_hp_regen_sec / 0.5)) if low_hp_regen_sec > 0.0 else 0,
+                item_anti_heal_pct=item_anti_heal_pct,
+                item_anti_heal_ticks=item_anti_heal_ticks,
+                item_armor_shred_pct=item_armor_shred_pct,
+                item_armor_shred_ticks=item_armor_shred_ticks,
+                item_max_hp_burn_pct=item_max_hp_burn_pct,
+                item_revive_hp_pct=item_revive_hp_pct,
             )
         )
 
@@ -947,12 +981,24 @@ def resolve_spatial_combat_detailed(
     wanwan_triggered = [False, False]
     stage_idx = 1 if round_num <= 4 else (2 if round_num <= 11 else (3 if round_num <= 18 else (4 if round_num <= 25 else 5)))
 
+    def _heal_actor(actor: CombatActor, raw_heal: float) -> None:
+        if actor.hp <= 0 or raw_heal <= 0.0:
+            return
+        eff_heal = raw_heal
+        if actor.anti_heal_ticks_left > 0 and actor.anti_heal_debuff_pct > 0.0:
+            eff_heal *= max(0.0, 1.0 - actor.anti_heal_debuff_pct)
+            mechanics_triggered.add("item_anti_heal")
+        actor.hp = min(actor.max_hp, actor.hp + eff_heal)
+
     def _apply_commander_damage(team_idx: int, defender: CombatActor, raw_dmg: float, elapsed_s: float) -> float:
         if defender.hp <= 0 or defender.invuln_ticks_left > 0:
             return 0.0
         eff_def = defender.defense
         if defender.early_def_bonus > 0.0 and elapsed_s <= defender.early_def_seconds:
             eff_def += defender.early_def_bonus
+        if defender.armor_shred_ticks_left > 0 and defender.armor_shred_debuff_pct > 0.0:
+            eff_def = max(0.0, eff_def * (1.0 - defender.armor_shred_debuff_pct))
+            mechanics_triggered.add("item_armor_shred")
         dmg = raw_dmg * max(0.15, 1.0 - defender.dmg_red_pct) * (def_const / (def_const + eff_def))
         dealt = dmg
         if defender.shield_hp > 0:
@@ -971,6 +1017,12 @@ def resolve_spatial_combat_detailed(
                     if ally.hp > 0 and ally.has_ruby_scythe:
                         ally.atk *= (1.0 + ally.ruby_scythe_revive_atk_pct)
                 return dealt
+            if defender.item_revive_hp_pct > 0.0 and not defender.item_revived:
+                defender.item_revived = True
+                defender.hp = max(1.0, defender.max_hp * defender.item_revive_hp_pct)
+                defender.invuln_ticks_left = max(defender.invuln_ticks_left, 2)
+                mechanics_triggered.add("item_revive_once")
+                return dealt
             occupied.discard((defender.row, defender.col))
             team_enemy_kills[team_idx] += 1
         return dealt
@@ -987,15 +1039,33 @@ def resolve_spatial_combat_detailed(
         if defender.invuln_ticks_left > 0:
             return
 
+        # Apply attacker's on-hit core item debuffs (anti-heal & armor shred)
+        if attacker.item_anti_heal_pct > 0.0:
+            defender.anti_heal_debuff_pct = max(defender.anti_heal_debuff_pct, attacker.item_anti_heal_pct)
+            defender.anti_heal_ticks_left = max(defender.anti_heal_ticks_left, attacker.item_anti_heal_ticks)
+            mechanics_triggered.add("item_anti_heal")
+        if attacker.item_armor_shred_pct > 0.0:
+            defender.armor_shred_debuff_pct = max(defender.armor_shred_debuff_pct, attacker.item_armor_shred_pct)
+            defender.armor_shred_ticks_left = max(defender.armor_shred_ticks_left, attacker.item_armor_shred_ticks)
+            mechanics_triggered.add("item_armor_shred")
+
         eff_def = defender.defense
         if defender.early_def_bonus > 0.0 and elapsed_s <= defender.early_def_seconds:
             eff_def += defender.early_def_bonus
             mechanics_triggered.add("early_def_mult")
+        if defender.armor_shred_ticks_left > 0 and defender.armor_shred_debuff_pct > 0.0:
+            eff_def = max(0.0, eff_def * (1.0 - defender.armor_shred_debuff_pct))
+            mechanics_triggered.add("item_armor_shred")
         if attacker.pen_flat > 0.0:
             eff_def = max(0.0, eff_def - attacker.pen_flat)
             mechanics_triggered.add("pen_flat")
 
-        scaled_raw = raw_dmg * (1.0 + attacker.dmg_inc_pct) * max(0.15, 1.0 - defender.dmg_red_pct)
+        total_raw = raw_dmg
+        if attacker.item_max_hp_burn_pct > 0.0:
+            total_raw += defender.max_hp * attacker.item_max_hp_burn_pct
+            mechanics_triggered.add("item_max_hp_burn")
+
+        scaled_raw = total_raw * (1.0 + attacker.dmg_inc_pct) * max(0.15, 1.0 - defender.dmg_red_pct)
         dmg = scaled_raw * (def_const / (def_const + eff_def))
         dealt = dmg
         if defender.shield_hp > 0:
@@ -1006,7 +1076,7 @@ def resolve_spatial_combat_detailed(
         defender.mana = min(defender.mana_cap, defender.mana + mana_per_hit_taken)
 
         if attacker.lifesteal_pct > 0.0 and dealt > 0.0:
-            attacker.hp = min(attacker.max_hp, attacker.hp + dealt * attacker.lifesteal_pct)
+            _heal_actor(attacker, dealt * attacker.lifesteal_pct)
 
         # Kagura Shield Umbrella: when protected carry drops < 50% HP, grant 135% Max HP shield once
         if (
@@ -1045,6 +1115,14 @@ def resolve_spatial_combat_detailed(
                     ally.atk *= (1.0 + ally.ruby_scythe_revive_atk_pct)
             return
 
+        # Core Item Passive (Guardian Armor / Immortality): revive once per combat with 2 ticks invulnerability
+        if defender.hp <= 0 and defender.item_revive_hp_pct > 0.0 and not defender.item_revived:
+            defender.item_revived = True
+            defender.hp = max(1.0, defender.max_hp * defender.item_revive_hp_pct)
+            defender.invuln_ticks_left = max(defender.invuln_ticks_left, 2)
+            mechanics_triggered.add("item_revive_once")
+            return
+
         # Wanwan Tiger Pounce: first time enemy drops < 30% HP, strike lowest-HP enemy
         atk_cmd = cmd_cfgs[attacker.team]
         if (
@@ -1078,7 +1156,7 @@ def resolve_spatial_combat_detailed(
                     defender.row, defender.col = safe_tile
                 occupied.add((defender.row, defender.col))
                 heal_pct = float(defender.low_hp_warp_cfg.get("heal_pct", 0.30))
-                defender.hp = min(defender.max_hp, defender.hp + defender.max_hp * heal_pct)
+                _heal_actor(defender, defender.max_hp * heal_pct)
                 defender.dmg_inc_pct += float(defender.low_hp_warp_cfg.get("dmg_inc_pct", 0.0))
                 mechanics_triggered.add("low_hp_warp")
 
@@ -1111,7 +1189,7 @@ def resolve_spatial_combat_detailed(
                 allies = p_actors if attacker.team == 0 else e_actors
                 for ally in allies:
                     if ally.hp > 0 and ally.has_ruby_cloak:
-                        ally.hp = min(ally.max_hp, ally.hp + ally.max_hp * ally.ruby_cloak_heal_pct)
+                        _heal_actor(ally, ally.max_hp * ally.ruby_cloak_heal_pct)
             # Kill-stack buff (e.g., Dragonslayer)
             if attacker.kill_stack_cfg and attacker.hp > 0:
                 ks_shield = float(attacker.kill_stack_cfg.get("shield_pct", 0.0))
@@ -1177,12 +1255,20 @@ def resolve_spatial_combat_detailed(
         for act in all_actors:
             if act.hp <= 0:
                 continue
+            if act.anti_heal_ticks_left > 0:
+                act.anti_heal_ticks_left -= 1
+                if act.anti_heal_ticks_left == 0:
+                    act.anti_heal_debuff_pct = 0.0
+            if act.armor_shred_ticks_left > 0:
+                act.armor_shred_ticks_left -= 1
+                if act.armor_shred_ticks_left == 0:
+                    act.armor_shred_debuff_pct = 0.0
             if act.hp_regen_per_sec > 0.0:
-                act.hp = min(act.max_hp, act.hp + act.hp_regen_per_sec * dt)
+                _heal_actor(act, act.hp_regen_per_sec * dt)
             if act.low_hp_regen_pct_per_s > 0.0 and act.low_hp_regen_ticks_left > 0:
                 if act.low_hp_regen_used or (act.hp / max(1.0, act.max_hp)) <= 0.50:
                     act.low_hp_regen_used = True
-                    act.hp = min(act.max_hp, act.hp + act.max_hp * act.low_hp_regen_pct_per_s * dt)
+                    _heal_actor(act, act.max_hp * act.low_hp_regen_pct_per_s * dt)
                     act.low_hp_regen_ticks_left -= 1
             if act.invuln_ticks_left > 0:
                 act.invuln_ticks_left -= 1
@@ -1251,7 +1337,7 @@ def resolve_spatial_combat_detailed(
                     if ekind == "shield":
                         act.shield_hp += act.max_hp * float(eff.get("shield_pct", 0.22))
                     elif ekind == "heal":
-                        act.hp = min(act.max_hp, act.hp + act.max_hp * float(eff.get("heal_pct", 0.18)))
+                        _heal_actor(act, act.max_hp * float(eff.get("heal_pct", 0.18)))
                     elif ekind == "atk_buff":
                         act.aspd = min(5.0, act.aspd * (1.0 + float(eff.get("aspd_boost", 0.25))))
                     elif ekind == "cc_burst":

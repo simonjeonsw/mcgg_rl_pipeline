@@ -177,6 +177,85 @@ def _grant_pool_conserved_heroes(
     return reward_delta
 
 
+def _grant_mirror_clones(
+    entity: Any,
+    count: int,
+    pool_remaining: Dict[str, int],
+    config: MCGGConfig,
+    merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
+) -> float:
+    """Clone the entity's highest-value carry (preferring 4G/5G heroes), with optional pool-overflow tracking."""
+    if count <= 0:
+        return 0.0
+    unit_map = config.unit_by_id
+    allow_overflow = bool(config.economy.get("allow_pool_overflow_on_clone", True))
+    reward_delta = 0.0
+
+    for _ in range(count):
+        all_u = list(entity.board) + [b for b in entity.bench if b is not None]
+        valid = [u for u in all_u if u.unit_id in unit_map and u.star < 3]
+        if not valid:
+            valid = [u for u in all_u if u.unit_id in unit_map]
+        if not valid:
+            entity.gold += 4
+            continue
+        target = max(
+            valid,
+            key=lambda u: (
+                1 if unit_map[u.unit_id].cost >= 4 else 0,
+                unit_map[u.unit_id].cost,
+                u.star,
+                1 if u in entity.board else 0,
+            ),
+        )
+        uid = target.unit_id
+        from_pool = pool_remaining.get(uid, 0) > 0
+        if not from_pool and not allow_overflow:
+            entity.gold += unit_map[uid].cost
+            continue
+
+        has_bench_space = any(b is None for b in entity.bench)
+        can_merge_now = False
+        if not has_bench_space:
+            proxy_state = (
+                entity
+                if isinstance(entity, GameState)
+                else GameState(
+                    round_num=1,
+                    hp=int(getattr(entity, "hp", 100)),
+                    gold=int(getattr(entity, "gold", 0)),
+                    level=int(getattr(entity, "level", 3)),
+                    xp=int(getattr(entity, "xp", 0)),
+                    shop=[],
+                    bench=entity.bench,
+                    board=entity.board,
+                    pool_remaining=pool_remaining,
+                )
+            )
+            can_merge_now = can_buy_and_merge(proxy_state, uid, config)
+
+        if not has_bench_space and not (can_merge_now and merge_fn is not None):
+            entity.gold += unit_map[uid].cost
+            continue
+
+        if from_pool:
+            pool_remaining[uid] -= 1
+            clone_inst = UnitInstance(unit_id=uid, star=1, cloned_copies=0)
+        else:
+            clone_inst = UnitInstance(unit_id=uid, star=1, cloned_copies=1)
+            if hasattr(entity, "minted_clone_copies"):
+                entity.minted_clone_copies = int(entity.minted_clone_copies) + 1
+
+        if has_bench_space:
+            entity.bench[entity.bench.index(None)] = clone_inst
+            if merge_fn is not None:
+                reward_delta += float(merge_fn(None) or 0.0)
+        elif merge_fn is not None:
+            reward_delta += float(merge_fn(clone_inst) or 0.0)
+
+    return reward_delta
+
+
 def apply_card_effect(
     entity: Any,
     card_id: str,
@@ -243,6 +322,16 @@ def apply_card_effect(
             pool_remaining=pool_remaining,
             config=config,
             rng=rng,
+            merge_fn=merge_fn,
+        )
+
+    mirror_clone_count = int(eff.get("mirror_clone_count", 0))
+    if mirror_clone_count > 0:
+        reward_delta += _grant_mirror_clones(
+            entity=entity,
+            count=mirror_clone_count,
+            pool_remaining=pool_remaining,
+            config=config,
             merge_fn=merge_fn,
         )
 

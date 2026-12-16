@@ -39,6 +39,8 @@ from src.state_schema import (
     get_action_layout,
     get_merge_count_for_unit,
     legal_action_mask,
+    release_unit_to_pool,
+    select_optimal_item_target,
 )
 
 
@@ -67,6 +69,7 @@ class BotPlayer:
     active_cards: List[str] = field(default_factory=list)
     commander_id: str = ""
     emblem_id: str = ""
+    minted_clone_copies: int = 0
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_special_progress: float = 0.0
@@ -266,6 +269,10 @@ class LobbyManager:
                     total += (mc ** (inst.star - 1)) + inst.alice_stacks
         return total
 
+    def total_minted_clone_copies(self) -> int:
+        """Return total pool-overflow clone copies currently held by all alive bots."""
+        return sum(int(bot.minted_clone_copies) for bot in self.bots if bot.alive)
+
     def _try_merge_bot(
         self,
         bot: BotPlayer,
@@ -324,6 +331,7 @@ class LobbyManager:
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
                                 keep_unit.blessed_synergy = consumed.blessed_synergy
@@ -374,19 +382,18 @@ class LobbyManager:
             if any(b is None for b in bot.bench):
                 bot.bench[bot.bench.index(None)] = pending_extra
             else:
-                pool_remaining[pending_extra.unit_id] = pool_remaining.get(pending_extra.unit_id, 0) + 1
+                release_unit_to_pool(pending_extra, bot, pool_remaining, self.config)
         return 0.0
 
     def _release_bot_units_to_pool(self, bot: BotPlayer, pool_remaining: Dict[str, int]) -> None:
         for inst in bot.board:
-            mc = self._merge_count(inst.unit_id)
-            pool_remaining[inst.unit_id] = pool_remaining.get(inst.unit_id, 0) + (mc ** (inst.star - 1)) + inst.alice_stacks
+            release_unit_to_pool(inst, bot, pool_remaining, self.config)
         bot.board.clear()
         for idx, inst in enumerate(bot.bench):
             if inst is not None:
-                mc = self._merge_count(inst.unit_id)
-                pool_remaining[inst.unit_id] = pool_remaining.get(inst.unit_id, 0) + (mc ** (inst.star - 1)) + inst.alice_stacks
+                release_unit_to_pool(inst, bot, pool_remaining, self.config)
                 bot.bench[idx] = None
+        bot.minted_clone_copies = 0
 
     def damage_bot(self, bot: BotPlayer, damage: int, pool_remaining: Dict[str, int]) -> bool:
         """Deal damage to a real bot (with Franco shield & Nana death-defy); return True if eliminated."""
@@ -470,19 +477,8 @@ class LobbyManager:
         )
 
     def _select_bot_item_target(self, item_id: str, eligible_units: List[UnitInstance]) -> UnitInstance:
-        """Select optimal board unit using config-driven preferred_synergies and preferred_role."""
-        it_def = self._item_archetypes.get(item_id, {})
-        pref_syns = set(str(s) for s in it_def.get("preferred_synergies", []))
-        pref_role = str(it_def.get("preferred_role", "")).lower()
-
-        def _score(u: UnitInstance) -> Tuple[int, int, int, int, int]:
-            udef = self.unit_map[u.unit_id]
-            unit_syns = set(udef.synergies) | set(u.bonus_synergies)
-            syn_match = 1 if (pref_syns and any(s in pref_syns for s in unit_syns)) else 0
-            role_match = 1 if (pref_role and udef.role == pref_role) else 0
-            return (syn_match, role_match, u.star, udef.cost, -len(u.items))
-
-        return max(eligible_units, key=_score)
+        """Select optimal board unit via shared unit-value carry-stacking selector."""
+        return select_optimal_item_target(item_id, eligible_units, self.config, self._item_archetypes)
 
     def compute_scouting_summary(
         self,
@@ -681,6 +677,7 @@ class LobbyManager:
                 gold_per_round_bonus=bot.gold_per_round_bonus,
                 commander_id=bot.commander_id,
                 emblem_id=bot.emblem_id,
+                minted_clone_copies=bot.minted_clone_copies,
                 commander_shield=bot.commander_shield,
                 commander_skill_charges=bot.commander_skill_charges,
                 commander_special_progress=bot.commander_special_progress,
@@ -785,11 +782,9 @@ class LobbyManager:
                 inst = bot.bench[b_idx]
                 if inst is not None:
                     cost = self.unit_map[inst.unit_id].cost
-                    mc = self._merge_count(inst.unit_id)
-                    copies = (mc ** (inst.star - 1)) + inst.alice_stacks
+                    copies = release_unit_to_pool(inst, bot, pool_remaining, self.config)
                     full_ref = bool(self.config.economy.get("sell_refund_full_cost", True))
                     bot.gold += (cost * copies) if (full_ref or (inst.star == 1 and inst.alice_stacks == 0)) else max(1, cost * copies - 1)
-                    pool_remaining[inst.unit_id] = pool_remaining.get(inst.unit_id, 0) + copies
                     for it in inst.items:
                         if len(bot.item_bag) < bag_cap:
                             bot.item_bag.append(it)
@@ -805,11 +800,9 @@ class LobbyManager:
                 if k < len(bot.board):
                     inst = bot.board.pop(k)
                     cost = self.unit_map[inst.unit_id].cost
-                    mc = self._merge_count(inst.unit_id)
-                    copies = (mc ** (inst.star - 1)) + inst.alice_stacks
+                    copies = release_unit_to_pool(inst, bot, pool_remaining, self.config)
                     full_ref = bool(self.config.economy.get("sell_refund_full_cost", True))
                     bot.gold += (cost * copies) if (full_ref or (inst.star == 1 and inst.alice_stacks == 0)) else max(1, cost * copies - 1)
-                    pool_remaining[inst.unit_id] = pool_remaining.get(inst.unit_id, 0) + copies
                     for it in inst.items:
                         if len(bot.item_bag) < bag_cap:
                             bot.item_bag.append(it)
@@ -1192,8 +1185,7 @@ class LobbyManager:
                                 key=lambda i: (bot.board[i].star, self.unit_map[bot.board[i].unit_id].cost),
                             )
                             victim = bot.board.pop(victim_idx)
-                            mc = self._merge_count(victim.unit_id)
-                            pool_remaining[victim.unit_id] = pool_remaining.get(victim.unit_id, 0) + (mc ** (victim.star - 1)) + victim.alice_stacks
+                            release_unit_to_pool(victim, bot, pool_remaining, self.config)
 
                 for uid in remaining_slots.values():
                     pool_remaining[uid] = pool_remaining.get(uid, 0) + 1

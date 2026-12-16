@@ -11,7 +11,12 @@ import random
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.config_loader import MCGGConfig
-from src.state_schema import UnitInstance, can_buy_and_merge, compute_active_synergies
+from src.state_schema import (
+    UnitInstance,
+    can_buy_and_merge,
+    compute_active_synergies,
+    release_unit_to_pool,
+)
 
 
 def stage_for_round(round_num: int) -> int:
@@ -105,21 +110,31 @@ def _give_unit_from_pool(
     pool_remaining: Dict[str, int],
     config: MCGGConfig,
     merge_fn: Callable[[Optional[UnitInstance]], float],
+    allow_clone_overflow: bool = False,
 ) -> float:
-    """Draw 1 copy of `uid` from shared pool into entity bench (or full-bench auto-merge)."""
-    if pool_remaining.get(uid, 0) <= 0:
+    """Draw 1 copy of `uid` from shared pool (or mint a tracked clone when pool==0 and overflow allowed)."""
+    from_pool = pool_remaining.get(uid, 0) > 0
+    overflow_ok = bool(allow_clone_overflow and config.economy.get("allow_pool_overflow_on_clone", True))
+    if not from_pool and not overflow_ok:
         return 0.0
+
     has_bench = any(b is None for b in entity.bench)
+    can_merge_full = (not has_bench) and hasattr(entity, "board") and can_buy_and_merge(entity, uid, config)
+    if not has_bench and not can_merge_full:
+        return 0.0
+
+    if from_pool:
+        pool_remaining[uid] -= 1
+        new_inst = UnitInstance(unit_id=uid, star=1, cloned_copies=0)
+    else:
+        new_inst = UnitInstance(unit_id=uid, star=1, cloned_copies=1)
+        if hasattr(entity, "minted_clone_copies"):
+            entity.minted_clone_copies = int(entity.minted_clone_copies) + 1
+
     if has_bench:
-        pool_remaining[uid] -= 1
-        entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=uid, star=1)
+        entity.bench[entity.bench.index(None)] = new_inst
         return float(merge_fn(None))
-    # Full-bench merge check
-    dummy_state = entity
-    if hasattr(dummy_state, "board") and can_buy_and_merge(dummy_state, uid, config):
-        pool_remaining[uid] -= 1
-        return float(merge_fn(UnitInstance(unit_id=uid, star=1)))
-    return 0.0
+    return float(merge_fn(new_inst))
 
 
 def on_commander_round_start(
@@ -200,7 +215,9 @@ def on_commander_round_start(
                 carry = max(entity.board, key=lambda u: (u.star, unit_map[u.unit_id].cost))
                 carry.shadow_empowered = True
                 for _ in range(int(cmd_def.get("clone_copies_on_complete", 2))):
-                    extra_reward += _give_unit_from_pool(carry.unit_id, entity, pool_remaining, config, merge_fn)
+                    extra_reward += _give_unit_from_pool(
+                        carry.unit_id, entity, pool_remaining, config, merge_fn, allow_clone_overflow=True
+                    )
 
     # Layla: deliver pending synergy heroes earned from 6500 hologram DMG threshold
     elif stype == "combat_hologram_laser":
@@ -382,12 +399,20 @@ def execute_commander_active_skill(
     shop_slots = int(config.economy["shop_slots"])
     extra_reward = 0.0
 
-    # 1. Aamon: Mirror Device clones highest-star/cost board unit from pool
+    # 1. Aamon: Mirror Device clones highest-star/cost board unit (supports pool overflow when contested)
+    allow_overflow = bool(config.economy.get("allow_pool_overflow_on_clone", True))
     if stype == "mirror_shard_economy":
-        cands = [u for u in entity.board if pool_remaining.get(u.unit_id, 0) > 0]
+        has_bench_sp = any(b is None for b in entity.bench)
+        cands = [
+            u for u in entity.board
+            if (pool_remaining.get(u.unit_id, 0) > 0 or allow_overflow)
+            and (has_bench_sp or can_buy_and_merge(entity, u.unit_id, config))
+        ]
         if cands:
             target = max(cands, key=lambda u: (u.star, unit_map[u.unit_id].cost))
-            extra_reward += _give_unit_from_pool(target.unit_id, entity, pool_remaining, config, merge_fn)
+            extra_reward += _give_unit_from_pool(
+                target.unit_id, entity, pool_remaining, config, merge_fn, allow_clone_overflow=True
+            )
             entity.commander_skill_charges -= 1
 
     # 2. Alice: Crimson Grace grants 1 stack (+10% ATK/HP) to chosen carry drawing 1 copy from pool
@@ -416,7 +441,7 @@ def execute_commander_active_skill(
                 entity.board.pop(k_idx)
         if victim is not None:
             v_udef = unit_map[victim.unit_id]
-            pool_remaining[victim.unit_id] = pool_remaining.get(victim.unit_id, 0) + 1 + victim.alice_stacks
+            release_unit_to_pool(victim, entity, pool_remaining, config)
             if victim.items:
                 return_items_fn(victim.items)
             apply_xp_fn(int(cmd_def.get("xp_per_devour", 2)))
@@ -510,16 +535,20 @@ def execute_commander_active_skill(
             entity.gold += int(cmd_def.get("gold_per_enhance", 3))
             entity.commander_skill_charges -= 1
 
-    # 9. Paquito: Equip Boxing Glove to matching-cost hero -> grant 2 copies from pool
+    # 9. Paquito: Equip Boxing Glove to matching-cost hero -> grant 2 copies (supports pool overflow when contested)
     elif stype == "boxing_glove_clones":
         gloves = list(cs.get("paquito_gloves", []))
         all_u = list(entity.board) + [b for b in entity.bench if b is not None]
+        has_bench_sp = any(b is None for b in entity.bench)
         used_cost: Optional[int] = None
         target: Optional[UnitInstance] = None
         for g_cost in gloves:
             cands = [
                 u for u in all_u
-                if u.unit_id in unit_map and unit_map[u.unit_id].cost == g_cost and pool_remaining.get(u.unit_id, 0) > 0
+                if u.unit_id in unit_map
+                and unit_map[u.unit_id].cost == g_cost
+                and (pool_remaining.get(u.unit_id, 0) > 0 or allow_overflow)
+                and (has_bench_sp or can_buy_and_merge(entity, u.unit_id, config))
             ]
             if cands:
                 used_cost = g_cost
@@ -529,7 +558,9 @@ def execute_commander_active_skill(
             gloves.remove(used_cost)
             cs["paquito_gloves"] = gloves
             for _ in range(int(cmd_def.get("clone_copies_per_glove", 2))):
-                extra_reward += _give_unit_from_pool(target.unit_id, entity, pool_remaining, config, merge_fn)
+                extra_reward += _give_unit_from_pool(
+                    target.unit_id, entity, pool_remaining, config, merge_fn, allow_clone_overflow=True
+                )
             entity.commander_skill_charges = len(gloves)
 
     # 10. Vale: Updraft synergy-matched shop refresh + 1 free buy

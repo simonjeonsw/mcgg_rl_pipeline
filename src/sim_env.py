@@ -55,6 +55,8 @@ from src.state_schema import (
     get_observation_layout,
     get_observation_size,
     legal_action_mask,
+    release_unit_to_pool,
+    select_optimal_item_target,
 )
 
 
@@ -274,19 +276,8 @@ class MCGGSimEnv(_BaseEnv):
             inst.row = target_row
 
     def _select_role_aware_item_target(self, item_id: str, eligible_units: List[UnitInstance]) -> UnitInstance:
-        """Match items to board units using config-driven preferred_synergies and preferred_role."""
-        it_def = self._item_archetypes.get(item_id, {})
-        pref_syns = set(str(s) for s in it_def.get("preferred_synergies", []))
-        pref_role = str(it_def.get("preferred_role", "")).lower()
-
-        def _score(u: UnitInstance) -> Tuple[int, int, int, int, int]:
-            udef = self.unit_map[u.unit_id]
-            unit_syns = set(udef.synergies) | set(u.bonus_synergies)
-            syn_match = 1 if (pref_syns and any(s in pref_syns for s in unit_syns)) else 0
-            role_match = 1 if (pref_role and udef.role == pref_role) else 0
-            return (syn_match, role_match, u.star, udef.cost, -len(u.items))
-
-        return max(eligible_units, key=_score)
+        """Select optimal board unit via shared unit-value carry-stacking selector."""
+        return select_optimal_item_target(item_id, eligible_units, self.config, self._item_archetypes)
 
     def _refresh_scouting_state(self, state: GameState) -> None:
         """Pre-pair upcoming round and populate opponent/lobby scouting features on GameState."""
@@ -422,6 +413,7 @@ class MCGGSimEnv(_BaseEnv):
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
                                 keep_unit.blessed_synergy = consumed.blessed_synergy
@@ -504,9 +496,7 @@ class MCGGSimEnv(_BaseEnv):
             if any(b is None for b in state.bench):
                 state.bench[state.bench.index(None)] = pending_extra
             else:
-                state.pool_remaining[pending_extra.unit_id] = (
-                    state.pool_remaining.get(pending_extra.unit_id, 0) + 1
-                )
+                release_unit_to_pool(pending_extra, state, state.pool_remaining, self.config)
 
         return merge_reward
 
@@ -1106,14 +1096,10 @@ class MCGGSimEnv(_BaseEnv):
             inst = state.bench[b_idx]
             if inst is not None:
                 cost = self.unit_map[inst.unit_id].cost
-                mc = self._merge_count_for_unit(inst.unit_id)
-                copies = (mc ** (inst.star - 1)) + inst.alice_stacks
+                copies = release_unit_to_pool(inst, state, state.pool_remaining, self.config)
                 full_refund = bool(self.config.economy.get("sell_refund_full_cost", True))
                 refund = (cost * copies) if (full_refund or (inst.star == 1 and inst.alice_stacks == 0)) else max(1, cost * copies - 1)
                 state.gold += refund
-                state.pool_remaining[inst.unit_id] = (
-                    state.pool_remaining.get(inst.unit_id, 0) + copies
-                )
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
                 state.bench[b_idx] = None
@@ -1131,14 +1117,10 @@ class MCGGSimEnv(_BaseEnv):
             if k < len(state.board):
                 inst = state.board.pop(k)
                 cost = self.unit_map[inst.unit_id].cost
-                mc = self._merge_count_for_unit(inst.unit_id)
-                copies = (mc ** (inst.star - 1)) + inst.alice_stacks
+                copies = release_unit_to_pool(inst, state, state.pool_remaining, self.config)
                 full_refund = bool(self.config.economy.get("sell_refund_full_cost", True))
                 refund = (cost * copies) if (full_refund or (inst.star == 1 and inst.alice_stacks == 0)) else max(1, cost * copies - 1)
                 state.gold += refund
-                state.pool_remaining[inst.unit_id] = (
-                    state.pool_remaining.get(inst.unit_id, 0) + copies
-                )
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
 

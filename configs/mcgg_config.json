@@ -56,7 +56,8 @@
       "5": 3
     },
     "max_prep_actions_per_round": 15,
-    "sell_refund_full_cost": true
+    "sell_refund_full_cost": true,
+    "allow_pool_overflow_on_clone": true
   },
   "board": {
     "rows": 3,
@@ -5032,7 +5033,9 @@
         "swiftblade",
         "bruiser",
         "weapon_master"
-      ]
+      ],
+      "armor_shred_pct": 0.3,
+      "armor_shred_ticks": 6
     },
     {
       "id": "item_mag_atk",
@@ -5052,7 +5055,9 @@
         "stargazer",
         "fairy_tail",
         "echomancer"
-      ]
+      ],
+      "anti_heal_pct": 0.45,
+      "anti_heal_ticks": 6
     },
     {
       "id": "item_defense",
@@ -5072,7 +5077,8 @@
         "dauntless",
         "titan",
         "bruiser"
-      ]
+      ],
+      "revive_once_hp_pct": 0.35
     },
     {
       "id": "item_hybrid_aspd",
@@ -5092,7 +5098,8 @@
         "frostrider",
         "shadeweaver",
         "bruiser"
-      ]
+      ],
+      "max_hp_burn_pct": 0.04
     },
     {
       "id": "item_mana_cast",
@@ -5985,6 +5992,28 @@
       "team_shield_bonus_pct": 0.15,
       "team_lifesteal_bonus_pct": 0.1,
       "commander_heal": 20
+    },
+    {
+      "id": "mirror_duplicator",
+      "name": "Mirror Duplicator",
+      "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
+      "mirror_clone_count": 2,
+      "gold_gain": 4
     }
-  ]
+  ],
+  "item_targeting": {
+    "w_star": 18.0,
+    "w_cost": 8.0,
+    "w_role_match": 10.0,
+    "w_syn_match": 4.0,
+    "w_stack_carry": 6.5,
+    "w_stack_tank": 5.5,
+    "tank_synergies": [
+      "defender",
+      "dauntless",
+      "titan",
+      "bruiser"
+    ]
+  }
 }

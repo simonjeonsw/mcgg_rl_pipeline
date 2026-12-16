@@ -253,8 +253,12 @@ def verify_simulation_env(project_root: Path) -> Dict[str, Any]:
 
 
 def _total_pool_copies_accounted(env: MCGGSimEnv) -> int:
-    """Count every unit copy in pool_remaining + agent board/bench/shop + lobby bots."""
+    """Count `sum(pool_remaining) + held_copies - minted_clone_copies` and assert pool bounds [0, max_pool]."""
     assert env.state is not None
+    for u in env.config.units:
+        rem = int(env.state.pool_remaining.get(u.id, 0))
+        max_p = int(env.config.pool_sizes_by_cost.get(u.cost, 999))
+        _assert(0 <= rem <= max_p, f"Pool bounds violated for {u.id}: rem={rem}, max_pool={max_p}")
     total = sum(env.state.pool_remaining.values())
     for uid in env.state.shop:
         if uid is not None:
@@ -266,8 +270,10 @@ def _total_pool_copies_accounted(env: MCGGSimEnv) -> int:
         if inst is not None:
             mc = env._merge_count_for_unit(inst.unit_id)
             total += (mc ** (inst.star - 1)) + inst.alice_stacks
+    total -= int(getattr(env.state, "minted_clone_copies", 0))
     if env.lobby is not None:
         total += env.lobby.total_units_held_copies()
+        total -= env.lobby.total_minted_clone_copies()
     return total
 
 
@@ -2207,14 +2213,7 @@ def verify_v270_emblems_cards_rewards_and_hybrid(project_root: Path) -> Dict[str
     )
 
     def _count_total_copies(sim: MCGGSimEnv) -> int:
-        s = sim.state
-        assert s is not None
-        tot = sum(s.pool_remaining.values())
-        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.board)
-        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.bench if u is not None)
-        tot += sum(1 for u in s.shop if u is not None)
-        tot += sim.lobby.total_units_held_copies() if sim.lobby else 0
-        return tot
+        return _total_pool_copies_accounted(sim)
 
     _assert(_count_total_copies(pe) == expected_pool, f"Pool leak after legendary_recruit: {_count_total_copies(pe)} != {expected_pool}")
 
@@ -2250,6 +2249,169 @@ def verify_v270_emblems_cards_rewards_and_hybrid(project_root: Path) -> Dict[str
     }
 
 
+def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.1 carry-stacking item selector, 4 core item passives, contested 5G 3★ mirror clone pool-overflow, and CLI default parity."""
+    import inspect
+    from src.card_engine import apply_card_effect
+    from src.state_schema import can_use_commander_skill, select_optimal_item_target
+    from src.train_ppo import (
+        _collect_bc_dataset,
+        _pretrain_behavior_cloning,
+        build_arg_parser,
+        train_ppo,
+    )
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    _assert(cfg.schema_version == "2.6.3" and get_observation_size(cfg) == 1712 and get_action_space_size(cfg) == 65, "Frozen schema invariant broken")
+    _assert(bool(cfg.economy.get("allow_pool_overflow_on_clone", False)) is True, "allow_pool_overflow_on_clone must be True")
+
+    # 1. Verify unit-value carry-stacking item target selector (4G/5G 2★ carry beats 1G 1★ synergy filler & stacks to 3 items)
+    c5_ranged = next(u for u in cfg.units if u.shop_rollable and u.cost >= 4 and u.role == "ranged")
+    c1_deadeye = next(u for u in cfg.units if u.shop_rollable and u.cost == 1 and "deadeye" in u.synergies)
+    c4_tank = next(u for u in cfg.units if u.shop_rollable and u.cost >= 4 and u.role == "melee")
+
+    carry_main = UnitInstance(unit_id=c5_ranged.id, star=2)
+    carry_alt = UnitInstance(unit_id=c5_ranged.id, star=2)
+    filler_1g = UnitInstance(unit_id=c1_deadeye.id, star=1)
+    tank_main = UnitInstance(unit_id=c4_tank.id, star=2)
+
+    # First offensive item -> picks 2★ 4G/5G carry over 1G 1★ deadeye filler
+    t1 = select_optimal_item_target("item_phys_atk", [filler_1g, carry_main], cfg)
+    _assert(t1 is carry_main, f"Expected 2★ {c5_ranged.id} carry over 1G 1★ {c1_deadeye.id}, got {t1.unit_id}")
+    carry_main.items.append("item_phys_atk")
+
+    # Second & third offensive items -> stack onto carry_main (1 item -> 2 -> 3) instead of spreading to identical carry_alt (0 items)
+    t2 = select_optimal_item_target("item_lifesteal_crit", [carry_alt, carry_main, filler_1g], cfg)
+    _assert(t2 is carry_main, "Expected 2nd offensive item to stack on primary carry")
+    carry_main.items.append("item_lifesteal_crit")
+    t3 = select_optimal_item_target("item_hybrid_aspd", [carry_alt, carry_main, filler_1g], cfg)
+    _assert(t3 is carry_main, "Expected 3rd offensive item to stack on primary carry")
+    carry_main.items.append("item_hybrid_aspd")
+    _assert(len(carry_main.items) == 3, "Primary carry should stack to 3 items")
+
+    # Defensive item -> picks frontline tank over equal-star ranged carry
+    td1 = select_optimal_item_target("item_defense", [carry_alt, tank_main], cfg)
+    _assert(td1 is tank_main, f"Expected defensive item on tank {c4_tank.id}, got {td1.unit_id}")
+
+    # 2. Verify all 4 high-impact late-game item passives trigger in combat_sim.py
+    tank_u = next(u.id for u in cfg.units if u.shop_rollable and "defender" in u.synergies)
+    carry_u = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 4 and u.role == "ranged")
+    passive_res = resolve_spatial_combat_detailed(
+        player_board=[
+            UnitInstance(carry_u, star=2, items=["item_phys_atk", "item_mag_atk", "item_hybrid_aspd"]),
+            UnitInstance(tank_u, star=2, items=["item_defense"]),
+        ],
+        opponent_board=[
+            UnitInstance(tank_u, star=3, items=["item_lifesteal_crit", "item_defense"]),
+            UnitInstance(carry_u, star=2, items=["item_lifesteal_crit"]),
+        ],
+        round_num=16,
+        config=cfg,
+        rng=random.Random(2710),
+        match_bonus_synergies={},
+    )
+    mechs = set(passive_res["mechanics_triggered"])
+    for req_tag in ("item_anti_heal", "item_armor_shred", "item_max_hp_burn", "item_revive_once"):
+        _assert(req_tag in mechs, f"Expected v2.7.1 item passive '{req_tag}' in mechanics_triggered; got {sorted(mechs)}")
+
+    # 3. Verify contested 5G 3★ Mirror Clone Pool-Overflow & exact 914 accounting on merge + sell
+    expected_pool = sum(int(cfg.pool_sizes_by_cost[u.cost]) for u in cfg.units)
+    c5_uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 5)
+    max_5_pool = int(cfg.pool_sizes_by_cost[5])
+
+    ov_env = MCGGSimEnv(config=cfg, seed=2711)
+    ov_env.reset(seed=2711)
+    assert ov_env.state is not None and ov_env.lobby is not None
+    st = ov_env.state
+    # Return agent starting board/shop and bots' c5_uid copies cleanly, then stage exact contested 9/9 copies (8 agent + 1 bot -> pool=0)
+    # Use clean controlled pool state conserving exact 914 total
+    for b in ov_env.lobby.bots:
+        ov_env.lobby._release_bot_units_to_pool(b, st.pool_remaining)
+    ov_env._return_shop_to_pool(st.shop, st.pool_remaining)
+    st.shop = [None] * len(st.shop)
+    for inst in list(st.board):
+        from src.state_schema import release_unit_to_pool
+        release_unit_to_pool(inst, st, st.pool_remaining, cfg)
+    st.board.clear()
+    for bi, inst in enumerate(st.bench):
+        if inst is not None:
+            from src.state_schema import release_unit_to_pool
+            release_unit_to_pool(inst, st, st.pool_remaining, cfg)
+            st.bench[bi] = None
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Baseline reset accounting failed")
+
+    # Drain all `max_5_pool` (9) copies of c5_uid: 8 held by agent (2x 2★ + 2x 1★) and 1 held by bot_0 -> pool_remaining[c5_uid] == 0
+    _assert(st.pool_remaining[c5_uid] == max_5_pool, f"Expected full {max_5_pool} copies of {c5_uid}")
+    st.pool_remaining[c5_uid] = 0
+    st.board = [UnitInstance(c5_uid, star=2), UnitInstance(c5_uid, star=2)]
+    st.bench[0] = UnitInstance(c5_uid, star=1)
+    st.bench[1] = UnitInstance(c5_uid, star=1)
+    ov_env.lobby.bots[0].board = [UnitInstance(c5_uid, star=1)]
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Staged 9/9 contested pool accounting failed")
+
+    # Configure Aamon with 1 Mirror Device charge -> must be legal even though pool_remaining[c5_uid] == 0!
+    st.commander_id = "aamon"
+    st.commander_skill_charges = 1
+    st.commander_state = {}
+    _assert(can_use_commander_skill(st, cfg) is True, "Aamon Mirror must remain legal when pool_remaining==0 and allow_pool_overflow_on_clone=True")
+
+    cmd_idx = get_action_layout(cfg)["cmd_skill_idx"]
+    _, _, _, _, _ = ov_env.step(cmd_idx)
+    c5_3star = next((u for u in st.board if u.unit_id == c5_uid and u.star == 3), None)
+    _assert(c5_3star is not None, f"Aamon Mirror failed to complete contested 3★ 5-cost {c5_uid}: board={st.board}, bench={st.bench}")
+    _assert(c5_3star.cloned_copies == 1 and st.minted_clone_copies == 1, f"Expected cloned_copies==1 & minted_clone_copies==1, got {c5_3star.cloned_copies}/{st.minted_clone_copies}")
+    _assert(st.pool_remaining[c5_uid] == 0, f"pool_remaining[{c5_uid}] went negative or shifted: {st.pool_remaining[c5_uid]}")
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Overflow 3★ pool accounting drifted from 914")
+
+    # Sell the 3★ cloned unit from board -> must return ONLY 8 non-cloned copies (capped <= 9) and decrement minted_clone_copies -> 0
+    sell_board_idx = get_action_layout(cfg)["sell_board_offset"] + st.board.index(c5_3star)
+    ov_env.step(sell_board_idx)
+    _assert(st.pool_remaining[c5_uid] == 8 and st.minted_clone_copies == 0, f"Sell cloned 3★ pool mismatch: rem={st.pool_remaining[c5_uid]}, minted={st.minted_clone_copies}")
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Post-sell pool accounting drifted from 914")
+
+    # Also test Orange Mirror Duplicator card on a pool==0 5-cost unit
+    st.pool_remaining[c5_uid] = 0
+    st.board = [UnitInstance(c5_uid, star=2)]
+    st.bench[0] = UnitInstance(c5_uid, star=2)
+    st.bench[1] = UnitInstance(c5_uid, star=1)
+    # 3+3+1=7 copies on agent + 1 on bot_0 + 1 on bot_1 = 9 total
+    ov_env.lobby.bots[1].board = [UnitInstance(c5_uid, star=1)]
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Mirror Duplicator pre-check failed")
+    apply_card_effect(
+        entity=st,
+        card_id="mirror_duplicator",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(9),
+        pool_remaining=st.pool_remaining,
+        apply_xp_fn=lambda dx: ov_env._apply_xp_and_level(st, dx),
+        grant_items_fn=lambda n: ov_env._grant_random_items(st, n),
+        grant_crystals_fn=lambda n: ov_env._grant_crystals(st, n),
+        merge_fn=lambda ex: ov_env._try_merge_units(st, extra_unit=ex),
+    )
+    c5_card_3star = next((u for u in st.board if u.unit_id == c5_uid and u.star == 3), None)
+    _assert(c5_card_3star is not None and c5_card_3star.cloned_copies == 2 and st.minted_clone_copies == 2, f"Orange mirror_duplicator failed to mint 2 clones for 3★: {c5_card_3star}, minted={st.minted_clone_copies}")
+    _assert(_total_pool_copies_accounted(ov_env) == expected_pool, "Orange mirror_duplicator pool accounting failed")
+
+    # 4. Verify CLI & function default parity for bc_teacher == "meta_hybrid"
+    _assert(build_arg_parser().parse_args([]).bc_teacher == "meta_hybrid", "CLI default --bc-teacher must be meta_hybrid")
+    _assert(inspect.signature(_collect_bc_dataset).parameters["teacher"].default == "meta_hybrid", "_collect_bc_dataset default teacher mismatch")
+    _assert(inspect.signature(_pretrain_behavior_cloning).parameters["bc_teacher"].default == "meta_hybrid", "_pretrain_behavior_cloning default bc_teacher mismatch")
+    _assert(inspect.signature(train_ppo).parameters["bc_teacher"].default == "meta_hybrid", "train_ppo default bc_teacher mismatch")
+
+    return {
+        "status": "passed",
+        "schema_version": cfg.schema_version,
+        "obs_n": 1712,
+        "action_n": 65,
+        "carry_item_stacking_verified": True,
+        "item_passives_verified": ["item_anti_heal", "item_armor_shred", "item_max_hp_burn", "item_revive_once"],
+        "contested_5g_3star_mirror_overflow_verified": True,
+        "pool_invariant_with_clones_verified": expected_pool,
+        "bc_teacher_default_meta_hybrid_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -2266,6 +2428,7 @@ def main() -> None:
         "v264_training_and_onnx": verify_v264_training_and_onnx(project_root),
         "v266_replay_extractor": verify_v266_replay_extractor(project_root),
         "v270_emblems_cards_rewards_and_hybrid": verify_v270_emblems_cards_rewards_and_hybrid(project_root),
+        "v271_late_game_freeze": verify_v271_late_game_freeze(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

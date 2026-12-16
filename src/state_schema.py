@@ -18,6 +18,7 @@ class UnitInstance:
     bonus_synergies: List[str] = field(default_factory=list)
     enhanced_items: int = 0
     alice_stacks: int = 0
+    cloned_copies: int = 0
     shadow_empowered: bool = False
     blessed_synergy: Optional[str] = None
 
@@ -58,6 +59,7 @@ class GameState:
     gold_per_round_bonus: int = 0
     commander_id: str = ""
     emblem_id: str = ""
+    minted_clone_copies: int = 0
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_skill_ready: bool = False
@@ -215,9 +217,11 @@ def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
 
     stype = str(cmd_def.get("skill_type", ""))
     has_bench = any(b is None for b in state.bench)
+    allow_overflow = bool(config.economy.get("allow_pool_overflow_on_clone", True))
     if stype == "mirror_shard_economy":
         return bool(state.board) and any(
-            state.pool_remaining.get(u.unit_id, 0) > 0 and (has_bench or can_buy_and_merge(state, u.unit_id, config))
+            (state.pool_remaining.get(u.unit_id, 0) > 0 or allow_overflow)
+            and (has_bench or can_buy_and_merge(state, u.unit_id, config))
             for u in state.board
         )
     if stype == "alice_stat_stacking":
@@ -252,11 +256,96 @@ def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
         unit_map = config.unit_by_id
         all_u = list(state.board) + [b for b in state.bench if b is not None]
         return any(
-            unit_map[u.unit_id].cost in gloves and state.pool_remaining.get(u.unit_id, 0) > 0
+            unit_map[u.unit_id].cost in gloves
+            and (state.pool_remaining.get(u.unit_id, 0) > 0 or allow_overflow)
+            and (has_bench or can_buy_and_merge(state, u.unit_id, config))
             for u in all_u
             if u.unit_id in unit_map
         )
     return True
+
+
+def select_optimal_item_target(
+    item_id: str,
+    eligible_units: List[UnitInstance],
+    config: MCGGConfig,
+    item_archetypes: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> UnitInstance:
+    """Shared config-driven carry-stacking item target selector (used by both MCGGSimEnv and LobbyManager).
+
+    Prioritizes unit value (star & cost) and defensive/offensive role alignment FIRST, then rewards
+    stacking up to `max_items_per_unit` (3) items on the primary carry or tank rather than spreading
+    items thinly across low-cost 1★ filler units.
+    """
+    if item_archetypes is None:
+        item_archetypes = {str(it["id"]): it for it in config.raw.get("item_archetypes", [])}
+        for ex_it in config.raw.get("exclusive_items", []):
+            item_archetypes[str(ex_it["id"])] = ex_it
+
+    it_def = item_archetypes.get(item_id, {})
+    t_cfg = config.raw.get("item_targeting", {})
+    w_star = float(t_cfg.get("w_star", 18.0))
+    w_cost = float(t_cfg.get("w_cost", 8.0))
+    w_role = float(t_cfg.get("w_role_match", 10.0))
+    w_syn = float(t_cfg.get("w_syn_match", 4.0))
+    w_stack_carry = float(t_cfg.get("w_stack_carry", 6.5))
+    w_stack_tank = float(t_cfg.get("w_stack_tank", 5.5))
+    tank_syns = set(str(s) for s in t_cfg.get("tank_synergies", ["defender", "dauntless", "titan", "bruiser"]))
+
+    pref_syns = set(str(s) for s in it_def.get("preferred_synergies", []))
+    pref_role = str(it_def.get("preferred_role", "")).lower()
+    is_defensive = (
+        (float(it_def.get("def_flat", 0.0)) > 0.0 or float(it_def.get("hp_flat", 0.0)) > 0.0 or float(it_def.get("shield_pct", 0.0)) > 0.0)
+        and float(it_def.get("atk_pct", 0.0)) <= 0.0
+        and float(it_def.get("aspd_pct", 0.0)) <= 0.0
+        and float(it_def.get("crit_chance", 0.0)) <= 0.0
+        and float(it_def.get("mana_per_atk_bonus", 0.0)) <= 0.0
+    )
+    unit_map = config.unit_by_id
+    max_items = int(config.board.get("max_items_per_unit", 3))
+
+    def _score(u: UnitInstance) -> tuple[float, int, int, int]:
+        udef = unit_map[u.unit_id]
+        unit_syns = set(udef.synergies) | set(u.bonus_synergies)
+        is_tank = (udef.role == "melee") and (bool(unit_syns & tank_syns) or pref_role == "melee")
+        if is_defensive:
+            role_match = 1.0 if (udef.role == "melee" or bool(unit_syns & tank_syns)) else 0.0
+            stack_w = w_stack_tank
+        else:
+            role_match = 1.0 if ((pref_role and udef.role == pref_role) or (not is_tank)) else 0.0
+            stack_w = w_stack_carry
+        syn_match = 1.0 if (pref_syns and bool(unit_syns & pref_syns)) else 0.0
+        stack_bonus = (len(u.items) * stack_w) if len(u.items) < max_items else 0.0
+        total = (u.star * w_star) + (udef.cost * w_cost) + (role_match * w_role) + (syn_match * w_syn) + stack_bonus
+        return (total, u.star, udef.cost, len(u.items))
+
+    return max(eligible_units, key=_score)
+
+
+def release_unit_to_pool(
+    inst: UnitInstance,
+    entity: Any,
+    pool_remaining: Dict[str, int],
+    config: MCGGConfig,
+) -> int:
+    """Release a unit's non-cloned copies back to `pool_remaining` and decrement `minted_clone_copies`.
+
+    Returns `total_copies = (mc ** (star - 1)) + alice_stacks` (for gold refund calculations), while
+    strictly maintaining `sum(pool_remaining) + held - minted_clone_copies == 914` and
+    `0 <= pool_remaining[uid] <= pool_sizes_by_cost[cost]`.
+    """
+    mc = get_merge_count_for_unit(inst.unit_id, config)
+    total_copies = (mc ** (inst.star - 1)) + int(inst.alice_stacks)
+    cloned = min(total_copies, max(0, int(getattr(inst, "cloned_copies", 0))))
+    pool_return = total_copies - cloned
+    udef = config.unit_by_id.get(inst.unit_id)
+    max_pool = int(config.pool_sizes_by_cost.get(udef.cost, 999)) if udef is not None else 999
+    cur = int(pool_remaining.get(inst.unit_id, 0))
+    actual_ret = min(pool_return, max(0, max_pool - cur))
+    pool_remaining[inst.unit_id] = cur + actual_ret
+    if hasattr(entity, "minted_clone_copies") and cloned > 0:
+        entity.minted_clone_copies = max(0, int(entity.minted_clone_copies) - cloned)
+    return total_copies
 
 
 def get_merge_count_for_unit(uid: str, config: MCGGConfig) -> int:

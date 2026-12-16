@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.7.0) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
+"""MaskablePPO training script (v2.7.1) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -989,7 +989,7 @@ def _arbitrate_final_best(
 def _collect_bc_dataset(
     config: MCGGConfig,
     episodes: int,
-    teacher: str = "smart_reroll",
+    teacher: str = "meta_hybrid",
     base_seed: int = 10_000,
     obs_noise_dropout_prob: float = 0.0,
     gamma: float = 0.99,
@@ -1111,7 +1111,7 @@ def _pretrain_behavior_cloning(
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "smart_reroll",
+    bc_teacher: str = "meta_hybrid",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
     bc_filter_top_placement: int = 0,
@@ -1692,7 +1692,7 @@ def train_ppo(
     bc_critic_epochs: int = 12,
     bc_lr: float = 1e-3,
     bc_batch_size: int = 512,
-    bc_teacher: str = "smart_reroll",
+    bc_teacher: str = "meta_hybrid",
     bc_replay_npz: Optional[str] = None,
     bc_end_prep_weight: float = 1.0,
     bc_filter_top_placement: int = 0,
