@@ -8,6 +8,11 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.card_engine import (
+    get_effective_max_interest,
+    get_effective_reroll_cost,
+    resolve_card_obs_archetype,
+)
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_stub_and_guard import (
     DEFAULT_SAFETY_POLICY,
@@ -104,7 +109,7 @@ def _heuristic_fallback_action(state: GameState, mask: List[int], config: MCGGCo
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
                 sc = pref.get(c_key, 0)
                 if sc > best_score:
                     best_score = sc
@@ -159,10 +164,10 @@ def _heuristic_fallback_action(state: GameState, mask: List[int], config: MCGGCo
 
     # 5. Buy pairs (toward 2★/3★) or high-synergy units while preserving economy interest when healthy
     interest_step = int(config.economy.get("interest_step", 10))
-    max_interest = int(config.economy.get("max_interest", 4))
+    max_interest = get_effective_max_interest(state, config)
     interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
     max_interest_gold = (max_interest // interest_per) * interest_step
-    gold_floor = 0 if (state.hp <= 40 or state.round_num <= 4) else min(max_interest_gold, 20)
+    gold_floor = 0 if (state.hp <= 40 or state.round_num <= 4) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
     board_cap = state.level + state.bonus_capacity
 
     best_buy: Optional[Tuple[float, int]] = None
@@ -217,7 +222,7 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
                 sc = pref.get(c_key, 0)
                 if sc > best_score:
                     best_score = sc
@@ -298,10 +303,10 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
 
     # Interest discipline
     interest_step = int(config.economy.get("interest_step", 10))
-    max_interest = int(config.economy.get("max_interest", 4))
+    max_interest = get_effective_max_interest(state, config)
     interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
     max_interest_gold = (max_interest // interest_per) * interest_step
-    gold_floor = 0 if (state.hp <= 35 or state.round_num <= 3) else min(max_interest_gold, 20)
+    gold_floor = 0 if (state.hp <= 35 or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
     board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
 
     # 6. Buy copies of owned units (prioritizing 2★ units chasing 3★, then pairs)
@@ -335,7 +340,7 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
 
     # 7. Level up to stable reroll bracket (Lv.6-7), then slow-roll above interest floor for 3★ upgrades
     xp_cost = int(config.economy["xp_buy_cost"])
-    reroll_cost = int(config.economy["reroll_cost"])
+    reroll_cost = get_effective_reroll_cost(state, config)
     target_roll_level = 6 if state.round_num <= 14 else 7
     if state.level < target_roll_level and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
@@ -343,10 +348,272 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
     # Slow-roll for 2★/3★ upgrades whenever holding 2★ carries or pairs and above interest floor
     has_chasing_target = bool(has_2star - has_3star) or any(c >= 2 for uid, c in copies_by_uid.items() if uid not in has_3star)
     if mask[layout["reroll_idx"]] == 1 and has_chasing_target and occupied_bench < layout["bench_size"]:
-        if state.gold - reroll_cost >= gold_floor:
+        if reroll_cost == 0 or state.gold - reroll_cost >= gold_floor:
             return layout["reroll_idx"]
 
     if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor + 8:
+        return layout["xp_idx"]
+
+    return 0
+
+
+def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) -> int:
+    """Parameterized high-tempo hybrid baseline (`MetaHybridBaseline`, v2.7.0).
+
+    Combines `GreedyEconomy`'s interest & Lv.7->8->9 tempo leveling curve + synergy prioritization
+    with `SmartReroll`'s 2★/3★ pair conversion, bench clutter clearing, full-board quality upgrades,
+    scouting-reactive formations, free-reroll usage, and low-HP emergency roll-down.
+    """
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+
+    # 1. Go Go Card selection (reroll once if both offers are low-value archetypes)
+    if layout["card_offset"] >= 0 and state.card_phase_active:
+        pref = {
+            "exp_or_capacity": 6,
+            "combat_buff": 5,
+            "economy": 5,
+            "equipment": 4,
+            "synergy": 3,
+            "hero_recruit": 2,
+        }
+        best_c: Optional[int] = None
+        best_score = -1
+        for k in range(2):
+            act = layout["card_offset"] + k
+            if mask[act] == 1:
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
+                sc = pref.get(c_key, 0)
+                if sc > best_score:
+                    best_score = sc
+                    best_c = act
+        reroll_card_act = layout["card_offset"] + 2
+        if best_score <= 2 and mask[reroll_card_act] == 1:
+            return reroll_card_act
+        if best_c is not None:
+            return best_c
+
+    # 2. Consume Choice Magic Crystal, equip items, and use Commander Skill
+    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
+        return layout["crystal_idx"]
+    for k in range(layout["item_bag_size"]):
+        if mask[layout["equip_offset"] + k] == 1:
+            return layout["equip_offset"] + k
+    cmd_idx = layout.get("cmd_skill_idx", -1)
+    if cmd_idx >= 0 and mask[cmd_idx] == 1:
+        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+            return cmd_idx
+
+    # 3. Scouting-reactive formation toggle (ANTI_ASSASSIN when facing assassin threat)
+    if len(state.board) >= 3 and not state.formation_changed_this_round:
+        want_anti_assn = (state.next_opp_assassin_count >= 2) or (
+            state.next_opp_assassin_count < 0 and state.lobby_assassin_threat_ratio >= 0.5
+        )
+        desired_form = 1 if want_anti_assn else 0
+        f_act = layout["formation_offset"] + desired_form
+        if state.formation_id != desired_form and mask[f_act] == 1:
+            return f_act
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    syn_next_threshold: Dict[str, int] = {}
+    for sdef in config.synergies:
+        cur_c = syn_counts.get(sdef.id, 0)
+        nxt = next((t for t in sdef.thresholds if t > cur_c), None)
+        if nxt is not None:
+            syn_next_threshold[sdef.id] = nxt - cur_c
+
+    def _unit_board_value(uid: str, star: int, item_cnt: int = 0) -> float:
+        udef = unit_map[uid]
+        syn_val = 0.0
+        for s in udef.synergies:
+            dist = syn_next_threshold.get(s)
+            if dist == 1:
+                syn_val += 3.5
+            elif syn_counts.get(s, 0) >= 1:
+                syn_val += 1.8
+        return (star ** 1.7) * (5.5 + udef.cost * 2.2) + syn_val + item_cnt * 3.0
+
+    # 4. Deploy strongest bench unit if board has space
+    best_deploy: Optional[Tuple[float, int]] = None
+    for j in range(layout["bench_size"]):
+        act = layout["deploy_offset"] + j
+        if mask[act] == 1 and j < len(state.bench) and state.bench[j] is not None:
+            inst = state.bench[j]
+            val = _unit_board_value(inst.unit_id, inst.star, len(inst.items))
+            if best_deploy is None or val > best_deploy[0]:
+                best_deploy = (val, act)
+    if best_deploy is not None:
+        return best_deploy[1]
+
+    # Count copies & stars across board + bench
+    copies_by_uid: Dict[str, int] = {}
+    has_3star: set[str] = set()
+    has_2star: set[str] = set()
+    for u in state.board:
+        mc = get_merge_count_for_unit(u.unit_id, config)
+        copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+        if u.star >= 3:
+            has_3star.add(u.unit_id)
+        elif u.star == 2:
+            has_2star.add(u.unit_id)
+    for u in state.bench:
+        if u is not None:
+            mc = get_merge_count_for_unit(u.unit_id, config)
+            copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+            if u.star >= 3:
+                has_3star.add(u.unit_id)
+            elif u.star == 2:
+                has_2star.add(u.unit_id)
+
+    # 5. Always buy any shop unit that triggers an immediate merge (2★ or 3★)
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] == 1:
+            uid = state.shop[i]
+            if uid is not None and uid not in has_3star and can_buy_and_merge(state, uid, config):
+                return act
+
+    # 6. Upgrade full board by swapping out weakest non-itemized 1★ board unit for a much stronger bench unit
+    board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
+    if len(state.board) >= board_cap and state.prep_actions_this_round < max_prep - 2:
+        best_bench_val = -1.0
+        for inst in state.bench:
+            if inst is not None:
+                v = _unit_board_value(inst.unit_id, inst.star, len(inst.items))
+                if v > best_bench_val:
+                    best_bench_val = v
+        if best_bench_val > 0.0:
+            weak_cands: List[Tuple[float, int, int]] = []
+            for k, u in enumerate(state.board):
+                if u.star == 1 and len(u.items) == 0 and len(u.bonus_synergies) == 0:
+                    bv = _unit_board_value(u.unit_id, u.star, 0)
+                    if best_bench_val - bv >= 5.5:
+                        weak_cands.append((bv, k, copies_by_uid.get(u.unit_id, 1)))
+            if weak_cands:
+                weak_cands.sort(key=lambda t: t[0])
+                _, wk_idx, wk_copies = weak_cands[0]
+                recall_act = layout["recall_board_offset"] + wk_idx
+                sell_b_act = layout["sell_board_offset"] + wk_idx
+                if wk_copies >= 2 and mask[recall_act] == 1:
+                    return recall_act
+                if mask[sell_b_act] == 1:
+                    return sell_b_act
+
+    # 7. Clear low-value lone 1★ bench clutter when bench >= 6 so pairs & merges stay fluid
+    occupied_bench = sum(1 for b in state.bench if b is not None)
+    if occupied_bench >= 6:
+        clutter_cands: List[Tuple[Tuple[int, int, int], int]] = []
+        for j in range(layout["bench_size"]):
+            inst = state.bench[j]
+            if inst is not None and inst.star == 1 and copies_by_uid.get(inst.unit_id, 0) == 1:
+                act = layout["sell_offset"] + j
+                if mask[act] == 1:
+                    udef = unit_map[inst.unit_id]
+                    syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+                    clutter_cands.append(((udef.cost if udef.cost >= 4 else 0, syn_overlap, udef.cost), act))
+        if clutter_cands:
+            clutter_cands.sort(key=lambda item: item[0])
+            return clutter_cands[0][1]
+
+    # Interest & tempo leveling parameters
+    interest_step = int(config.economy.get("interest_step", 10))
+    max_interest = get_effective_max_interest(state, config)
+    interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
+    max_interest_gold = (max_interest // interest_per) * interest_step
+    low_hp = state.hp <= 38
+    gold_floor = 0 if (low_hp or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
+
+    # 8. Buy high-value shop units (free slots, pairs, high-tier carries, synergy upgrades)
+    best_buy: Optional[Tuple[float, int]] = None
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] != 1:
+            continue
+        uid = state.shop[i]
+        if uid is None or uid not in unit_map or uid in has_3star:
+            continue
+        udef = unit_map[uid]
+        is_free = (state.free_shop_buys_left > 0) or (i < len(state.shop_free_slots) and bool(state.shop_free_slots[i]))
+        eff_cost = 0 if is_free else udef.cost
+        owned_copies = copies_by_uid.get(uid, 0)
+        syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+        hits_threshold = any(syn_next_threshold.get(s) == 1 for s in udef.synergies)
+
+        if is_free:
+            score = 80.0 + udef.cost * 3.0 + owned_copies * 5.0
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif owned_copies >= 2 and (state.gold - eff_cost >= gold_floor or low_hp or udef.cost >= 3):
+            # Prioritize finishing pairs & 3★ on 2G+ carries without ruining economy on 1G late game
+            if owned_copies >= 3 and udef.cost == 1 and state.level >= 7 and owned_copies < 6:
+                continue
+            score = 45.0 + owned_copies * 7.0 + udef.cost * 3.0 + syn_overlap * 1.5
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif owned_copies == 1 and (state.gold - eff_cost >= gold_floor or state.round_num <= 5 or low_hp):
+            if udef.cost >= 2 or state.round_num <= 8:
+                score = 26.0 + udef.cost * 2.5 + syn_overlap * 2.0 + (4.0 if hits_threshold else 0.0)
+                if best_buy is None or score > best_buy[0]:
+                    best_buy = (score, act)
+        elif len(state.board) < board_cap:
+            score = 18.0 + udef.cost * 2.2 + syn_overlap * 2.5 + (6.0 if hits_threshold else 0.0)
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif occupied_bench < 5 and (state.gold - eff_cost >= gold_floor) and (
+            hits_threshold or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 7)
+        ):
+            score = 12.0 + udef.cost * 2.5 + syn_overlap * 2.2 + (6.0 if hits_threshold else 0.0)
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+    if best_buy is not None:
+        return best_buy[1]
+
+    # 9. Tempo leveling curve (push Lv.7 -> Lv.8 -> Lv.9 ahead of slow-roll lobbies)
+    xp_cost = int(config.economy["xp_buy_cost"])
+    max_level = int(config.economy["max_level"])
+    eff_reroll_cost = get_effective_reroll_cost(state, config)
+
+    # Always use free rerolls before ending prep when bench has room
+    if (
+        eff_reroll_cost == 0
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        return layout["reroll_idx"]
+
+    if state.round_num <= 4:
+        target_lvl = 4
+    elif state.round_num <= 7:
+        target_lvl = 6
+    elif state.round_num <= 11:
+        target_lvl = 7
+    elif state.round_num <= 16:
+        target_lvl = 8
+    else:
+        target_lvl = min(max_level, 9)
+
+    if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    # 10. Emergency low-HP roll-down OR Lv.8+ stabilization roll-down for 2★ carries
+    has_pairs_or_carries = any(
+        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
+    ) or bool(has_2star - has_3star)
+
+    if (
+        mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        if low_hp and state.level >= 6 and state.gold >= eff_reroll_cost + 2:
+            return layout["reroll_idx"]
+        if state.level >= 8 and has_pairs_or_carries and state.gold - eff_reroll_cost >= gold_floor:
+            return layout["reroll_idx"]
+
+    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10
+    if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
     return 0

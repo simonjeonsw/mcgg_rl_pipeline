@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.6.10) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
+"""MaskablePPO training script (v2.7.0) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -642,13 +642,14 @@ def _evaluate_baselines(
     episodes: int = 50,
     base_seed: int = 5000,
 ) -> Dict[str, Dict[str, Any]]:
-    """Evaluate SmartRerollMergeBaseline & GreedyEconomyMergeBaseline on exact same seeds as PPO."""
-    from src.local_infer_runner import smart_reroll_merge_action
+    """Evaluate MetaHybridBaseline, GreedyEconomyMergeBaseline, & SmartRerollMergeBaseline on exact same seeds as PPO."""
+    from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
 
     results: Dict[str, Dict[str, Any]] = {}
     policies = {
-        "SmartRerollMergeBaseline": smart_reroll_merge_action,
+        "MetaHybridBaseline": meta_hybrid_action,
         "GreedyEconomyMergeBaseline": _greedy_economy_merge_action,
+        "SmartRerollMergeBaseline": smart_reroll_merge_action,
     }
     for name, fn in policies.items():
         env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
@@ -996,13 +997,13 @@ def _collect_bc_dataset(
 ) -> Dict[str, Any]:
     """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
-    Supports `smart_reroll` (default), `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    Supports `meta_hybrid`, `smart_reroll`, `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
     When `filter_top_placement > 0` (e.g. 4), keeps only episodes finishing `<= filter_top_placement`.
     """
     import numpy as np  # type: ignore
-    from src.local_infer_runner import smart_reroll_merge_action
+    from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
 
-    if teacher not in ("smart_reroll", "greedy_economy", "mixed_best"):
+    if teacher not in ("meta_hybrid", "smart_reroll", "greedy_economy", "mixed_best"):
         raise ValueError(f"Unsupported BC teacher: {teacher}")
 
     env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=obs_noise_dropout_prob)
@@ -1018,15 +1019,24 @@ def _collect_bc_dataset(
     tot_3star_kept = 0
     episodes_collected = max(0, int(episodes))
     episodes_kept = 0
-    teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    if teacher == "mixed_best":
+        teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    else:
+        teacher_counts = {teacher: 0}
     max_rank = int(filter_top_placement)
+
+    teacher_dispatch = {
+        "meta_hybrid": meta_hybrid_action,
+        "greedy_economy": _greedy_economy_merge_action,
+        "smart_reroll": smart_reroll_merge_action,
+    }
 
     for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
         else:
             ep_teacher = teacher
-        teacher_fn = _greedy_economy_merge_action if ep_teacher == "greedy_economy" else smart_reroll_merge_action
+        teacher_fn = teacher_dispatch[ep_teacher]
 
         obs, info = env.reset(seed=base_seed + ep)
         done = False
@@ -2220,7 +2230,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bc-val-ratio", type=float, default=0.1, help="Episode-level validation split ratio for BC best-val restoration (default 0.1, clamped to [0.0, 0.4]).")
     parser.add_argument("--bc-filter-top-placement", type=int, default=0, help="Optional Filtered BC: keep only teacher episodes finishing <= this placement (0 = keep all, e.g. 4 = Top-4 only).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
-    parser.add_argument("--bc-teacher", type=str, default="smart_reroll", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default smart_reroll for consistent single-teacher labels).")
+    parser.add_argument("--bc-teacher", type=str, default="meta_hybrid", choices=["meta_hybrid", "smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default meta_hybrid).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
     parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
     parser.add_argument("--bc-min-avg-place", type=float, default=5.5, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")

@@ -1,34 +1,35 @@
-# MCGG RL Pipeline v2.6.10 (Single-Branch Decoupled Extractor Hotfix + Clean-Experiment Single-Teacher Episode-Split AdamW BC + Freeze-Aligned Cosine LR & 50-Ep Best Arbitration) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T05:58:40.238302+00:00
+# MCGG RL Pipeline v2.7.0 (Simulator Realism Completion: 7 Emblems + 24-Card Engine + Placement-Aligned Rewards + MetaHybridBaseline Teacher) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T06:49:36.086005+00:00
 # Root: C:\Users\Simon\Downloads\mcgg_rl_pipeline-20261216T002804Z-1-001\mcgg_rl_pipeline
-# Schema Version: 2.6.3 | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | verify_pipeline.py: EXIT 0
+# Schema Version: 2.6.3 (Frozen) | obs_n: 1712 | action_n: 65 | Pool Conserved: 914 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION BENCHMARK (30 Episodes Mixed smart_bot_ratio=0.6 + 60 Episodes Symmetric smart_bot_ratio=1.0, v2.6.10)
-- RandomMaskedPolicy:         AvgPlace=7.933 | Top4=0.0%  | 1st=0.0%  | Avg3★=0.000 | Avg2★=0.267  | AvgRnd=13.43 | AvgRew=-15.007
-- GreedyEconomyMergeBaseline: AvgPlace=4.400 | Top4=56.7% | 1st=10.0% | Avg3★=0.000 | Avg2★=6.300  | AvgRnd=20.67 | AvgRew=13.158
-- SmartRerollMergeBaseline:   AvgPlace=3.833 | Top4=66.7% | 1st=23.3% | Avg3★=1.033 | Avg2★=12.567 | AvgRnd=21.57 | AvgRew=26.188
-- Symmetric 8-Way (60 eps):   AvgPlace=4.817 | Top4=43.3% | 1st=11.7% | Avg3★=0.850
+## LATEST VERIFICATION BENCHMARK (50 Same-Seed Episodes seed=5000..5049 + 30 Episodes seed=1000..1029, v2.7.0)
+- MetaHybridBaseline (50 eps):         AvgPlace=2.760 | Top4=78.0% | 1st=42.0% | Avg3★=0.880 | Avg2★=11.960 | AvgRnd=23.30 | AvgRew=+29.079
+- GreedyEconomyMergeBaseline (50 eps): AvgPlace=4.300 | Top4=56.0% | 1st=8.0%  | Avg3★=0.000 | Avg2★=5.680  | AvgRnd=21.02 | AvgRew=+9.659
+- SmartRerollMergeBaseline (50 eps):   AvgPlace=4.600 | Top4=50.0% | 1st=18.0% | Avg3★=0.880 | Avg2★=11.360 | AvgRnd=20.52 | AvgRew=+7.992
+- RandomMaskedPolicy (30 eps):         AvgPlace=7.967 | Top4=0.0%  | 1st=0.0%  | Avg3★=0.000 | Avg2★=0.467  | AvgRnd=13.10 | AvgRew=-29.681
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
-- src/config_loader.py (210 lines, 7385 bytes)
-- src/state_schema.py (681 lines, 28881 bytes)
+- src/config_loader.py (212 lines, 7475 bytes)
+- src/state_schema.py (702 lines, 29806 bytes)
+- src/card_engine.py (290 lines, 12059 bytes)
 - src/commander_engine.py (559 lines, 25273 bytes)
-- src/combat_sim.py (1346 lines, 63607 bytes)
-- src/lobby_bots.py (1389 lines, 71841 bytes)
-- src/sim_env.py (1412 lines, 71917 bytes)
-- src/train_ppo.py (2294 lines, 105683 bytes)
-- src/local_infer_runner.py (499 lines, 22430 bytes)
+- src/combat_sim.py (1358 lines, 64122 bytes)
+- src/lobby_bots.py (1450 lines, 74566 bytes)
+- src/sim_env.py (1457 lines, 73770 bytes)
+- src/train_ppo.py (2304 lines, 106018 bytes)
+- src/local_infer_runner.py (766 lines, 34904 bytes)
 - src/cv_stub_and_guard.py (134 lines, 6281 bytes)
 - src/cv_adapter.py (1548 lines, 72943 bytes)
 - src/replay_extractor.py (570 lines, 23934 bytes)
 - src/overlay_advisor.py (657 lines, 28388 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- verification/verify_pipeline.py (2051 lines, 112459 bytes)
-- colab_bootstrap.ipynb (260 lines, 11602 bytes)
+- verification/verify_pipeline.py (2276 lines, 123230 bytes)
+- colab_bootstrap.ipynb (260 lines, 11740 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (5734 lines, 146887 bytes)
+- configs/mcgg_config.json (5990 lines, 153505 bytes)
 - configs/cv_rois.json (100 lines, 4653 bytes)
 - db/units_db.json (4216 lines, 126497 bytes)
 - db/synergies_db.json (628 lines, 27084 bytes)
@@ -41,7 +42,7 @@
 - db/shop_odds.csv (11 lines, 596 bytes)
 - db/db_manifest.xml (16 lines, 2003 bytes)
 - db/db_status.ini (13 lines, 332 bytes)
-- docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines, 11290 bytes)
+- docs/REALISM_AUDIT_AND_ROADMAP.md (55 lines, 11698 bytes)
 
 ================================================================================
 FILE: src/__init__.py (1 lines)
@@ -49,7 +50,7 @@ FILE: src/__init__.py (1 lines)
 """MCGG RL Pipeline package."""
 
 ================================================================================
-FILE: src/config_loader.py (210 lines)
+FILE: src/config_loader.py (212 lines)
 ================================================================================
 """Configuration loader and validator for MCGG RL pipeline.
 
@@ -76,6 +77,7 @@ class FeatureFlags:
     use_cards: bool = False
     use_synergies: bool = True
     use_commanders: bool = False
+    use_emblems: bool = True
     use_lobby_bots: bool = False
     use_spatial_combat: bool = False
 
@@ -87,6 +89,7 @@ class FeatureFlags:
             use_cards=bool(data.get("use_cards", False)),
             use_synergies=bool(data.get("use_synergies", True)),
             use_commanders=bool(data.get("use_commanders", False)),
+            use_emblems=bool(data.get("use_emblems", True)),
             use_lobby_bots=bool(data.get("use_lobby_bots", False)),
             use_spatial_combat=bool(data.get("use_spatial_combat", False)),
         )
@@ -263,7 +266,7 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
     )
 
 ================================================================================
-FILE: src/state_schema.py (681 lines)
+FILE: src/state_schema.py (702 lines)
 ================================================================================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
 
@@ -315,7 +318,16 @@ class GameState:
     bonus_capacity: int = 0
     team_atk_bonus_pct: float = 0.0
     team_hp_bonus_pct: float = 0.0
+    team_aspd_bonus_pct: float = 0.0
+    team_lifesteal_bonus_pct: float = 0.0
+    team_shield_bonus_pct: float = 0.0
+    free_rerolls_left: int = 0
+    free_rerolls_per_round: int = 0
+    reroll_cost_discount: int = 0
+    max_interest_bonus: int = 0
+    gold_per_round_bonus: int = 0
     commander_id: str = ""
+    emblem_id: str = ""
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_skill_ready: bool = False
@@ -394,6 +406,11 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
     }
 
     card_keys = list(config.raw.get("card_effect_archetypes", {}).keys()) or ["economy", "combat_buff"]
+    card_to_obs_archetype: Dict[str, str] = {
+        str(c["id"]): str(c.get("obs_archetype_id", ""))
+        for c in config.raw.get("card_catalog", [])
+        if isinstance(c, dict) and c.get("id") and c.get("obs_archetype_id")
+    }
     item_keys = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
     exclusive_to_obs_archetype: Dict[str, str] = {
         str(ex["id"]): str(ex.get("obs_archetype_id", ""))
@@ -444,6 +461,7 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
         "commander_map": {str(c["id"]): c for c in config.raw.get("commander_archetypes", [])},
         "card_keys": card_keys,
         "card_idx": {ck: i for i, ck in enumerate(card_keys)},
+        "card_to_obs_archetype": card_to_obs_archetype,
         "item_keys": item_keys,
         "item_idx": {ik: i for i, ik in enumerate(item_keys)},
         "exclusive_to_obs_archetype": exclusive_to_obs_archetype,
@@ -808,6 +826,7 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
     if config.feature_flags.use_cards:
         card_keys = meta["card_keys"]
         card_idx = meta["card_idx"]
+        card_map = meta.get("card_to_obs_archetype", {})
         obs.extend([
             1.0 if state.card_phase_active else 0.0,
             _clamp01(state.card_rerolls_left / 2.0),
@@ -818,8 +837,9 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
             offer_vec = [0.0] * len(card_keys)
             if state.card_phase_active and offer_pos < len(state.card_offers):
                 c_key = state.card_offers[offer_pos]
-                if c_key in card_idx:
-                    offer_vec[card_idx[c_key]] = 1.0
+                mapped_c = c_key if c_key in card_idx else card_map.get(c_key, "")
+                if mapped_c in card_idx:
+                    offer_vec[card_idx[mapped_c]] = 1.0
             obs.extend(offer_vec)
 
     if config.feature_flags.use_commanders:
@@ -878,7 +898,11 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
     shop_slots = layout["shop_slots"]
     bench_size = layout["bench_size"]
     max_board_slots = layout["max_board_slots"]
-    reroll_cost = int(config.economy["reroll_cost"])
+    base_reroll_cost = int(config.economy["reroll_cost"])
+    if state.free_rerolls_left > 0:
+        eff_reroll_cost = 0
+    else:
+        eff_reroll_cost = max(1, base_reroll_cost - max(0, int(state.reroll_cost_discount)))
     xp_cost = int(config.economy["xp_buy_cost"])
     max_level = int(config.economy["max_level"])
     unit_map: Dict[str, UnitDef] = config.unit_by_id
@@ -904,7 +928,7 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
             if state.gold >= eff_cost and (has_bench_space or can_buy_and_merge(state, uid, config) or alice_stackable):
                 mask[1 + i] = 1
 
-    if state.gold >= reroll_cost:
+    if state.gold >= eff_reroll_cost:
         mask[layout["reroll_idx"]] = 1
 
     if state.level < max_level and state.gold >= xp_cost:
@@ -946,6 +970,300 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
         mask[layout["cmd_skill_idx"]] = 1
 
     return mask
+
+================================================================================
+FILE: src/card_engine.py (290 lines)
+================================================================================
+"""Modular config-driven Go Go Card engine shared by MCGGSimEnv and LobbyManager (v2.7.0).
+
+All card definitions live in `configs/mcgg_config.json["card_catalog"]` (with backward-compatible
+fallback to `card_effect_archetypes`). Each catalog card maps via `obs_archetype_id` onto the 6
+canonical observation archetypes (`economy`, `exp_or_capacity`, `equipment`, `hero_recruit`,
+`synergy`, `combat_buff`), preserving `obs_n == 1712` and `action_n == 65`.
+
+Shared-pool invariant: every card-granted hero is strictly drawn from `pool_remaining` and
+only minted when bench space or an immediate merge exists (otherwise refunded in gold so total
+shared-pool copies stay strictly conserved at 914/914).
+"""
+
+from __future__ import annotations
+
+import random
+from typing import Any, Callable, Dict, List, Optional, Sequence
+
+from src.config_loader import MCGGConfig
+from src.state_schema import GameState, UnitInstance, can_buy_and_merge
+
+
+def get_card_catalog(config: MCGGConfig) -> Dict[str, Dict[str, Any]]:
+    """Return mapping of card_id -> catalog entry from config (cached on config)."""
+    cached = getattr(config, "_card_catalog_cache", None)
+    if cached is not None:
+        return cached
+    catalog: Dict[str, Dict[str, Any]] = {}
+    for entry in config.raw.get("card_catalog", []):
+        if isinstance(entry, dict) and entry.get("id"):
+            catalog[str(entry["id"])] = entry
+    setattr(config, "_card_catalog_cache", catalog)
+    return catalog
+
+
+def resolve_card_obs_archetype(card_id: str, config: MCGGConfig) -> str:
+    """Resolve a card_id (or legacy archetype key) to one of the 6 canonical obs_archetype_id keys."""
+    archetypes = config.raw.get("card_effect_archetypes", {})
+    if card_id in archetypes:
+        return card_id
+    entry = get_card_catalog(config).get(card_id)
+    if entry is not None:
+        obs_arch = str(entry.get("obs_archetype_id", ""))
+        if obs_arch in archetypes:
+            return obs_arch
+    return card_id
+
+
+def roll_card_offers(
+    config: MCGGConfig,
+    rarity: str,
+    rng: random.Random,
+    count: int = 2,
+    exclude_ids: Optional[Sequence[str]] = None,
+) -> List[str]:
+    """Roll `count` distinct Go Go Card IDs for the given rarity from config['card_catalog']."""
+    catalog = get_card_catalog(config)
+    excl = set(exclude_ids or [])
+    if catalog:
+        rarity_pool = [
+            cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity and cid not in excl
+        ]
+        if len(rarity_pool) < count:
+            rarity_pool = [cid for cid, cdef in catalog.items() if str(cdef.get("rarity", "blue")) == rarity]
+        if len(rarity_pool) < count:
+            rarity_pool = [cid for cid in catalog.keys() if cid not in excl] or list(catalog.keys())
+        if len(rarity_pool) >= count:
+            return rng.sample(rarity_pool, k=count)
+        return [rng.choice(rarity_pool) for _ in range(count)]
+
+    # Fallback to legacy archetype keys if card_catalog is absent
+    keys = list(config.raw.get("card_effect_archetypes", {}).keys()) or ["economy", "combat_buff"]
+    if len(keys) >= count:
+        return rng.sample(keys, k=count)
+    return [rng.choice(keys) for _ in range(count)]
+
+
+def get_effective_reroll_cost(entity: Any, config: MCGGConfig) -> int:
+    """Return effective gold cost of a shop reroll (0 while free_rerolls_left > 0)."""
+    if int(getattr(entity, "free_rerolls_left", 0)) > 0:
+        return 0
+    base_cost = int(config.economy.get("reroll_cost", 2))
+    discount = max(0, int(getattr(entity, "reroll_cost_discount", 0)))
+    return max(1, base_cost - discount)
+
+
+def get_effective_max_interest(entity: Any, config: MCGGConfig) -> int:
+    """Return effective max interest cap (base max_interest + card max_interest_bonus)."""
+    base_cap = int(config.economy.get("max_interest", 4))
+    bonus = max(0, int(getattr(entity, "max_interest_bonus", 0)))
+    return base_cap + bonus
+
+
+def consume_reroll_payment(entity: Any, config: MCGGConfig) -> int:
+    """Consume either 1 free reroll or deduct effective reroll gold cost; returns gold spent."""
+    free_left = int(getattr(entity, "free_rerolls_left", 0))
+    if free_left > 0:
+        entity.free_rerolls_left = free_left - 1
+        return 0
+    cost = get_effective_reroll_cost(entity, config)
+    entity.gold -= cost
+    return cost
+
+
+def on_card_round_start(entity: Any) -> None:
+    """Apply per-round persistent Go Go Card triggers (free rerolls per round)."""
+    per_round = int(getattr(entity, "free_rerolls_per_round", 0))
+    if per_round > 0:
+        cur = int(getattr(entity, "free_rerolls_left", 0))
+        entity.free_rerolls_left = min(20, cur + per_round)
+
+
+def _grant_pool_conserved_heroes(
+    entity: Any,
+    count: int,
+    cost_tier: int,
+    pool_remaining: Dict[str, int],
+    config: MCGGConfig,
+    rng: random.Random,
+    merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
+) -> float:
+    """Draw up to `count` heroes of `cost_tier` strictly from `pool_remaining` (never minting copies)."""
+    reward_delta = 0.0
+    if count <= 0:
+        return 0.0
+    unit_map = config.unit_by_id
+    for _ in range(count):
+        cands = [
+            u.id
+            for u in config.units
+            if u.shop_rollable and u.cost == cost_tier and pool_remaining.get(u.id, 0) > 0
+        ]
+        if not cands:
+            cands = [
+                u.id
+                for u in config.units
+                if u.shop_rollable and pool_remaining.get(u.id, 0) > 0
+            ]
+        if not cands:
+            entity.gold += max(1, cost_tier)
+            continue
+
+        picked_uid = rng.choice(cands)
+        has_bench_space = any(b is None for b in entity.bench)
+        can_merge_now = False
+        if not has_bench_space:
+            # Build lightweight view for can_buy_and_merge (works for both GameState and BotPlayer)
+            proxy_state = (
+                entity
+                if isinstance(entity, GameState)
+                else GameState(
+                    round_num=1,
+                    hp=int(getattr(entity, "hp", 100)),
+                    gold=int(getattr(entity, "gold", 0)),
+                    level=int(getattr(entity, "level", 3)),
+                    xp=int(getattr(entity, "xp", 0)),
+                    shop=[],
+                    bench=entity.bench,
+                    board=entity.board,
+                    pool_remaining=pool_remaining,
+                )
+            )
+            can_merge_now = can_buy_and_merge(proxy_state, picked_uid, config)
+
+        if has_bench_space:
+            pool_remaining[picked_uid] -= 1
+            entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=picked_uid, star=1)
+            if merge_fn is not None:
+                reward_delta += float(merge_fn(None) or 0.0)
+        elif can_merge_now and merge_fn is not None:
+            pool_remaining[picked_uid] -= 1
+            reward_delta += float(merge_fn(UnitInstance(unit_id=picked_uid, star=1)) or 0.0)
+        else:
+            # Bench is full and cannot merge -> convert to gold refund so shared pool stays 914/914
+            actual_cost = unit_map[picked_uid].cost if picked_uid in unit_map else max(1, cost_tier)
+            entity.gold += actual_cost
+
+    return reward_delta
+
+
+def apply_card_effect(
+    entity: Any,
+    card_id: str,
+    rarity: str,
+    config: MCGGConfig,
+    rng: random.Random,
+    pool_remaining: Dict[str, int],
+    apply_xp_fn: Callable[[int], None],
+    grant_items_fn: Callable[[int], None],
+    grant_crystals_fn: Callable[[int], None],
+    merge_fn: Optional[Callable[[Optional[UnitInstance]], float]] = None,
+) -> float:
+    """Apply a Go Go Card (from `card_catalog` or legacy `card_effect_archetypes`) to GameState or BotPlayer.
+
+    Returns any merge reward delta produced when card-granted heroes trigger merges.
+    """
+    catalog = get_card_catalog(config)
+    archetypes = config.raw.get("card_effect_archetypes", {})
+    if card_id in catalog:
+        eff = catalog[card_id]
+        r_mult = 1.0  # Catalog entries carry explicit rarity-calibrated values
+    else:
+        eff = archetypes.get(card_id, {})
+        rar_mults = config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
+        r_mult = float(rar_mults.get(rarity, 1.0))
+
+    if hasattr(entity, "active_cards") and isinstance(entity.active_cards, list):
+        entity.active_cards.append(f"{rarity}:{card_id}")
+
+    # 1. Instant effects
+    gold_gain = int(round(int(eff.get("gold_gain", 0)) * r_mult))
+    if gold_gain > 0:
+        entity.gold += gold_gain
+
+    exp_gain = int(round(int(eff.get("exp_gain", 0)) * r_mult))
+    if exp_gain > 0:
+        apply_xp_fn(exp_gain)
+
+    extra_cap = int(eff.get("extra_capacity", 0))
+    if extra_cap > 0:
+        entity.bonus_capacity += extra_cap
+
+    free_items = int(eff.get("free_items", 0))
+    if free_items > 0 and config.feature_flags.use_items:
+        grant_items_fn(free_items)
+
+    free_crystals = int(eff.get("free_crystals", 0))
+    if free_crystals > 0 and config.feature_flags.use_items:
+        grant_crystals_fn(free_crystals)
+
+    heal = int(round(int(eff.get("commander_heal", 0)) * r_mult))
+    if heal > 0:
+        max_hp = int(config.board.get("max_hp", 100))
+        entity.hp = min(max_hp, int(entity.hp) + heal)
+
+    reward_delta = 0.0
+    free_heroes_count = int(eff.get("free_heroes_count", 0))
+    if free_heroes_count > 0:
+        cost_tier = int(eff.get("free_heroes_cost_tier", 2))
+        reward_delta += _grant_pool_conserved_heroes(
+            entity=entity,
+            count=free_heroes_count,
+            cost_tier=cost_tier,
+            pool_remaining=pool_remaining,
+            config=config,
+            rng=rng,
+            merge_fn=merge_fn,
+        )
+
+    # 2. Persistent economy & reroll modifiers
+    inst_rerolls = int(eff.get("instant_free_rerolls", 0))
+    if inst_rerolls > 0:
+        entity.free_rerolls_left = min(20, int(getattr(entity, "free_rerolls_left", 0)) + inst_rerolls)
+
+    per_rnd_rerolls = int(eff.get("free_rerolls_per_round", 0))
+    if per_rnd_rerolls > 0:
+        entity.free_rerolls_per_round = int(getattr(entity, "free_rerolls_per_round", 0)) + per_rnd_rerolls
+        # Grant immediately for the current round as well
+        entity.free_rerolls_left = min(20, int(getattr(entity, "free_rerolls_left", 0)) + per_rnd_rerolls)
+
+    reroll_disc = int(eff.get("reroll_cost_discount", 0))
+    if reroll_disc > 0:
+        entity.reroll_cost_discount = int(getattr(entity, "reroll_cost_discount", 0)) + reroll_disc
+
+    int_bonus = int(eff.get("max_interest_bonus", 0))
+    if int_bonus > 0:
+        entity.max_interest_bonus = int(getattr(entity, "max_interest_bonus", 0)) + int_bonus
+
+    gpr_bonus = int(eff.get("gold_per_round_bonus", 0))
+    if gpr_bonus > 0:
+        entity.gold_per_round_bonus = int(getattr(entity, "gold_per_round_bonus", 0)) + gpr_bonus
+
+    # 3. Persistent team combat modifiers
+    atk_bonus = float(eff.get("team_atk_bonus_pct", eff.get("team_atk_pct", 0.0))) * r_mult
+    hp_bonus = float(eff.get("team_hp_bonus_pct", eff.get("team_hp_pct", 0.0))) * r_mult
+    aspd_bonus = float(eff.get("team_aspd_bonus_pct", eff.get("team_aspd_pct", 0.0))) * r_mult
+    ls_bonus = float(eff.get("team_lifesteal_bonus_pct", eff.get("team_lifesteal_pct", 0.0))) * r_mult
+    sh_bonus = float(eff.get("team_shield_bonus_pct", eff.get("team_shield_pct", 0.0))) * r_mult
+
+    if atk_bonus != 0.0:
+        entity.team_atk_bonus_pct = float(getattr(entity, "team_atk_bonus_pct", 0.0)) + atk_bonus
+    if hp_bonus != 0.0:
+        entity.team_hp_bonus_pct = float(getattr(entity, "team_hp_bonus_pct", 0.0)) + hp_bonus
+    if aspd_bonus != 0.0:
+        entity.team_aspd_bonus_pct = float(getattr(entity, "team_aspd_bonus_pct", 0.0)) + aspd_bonus
+    if ls_bonus != 0.0:
+        entity.team_lifesteal_bonus_pct = float(getattr(entity, "team_lifesteal_bonus_pct", 0.0)) + ls_bonus
+    if sh_bonus != 0.0:
+        entity.team_shield_bonus_pct = float(getattr(entity, "team_shield_bonus_pct", 0.0)) + sh_bonus
+
+    return reward_delta
 
 ================================================================================
 FILE: src/commander_engine.py (559 lines)
@@ -1511,7 +1829,7 @@ def execute_commander_active_skill(
     return shop, extra_reward
 
 ================================================================================
-FILE: src/combat_sim.py (1346 lines)
+FILE: src/combat_sim.py (1358 lines)
 ================================================================================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
 
@@ -1693,6 +2011,8 @@ def _build_actors(
     team_cmd_cfg: Optional[Dict[str, Any]] = None,
     round_num: int = 1,
     team_emblem_cfg: Optional[Dict[str, Any]] = None,
+    team_lifesteal_buff: float = 0.0,
+    team_shield_buff: float = 0.0,
 ) -> Tuple[List[CombatActor], Dict[str, Dict[str, Any]]]:
     unit_map = config.unit_by_id
     raw_units_by_id = {str(u["id"]): u for u in config.raw.get("units", [])}
@@ -1976,6 +2296,8 @@ def _build_actors(
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
         atk *= (1.0 + team_atk_buff + atk_pct_bonus)
         aspd *= (1.0 + aspd_bonus + syn_aspd_pct)
+        lifesteal_pct += team_lifesteal_buff
+        syn_shield_pct += team_shield_buff
         init_shield = hp * syn_shield_pct if syn_shield_pct > 0.0 else 0.0
 
         has_backline = any(s in backline_roles for s in unit_syns)
@@ -2337,6 +2659,10 @@ def resolve_spatial_combat_detailed(
     opponent_cmd_cfg: Optional[Dict[str, Any]] = None,
     player_emblem_cfg: Optional[Dict[str, Any]] = None,
     opponent_emblem_cfg: Optional[Dict[str, Any]] = None,
+    player_lifesteal_buff: float = 0.0,
+    player_shield_buff: float = 0.0,
+    opponent_lifesteal_buff: float = 0.0,
+    opponent_shield_buff: float = 0.0,
 ) -> Dict[str, Any]:
     """Simulate collision-free 7x6 grid combat and return full outcome details."""
     base_dmg = _round_base_damage(round_num, config)
@@ -2407,6 +2733,8 @@ def resolve_spatial_combat_detailed(
         team_cmd_cfg=player_cmd_cfg,
         round_num=round_num,
         team_emblem_cfg=player_emblem_cfg,
+        team_lifesteal_buff=player_lifesteal_buff,
+        team_shield_buff=player_shield_buff,
     )
     e_actors, e_tier_mods = _build_actors(
         opponent_board, 1, config, match_bonus_synergies,
@@ -2415,6 +2743,8 @@ def resolve_spatial_combat_detailed(
         team_cmd_cfg=opponent_cmd_cfg,
         round_num=round_num,
         team_emblem_cfg=opponent_emblem_cfg,
+        team_lifesteal_buff=opponent_lifesteal_buff,
+        team_shield_buff=opponent_shield_buff,
     )
     all_actors = p_actors + e_actors
 
@@ -2861,7 +3191,7 @@ def resolve_spatial_combat(
     return bool(res["player_won"]), int(res["player_damage"])
 
 ================================================================================
-FILE: src/lobby_bots.py (1389 lines)
+FILE: src/lobby_bots.py (1450 lines)
 ================================================================================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
 
@@ -2871,6 +3201,15 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.card_engine import (
+    apply_card_effect,
+    consume_reroll_payment,
+    get_effective_max_interest,
+    get_effective_reroll_cost,
+    on_card_round_start,
+    resolve_card_obs_archetype,
+    roll_card_offers,
+)
 from src.combat_sim import _round_base_damage
 from src.commander_engine import (
     apply_commander_hp_damage,
@@ -2912,7 +3251,17 @@ class BotPlayer:
     bonus_capacity: int = 0
     team_atk_bonus_pct: float = 0.0
     team_hp_bonus_pct: float = 0.0
+    team_aspd_bonus_pct: float = 0.0
+    team_lifesteal_bonus_pct: float = 0.0
+    team_shield_bonus_pct: float = 0.0
+    free_rerolls_left: int = 0
+    free_rerolls_per_round: int = 0
+    reroll_cost_discount: int = 0
+    max_interest_bonus: int = 0
+    gold_per_round_bonus: int = 0
+    active_cards: List[str] = field(default_factory=list)
     commander_id: str = ""
+    emblem_id: str = ""
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_special_progress: float = 0.0
@@ -2968,6 +3317,10 @@ class LobbyManager:
         self._commander_map: Dict[str, Dict[str, Any]] = {
             str(c["id"]): c for c in config.raw.get("commander_archetypes", [])
         }
+        emblem_list = config.raw.get("emblem_archetypes") or config.raw.get("commander_emblems", [])
+        self._emblem_map: Dict[str, Dict[str, Any]] = {
+            str(e["id"]): e for e in emblem_list if isinstance(e, dict) and e.get("id")
+        }
         self._creep_rounds_by_index: Dict[int, Dict[str, Any]] = {
             int(v["round_index"]): v
             for v in config.board.get("creep_rounds", {}).values()
@@ -3000,8 +3353,15 @@ class LobbyManager:
         cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
         hp_buff = bot.team_hp_bonus_pct + float(cmd_def.get("hp_bonus_pct", 0.0))
         atk_buff = bot.team_atk_bonus_pct + float(cmd_def.get("atk_bonus_pct", 0.0))
-        aspd_buff = float(cmd_def.get("aspd_per_round", 0.0)) * round_num
+        aspd_buff = bot.team_aspd_bonus_pct + float(cmd_def.get("aspd_per_round", 0.0)) * round_num
         return hp_buff, atk_buff, aspd_buff
+
+    def get_bot_emblem_cfg(self, bot: BotPlayer) -> Optional[Dict[str, Any]]:
+        """Return the bot's pre-match Commander Emblem config dict if emblems are enabled."""
+        if not self.config.feature_flags.use_emblems or not bot.emblem_id:
+            return None
+        cfg = self._emblem_map.get(bot.emblem_id)
+        return dict(cfg) if cfg is not None else None
 
     def init_lobby(
         self,
@@ -3058,6 +3418,10 @@ class LobbyManager:
                 cmd_id = self.rng.choice(cmd_keys)
                 start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
+            emblem_id = ""
+            if self.config.feature_flags.use_emblems and self._emblem_map:
+                emblem_id = self.rng.choice(list(self._emblem_map.keys()))
+
             new_bot = BotPlayer(
                 bot_id=f"bot_{b_idx + 1}",
                 hp=start_hp,
@@ -3067,6 +3431,7 @@ class LobbyManager:
                 board=board,
                 bench=[None] * bench_size,
                 commander_id=cmd_id,
+                emblem_id=emblem_id,
                 shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
                 formation_id=0,
                 bot_style=styles[b_idx] if b_idx < len(styles) else "economy",
@@ -3284,32 +3649,20 @@ class LobbyManager:
         max_items: int,
         use_bag: bool,
         rarity: str = "blue",
+        pool_remaining: Optional[Dict[str, int]] = None,
     ) -> None:
-        eff = self._card_effects.get(picked_key, {})
-        rar_mults = self.config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
-        r_mult = float(rar_mults.get(rarity, 1.0))
-        bot.gold += int(round(int(eff.get("gold_gain", 0)) * r_mult))
-        if int(eff.get("exp_gain", 0)) > 0:
-            self._apply_bot_xp(bot, int(round(int(eff["exp_gain"]) * r_mult)))
-        bot.bonus_capacity += int(eff.get("extra_capacity", 0))
-        bot.team_atk_bonus_pct += float(eff.get("team_atk_pct", 0.0)) * r_mult
-        bot.team_hp_bonus_pct += float(eff.get("team_hp_pct", 0.0)) * r_mult
-        free_items = int(eff.get("free_items", 0))
-        if free_items > 0 and self.config.feature_flags.use_items and self._item_ids:
-            bag_cap = int(self.config.board.get("item_bag_size", 6))
-            for _ in range(free_items):
-                it = self.rng.choice(self._item_ids)
-                if use_bag and len(bot.item_bag) < bag_cap:
-                    bot.item_bag.append(it)
-                elif bot.board:
-                    eligible = [u for u in bot.board if len(u.items) < max_items]
-                    if eligible:
-                        carrier = self._select_bot_item_target(it, eligible)
-                        carrier.items.append(it)
-        free_crystals = int(eff.get("free_crystals", 0))
-        if free_crystals > 0 and self.config.feature_flags.use_items:
-            cap = int(self.config.board.get("crystal_bag_size", 3))
-            bot.crystal_bag = min(cap, bot.crystal_bag + free_crystals)
+        apply_card_effect(
+            entity=bot,
+            card_id=picked_key,
+            rarity=rarity,
+            config=self.config,
+            rng=self.rng,
+            pool_remaining=pool_remaining if pool_remaining is not None else {},
+            apply_xp_fn=lambda dxp: self._apply_bot_xp(bot, dxp),
+            grant_items_fn=lambda n: self._grant_bot_items(bot, n, use_bag=use_bag),
+            grant_crystals_fn=lambda n: self._grant_bot_crystals(bot, n),
+            merge_fn=lambda ex: self._try_merge_bot(bot, extra_unit=ex, pool_remaining=pool_remaining),
+        )
 
     def _select_bot_item_target(self, item_id: str, eligible_units: List[UnitInstance]) -> UnitInstance:
         """Select optimal board unit using config-driven preferred_synergies and preferred_role."""
@@ -3417,9 +3770,8 @@ class LobbyManager:
         syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
         return owned * 10.0 + syn_overlap * 2.5 + udef.cost * 1.2
 
-    def _roll_card_offers(self) -> List[str]:
-        keys = list(self._card_effects.keys()) or ["economy", "combat_buff"]
-        return [self.rng.choice(keys) for _ in range(2)]
+    def _roll_card_offers(self, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
+        return roll_card_offers(self.config, rarity=rarity, rng=self.rng, count=2, exclude_ids=exclude_ids)
 
     def _step_bot_with_actor(
         self,
@@ -3479,7 +3831,7 @@ class LobbyManager:
                 exp_bonus = int(cmd_def.get("exp_by_card_rarity", {}).get(card_rarity, 0))
                 if exp_bonus > 0:
                     self._apply_bot_xp(bot, exp_bonus)
-        card_offers = self._roll_card_offers() if card_phase_active else []
+        card_offers = self._roll_card_offers(rarity=card_rarity) if card_phase_active else []
         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2)) if card_phase_active else 0
 
         max_prep_steps = int(
@@ -3514,7 +3866,16 @@ class LobbyManager:
                 bonus_capacity=bot.bonus_capacity,
                 team_atk_bonus_pct=bot.team_atk_bonus_pct,
                 team_hp_bonus_pct=bot.team_hp_bonus_pct,
+                team_aspd_bonus_pct=bot.team_aspd_bonus_pct,
+                team_lifesteal_bonus_pct=bot.team_lifesteal_bonus_pct,
+                team_shield_bonus_pct=bot.team_shield_bonus_pct,
+                free_rerolls_left=bot.free_rerolls_left,
+                free_rerolls_per_round=bot.free_rerolls_per_round,
+                reroll_cost_discount=bot.reroll_cost_discount,
+                max_interest_bonus=bot.max_interest_bonus,
+                gold_per_round_bonus=bot.gold_per_round_bonus,
                 commander_id=bot.commander_id,
+                emblem_id=bot.emblem_id,
                 commander_shield=bot.commander_shield,
                 commander_skill_charges=bot.commander_skill_charges,
                 commander_special_progress=bot.commander_special_progress,
@@ -3540,7 +3901,9 @@ class LobbyManager:
 
             if action < 0 or action >= layout["total"] or mask[action] == 0:
                 if card_phase_active and card_offers:
-                    self._apply_card_effect_to_bot(bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity)
+                    self._apply_card_effect_to_bot(
+                        bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
                     card_phase_active = False
                     card_offers = []
                     card_rerolls_left = 0
@@ -3553,10 +3916,13 @@ class LobbyManager:
             if card_offset >= 0 and card_offset <= action < card_offset + 3:
                 c_act = action - card_offset
                 if c_act in (0, 1) and c_act < len(card_offers):
-                    self._apply_card_effect_to_bot(bot, card_offers[c_act], max_items, use_bag=True, rarity=card_rarity)
+                    picked_c = card_offers[c_act]
+                    self._apply_card_effect_to_bot(
+                        bot, picked_c, max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
                     if extra_card_picks > 0:
                         extra_card_picks -= 1
-                        card_offers = self._roll_card_offers()
+                        card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=[picked_c])
                         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2))
                     else:
                         card_phase_active = False
@@ -3564,7 +3930,7 @@ class LobbyManager:
                         card_rerolls_left = 0
                 elif c_act == 2 and card_rerolls_left > 0:
                     card_rerolls_left -= 1
-                    card_offers = self._roll_card_offers()
+                    card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=list(card_offers))
             elif 1 <= action <= shop_slots:
                 slot = action - 1
                 uid = shop[slot]
@@ -3593,7 +3959,7 @@ class LobbyManager:
                         elif can_buy_and_merge(bot_state, uid, self.config):
                             self._try_merge_bot(bot, extra_unit=new_inst, pool_remaining=pool_remaining)
             elif action == reroll_idx:
-                bot.gold -= int(self.config.economy["reroll_cost"])
+                consume_reroll_payment(bot, self.config)
                 for u_rem in shop:
                     if u_rem is not None:
                         pool_remaining[u_rem] = pool_remaining.get(u_rem, 0) + 1
@@ -3682,7 +4048,9 @@ class LobbyManager:
 
         # Guarantee card pick finishes if prep step budget exhausted during card phase
         if card_phase_active and card_offers:
-            self._apply_card_effect_to_bot(bot, card_offers[0], max_items, use_bag=True)
+            self._apply_card_effect_to_bot(
+                bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+            )
 
         # Auto-fill empty board slots from bench up to capacity and ensure valid (row, col)
         cap = min(max_board_slots, bot.level + bot.bonus_capacity)
@@ -3814,13 +4182,16 @@ class LobbyManager:
 
             # Round 1 starts with starting_gold=2 (no pre-Round-1 income); end-of-round income/XP starts Round 2+
             if round_num >= 2:
+                eff_max_int = get_effective_max_interest(bot, self.config)
                 if bool(cmd_def.get("no_interest", False)):
                     interest = 0
                 else:
-                    interest = min(max_interest, (bot.gold // interest_step) * interest_per)
+                    interest = min(eff_max_int, (bot.gold // interest_step) * interest_per)
                 c_gold, c_xp = compute_commander_round_end_bonuses(cmd_def, bot, round_num - 1)
-                bot.gold += base_inc + interest + c_gold
+                bot.gold += base_inc + interest + c_gold + int(bot.gold_per_round_bonus)
                 self._apply_bot_xp(bot, int(self.config.economy.get("round_auto_xp", 2)) + c_xp)
+                if self.config.feature_flags.use_cards:
+                    on_card_round_start(bot)
 
             use_actor_loop = use_sp_for_bot or (bot.bot_style == "smart_reroll")
 
@@ -3914,9 +4285,14 @@ class LobbyManager:
                             self._apply_bot_xp(bot, exp_bonus)
                 pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
                 for _ in range(n_picks):
-                    offers = self._roll_card_offers()
-                    picked_key = max(offers, key=lambda k: pref.get(k, 0))
-                    self._apply_card_effect_to_bot(bot, picked_key, max_items, use_bag=False, rarity=card_rarity)
+                    offers = self._roll_card_offers(rarity=card_rarity)
+                    picked_key = max(
+                        offers,
+                        key=lambda k: pref.get(resolve_card_obs_archetype(k, self.config), 0),
+                    )
+                    self._apply_card_effect_to_bot(
+                        bot, picked_key, max_items, use_bag=False, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
 
             if self.config.feature_flags.use_commanders and cmd_def:
                 econ_state = GameState(
@@ -4017,8 +4393,9 @@ class LobbyManager:
                 for uid in remaining_slots.values():
                     pool_remaining[uid] = pool_remaining.get(uid, 0) + 1
 
-                if rolls_left > 0 and bot.gold >= reroll_cost + (10 if bot.hp > 40 else 0):
-                    bot.gold -= reroll_cost
+                eff_rc = get_effective_reroll_cost(bot, self.config)
+                if rolls_left > 0 and (eff_rc == 0 or bot.gold >= eff_rc + (10 if bot.hp > 40 else 0)):
+                    consume_reroll_payment(bot, self.config)
                     rolls_left -= 1
                 else:
                     break
@@ -4092,7 +4469,21 @@ class LobbyManager:
     def _bot_strength(self, bot: BotPlayer, round_num: int) -> float:
         base = sum((u.star ** 1.5) * (1.0 + 0.5 * self.unit_map[u.unit_id].cost) * (1.0 + 0.15 * len(u.items)) for u in bot.board)
         hp_b, atk_b, aspd_b = self.get_bot_combat_buffs(bot, round_num)
-        buff = (1.0 + atk_b) * (1.0 + hp_b) * (1.0 + aspd_b * 0.5)
+        ls_b = float(getattr(bot, "team_lifesteal_bonus_pct", 0.0))
+        sh_b = float(getattr(bot, "team_shield_bonus_pct", 0.0))
+        emb = self.get_bot_emblem_cfg(bot)
+        emb_mult = 1.0
+        if emb:
+            emb_mult += (
+                float(emb.get("dmg_inc_pct", 0.0))
+                + float(emb.get("dmg_red_pct", 0.0))
+                + float(emb.get("hp_pct", 0.0))
+                + float(emb.get("aspd_pct", 0.0)) * 0.5
+                + float(emb.get("crit_chance", 0.0)) * 0.5
+                + float(emb.get("lifesteal_pct", 0.0)) * 0.5
+                + (0.02 if float(emb.get("hp_regen_per_sec", 0.0)) > 0.0 else 0.0)
+            )
+        buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * 0.6) * (1.0 + aspd_b * 0.5 + ls_b * 0.4) * emb_mult
         return base * buff * self.rng.uniform(0.9, 1.1)
 
     def resolve_bot_pairs_outcome(
@@ -4254,7 +4645,7 @@ class LobbyManager:
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
 
 ================================================================================
-FILE: src/sim_env.py (1412 lines)
+FILE: src/sim_env.py (1457 lines)
 ================================================================================
 """Config-driven MCGG simulation environment v2 (Gymnasium-compatible).
 
@@ -4280,6 +4671,13 @@ except ImportError:  # pragma: no cover
     gym = None
     spaces = None
 
+from src.card_engine import (
+    apply_card_effect,
+    consume_reroll_payment,
+    get_effective_max_interest,
+    on_card_round_start,
+    roll_card_offers,
+)
 from src.combat_sim import _round_base_damage, resolve_spatial_combat_detailed
 from src.commander_engine import (
     apply_commander_hp_damage,
@@ -4387,6 +4785,10 @@ class MCGGSimEnv(_BaseEnv):
         }
         self._commander_map: Dict[str, Dict[str, Any]] = {
             str(c["id"]): c for c in self.config.raw.get("commander_archetypes", [])
+        }
+        emblem_list = self.config.raw.get("emblem_archetypes") or self.config.raw.get("commander_emblems", [])
+        self._emblem_map: Dict[str, Dict[str, Any]] = {
+            str(e["id"]): e for e in emblem_list if isinstance(e, dict) and e.get("id")
         }
         self.lobby = LobbyManager(self.config, self._rng) if self.config.feature_flags.use_lobby_bots else None
         self._next_pairing: Optional[Dict[str, Any]] = None
@@ -4868,9 +5270,8 @@ class MCGGSimEnv(_BaseEnv):
         cap = int(self.config.board.get("crystal_bag_size", 3))
         state.crystal_bag = min(cap, state.crystal_bag + count)
 
-    def _roll_card_offers(self, count: int = 2) -> List[str]:
-        keys = list(self._card_effects.keys()) or ["economy", "combat_buff"]
-        return [self._rng.choice(keys) for _ in range(count)]
+    def _roll_card_offers(self, count: int = 2, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
+        return roll_card_offers(self.config, rarity=rarity, rng=self._rng, count=count, exclude_ids=exclude_ids)
 
     def _grant_battle_spell_pick(self, state: GameState) -> None:
         """I-1 Creep reward: offer 3 random Battle Spells from the match element (Fire or Water) and pick 1."""
@@ -4950,11 +5351,17 @@ class MCGGSimEnv(_BaseEnv):
                 merge_fn=lambda ex: self._try_merge_units(state, extra_unit=ex),
             )
 
+        if self.config.feature_flags.use_cards and state.round_num >= 2:
+            on_card_round_start(state)
+
         if self.config.feature_flags.use_cards and state.round_num in self._card_round_indices:
             card_cfg = self.config.board.get("gogo_card_rounds", {})
             state.card_phase_active = True
             state.current_card_rarity = self._card_round_rarities.get(state.round_num, "blue")
-            state.card_offers = self._roll_card_offers(int(card_cfg.get("offers_per_player", 2)))
+            state.card_offers = self._roll_card_offers(
+                int(card_cfg.get("offers_per_player", 2)),
+                rarity=state.current_card_rarity,
+            )
             state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
             if self.config.feature_flags.use_commanders:
                 cmd_def = self._commander_map.get(state.commander_id, {})
@@ -5013,7 +5420,15 @@ class MCGGSimEnv(_BaseEnv):
             p_cmd_cfg = dict(self._commander_map.get(state.commander_id, {})) if self.config.feature_flags.use_commanders else {}
             if p_cmd_cfg:
                 p_cmd_cfg["_runtime_duel_wins"] = int(state.commander_state.get("ling_duel_wins", 0))
+            p_emblem_cfg = (
+                dict(self._emblem_map.get(state.emblem_id, {}))
+                if (self.config.feature_flags.use_emblems and state.emblem_id in self._emblem_map)
+                else None
+            )
             o_cmd_cfg: Dict[str, Any] = {}
+            o_emblem_cfg: Optional[Dict[str, Any]] = None
+            opp_ls_buff = 0.0
+            opp_sh_buff = 0.0
             if is_creep_round:
                 opp_board = self._build_creep_wave(state.round_num)
                 opp_hp_buff, opp_atk_buff, opp_aspd_buff = -0.35, -0.30, 0.0
@@ -5023,13 +5438,17 @@ class MCGGSimEnv(_BaseEnv):
                 opp_hp_buff, opp_atk_buff, opp_aspd_buff = (
                     self.lobby.get_bot_combat_buffs(paired_bot, state.round_num)
                     if self.lobby is not None
-                    else (paired_bot.team_hp_bonus_pct, paired_bot.team_atk_bonus_pct, 0.0)
+                    else (paired_bot.team_hp_bonus_pct, paired_bot.team_atk_bonus_pct, paired_bot.team_aspd_bonus_pct)
                 )
+                opp_ls_buff = float(getattr(paired_bot, "team_lifesteal_bonus_pct", 0.0))
+                opp_sh_buff = float(getattr(paired_bot, "team_shield_bonus_pct", 0.0))
                 opp_echo = paired_bot.echo_energy
                 if self.config.feature_flags.use_commanders:
                     o_cmd_cfg = dict(self._commander_map.get(paired_bot.commander_id, {}))
                     if o_cmd_cfg:
                         o_cmd_cfg["_runtime_duel_wins"] = int(paired_bot.commander_state.get("ling_duel_wins", 0))
+                if self.config.feature_flags.use_emblems and self.lobby is not None:
+                    o_emblem_cfg = self.lobby.get_bot_emblem_cfg(paired_bot)
             elif self.lobby is not None:
                 return True, 0, 0, 0, 0, 0.0, 0.0, 0, 0, []
             else:
@@ -5046,7 +5465,7 @@ class MCGGSimEnv(_BaseEnv):
                 match_bonus_synergies=state.match_bonus_synergies,
                 player_hp_buff=state.team_hp_bonus_pct + cmd_hp_buff,
                 player_atk_buff=state.team_atk_bonus_pct + cmd_atk_buff,
-                player_aspd_buff=cmd_aspd_buff,
+                player_aspd_buff=state.team_aspd_bonus_pct + cmd_aspd_buff,
                 opponent_hp_buff=opp_hp_buff,
                 opponent_atk_buff=opp_atk_buff,
                 opponent_aspd_buff=opp_aspd_buff,
@@ -5054,6 +5473,12 @@ class MCGGSimEnv(_BaseEnv):
                 opponent_echo_energy=opp_echo,
                 player_cmd_cfg=p_cmd_cfg,
                 opponent_cmd_cfg=o_cmd_cfg,
+                player_emblem_cfg=p_emblem_cfg,
+                opponent_emblem_cfg=o_emblem_cfg,
+                player_lifesteal_buff=state.team_lifesteal_bonus_pct,
+                player_shield_buff=state.team_shield_bonus_pct,
+                opponent_lifesteal_buff=opp_ls_buff,
+                opponent_shield_buff=opp_sh_buff,
             )
             return (
                 bool(res["player_won"]),
@@ -5139,6 +5564,10 @@ class MCGGSimEnv(_BaseEnv):
             cmd_id = self._rng.choice(list(self._commander_map.keys()))
             start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
+        emblem_id = ""
+        if self.config.feature_flags.use_emblems and self._emblem_map:
+            emblem_id = self._rng.choice(list(self._emblem_map.keys()))
+
         thresholds = {int(k): int(v) for k, v in self.config.economy["level_xp_thresholds"].items()}
         start_xp = thresholds.get(start_lvl, 0)
 
@@ -5155,6 +5584,7 @@ class MCGGSimEnv(_BaseEnv):
             match_bonus_synergies=match_bonus,
             shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
             commander_id=cmd_id,
+            emblem_id=emblem_id,
             alive_bots_count=sum(1 for b in self.lobby.bots if b.alive) if self.lobby else 0,
             formation_id=0,
         )
@@ -5236,25 +5666,27 @@ class MCGGSimEnv(_BaseEnv):
         if card_offset >= 0 and card_offset <= action < card_offset + 3:
             c_act = action - card_offset
             if c_act in (0, 1) and c_act < len(state.card_offers):
-                picked_type = state.card_offers[c_act]
-                eff = self._card_effects.get(picked_type, {})
-                rar_mults = self.config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
-                r_mult = float(rar_mults.get(state.current_card_rarity, 1.0))
-                state.active_cards.append(f"{state.current_card_rarity}:{picked_type}")
-                state.gold += int(round(int(eff.get("gold_gain", 0)) * r_mult))
-                if int(eff.get("exp_gain", 0)) > 0:
-                    self._apply_xp_and_level(state, int(round(int(eff["exp_gain"]) * r_mult)))
-                state.bonus_capacity += int(eff.get("extra_capacity", 0))
-                state.team_atk_bonus_pct += float(eff.get("team_atk_pct", 0.0)) * r_mult
-                state.team_hp_bonus_pct += float(eff.get("team_hp_pct", 0.0)) * r_mult
-                if int(eff.get("free_items", 0)) > 0:
-                    self._grant_random_items(state, int(eff["free_items"]))
-                if int(eff.get("free_crystals", 0)) > 0:
-                    self._grant_crystals(state, int(eff["free_crystals"]))
+                picked_card = state.card_offers[c_act]
+                reward += apply_card_effect(
+                    entity=state,
+                    card_id=picked_card,
+                    rarity=state.current_card_rarity,
+                    config=self.config,
+                    rng=self._rng,
+                    pool_remaining=state.pool_remaining,
+                    apply_xp_fn=lambda dxp: self._apply_xp_and_level(state, dxp),
+                    grant_items_fn=lambda n: self._grant_random_items(state, n),
+                    grant_crystals_fn=lambda n: self._grant_crystals(state, n),
+                    merge_fn=lambda ex: self._try_merge_units(state, extra_unit=ex),
+                )
                 if state.extra_card_picks_pending > 0:
                     state.extra_card_picks_pending -= 1
                     card_cfg = self.config.board.get("gogo_card_rounds", {})
-                    state.card_offers = self._roll_card_offers(int(card_cfg.get("offers_per_player", 2)))
+                    state.card_offers = self._roll_card_offers(
+                        int(card_cfg.get("offers_per_player", 2)),
+                        rarity=state.current_card_rarity,
+                        exclude_ids=[picked_card],
+                    )
                     state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
                 else:
                     state.card_phase_active = False
@@ -5262,7 +5694,11 @@ class MCGGSimEnv(_BaseEnv):
                     state.card_rerolls_left = 0
             elif c_act == 2 and state.card_rerolls_left > 0:
                 state.card_rerolls_left -= 1
-                state.card_offers = self._roll_card_offers(len(state.card_offers) or 2)
+                state.card_offers = self._roll_card_offers(
+                    len(state.card_offers) or 2,
+                    rarity=state.current_card_rarity,
+                    exclude_ids=list(state.card_offers),
+                )
 
         elif 1 <= action <= shop_slots:
             slot = action - 1
@@ -5297,7 +5733,7 @@ class MCGGSimEnv(_BaseEnv):
                         reward += self._try_merge_units(state, extra_unit=new_inst)
 
         elif action == reroll_idx:
-            state.gold -= int(self.config.economy["reroll_cost"])
+            consume_reroll_payment(state, self.config)
             self._return_shop_to_pool(state.shop, state.pool_remaining)
             state.shop = self._roll_shop(state.level, state.pool_remaining)
             state.shop_free_slots = [False] * shop_slots
@@ -5570,7 +6006,7 @@ class MCGGSimEnv(_BaseEnv):
             else:
                 interest_step = max(1, int(self.config.economy["interest_step"]))
                 interest_per_step = int(self.config.economy.get("interest_per_step", 1))
-                max_interest = int(self.config.economy["max_interest"])
+                max_interest = get_effective_max_interest(state, self.config)
                 if bool(cmd_def.get("no_interest", False)):
                     interest = 0
                 else:
@@ -5612,7 +6048,7 @@ class MCGGSimEnv(_BaseEnv):
                                 state.pool_remaining[uid] = state.pool_remaining.get(uid, 0) + 1
                     state.alive_bots_count = sum(1 for b in self.lobby.bots if b.alive)
 
-                state.gold += base_income + interest + streak_bonus + cmd_gold
+                state.gold += base_income + interest + streak_bonus + cmd_gold + int(state.gold_per_round_bonus)
                 state.round_num += 1
                 state.prep_actions_this_round = 0
                 state.formation_changed_this_round = False
@@ -5670,9 +6106,9 @@ class MCGGSimEnv(_BaseEnv):
         return obs, reward, terminated, truncated, info
 
 ================================================================================
-FILE: src/train_ppo.py (2294 lines)
+FILE: src/train_ppo.py (2304 lines)
 ================================================================================
-"""MaskablePPO training script (v2.6.10) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
+"""MaskablePPO training script (v2.7.0) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -6316,13 +6752,14 @@ def _evaluate_baselines(
     episodes: int = 50,
     base_seed: int = 5000,
 ) -> Dict[str, Dict[str, Any]]:
-    """Evaluate SmartRerollMergeBaseline & GreedyEconomyMergeBaseline on exact same seeds as PPO."""
-    from src.local_infer_runner import smart_reroll_merge_action
+    """Evaluate MetaHybridBaseline, GreedyEconomyMergeBaseline, & SmartRerollMergeBaseline on exact same seeds as PPO."""
+    from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
 
     results: Dict[str, Dict[str, Any]] = {}
     policies = {
-        "SmartRerollMergeBaseline": smart_reroll_merge_action,
+        "MetaHybridBaseline": meta_hybrid_action,
         "GreedyEconomyMergeBaseline": _greedy_economy_merge_action,
+        "SmartRerollMergeBaseline": smart_reroll_merge_action,
     }
     for name, fn in policies.items():
         env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
@@ -6670,13 +7107,13 @@ def _collect_bc_dataset(
 ) -> Dict[str, Any]:
     """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
-    Supports `smart_reroll` (default), `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
+    Supports `meta_hybrid`, `smart_reroll`, `greedy_economy`, and `mixed_best` (50% `greedy_economy` + 50% `smart_reroll`).
     When `filter_top_placement > 0` (e.g. 4), keeps only episodes finishing `<= filter_top_placement`.
     """
     import numpy as np  # type: ignore
-    from src.local_infer_runner import smart_reroll_merge_action
+    from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
 
-    if teacher not in ("smart_reroll", "greedy_economy", "mixed_best"):
+    if teacher not in ("meta_hybrid", "smart_reroll", "greedy_economy", "mixed_best"):
         raise ValueError(f"Unsupported BC teacher: {teacher}")
 
     env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=obs_noise_dropout_prob)
@@ -6692,15 +7129,24 @@ def _collect_bc_dataset(
     tot_3star_kept = 0
     episodes_collected = max(0, int(episodes))
     episodes_kept = 0
-    teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    if teacher == "mixed_best":
+        teacher_counts: Dict[str, int] = {"greedy_economy": 0, "smart_reroll": 0}
+    else:
+        teacher_counts = {teacher: 0}
     max_rank = int(filter_top_placement)
+
+    teacher_dispatch = {
+        "meta_hybrid": meta_hybrid_action,
+        "greedy_economy": _greedy_economy_merge_action,
+        "smart_reroll": smart_reroll_merge_action,
+    }
 
     for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
         else:
             ep_teacher = teacher
-        teacher_fn = _greedy_economy_merge_action if ep_teacher == "greedy_economy" else smart_reroll_merge_action
+        teacher_fn = teacher_dispatch[ep_teacher]
 
         obs, info = env.reset(seed=base_seed + ep)
         done = False
@@ -7894,7 +8340,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bc-val-ratio", type=float, default=0.1, help="Episode-level validation split ratio for BC best-val restoration (default 0.1, clamped to [0.0, 0.4]).")
     parser.add_argument("--bc-filter-top-placement", type=int, default=0, help="Optional Filtered BC: keep only teacher episodes finishing <= this placement (0 = keep all, e.g. 4 = Top-4 only).")
     parser.add_argument("--bc-batch-size", type=int, default=512, help="Behavior Cloning mini-batch size.")
-    parser.add_argument("--bc-teacher", type=str, default="smart_reroll", choices=["smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default smart_reroll for consistent single-teacher labels).")
+    parser.add_argument("--bc-teacher", type=str, default="meta_hybrid", choices=["meta_hybrid", "smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default meta_hybrid).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
     parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
     parser.add_argument("--bc-min-avg-place", type=float, default=5.5, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
@@ -7968,7 +8414,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/local_infer_runner.py (499 lines)
+FILE: src/local_infer_runner.py (766 lines)
 ================================================================================
 """Advisory-only local inference runner for MCGG RL pipeline (v2)."""
 
@@ -7980,6 +8426,11 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.card_engine import (
+    get_effective_max_interest,
+    get_effective_reroll_cost,
+    resolve_card_obs_archetype,
+)
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_stub_and_guard import (
     DEFAULT_SAFETY_POLICY,
@@ -8076,7 +8527,7 @@ def _heuristic_fallback_action(state: GameState, mask: List[int], config: MCGGCo
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
                 sc = pref.get(c_key, 0)
                 if sc > best_score:
                     best_score = sc
@@ -8131,10 +8582,10 @@ def _heuristic_fallback_action(state: GameState, mask: List[int], config: MCGGCo
 
     # 5. Buy pairs (toward 2★/3★) or high-synergy units while preserving economy interest when healthy
     interest_step = int(config.economy.get("interest_step", 10))
-    max_interest = int(config.economy.get("max_interest", 4))
+    max_interest = get_effective_max_interest(state, config)
     interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
     max_interest_gold = (max_interest // interest_per) * interest_step
-    gold_floor = 0 if (state.hp <= 40 or state.round_num <= 4) else min(max_interest_gold, 20)
+    gold_floor = 0 if (state.hp <= 40 or state.round_num <= 4) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
     board_cap = state.level + state.bonus_capacity
 
     best_buy: Optional[Tuple[float, int]] = None
@@ -8189,7 +8640,7 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                c_key = state.card_offers[k] if k < len(state.card_offers) else ""
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
                 sc = pref.get(c_key, 0)
                 if sc > best_score:
                     best_score = sc
@@ -8270,10 +8721,10 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
 
     # Interest discipline
     interest_step = int(config.economy.get("interest_step", 10))
-    max_interest = int(config.economy.get("max_interest", 4))
+    max_interest = get_effective_max_interest(state, config)
     interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
     max_interest_gold = (max_interest // interest_per) * interest_step
-    gold_floor = 0 if (state.hp <= 35 or state.round_num <= 3) else min(max_interest_gold, 20)
+    gold_floor = 0 if (state.hp <= 35 or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
     board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
 
     # 6. Buy copies of owned units (prioritizing 2★ units chasing 3★, then pairs)
@@ -8307,7 +8758,7 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
 
     # 7. Level up to stable reroll bracket (Lv.6-7), then slow-roll above interest floor for 3★ upgrades
     xp_cost = int(config.economy["xp_buy_cost"])
-    reroll_cost = int(config.economy["reroll_cost"])
+    reroll_cost = get_effective_reroll_cost(state, config)
     target_roll_level = 6 if state.round_num <= 14 else 7
     if state.level < target_roll_level and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
@@ -8315,10 +8766,272 @@ def smart_reroll_merge_action(state: GameState, mask: List[int], config: MCGGCon
     # Slow-roll for 2★/3★ upgrades whenever holding 2★ carries or pairs and above interest floor
     has_chasing_target = bool(has_2star - has_3star) or any(c >= 2 for uid, c in copies_by_uid.items() if uid not in has_3star)
     if mask[layout["reroll_idx"]] == 1 and has_chasing_target and occupied_bench < layout["bench_size"]:
-        if state.gold - reroll_cost >= gold_floor:
+        if reroll_cost == 0 or state.gold - reroll_cost >= gold_floor:
             return layout["reroll_idx"]
 
     if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor + 8:
+        return layout["xp_idx"]
+
+    return 0
+
+
+def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) -> int:
+    """Parameterized high-tempo hybrid baseline (`MetaHybridBaseline`, v2.7.0).
+
+    Combines `GreedyEconomy`'s interest & Lv.7->8->9 tempo leveling curve + synergy prioritization
+    with `SmartReroll`'s 2★/3★ pair conversion, bench clutter clearing, full-board quality upgrades,
+    scouting-reactive formations, free-reroll usage, and low-HP emergency roll-down.
+    """
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+
+    # 1. Go Go Card selection (reroll once if both offers are low-value archetypes)
+    if layout["card_offset"] >= 0 and state.card_phase_active:
+        pref = {
+            "exp_or_capacity": 6,
+            "combat_buff": 5,
+            "economy": 5,
+            "equipment": 4,
+            "synergy": 3,
+            "hero_recruit": 2,
+        }
+        best_c: Optional[int] = None
+        best_score = -1
+        for k in range(2):
+            act = layout["card_offset"] + k
+            if mask[act] == 1:
+                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
+                sc = pref.get(c_key, 0)
+                if sc > best_score:
+                    best_score = sc
+                    best_c = act
+        reroll_card_act = layout["card_offset"] + 2
+        if best_score <= 2 and mask[reroll_card_act] == 1:
+            return reroll_card_act
+        if best_c is not None:
+            return best_c
+
+    # 2. Consume Choice Magic Crystal, equip items, and use Commander Skill
+    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
+        return layout["crystal_idx"]
+    for k in range(layout["item_bag_size"]):
+        if mask[layout["equip_offset"] + k] == 1:
+            return layout["equip_offset"] + k
+    cmd_idx = layout.get("cmd_skill_idx", -1)
+    if cmd_idx >= 0 and mask[cmd_idx] == 1:
+        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+            return cmd_idx
+
+    # 3. Scouting-reactive formation toggle (ANTI_ASSASSIN when facing assassin threat)
+    if len(state.board) >= 3 and not state.formation_changed_this_round:
+        want_anti_assn = (state.next_opp_assassin_count >= 2) or (
+            state.next_opp_assassin_count < 0 and state.lobby_assassin_threat_ratio >= 0.5
+        )
+        desired_form = 1 if want_anti_assn else 0
+        f_act = layout["formation_offset"] + desired_form
+        if state.formation_id != desired_form and mask[f_act] == 1:
+            return f_act
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    syn_next_threshold: Dict[str, int] = {}
+    for sdef in config.synergies:
+        cur_c = syn_counts.get(sdef.id, 0)
+        nxt = next((t for t in sdef.thresholds if t > cur_c), None)
+        if nxt is not None:
+            syn_next_threshold[sdef.id] = nxt - cur_c
+
+    def _unit_board_value(uid: str, star: int, item_cnt: int = 0) -> float:
+        udef = unit_map[uid]
+        syn_val = 0.0
+        for s in udef.synergies:
+            dist = syn_next_threshold.get(s)
+            if dist == 1:
+                syn_val += 3.5
+            elif syn_counts.get(s, 0) >= 1:
+                syn_val += 1.8
+        return (star ** 1.7) * (5.5 + udef.cost * 2.2) + syn_val + item_cnt * 3.0
+
+    # 4. Deploy strongest bench unit if board has space
+    best_deploy: Optional[Tuple[float, int]] = None
+    for j in range(layout["bench_size"]):
+        act = layout["deploy_offset"] + j
+        if mask[act] == 1 and j < len(state.bench) and state.bench[j] is not None:
+            inst = state.bench[j]
+            val = _unit_board_value(inst.unit_id, inst.star, len(inst.items))
+            if best_deploy is None or val > best_deploy[0]:
+                best_deploy = (val, act)
+    if best_deploy is not None:
+        return best_deploy[1]
+
+    # Count copies & stars across board + bench
+    copies_by_uid: Dict[str, int] = {}
+    has_3star: set[str] = set()
+    has_2star: set[str] = set()
+    for u in state.board:
+        mc = get_merge_count_for_unit(u.unit_id, config)
+        copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+        if u.star >= 3:
+            has_3star.add(u.unit_id)
+        elif u.star == 2:
+            has_2star.add(u.unit_id)
+    for u in state.bench:
+        if u is not None:
+            mc = get_merge_count_for_unit(u.unit_id, config)
+            copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+            if u.star >= 3:
+                has_3star.add(u.unit_id)
+            elif u.star == 2:
+                has_2star.add(u.unit_id)
+
+    # 5. Always buy any shop unit that triggers an immediate merge (2★ or 3★)
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] == 1:
+            uid = state.shop[i]
+            if uid is not None and uid not in has_3star and can_buy_and_merge(state, uid, config):
+                return act
+
+    # 6. Upgrade full board by swapping out weakest non-itemized 1★ board unit for a much stronger bench unit
+    board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
+    if len(state.board) >= board_cap and state.prep_actions_this_round < max_prep - 2:
+        best_bench_val = -1.0
+        for inst in state.bench:
+            if inst is not None:
+                v = _unit_board_value(inst.unit_id, inst.star, len(inst.items))
+                if v > best_bench_val:
+                    best_bench_val = v
+        if best_bench_val > 0.0:
+            weak_cands: List[Tuple[float, int, int]] = []
+            for k, u in enumerate(state.board):
+                if u.star == 1 and len(u.items) == 0 and len(u.bonus_synergies) == 0:
+                    bv = _unit_board_value(u.unit_id, u.star, 0)
+                    if best_bench_val - bv >= 5.5:
+                        weak_cands.append((bv, k, copies_by_uid.get(u.unit_id, 1)))
+            if weak_cands:
+                weak_cands.sort(key=lambda t: t[0])
+                _, wk_idx, wk_copies = weak_cands[0]
+                recall_act = layout["recall_board_offset"] + wk_idx
+                sell_b_act = layout["sell_board_offset"] + wk_idx
+                if wk_copies >= 2 and mask[recall_act] == 1:
+                    return recall_act
+                if mask[sell_b_act] == 1:
+                    return sell_b_act
+
+    # 7. Clear low-value lone 1★ bench clutter when bench >= 6 so pairs & merges stay fluid
+    occupied_bench = sum(1 for b in state.bench if b is not None)
+    if occupied_bench >= 6:
+        clutter_cands: List[Tuple[Tuple[int, int, int], int]] = []
+        for j in range(layout["bench_size"]):
+            inst = state.bench[j]
+            if inst is not None and inst.star == 1 and copies_by_uid.get(inst.unit_id, 0) == 1:
+                act = layout["sell_offset"] + j
+                if mask[act] == 1:
+                    udef = unit_map[inst.unit_id]
+                    syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+                    clutter_cands.append(((udef.cost if udef.cost >= 4 else 0, syn_overlap, udef.cost), act))
+        if clutter_cands:
+            clutter_cands.sort(key=lambda item: item[0])
+            return clutter_cands[0][1]
+
+    # Interest & tempo leveling parameters
+    interest_step = int(config.economy.get("interest_step", 10))
+    max_interest = get_effective_max_interest(state, config)
+    interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
+    max_interest_gold = (max_interest // interest_per) * interest_step
+    low_hp = state.hp <= 38
+    gold_floor = 0 if (low_hp or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
+
+    # 8. Buy high-value shop units (free slots, pairs, high-tier carries, synergy upgrades)
+    best_buy: Optional[Tuple[float, int]] = None
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] != 1:
+            continue
+        uid = state.shop[i]
+        if uid is None or uid not in unit_map or uid in has_3star:
+            continue
+        udef = unit_map[uid]
+        is_free = (state.free_shop_buys_left > 0) or (i < len(state.shop_free_slots) and bool(state.shop_free_slots[i]))
+        eff_cost = 0 if is_free else udef.cost
+        owned_copies = copies_by_uid.get(uid, 0)
+        syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+        hits_threshold = any(syn_next_threshold.get(s) == 1 for s in udef.synergies)
+
+        if is_free:
+            score = 80.0 + udef.cost * 3.0 + owned_copies * 5.0
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif owned_copies >= 2 and (state.gold - eff_cost >= gold_floor or low_hp or udef.cost >= 3):
+            # Prioritize finishing pairs & 3★ on 2G+ carries without ruining economy on 1G late game
+            if owned_copies >= 3 and udef.cost == 1 and state.level >= 7 and owned_copies < 6:
+                continue
+            score = 45.0 + owned_copies * 7.0 + udef.cost * 3.0 + syn_overlap * 1.5
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif owned_copies == 1 and (state.gold - eff_cost >= gold_floor or state.round_num <= 5 or low_hp):
+            if udef.cost >= 2 or state.round_num <= 8:
+                score = 26.0 + udef.cost * 2.5 + syn_overlap * 2.0 + (4.0 if hits_threshold else 0.0)
+                if best_buy is None or score > best_buy[0]:
+                    best_buy = (score, act)
+        elif len(state.board) < board_cap:
+            score = 18.0 + udef.cost * 2.2 + syn_overlap * 2.5 + (6.0 if hits_threshold else 0.0)
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+        elif occupied_bench < 5 and (state.gold - eff_cost >= gold_floor) and (
+            hits_threshold or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 7)
+        ):
+            score = 12.0 + udef.cost * 2.5 + syn_overlap * 2.2 + (6.0 if hits_threshold else 0.0)
+            if best_buy is None or score > best_buy[0]:
+                best_buy = (score, act)
+    if best_buy is not None:
+        return best_buy[1]
+
+    # 9. Tempo leveling curve (push Lv.7 -> Lv.8 -> Lv.9 ahead of slow-roll lobbies)
+    xp_cost = int(config.economy["xp_buy_cost"])
+    max_level = int(config.economy["max_level"])
+    eff_reroll_cost = get_effective_reroll_cost(state, config)
+
+    # Always use free rerolls before ending prep when bench has room
+    if (
+        eff_reroll_cost == 0
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        return layout["reroll_idx"]
+
+    if state.round_num <= 4:
+        target_lvl = 4
+    elif state.round_num <= 7:
+        target_lvl = 6
+    elif state.round_num <= 11:
+        target_lvl = 7
+    elif state.round_num <= 16:
+        target_lvl = 8
+    else:
+        target_lvl = min(max_level, 9)
+
+    if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    # 10. Emergency low-HP roll-down OR Lv.8+ stabilization roll-down for 2★ carries
+    has_pairs_or_carries = any(
+        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
+    ) or bool(has_2star - has_3star)
+
+    if (
+        mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        if low_hp and state.level >= 6 and state.gold >= eff_reroll_cost + 2:
+            return layout["reroll_idx"]
+        if state.level >= 8 and has_pairs_or_carries and state.gold - eff_reroll_cost >= gold_floor:
+            return layout["reroll_idx"]
+
+    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10
+    if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
     return 0
@@ -11709,7 +12422,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: verification/verify_pipeline.py (2051 lines)
+FILE: verification/verify_pipeline.py (2276 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -12580,6 +13293,7 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
     _assert(xp_env.state.xp == 4, f"Expected agent starting xp==4, got {xp_env.state.xp}")
     for b in xp_env.lobby.bots:
         b.gold = 2
+        b.commander_id = ""
     xp_env.lobby.step_bots_prep(round_num=1, pool_remaining=xp_env.state.pool_remaining)
     for b in xp_env.lobby.bots:
         _assert(b.xp == 4, f"Round-1 XP parity failed for {b.bot_id} ({b.bot_style}): bot.xp={b.xp} != 4")
@@ -12828,17 +13542,34 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
             done_p = term_p or trunc_p
             steps_p += 1
 
-    # (5) Verify v2.6.3 RL reward shaping & training helper integrity
+    # (5) Verify v2.7.0 placement-aligned RL reward shaping & training helper integrity
     rew_cfg = cfg.raw.get("rewards", {})
-    _assert(abs(float(rew_cfg.get("star_2_upgrade_bonus", 0.0)) - 0.75) < 1e-6, f"Expected star_2_upgrade_bonus==0.75, got {rew_cfg.get('star_2_upgrade_bonus')}")
-    _assert(abs(float(rew_cfg.get("star_3_upgrade_bonus", 0.0)) - 4.5) < 1e-6, f"Expected star_3_upgrade_bonus==4.5, got {rew_cfg.get('star_3_upgrade_bonus')}")
+    pr = rew_cfg.get("placement_rewards", {})
+    _assert(
+        all(float(pr[str(r)]) > float(pr[str(r + 1)]) for r in range(1, 8)),
+        f"placement_rewards must be strictly monotonically decreasing 1st..8th: {pr}",
+    )
+    _assert(
+        float(pr["1"]) - float(pr["8"]) >= 50.0,
+        f"Expected strong placement spread (>=50.0), got {float(pr['1']) - float(pr['8'])}",
+    )
+    _assert(
+        0.0 < float(rew_cfg.get("star_2_upgrade_bonus", 0.0)) <= 0.15,
+        f"Expected placement-aligned star_2_upgrade_bonus in (0, 0.15], got {rew_cfg.get('star_2_upgrade_bonus')}",
+    )
+    _assert(
+        0.0 < float(rew_cfg.get("star_3_upgrade_bonus", 0.0)) <= 0.5,
+        f"Expected placement-aligned star_3_upgrade_bonus in (0, 0.5], got {rew_cfg.get('star_3_upgrade_bonus')}",
+    )
     from src.train_ppo import _detect_hardware_profile, _evaluate_baselines
 
     hw_chk = _detect_hardware_profile("auto")
     _assert(hw_chk["n_envs"] >= 1 and hw_chk["batch_size"] >= 256, f"Invalid hardware profile: {hw_chk}")
     base_chk = _evaluate_baselines(cfg, episodes=2, base_seed=5000)
     _assert(
-        "SmartRerollMergeBaseline" in base_chk and "GreedyEconomyMergeBaseline" in base_chk,
+        "MetaHybridBaseline" in base_chk
+        and "SmartRerollMergeBaseline" in base_chk
+        and "GreedyEconomyMergeBaseline" in base_chk,
         f"Missing baseline comparison keys: {base_chk.keys()}",
     )
 
@@ -13207,7 +13938,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and defaults.bc_critic_epochs == 12
         and abs(defaults.bc_lr - 1e-3) < 1e-9
         and defaults.bc_batch_size == 512
-        and defaults.bc_teacher == "smart_reroll",
+        and defaults.bc_teacher == "meta_hybrid",
         f"Unexpected BC CLI defaults: {defaults}",
     )
     parsed = parser.parse_args(
@@ -13739,6 +14470,212 @@ def verify_v266_replay_extractor(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v270_emblems_cards_rewards_and_hybrid(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.0 Commander Emblems lifecycle, modular card_engine.py, pool conservation, placement-aligned rewards, and MetaHybridBaseline."""
+    from src.card_engine import (
+        apply_card_effect,
+        consume_reroll_payment,
+        get_card_catalog,
+        get_effective_max_interest,
+        get_effective_reroll_cost,
+        on_card_round_start,
+        resolve_card_obs_archetype,
+        roll_card_offers,
+    )
+    from src.local_infer_runner import meta_hybrid_action
+    from src.state_schema import get_merge_count_for_unit
+    from src.train_ppo import _collect_bc_dataset
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    _assert(cfg.schema_version == "2.6.3", f"schema_version must remain 2.6.3, got {cfg.schema_version}")
+    _assert(get_observation_size(cfg) == 1712, f"obs_n must remain 1712, got {get_observation_size(cfg)}")
+    _assert(get_action_space_size(cfg) == 65, f"action_n must remain 65, got {get_action_space_size(cfg)}")
+    _assert(cfg.feature_flags.use_emblems is True, "feature_flags.use_emblems must default to True")
+
+    # 1. Verify all 7 Commander Emblems loaded & assigned to agent + all 7 bots
+    emblems = cfg.raw.get("emblem_archetypes", [])
+    _assert(len(emblems) == 7, f"Expected 7 emblem_archetypes, got {len(emblems)}")
+    emblem_ids = {str(e["id"]) for e in emblems}
+    env = MCGGSimEnv(config=cfg, seed=2701)
+    env.reset(seed=2701)
+    assert env.state is not None and env.lobby is not None
+    _assert(env.state.emblem_id in emblem_ids, f"Invalid agent emblem_id: {env.state.emblem_id}")
+    _assert(all(b.emblem_id in emblem_ids for b in env.lobby.bots), "Not all lobby bots received valid emblems")
+
+    # Verify emblem hooks fire in spatial combat via env._resolve_combat_with_hooks / resolve_spatial_combat_detailed
+    p_emb = next(e for e in emblems if e["id"] == env.state.emblem_id)
+    o_emb = env.lobby.get_bot_emblem_cfg(env.lobby.bots[0])
+    _assert(o_emb is not None and o_emb["id"] in emblem_ids, f"get_bot_emblem_cfg failed: {o_emb}")
+    cres = resolve_spatial_combat_detailed(
+        player_board=list(env.state.board),
+        opponent_board=list(env.lobby.bots[0].board),
+        round_num=5,
+        config=cfg,
+        rng=random.Random(2701),
+        match_bonus_synergies={},
+        player_emblem_cfg=p_emb,
+        opponent_emblem_cfg=o_emb,
+        player_lifesteal_buff=0.08,
+        player_shield_buff=0.12,
+    )
+    _assert(
+        f"emblem_{p_emb['id']}" in cres["mechanics_triggered"]
+        and f"emblem_{o_emb['id']}" in cres["mechanics_triggered"],
+        f"Emblem mechanics not triggered in spatial combat: {cres['mechanics_triggered']}",
+    )
+
+    # 2. Verify modular Go Go Card catalog (24 cards across blue/purple/orange mapping onto 6 canonical obs_archetype_id)
+    catalog = get_card_catalog(cfg)
+    _assert(len(catalog) >= 18, f"Expected >=18 catalog cards, got {len(catalog)}")
+    canon_archs = set(cfg.raw.get("card_effect_archetypes", {}).keys())
+    for cid, cdef in catalog.items():
+        obs_arch = resolve_card_obs_archetype(cid, cfg)
+        _assert(obs_arch in canon_archs, f"Card {cid} failed canonical obs_archetype_id mapping: {obs_arch}")
+
+    rng_c = random.Random(2702)
+    for rar in ("blue", "purple", "orange"):
+        offers = roll_card_offers(cfg, rarity=rar, rng=rng_c, count=2)
+        _assert(len(offers) == 2 and offers[0] != offers[1], f"Expected 2 distinct {rar} offers, got {offers}")
+        _assert(all(str(catalog[o].get("rarity")) == rar for o in offers), f"Rarity mismatch in {offers}")
+
+    # Verify obs encoding maps catalog card IDs into exact 1712 vector with non-zero offer one-hots
+    st_c = copy.deepcopy(env.state)
+    st_c.card_phase_active = True
+    st_c.card_offers = ["royal_treasury", "divine_blessing"]
+    obs_c = encode_observation(st_c, cfg)
+    _assert(len(obs_c) == 1712, f"Catalog card obs_n drift: {len(obs_c)}")
+    st_c_empty = copy.deepcopy(st_c)
+    st_c_empty.card_offers = []
+    _assert(obs_c != encode_observation(st_c_empty, cfg), "Catalog card_offers failed to encode via obs_archetype_id")
+
+    # 3. Verify card effects: free rerolls, reroll cost discount, max interest bonus, gold/round, heal, combat buffs, & pool-conserved hero grants
+    st_eff = copy.deepcopy(env.state)
+    st_eff.card_phase_active = False
+    st_eff.hp = 70
+    st_eff.gold = 0
+    expected_pool = sum(int(cfg.pool_sizes_by_cost[u.cost]) for u in cfg.units)
+
+    # Apply Endless Refresh (reroll_cost_discount=1, free_rerolls_per_round=2, gold_gain=6)
+    apply_card_effect(
+        entity=st_eff,
+        card_id="endless_refresh",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(1),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(st_eff.free_rerolls_left == 2 and st_eff.reroll_cost_discount == 1, f"Endless Refresh failed: {st_eff.free_rerolls_left}, {st_eff.reroll_cost_discount}")
+    st_eff.gold = 0
+    _assert(get_effective_reroll_cost(st_eff, cfg) == 0, "Effective reroll cost should be 0 while free_rerolls_left > 0")
+    layout = get_action_layout(cfg)
+    _assert(legal_action_mask(st_eff, cfg)[layout["reroll_idx"]] == 1, "Reroll must be legal at 0 gold when free_rerolls_left > 0")
+    _assert(consume_reroll_payment(st_eff, cfg) == 0 and st_eff.free_rerolls_left == 1, "Free reroll payment failed")
+    consume_reroll_payment(st_eff, cfg)
+    _assert(st_eff.free_rerolls_left == 0 and get_effective_reroll_cost(st_eff, cfg) == 1, "Discounted reroll cost should be 1")
+    st_eff.gold = 1
+    _assert(legal_action_mask(st_eff, cfg)[layout["reroll_idx"]] == 1, "Discounted reroll (1G) must be legal at 1 gold")
+    on_card_round_start(st_eff)
+    _assert(st_eff.free_rerolls_left == 2, "on_card_round_start failed to replenish free_rerolls_per_round")
+
+    # Apply Royal Treasury (max_interest_bonus=4, gold_per_round_bonus=2) & Divine Blessing (heal + aspd/ls/shield)
+    apply_card_effect(
+        entity=st_eff,
+        card_id="royal_treasury",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(2),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(get_effective_max_interest(st_eff, cfg) == int(cfg.economy["max_interest"]) + 4 and st_eff.gold_per_round_bonus == 2, "Royal Treasury modifiers failed")
+    apply_card_effect(
+        entity=st_eff,
+        card_id="divine_blessing",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(3),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(
+        st_eff.hp == 90
+        and st_eff.team_aspd_bonus_pct > 0.0
+        and st_eff.team_lifesteal_bonus_pct > 0.0
+        and st_eff.team_shield_bonus_pct > 0.0,
+        f"Divine Blessing heal/combat buffs failed: hp={st_eff.hp}",
+    )
+
+    # Pool conservation test for hero_recruit cards (both open bench & full bench)
+    pe = MCGGSimEnv(config=cfg, seed=2705)
+    pe.reset(seed=2705)
+    assert pe.state is not None and pe.lobby is not None
+    apply_card_effect(
+        entity=pe.state,
+        card_id="legendary_recruit",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(4),
+        pool_remaining=pe.state.pool_remaining,
+        apply_xp_fn=lambda dx: pe._apply_xp_and_level(pe.state, dx),
+        grant_items_fn=lambda n: pe._grant_random_items(pe.state, n),
+        grant_crystals_fn=lambda n: pe._grant_crystals(pe.state, n),
+        merge_fn=lambda ex: pe._try_merge_units(pe.state, extra_unit=ex),
+    )
+
+    def _count_total_copies(sim: MCGGSimEnv) -> int:
+        s = sim.state
+        assert s is not None
+        tot = sum(s.pool_remaining.values())
+        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.board)
+        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.bench if u is not None)
+        tot += sum(1 for u in s.shop if u is not None)
+        tot += sim.lobby.total_units_held_copies() if sim.lobby else 0
+        return tot
+
+    _assert(_count_total_copies(pe) == expected_pool, f"Pool leak after legendary_recruit: {_count_total_copies(pe)} != {expected_pool}")
+
+    # 4. Verify MetaHybridBaseline full-episode pool conservation & BC teacher collection
+    bc_mh = _collect_bc_dataset(cfg, episodes=3, teacher="meta_hybrid", base_seed=14000, obs_noise_dropout_prob=0.0)
+    _assert(
+        bc_mh["episodes_kept"] == 3 and bc_mh["obs"].shape[0] > 0 and bc_mh["teacher"] == "meta_hybrid",
+        f"meta_hybrid BC collection failed: {bc_mh['episodes_kept']}",
+    )
+    mh_env = MCGGSimEnv(config=cfg, seed=5000)
+    for ep_i in range(3):
+        _, inf_m = mh_env.reset(seed=5000 + ep_i)
+        done_m = False
+        steps_m = 0
+        while not done_m and steps_m < 600:
+            act_m = meta_hybrid_action(mh_env.state, inf_m["action_mask"], cfg)
+            _, _, term_m, trunc_m, inf_m = mh_env.step(act_m)
+            done_m = term_m or trunc_m
+            steps_m += 1
+        _assert(_count_total_copies(mh_env) == expected_pool, f"MetaHybrid ep {ep_i} pool leak: {_count_total_copies(mh_env)} != {expected_pool}")
+
+    return {
+        "status": "passed",
+        "schema_version": cfg.schema_version,
+        "obs_n": 1712,
+        "action_n": 65,
+        "emblems_loaded_and_wired": len(emblems),
+        "card_catalog_size": len(catalog),
+        "card_engine_effects_and_mask_verified": True,
+        "card_hero_pool_conserved": expected_pool,
+        "meta_hybrid_bc_samples_3ep": int(bc_mh["obs"].shape[0]),
+        "reward_placement_alignment_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -13754,6 +14691,7 @@ def main() -> None:
         "v25_combat_scouting_and_names": verify_v25_combat_scouting_and_names(project_root),
         "v264_training_and_onnx": verify_v264_training_and_onnx(project_root),
         "v266_replay_extractor": verify_v266_replay_extractor(project_root),
+        "v270_emblems_cards_rewards_and_hybrid": verify_v270_emblems_cards_rewards_and_hybrid(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
@@ -13775,9 +14713,9 @@ FILE: colab_bootstrap.ipynb (260 lines)
         "id": "6XC6oFz7Db43"
       },
       "source": [
-        "# MCGG RL Pipeline v2.6.10 (Single-Branch Decoupled Extractor Hotfix + Clean-Experiment Single-Teacher Episode-Split AdamW BC + Freeze-Aligned Cosine LR + Same-Seed 50-Ep Arbitration) — Google Colab Bootstrap\n",
+        "# MCGG RL Pipeline v2.7.0 (Simulator Realism Completion: 7 Emblems + 24-Card Engine + Placement-Aligned Rewards + MetaHybridBaseline Teacher) — Google Colab Bootstrap\n",
         "\n",
-        "Mounts Google Drive, installs RL dependencies, runs independent verification (`obs_n=1712`, `action_n=65`, 21 Commanders, Fire/Water Battle Spells, exact Crystal rules, decoupled zero-warning single-branch feature extraction, post-`learn()` ONNX export check, offline replay extractor, anti-forgetting actor-freeze & self-play gate), provides an instant `--eval-only` recovery cell, trains **Stage 1** hands-free (auto-archive prior checkpoints + `--no-share-features-extractor` + `--bc-teacher smart_reroll --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4` with Pre-PPO gate `--bc-min-avg-place 5.5` + `--actor-freeze-steps 100000` + freeze-aligned cosine PPO `--lr 8e-5 --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01` + exit-code-guarded Stage 1 best backup), upgrades via **Stage 2 Iterative ONNX Self-Play** with `--self-play-min-avg-place 4.8` quality gate and `--auto-unassign`, and inspects same-seed 50-episode metrics in `checkpoints/train_metrics.json`."
+        "Mounts Google Drive, installs RL dependencies, runs independent verification (`schema_version=2.6.3`, `obs_n=1712`, `action_n=65`, `914/914` pool conservation, 21 Commanders, 7 Commander Emblems, 24-card `src/card_engine.py`, Fire/Water Battle Spells, exact Crystal rules, decoupled zero-warning single-branch feature extraction, post-`learn()` ONNX export check, offline replay extractor), provides an instant `--eval-only` recovery cell, trains **Stage 1** hands-free (auto-archive prior checkpoints + `--no-share-features-extractor` + `--bc-teacher meta_hybrid --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4` with Pre-PPO gate `--bc-min-avg-place 5.5` + `--actor-freeze-steps 100000` + freeze-aligned cosine PPO `--lr 8e-5 --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01` + exit-code-guarded Stage 1 best backup), upgrades via **Stage 2 Iterative ONNX Self-Play** with `--self-play-min-avg-place 4.8` quality gate and `--auto-unassign`, and inspects same-seed 50-episode metrics across all 3 baselines (`MetaHybrid`, `GreedyEconomy`, `SmartReroll`) in `checkpoints/train_metrics.json`."
       ]
     },
     {
@@ -13850,7 +14788,7 @@ FILE: colab_bootstrap.ipynb (260 lines)
       },
       "outputs": [],
       "source": [
-        "# 2. Stage 1 Fresh v2.6.10 training (100% hands-free, exit-code guarded): Auto-Archive + Occupancy-Masked LayerNorm/ReLU + Decoupled Critic Extractor + Single-Teacher smart_reroll Episode-Split AdamW BC (600 eps, 25 epochs, val=10%) + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration + Guarded Stage 1 Best Backup\n",
+        "# 2. Stage 1 Fresh v2.7.0 training (100% hands-free, exit-code guarded): Auto-Archive + 7 Emblems + 24-Card Engine + Placement-Aligned Rewards + Occupancy-Masked LayerNorm/ReLU + Decoupled Critic Extractor + Single-Teacher meta_hybrid Episode-Split AdamW BC (600 eps, 25 epochs, val=10%) + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration + Guarded Stage 1 Best Backup\n",
         "import os, shutil, subprocess, sys\n",
         "from datetime import datetime, timezone\n",
         "from pathlib import Path\n",
@@ -13871,7 +14809,7 @@ FILE: colab_bootstrap.ipynb (260 lines)
         "    '--eval-freq', '100000',\n",
         "    '--eval-episodes', '30',\n",
         "    '--no-share-features-extractor',\n",
-        "    '--bc-teacher', 'smart_reroll',\n",
+        "    '--bc-teacher', 'meta_hybrid',\n",
         "    '--bc-episodes', '600',\n",
         "    '--bc-epochs', '25',\n",
         "    '--bc-critic-epochs', '12',\n",
@@ -14038,7 +14976,7 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ================================================================================
-FILE: configs/mcgg_config.json (5734 lines)
+FILE: configs/mcgg_config.json (5990 lines)
 ================================================================================
 {
   "schema_version": "2.6.3",
@@ -14049,7 +14987,8 @@ FILE: configs/mcgg_config.json (5734 lines)
     "use_synergies": true,
     "use_commanders": true,
     "use_lobby_bots": true,
-    "use_spatial_combat": true
+    "use_spatial_combat": true,
+    "use_emblems": true
   },
   "economy": {
     "starting_gold": 2,
@@ -18939,29 +19878,29 @@ FILE: configs/mcgg_config.json (5734 lines)
     }
   },
   "rewards": {
-    "win_round": 1.0,
-    "lose_round": -0.5,
-    "win_match": 10.0,
-    "lose_match": -10.0,
-    "hp_delta_weight": 0.05,
-    "synergy_step_bonus": 0.25,
+    "win_round": 0.5,
+    "lose_round": -0.35,
+    "win_match": 28.0,
+    "lose_match": -28.0,
+    "hp_delta_weight": 0.04,
+    "synergy_step_bonus": 0.12,
     "illegal_action_penalty": -0.1,
-    "star_2_upgrade_bonus": 0.75,
-    "star_3_upgrade_bonus": 4.5,
-    "star_3_high_cost_multiplier": 0.5,
-    "interest_earned_weight": 0.05,
+    "star_2_upgrade_bonus": 0.08,
+    "star_3_upgrade_bonus": 0.35,
+    "star_3_high_cost_multiplier": 0.2,
+    "interest_earned_weight": 0.1,
     "placement_rewards": {
-      "1": 15.0,
-      "2": 9.0,
-      "3": 5.0,
-      "4": 2.0,
-      "5": -2.0,
-      "6": -5.0,
-      "7": -8.0,
-      "8": -12.0
+      "1": 32.0,
+      "2": 24.0,
+      "3": 16.0,
+      "4": 8.0,
+      "5": -4.0,
+      "6": -12.0,
+      "7": -20.0,
+      "8": -28.0
     },
-    "star_3_five_cost_bonus": 8.0,
-    "ultra_synergy_bonus": 6.0
+    "star_3_five_cost_bonus": 1.0,
+    "ultra_synergy_bonus": 2.0
   },
   "manual_notes_metadata": {
     "notes_count": 2,
@@ -19771,6 +20710,261 @@ FILE: configs/mcgg_config.json (5734 lines)
       "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
       "lifesteal_pct": 0.02,
       "source_image": "data/Commander/Emblem (7).png"
+    }
+  ],
+  "emblem_archetypes": [
+    {
+      "id": "onslaught",
+      "name": "Onslaught",
+      "description": "Increase your Heroes' DMG by 2%.",
+      "dmg_inc_pct": 0.02,
+      "source_image": "data/Commander/Emblem (1).png"
+    },
+    {
+      "id": "aegis",
+      "name": "Aegis",
+      "description": "Reduce your Heroes' DMG taken by 2%.",
+      "dmg_red_pct": 0.02,
+      "source_image": "data/Commander/Emblem (2).png"
+    },
+    {
+      "id": "longevity",
+      "name": "Longevity",
+      "description": "Increase your Heroes' Max HP by 2%.",
+      "hp_pct": 0.02,
+      "source_image": "data/Commander/Emblem (3).png"
+    },
+    {
+      "id": "rejuvenate",
+      "name": "Rejuvenate",
+      "description": "Restore your Heroes' HP by 12 per second.",
+      "hp_regen_per_sec": 12.0,
+      "source_image": "data/Commander/Emblem (4).png"
+    },
+    {
+      "id": "thunderbolt",
+      "name": "Thunderbolt",
+      "description": "Increase your Heroes' Crit Rate by 4%.",
+      "crit_chance": 0.04,
+      "source_image": "data/Commander/Emblem (5).png"
+    },
+    {
+      "id": "gale",
+      "name": "Gale",
+      "description": "Increase your Heroes' ATK Speed by 2%.",
+      "aspd_pct": 0.02,
+      "source_image": "data/Commander/Emblem (6).png"
+    },
+    {
+      "id": "bloodthirst",
+      "name": "Bloodthirst",
+      "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
+      "lifesteal_pct": 0.02,
+      "source_image": "data/Commander/Emblem (7).png"
+    }
+  ],
+  "card_catalog": [
+    {
+      "id": "glittering_jewels",
+      "name": "Glittering Jewels",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 5,
+      "gold_gain": 2
+    },
+    {
+      "id": "steady_income",
+      "name": "Steady Income",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "gold_gain": 4,
+      "gold_per_round_bonus": 1
+    },
+    {
+      "id": "jump_the_gun",
+      "name": "Jump the Gun",
+      "rarity": "blue",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 10
+    },
+    {
+      "id": "thrifty_shop",
+      "name": "Thrifty Shop",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "free_rerolls_per_round": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "cyclical_support",
+      "name": "Cyclical Support",
+      "rarity": "blue",
+      "obs_archetype_id": "equipment",
+      "free_items": 1,
+      "gold_gain": 3
+    },
+    {
+      "id": "excellent_recruit_blue",
+      "name": "Excellent Recruit",
+      "rarity": "blue",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 2
+    },
+    {
+      "id": "crystal_spark",
+      "name": "Crystal Spark",
+      "rarity": "blue",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "team_atk_bonus_pct": 0.04
+    },
+    {
+      "id": "breath_of_berserk",
+      "name": "Breath of Berserk",
+      "rarity": "blue",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.08,
+      "team_lifesteal_bonus_pct": 0.06,
+      "commander_heal": 8
+    },
+    {
+      "id": "golden_interest",
+      "name": "Golden Interest",
+      "rarity": "purple",
+      "obs_archetype_id": "economy",
+      "gold_gain": 6,
+      "max_interest_bonus": 2
+    },
+    {
+      "id": "discount_market",
+      "name": "Discount Market",
+      "rarity": "purple",
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1,
+      "gold_gain": 4
+    },
+    {
+      "id": "fast_promotion",
+      "name": "Fast Promotion",
+      "rarity": "purple",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 16,
+      "gold_gain": 3
+    },
+    {
+      "id": "arsenal_supply",
+      "name": "Arsenal Supply",
+      "rarity": "purple",
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "elite_reinforcement",
+      "name": "Elite Reinforcement",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3,
+      "gold_gain": 2
+    },
+    {
+      "id": "emblem_resonance",
+      "name": "Emblem Resonance",
+      "rarity": "purple",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "team_hp_bonus_pct": 0.08,
+      "team_atk_bonus_pct": 0.06
+    },
+    {
+      "id": "vanguard_aegis",
+      "name": "Vanguard Aegis",
+      "rarity": "purple",
+      "obs_archetype_id": "combat_buff",
+      "team_hp_bonus_pct": 0.12,
+      "team_shield_bonus_pct": 0.12,
+      "commander_heal": 12
+    },
+    {
+      "id": "battle_frenzy",
+      "name": "Battle Frenzy",
+      "rarity": "purple",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.12,
+      "team_aspd_bonus_pct": 0.12,
+      "team_lifesteal_bonus_pct": 0.08
+    },
+    {
+      "id": "royal_treasury",
+      "name": "Royal Treasury",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "gold_gain": 14,
+      "max_interest_bonus": 4,
+      "gold_per_round_bonus": 2
+    },
+    {
+      "id": "endless_refresh",
+      "name": "Endless Refresh",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1,
+      "free_rerolls_per_round": 2,
+      "gold_gain": 6
+    },
+    {
+      "id": "team_expansion",
+      "name": "Team Expansion",
+      "rarity": "orange",
+      "obs_archetype_id": "exp_or_capacity",
+      "extra_capacity": 1,
+      "exp_gain": 8
+    },
+    {
+      "id": "grand_leveling",
+      "name": "Grand Leveling",
+      "rarity": "orange",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 28,
+      "gold_gain": 6
+    },
+    {
+      "id": "forge_mastery",
+      "name": "Forge Mastery",
+      "rarity": "orange",
+      "obs_archetype_id": "equipment",
+      "free_items": 3,
+      "team_atk_bonus_pct": 0.06
+    },
+    {
+      "id": "legendary_recruit",
+      "name": "Legendary Recruit",
+      "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
+    },
+    {
+      "id": "prismatic_crystal",
+      "name": "Prismatic Crystal",
+      "rarity": "orange",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 2,
+      "team_hp_bonus_pct": 0.1
+    },
+    {
+      "id": "divine_blessing",
+      "name": "Divine Blessing",
+      "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.18,
+      "team_hp_bonus_pct": 0.18,
+      "team_aspd_bonus_pct": 0.15,
+      "team_shield_bonus_pct": 0.15,
+      "team_lifesteal_bonus_pct": 0.1,
+      "commander_heal": 20
     }
   ]
 }
@@ -29054,24 +30248,24 @@ commanders_needs_manual_check = 0
 unmapped_stat_tables_records = 35
 
 ================================================================================
-FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
+FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (55 lines)
 ================================================================================
-# MCGG RL Pipeline v2.6.10 (Single-Branch Decoupled Extractor Hotfix + Clean-Experiment Single-Teacher Episode-Split AdamW BC + Freeze-Aligned Cosine LR + Same-Seed 50-Ep Arbitration) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.7.0 (Simulator Realism Completion, Placement-Aligned Reward Calibration & Schema Freeze) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.6.10** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65` unchanged) simulator, 21 Commanders, Fire/Water Battle Spells, 7 Emblems, exact Magic Crystal rules, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and clean-experiment BC→PPO training pipeline.
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.7.0** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65`, `914/914` pool conservation frozen) simulator, 21 Commanders, 7 Commander Emblems wired end-to-end, 24-card modular Go Go Card engine (`src/card_engine.py`), Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, `MetaHybridBaseline` teacher, live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and clean-experiment BC→PPO training pipeline.
 
 ---
 
-## 1. Verified Subsystems in v2.6.10
+## 1. Verified Subsystems in v2.7.0
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
 | **Economy, Leveling & 8-Player Parity** | Starting Lv.3 (`xp=4`), 2G start, starting units (`2×2G + 1×1G`), base income `5G`, interest (`+2/10G`, cap `4G`), win/loss streaks (`3/4/5+ -> +1/+2/+3G`), victory `+1G`, auto-XP `+2/round`, 100% exact unit sell refund (`sell_refund_full_cost=true`), exact Round-1 XP/Gold parity, economy-bot & bot-vs-bot commander/crystal/synergy parity | `bot.xp == agent.xp == 4` at Round 1; 60-ep symmetric lobby `AvgPlace=4.817`, `1st=11.7%`; zero hardcoded balance constants |
 | **Shared Pool & Data Integrity** | 53 heroes with official display names and 21 commanders (incl. `Ling`). 52/52 non-Alpha heroes have verified 1★/2★/3★ stats, 53/53 have real `initial_mana / mana_cap`, `Front Row = 36 DEF` / `Back Row = 24 DEF`, `shop_rollable=false` isolates 7G `Alpha` to `SPECTRE` ladder | Full 21-commander episode stress test: **0 pool leaks (`914/914`)**; `atk >= 50` & `mana_cap <= 150` (non-Kimmy) across all star tiers |
 | **All 21 Commanders (`commander_engine.py`)** | 10 Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice` (exact charges `[1,5,12]`), `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Lunox`, `Minotaur`, `Paquito`, `Vale`. 11 Passive/Combat: `Chou`, `Guinevere`, `Kagura`, `Lancelot`, `Layla`, `Ling` (PvP win-only stacking, skips Creep/losses), `Moskov`, `Nana`, `Ruby` (Cloak+Scythe), `Valir` (II-3 double card + rarity EXP), `Wanwan` | All 21 verified across combat & full-episode pool conservation; `allow_on_creep=false` for `Ling`/`Franco`/`Wanwan` |
-| **Battle Spells, Emblems & Magic Crystals** | Shared match element (`fire`/`water`) rolled per game; `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras (`team_aspd_aura_mult`, `team_shield_pct`); `exclusive_items` mapped via `obs_archetype_id` into `item_bag` obs (no RL blind spot). Stage II/III/IV Choice Magic Crystals (`[5, 12, 19]`, no IV-3 double-grant) use `crystal_offer_source="target_unit"` (up to 2 eligible unit synergies + 1 random) strictly excluding `mistbender`/`shadeweaver`/`frostrider`/`scavenger`/`phasewarper`. All 7 Emblems in `db/emblems_db.json` & `combat_sim.py` | `battle_spell_obs_distinct_verified=true`, `water_battle_spell_team_aura_verified=true`, `crystal_exclusion_verified=true` |
+| **Battle Spells, Emblems, Go Go Cards (`card_engine.py`) & Magic Crystals** | Shared match element (`fire`/`water`) rolled per game; `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras (`team_aspd_aura_mult`, `team_shield_pct`); `exclusive_items` mapped via `obs_archetype_id` into `item_bag` obs. **v2.7.0 Commander Emblem Lifecycle (`feature_flags.use_emblems=true`)**: all 7 emblems from `db/emblems_db.json` loaded in `emblem_archetypes`, assigned to agent + all 7 bots at match start, and passed as `player_emblem_cfg`/`opponent_emblem_cfg` into `resolve_spatial_combat_detailed`. **v2.7.0 Modular Go Go Card Engine (`src/card_engine.py`)**: 24 rarity-calibrated `card_catalog` entries across `blue`/`purple`/`orange` mapped via `obs_archetype_id` onto the 6 canonical archetypes (preserving `obs_n=1712`), supporting instant (`gold_gain`, `exp_gain`, `extra_capacity`, `free_items`, `free_crystals`, `commander_heal`, pool-conserved `free_heroes_count`+`free_heroes_cost_tier`) and persistent modifiers (`free_rerolls_per_round`, `reroll_cost_discount`, `max_interest_bonus`, `gold_per_round_bonus`, `team_atk/hp/aspd/lifesteal/shield_bonus_pct`) shared identically across `sim_env.py` and `lobby_bots.py`. Stage II/III/IV Choice Magic Crystals (`[5, 12, 19]`) exclude `mistbender`/`shadeweaver`/`frostrider`/`scavenger`/`phasewarper` | `emblems_loaded_and_wired=7`, `card_catalog_size=24`, `card_engine_effects_and_mask_verified=true`, `card_hero_pool_conserved=914`, `battle_spell_obs_distinct_verified=true`, `water_battle_spell_team_aura_verified=true`, `crystal_exclusion_verified=true` |
 | **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` (incl. `10-FAIRY TAIL` elemental rain, `10-Starbelle` 3-beam sweep, all 6 `Titan` Super Mecha unit traits, `Phasewarper`/`Echomancer`/`Frostrider`/`Mistbender` exact rules) | Collision-free 7×6 grid; 22 distinct combat mechanics verified in `verify_pipeline.py` |
-| **RL Representation, Anti-Forgetting BC→PPO, Auto-HW & Quality Gates** | `obs_n = 1712`, `action_n = 65`; **`SlotSharedMCGGExtractor` with `nn.LayerNorm` (8 blocks) + Occupancy-Masked Pooling (`mask_empty_slots=True`, zeroing empty-slot LayerNorm bias leakage across `mean`/`amax`/`slot_proj`) + `"activation_fn": nn.ReLU`**; **Decoupled Actor/Critic Feature Extractors (`--no-share-features-extractor`, default `False`)** initialized from BC-pretrained `pi_features_extractor` with **`v2.6.10` `_extract_branch_features()` single-branch extraction** (`BaseModel.extract_features(policy, obs_t, extractor)` — eliminates SB3/sb3-contrib tuple-return `TypeError` & `UserWarning` and skips redundant opposite-branch forward passes, plus `TF_ENABLE_ONEDNN_OPTS=0`); **v2.6.9 Clean-Experiment BC**: single-source-of-truth `_heuristic_fallback_action` for `greedy_economy`, default consistent single teacher `smart_reroll` (plus optional `--bc-filter-top-placement` Filtered BC), deterministic **episode-level train/val split (`--bc-val-ratio 0.1`, zero trajectory leakage)**, **`AdamW` (`--bc-weight-decay 1e-4`)**, best-val actor weight restoration before critic warm-up, `train_category_accuracies` + `val_category_accuracies`, Pre-PPO BC Quality Gate (`--bc-min-avg-place 5.5`) with `_maybe_unassign_colab` compute-leak guard; **Freeze-Aligned Cosine LR Schedule** (holds `base_lr` during `actor_freeze_steps`, decays `base_lr -> 0.1*base_lr` over unfrozen phase) & freeze-aware periodic eval skip; **Same-Seed 50-Episode Final Arbitration (`base_seed=5000`)** for `best/`; **Self-Play Quality Gate (`--self-play-min-avg-place 4.8`)** | `best_eval_50_episodes`, `bc_warmstart` (`best_val_loss`/`acc`, `train`/`val_category_accuracies`, `episodes_kept`/`collected`), `lr_freeze_frac`, `skipped_frozen_evals`, and `baseline_comparison_50_episodes` logged to `train_metrics.json`; single-branch extraction (zero `UserWarning`), occupancy masking, episode split, freeze-aligned LR & ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
+| **RL Representation, Placement-Aligned Rewards, Anti-Forgetting BC→PPO & MetaHybrid Teacher** | `obs_n = 1712`, `action_n = 65`; **v2.7.0 Placement-Aligned Rewards** (`placement_rewards`: `1st=+32 .. 8th=-28`, down-weighted `star_2=0.08`/`star_3=0.35`, `interest=0.10`) eliminating Reward-Placement Inversion (`AvgRew(MetaHybrid)=+29.079 > AvgRew(GreedyEconomy)=+9.659 > AvgRew(SmartReroll)=+7.992` matching `AvgPlace 2.76 < 4.30 < 4.60` on 50 seeds); **`MetaHybridBaseline` (`--bc-teacher meta_hybrid` default)** combining tempo leveling (`Lv.7->8->9`), synergy thresholds, pair conversion, bench clutter clearing, full-board quality swaps, scouting formations, free-reroll consumption & low-HP roll-down; `SlotSharedMCGGExtractor` (`nn.LayerNorm` + occupancy masking + `nn.ReLU`), decoupled actor/critic extractors with `_extract_branch_features()` single-branch zero-warning dispatch, episode-split `AdamW` BC + best-val restore + Pre-PPO gate (`_maybe_unassign_colab`), freeze-aligned cosine LR, 50-ep `best/` arbitration, & Self-Play Quality Gate | `reward_placement_alignment_verified=true`, `single_branch_feature_extraction_verified=true`, `best_eval_50_episodes`, `bc_warmstart` (`best_val_loss`/`acc`, `train`/`val_category_accuracies`), and 3-baseline `baseline_comparison_50_episodes` logged to `train_metrics.json`; ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
 | **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`: card pick/reroll, buy shop, reroll shop, buy XP, deploy/sell bench, sell/recall board, combat `END_PREP`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
 | **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector (verified on real 1★/2★/3★ frames), repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), Commander selector, `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots (`24/24` 1★, `Angela=2★`, `Cici=3★`, `GO_GO_BOX`, `test_01` equipment popup, `test_10` bench persistence) |
 
@@ -29079,34 +30273,33 @@ FILE: docs/REALISM_AUDIT_AND_ROADMAP.md (56 lines)
 
 ## 2. What Remains Approximated vs. Real MCGG (Honest Scope)
 
-1. **212 Individual Go Go Cards vs. 6 Archetypes:** All 212 cards in `db/cards_db.json` map into 6 archetypes (`economy`, `exp_or_capacity`, `equipment`, `hero_recruit`, `synergy`, `combat_buff`) scaled by Blue/Purple/Orange rarity (`1.0× / 1.35× / 1.75×`). Card-specific conditional build-around triggers are represented by their archetype effects.
+1. **212 Individual Go Go Cards vs. 24-Card Modular Catalog (`src/card_engine.py`):** All 212 OCR cards in `db/cards_db.json` are distilled into 24 parameterized `card_catalog` entries spanning `blue`/`purple`/`orange` rarities and all 6 canonical `obs_archetype_id` slots (`economy`, `exp_or_capacity`, `equipment`, `hero_recruit`, `synergy`, `combat_buff`), exercising instant & persistent mechanics while keeping `obs_n == 1712` frozen.
 2. **Exact Skill Geometry & Individual Item Actives:** 53 heroes use 6 parameterized skill templates (`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) on a `0.5s` tick grid rather than frame-accurate projectile travel or stasis actives.
-3. **Pre-Match Commander Emblems:** All 7 Emblems are parameterized in `db/emblems_db.json`, `mcgg_config.json`, and `combat_sim.py` (`player_emblem_cfg`), but intentionally omitted from `obs_n` during RL training since Emblems are fixed pre-match and symmetric across all 8 players.
+3. **Pre-Match Commander Emblems:** All 7 Emblems from `db/emblems_db.json` are active in combat for the agent and all 7 bots (`feature_flags.use_emblems=true`), while omitted from `obs_n` to keep `obs_n == 1712` frozen since pre-match Emblems are small passive stat modifiers (`2%`–`4%`).
 
 ---
 
-## 3. Verified v2.6.10 Benchmarks (`verify_pipeline.py` Exit Code `0`)
+## 3. Verified v2.7.0 Benchmarks (`verify_pipeline.py` Exit Code `0`)
 
 - **Command:** `python verification/verify_pipeline.py --project-root "<project_root>"` → **Exit Code `0`**
-- **Dimensions:** `schema_version = "2.6.3"` (unchanged) | `obs_n = 1712` | `action_n = 65` | `pool_total_conserved = 914`
+- **Dimensions:** `schema_version = "2.6.3"` (frozen) | `obs_n = 1712` | `action_n = 65` | `pool_total_conserved = 914`
 
-| Policy (30 Episodes, Mixed Lobby `smart_bot_ratio=0.6`, 21 Commanders) | Avg Placement | Top-4% | 1st% | Avg 3★ | Avg 2★ | Avg Round | Avg Wins | Avg Reward |
+| Policy (50 Same-Seed Episodes, `seed=5000..5049`, Mixed Lobby `smart_bot_ratio=0.6`, 21 Commanders, 7 Emblems, 24 Cards) | Avg Placement | Top-4% | 1st% | Avg 3★ | Avg 2★ | Avg Round | Avg Wins | Avg Reward |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `RandomMaskedPolicy` | 7.933 | 0.0% | 0.0% | 0.000 | 0.267 | 13.43 | 3.13 | -15.007 |
-| `GreedyEconomyMergeBaseline` | 4.400 | 56.7% | 10.0% | 0.000 | 6.300 | 20.67 | 11.37 | 13.158 |
-| `SmartRerollMergeBaseline` | **3.833** | **66.7%** | **23.3%** | **1.033** | **12.567** | **21.57** | **11.97** | **26.188** |
+| `MetaHybridBaseline` (`--bc-teacher meta_hybrid`) | **2.760** | **78.0%** | **42.0%** | **0.880** | **11.960** | **23.30** | **15.08** | **+29.079** |
+| `GreedyEconomyMergeBaseline` | 4.300 | 56.0% | 8.0% | 0.000 | 5.680 | 21.02 | 11.50 | +9.659 |
+| `SmartRerollMergeBaseline` | 4.600 | 50.0% | 18.0% | 0.880 | 11.360 | 20.52 | 11.10 | +7.992 |
 
-- **60-Episode True 8-Way Symmetry Test (`SmartReroll` vs 7 `SmartReroll` bots, `smart_bot_ratio=1.0`):**
-  - `AvgPlace = 4.817` | `Top4 = 43.3%` | `1st = 11.7%` | `Avg3★ = 0.850` (consistent with 8-player theoretical `4.50 / 50.0% / 12.5%`).
+- **Strict Reward-Placement Monotonicity Verified:** `AvgPlace (2.76 < 4.30 < 4.60)` strictly matches `AvgReward (+29.079 > +9.659 > +7.992)`.
 
 ---
 
-## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.6.10, Exit-Code-Guarded Backups)
+## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.7.0, Exit-Code-Guarded Backups)
 
 1. **Instant Recovery / Eval-Only (Colab Cell 1b — export ONNX & 50-ep `train_metrics.json` for an existing `.zip` without retraining):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --eval-only --checkpoint "$DRIVE_ROOT/checkpoints/ppo_mcgg.zip"`
-2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + Decoupled Occupancy-Masked LayerNorm/ReLU + Single-Teacher `smart_reroll` Episode-Split AdamW BC 600-ep + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration via `colab_bootstrap.ipynb` Cell 2):**
-   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --no-share-features-extractor --bc-teacher smart_reroll --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.5 --actor-freeze-steps 100000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
+2. **Stage 1 (Colab L4/A100 GPU — Hands-Free Auto-Archive + 7 Emblems + 24-Card Engine + Placement-Aligned Rewards + Single-Teacher `meta_hybrid` Episode-Split AdamW BC 600-ep + Pre-PPO Gate + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Same-Seed 50-Ep Best Arbitration via `colab_bootstrap.ipynb` Cell 2):**
+   `python -m src.train_ppo --project-root "$DRIVE_ROOT" --timesteps 1000000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 30 --no-share-features-extractor --bc-teacher meta_hybrid --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12 --bc-val-ratio 0.1 --bc-weight-decay 1e-4 --bc-end-prep-weight 1.0 --bc-min-avg-place 5.5 --actor-freeze-steps 100000 --lr 8e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --seed 42`
 3. **Stage 2 (Iterative ONNX Self-Play, `+500,000` steps resuming directly from Stage 1 peak `best/ppo_mcgg_best.zip` guarded by `--self-play-min-avg-place 4.8` via `colab_bootstrap.ipynb` Cell 3):**
    `python -m src.train_ppo --project-root "$DRIVE_ROOT" --resume --resume-checkpoint "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip" --timesteps 500000 --checkpoint-freq 50000 --eval-freq 100000 --eval-episodes 20 --self-play-model "$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.onnx" --self-play-ratio 0.5 --self-play-refresh-freq 100000 --self-play-min-avg-place 4.8 --lr 5e-5 --lr-schedule cosine --clip-range 0.15 --ent-coef 0.005 --target-kl 0.015 --n-epochs 4 --obs-noise 0.01 --device auto --auto-hw --auto-unassign --seed 42`
 4. **Offline Replay Video Extraction (optional local BC data augmentation):**

@@ -867,6 +867,7 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
     _assert(xp_env.state.xp == 4, f"Expected agent starting xp==4, got {xp_env.state.xp}")
     for b in xp_env.lobby.bots:
         b.gold = 2
+        b.commander_id = ""
     xp_env.lobby.step_bots_prep(round_num=1, pool_remaining=xp_env.state.pool_remaining)
     for b in xp_env.lobby.bots:
         _assert(b.xp == 4, f"Round-1 XP parity failed for {b.bot_id} ({b.bot_style}): bot.xp={b.xp} != 4")
@@ -1115,17 +1116,34 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
             done_p = term_p or trunc_p
             steps_p += 1
 
-    # (5) Verify v2.6.3 RL reward shaping & training helper integrity
+    # (5) Verify v2.7.0 placement-aligned RL reward shaping & training helper integrity
     rew_cfg = cfg.raw.get("rewards", {})
-    _assert(abs(float(rew_cfg.get("star_2_upgrade_bonus", 0.0)) - 0.75) < 1e-6, f"Expected star_2_upgrade_bonus==0.75, got {rew_cfg.get('star_2_upgrade_bonus')}")
-    _assert(abs(float(rew_cfg.get("star_3_upgrade_bonus", 0.0)) - 4.5) < 1e-6, f"Expected star_3_upgrade_bonus==4.5, got {rew_cfg.get('star_3_upgrade_bonus')}")
+    pr = rew_cfg.get("placement_rewards", {})
+    _assert(
+        all(float(pr[str(r)]) > float(pr[str(r + 1)]) for r in range(1, 8)),
+        f"placement_rewards must be strictly monotonically decreasing 1st..8th: {pr}",
+    )
+    _assert(
+        float(pr["1"]) - float(pr["8"]) >= 50.0,
+        f"Expected strong placement spread (>=50.0), got {float(pr['1']) - float(pr['8'])}",
+    )
+    _assert(
+        0.0 < float(rew_cfg.get("star_2_upgrade_bonus", 0.0)) <= 0.15,
+        f"Expected placement-aligned star_2_upgrade_bonus in (0, 0.15], got {rew_cfg.get('star_2_upgrade_bonus')}",
+    )
+    _assert(
+        0.0 < float(rew_cfg.get("star_3_upgrade_bonus", 0.0)) <= 0.5,
+        f"Expected placement-aligned star_3_upgrade_bonus in (0, 0.5], got {rew_cfg.get('star_3_upgrade_bonus')}",
+    )
     from src.train_ppo import _detect_hardware_profile, _evaluate_baselines
 
     hw_chk = _detect_hardware_profile("auto")
     _assert(hw_chk["n_envs"] >= 1 and hw_chk["batch_size"] >= 256, f"Invalid hardware profile: {hw_chk}")
     base_chk = _evaluate_baselines(cfg, episodes=2, base_seed=5000)
     _assert(
-        "SmartRerollMergeBaseline" in base_chk and "GreedyEconomyMergeBaseline" in base_chk,
+        "MetaHybridBaseline" in base_chk
+        and "SmartRerollMergeBaseline" in base_chk
+        and "GreedyEconomyMergeBaseline" in base_chk,
         f"Missing baseline comparison keys: {base_chk.keys()}",
     )
 
@@ -1494,7 +1512,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         and defaults.bc_critic_epochs == 12
         and abs(defaults.bc_lr - 1e-3) < 1e-9
         and defaults.bc_batch_size == 512
-        and defaults.bc_teacher == "smart_reroll",
+        and defaults.bc_teacher == "meta_hybrid",
         f"Unexpected BC CLI defaults: {defaults}",
     )
     parsed = parser.parse_args(
@@ -2026,6 +2044,212 @@ def verify_v266_replay_extractor(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v270_emblems_cards_rewards_and_hybrid(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.0 Commander Emblems lifecycle, modular card_engine.py, pool conservation, placement-aligned rewards, and MetaHybridBaseline."""
+    from src.card_engine import (
+        apply_card_effect,
+        consume_reroll_payment,
+        get_card_catalog,
+        get_effective_max_interest,
+        get_effective_reroll_cost,
+        on_card_round_start,
+        resolve_card_obs_archetype,
+        roll_card_offers,
+    )
+    from src.local_infer_runner import meta_hybrid_action
+    from src.state_schema import get_merge_count_for_unit
+    from src.train_ppo import _collect_bc_dataset
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    _assert(cfg.schema_version == "2.6.3", f"schema_version must remain 2.6.3, got {cfg.schema_version}")
+    _assert(get_observation_size(cfg) == 1712, f"obs_n must remain 1712, got {get_observation_size(cfg)}")
+    _assert(get_action_space_size(cfg) == 65, f"action_n must remain 65, got {get_action_space_size(cfg)}")
+    _assert(cfg.feature_flags.use_emblems is True, "feature_flags.use_emblems must default to True")
+
+    # 1. Verify all 7 Commander Emblems loaded & assigned to agent + all 7 bots
+    emblems = cfg.raw.get("emblem_archetypes", [])
+    _assert(len(emblems) == 7, f"Expected 7 emblem_archetypes, got {len(emblems)}")
+    emblem_ids = {str(e["id"]) for e in emblems}
+    env = MCGGSimEnv(config=cfg, seed=2701)
+    env.reset(seed=2701)
+    assert env.state is not None and env.lobby is not None
+    _assert(env.state.emblem_id in emblem_ids, f"Invalid agent emblem_id: {env.state.emblem_id}")
+    _assert(all(b.emblem_id in emblem_ids for b in env.lobby.bots), "Not all lobby bots received valid emblems")
+
+    # Verify emblem hooks fire in spatial combat via env._resolve_combat_with_hooks / resolve_spatial_combat_detailed
+    p_emb = next(e for e in emblems if e["id"] == env.state.emblem_id)
+    o_emb = env.lobby.get_bot_emblem_cfg(env.lobby.bots[0])
+    _assert(o_emb is not None and o_emb["id"] in emblem_ids, f"get_bot_emblem_cfg failed: {o_emb}")
+    cres = resolve_spatial_combat_detailed(
+        player_board=list(env.state.board),
+        opponent_board=list(env.lobby.bots[0].board),
+        round_num=5,
+        config=cfg,
+        rng=random.Random(2701),
+        match_bonus_synergies={},
+        player_emblem_cfg=p_emb,
+        opponent_emblem_cfg=o_emb,
+        player_lifesteal_buff=0.08,
+        player_shield_buff=0.12,
+    )
+    _assert(
+        f"emblem_{p_emb['id']}" in cres["mechanics_triggered"]
+        and f"emblem_{o_emb['id']}" in cres["mechanics_triggered"],
+        f"Emblem mechanics not triggered in spatial combat: {cres['mechanics_triggered']}",
+    )
+
+    # 2. Verify modular Go Go Card catalog (24 cards across blue/purple/orange mapping onto 6 canonical obs_archetype_id)
+    catalog = get_card_catalog(cfg)
+    _assert(len(catalog) >= 18, f"Expected >=18 catalog cards, got {len(catalog)}")
+    canon_archs = set(cfg.raw.get("card_effect_archetypes", {}).keys())
+    for cid, cdef in catalog.items():
+        obs_arch = resolve_card_obs_archetype(cid, cfg)
+        _assert(obs_arch in canon_archs, f"Card {cid} failed canonical obs_archetype_id mapping: {obs_arch}")
+
+    rng_c = random.Random(2702)
+    for rar in ("blue", "purple", "orange"):
+        offers = roll_card_offers(cfg, rarity=rar, rng=rng_c, count=2)
+        _assert(len(offers) == 2 and offers[0] != offers[1], f"Expected 2 distinct {rar} offers, got {offers}")
+        _assert(all(str(catalog[o].get("rarity")) == rar for o in offers), f"Rarity mismatch in {offers}")
+
+    # Verify obs encoding maps catalog card IDs into exact 1712 vector with non-zero offer one-hots
+    st_c = copy.deepcopy(env.state)
+    st_c.card_phase_active = True
+    st_c.card_offers = ["royal_treasury", "divine_blessing"]
+    obs_c = encode_observation(st_c, cfg)
+    _assert(len(obs_c) == 1712, f"Catalog card obs_n drift: {len(obs_c)}")
+    st_c_empty = copy.deepcopy(st_c)
+    st_c_empty.card_offers = []
+    _assert(obs_c != encode_observation(st_c_empty, cfg), "Catalog card_offers failed to encode via obs_archetype_id")
+
+    # 3. Verify card effects: free rerolls, reroll cost discount, max interest bonus, gold/round, heal, combat buffs, & pool-conserved hero grants
+    st_eff = copy.deepcopy(env.state)
+    st_eff.card_phase_active = False
+    st_eff.hp = 70
+    st_eff.gold = 0
+    expected_pool = sum(int(cfg.pool_sizes_by_cost[u.cost]) for u in cfg.units)
+
+    # Apply Endless Refresh (reroll_cost_discount=1, free_rerolls_per_round=2, gold_gain=6)
+    apply_card_effect(
+        entity=st_eff,
+        card_id="endless_refresh",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(1),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(st_eff.free_rerolls_left == 2 and st_eff.reroll_cost_discount == 1, f"Endless Refresh failed: {st_eff.free_rerolls_left}, {st_eff.reroll_cost_discount}")
+    st_eff.gold = 0
+    _assert(get_effective_reroll_cost(st_eff, cfg) == 0, "Effective reroll cost should be 0 while free_rerolls_left > 0")
+    layout = get_action_layout(cfg)
+    _assert(legal_action_mask(st_eff, cfg)[layout["reroll_idx"]] == 1, "Reroll must be legal at 0 gold when free_rerolls_left > 0")
+    _assert(consume_reroll_payment(st_eff, cfg) == 0 and st_eff.free_rerolls_left == 1, "Free reroll payment failed")
+    consume_reroll_payment(st_eff, cfg)
+    _assert(st_eff.free_rerolls_left == 0 and get_effective_reroll_cost(st_eff, cfg) == 1, "Discounted reroll cost should be 1")
+    st_eff.gold = 1
+    _assert(legal_action_mask(st_eff, cfg)[layout["reroll_idx"]] == 1, "Discounted reroll (1G) must be legal at 1 gold")
+    on_card_round_start(st_eff)
+    _assert(st_eff.free_rerolls_left == 2, "on_card_round_start failed to replenish free_rerolls_per_round")
+
+    # Apply Royal Treasury (max_interest_bonus=4, gold_per_round_bonus=2) & Divine Blessing (heal + aspd/ls/shield)
+    apply_card_effect(
+        entity=st_eff,
+        card_id="royal_treasury",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(2),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(get_effective_max_interest(st_eff, cfg) == int(cfg.economy["max_interest"]) + 4 and st_eff.gold_per_round_bonus == 2, "Royal Treasury modifiers failed")
+    apply_card_effect(
+        entity=st_eff,
+        card_id="divine_blessing",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(3),
+        pool_remaining=st_eff.pool_remaining,
+        apply_xp_fn=lambda _: None,
+        grant_items_fn=lambda _: None,
+        grant_crystals_fn=lambda _: None,
+        merge_fn=lambda _: 0.0,
+    )
+    _assert(
+        st_eff.hp == 90
+        and st_eff.team_aspd_bonus_pct > 0.0
+        and st_eff.team_lifesteal_bonus_pct > 0.0
+        and st_eff.team_shield_bonus_pct > 0.0,
+        f"Divine Blessing heal/combat buffs failed: hp={st_eff.hp}",
+    )
+
+    # Pool conservation test for hero_recruit cards (both open bench & full bench)
+    pe = MCGGSimEnv(config=cfg, seed=2705)
+    pe.reset(seed=2705)
+    assert pe.state is not None and pe.lobby is not None
+    apply_card_effect(
+        entity=pe.state,
+        card_id="legendary_recruit",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(4),
+        pool_remaining=pe.state.pool_remaining,
+        apply_xp_fn=lambda dx: pe._apply_xp_and_level(pe.state, dx),
+        grant_items_fn=lambda n: pe._grant_random_items(pe.state, n),
+        grant_crystals_fn=lambda n: pe._grant_crystals(pe.state, n),
+        merge_fn=lambda ex: pe._try_merge_units(pe.state, extra_unit=ex),
+    )
+
+    def _count_total_copies(sim: MCGGSimEnv) -> int:
+        s = sim.state
+        assert s is not None
+        tot = sum(s.pool_remaining.values())
+        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.board)
+        tot += sum((get_merge_count_for_unit(u.unit_id, cfg) ** (u.star - 1)) + u.alice_stacks for u in s.bench if u is not None)
+        tot += sum(1 for u in s.shop if u is not None)
+        tot += sim.lobby.total_units_held_copies() if sim.lobby else 0
+        return tot
+
+    _assert(_count_total_copies(pe) == expected_pool, f"Pool leak after legendary_recruit: {_count_total_copies(pe)} != {expected_pool}")
+
+    # 4. Verify MetaHybridBaseline full-episode pool conservation & BC teacher collection
+    bc_mh = _collect_bc_dataset(cfg, episodes=3, teacher="meta_hybrid", base_seed=14000, obs_noise_dropout_prob=0.0)
+    _assert(
+        bc_mh["episodes_kept"] == 3 and bc_mh["obs"].shape[0] > 0 and bc_mh["teacher"] == "meta_hybrid",
+        f"meta_hybrid BC collection failed: {bc_mh['episodes_kept']}",
+    )
+    mh_env = MCGGSimEnv(config=cfg, seed=5000)
+    for ep_i in range(3):
+        _, inf_m = mh_env.reset(seed=5000 + ep_i)
+        done_m = False
+        steps_m = 0
+        while not done_m and steps_m < 600:
+            act_m = meta_hybrid_action(mh_env.state, inf_m["action_mask"], cfg)
+            _, _, term_m, trunc_m, inf_m = mh_env.step(act_m)
+            done_m = term_m or trunc_m
+            steps_m += 1
+        _assert(_count_total_copies(mh_env) == expected_pool, f"MetaHybrid ep {ep_i} pool leak: {_count_total_copies(mh_env)} != {expected_pool}")
+
+    return {
+        "status": "passed",
+        "schema_version": cfg.schema_version,
+        "obs_n": 1712,
+        "action_n": 65,
+        "emblems_loaded_and_wired": len(emblems),
+        "card_catalog_size": len(catalog),
+        "card_engine_effects_and_mask_verified": True,
+        "card_hero_pool_conserved": expected_pool,
+        "meta_hybrid_bc_samples_3ep": int(bc_mh["obs"].shape[0]),
+        "reward_placement_alignment_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -2041,6 +2265,7 @@ def main() -> None:
         "v25_combat_scouting_and_names": verify_v25_combat_scouting_and_names(project_root),
         "v264_training_and_onnx": verify_v264_training_and_onnx(project_root),
         "v266_replay_extractor": verify_v266_replay_extractor(project_root),
+        "v270_emblems_cards_rewards_and_hybrid": verify_v270_emblems_cards_rewards_and_hybrid(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

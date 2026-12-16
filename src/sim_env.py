@@ -22,6 +22,13 @@ except ImportError:  # pragma: no cover
     gym = None
     spaces = None
 
+from src.card_engine import (
+    apply_card_effect,
+    consume_reroll_payment,
+    get_effective_max_interest,
+    on_card_round_start,
+    roll_card_offers,
+)
 from src.combat_sim import _round_base_damage, resolve_spatial_combat_detailed
 from src.commander_engine import (
     apply_commander_hp_damage,
@@ -129,6 +136,10 @@ class MCGGSimEnv(_BaseEnv):
         }
         self._commander_map: Dict[str, Dict[str, Any]] = {
             str(c["id"]): c for c in self.config.raw.get("commander_archetypes", [])
+        }
+        emblem_list = self.config.raw.get("emblem_archetypes") or self.config.raw.get("commander_emblems", [])
+        self._emblem_map: Dict[str, Dict[str, Any]] = {
+            str(e["id"]): e for e in emblem_list if isinstance(e, dict) and e.get("id")
         }
         self.lobby = LobbyManager(self.config, self._rng) if self.config.feature_flags.use_lobby_bots else None
         self._next_pairing: Optional[Dict[str, Any]] = None
@@ -610,9 +621,8 @@ class MCGGSimEnv(_BaseEnv):
         cap = int(self.config.board.get("crystal_bag_size", 3))
         state.crystal_bag = min(cap, state.crystal_bag + count)
 
-    def _roll_card_offers(self, count: int = 2) -> List[str]:
-        keys = list(self._card_effects.keys()) or ["economy", "combat_buff"]
-        return [self._rng.choice(keys) for _ in range(count)]
+    def _roll_card_offers(self, count: int = 2, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
+        return roll_card_offers(self.config, rarity=rarity, rng=self._rng, count=count, exclude_ids=exclude_ids)
 
     def _grant_battle_spell_pick(self, state: GameState) -> None:
         """I-1 Creep reward: offer 3 random Battle Spells from the match element (Fire or Water) and pick 1."""
@@ -692,11 +702,17 @@ class MCGGSimEnv(_BaseEnv):
                 merge_fn=lambda ex: self._try_merge_units(state, extra_unit=ex),
             )
 
+        if self.config.feature_flags.use_cards and state.round_num >= 2:
+            on_card_round_start(state)
+
         if self.config.feature_flags.use_cards and state.round_num in self._card_round_indices:
             card_cfg = self.config.board.get("gogo_card_rounds", {})
             state.card_phase_active = True
             state.current_card_rarity = self._card_round_rarities.get(state.round_num, "blue")
-            state.card_offers = self._roll_card_offers(int(card_cfg.get("offers_per_player", 2)))
+            state.card_offers = self._roll_card_offers(
+                int(card_cfg.get("offers_per_player", 2)),
+                rarity=state.current_card_rarity,
+            )
             state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
             if self.config.feature_flags.use_commanders:
                 cmd_def = self._commander_map.get(state.commander_id, {})
@@ -755,7 +771,15 @@ class MCGGSimEnv(_BaseEnv):
             p_cmd_cfg = dict(self._commander_map.get(state.commander_id, {})) if self.config.feature_flags.use_commanders else {}
             if p_cmd_cfg:
                 p_cmd_cfg["_runtime_duel_wins"] = int(state.commander_state.get("ling_duel_wins", 0))
+            p_emblem_cfg = (
+                dict(self._emblem_map.get(state.emblem_id, {}))
+                if (self.config.feature_flags.use_emblems and state.emblem_id in self._emblem_map)
+                else None
+            )
             o_cmd_cfg: Dict[str, Any] = {}
+            o_emblem_cfg: Optional[Dict[str, Any]] = None
+            opp_ls_buff = 0.0
+            opp_sh_buff = 0.0
             if is_creep_round:
                 opp_board = self._build_creep_wave(state.round_num)
                 opp_hp_buff, opp_atk_buff, opp_aspd_buff = -0.35, -0.30, 0.0
@@ -765,13 +789,17 @@ class MCGGSimEnv(_BaseEnv):
                 opp_hp_buff, opp_atk_buff, opp_aspd_buff = (
                     self.lobby.get_bot_combat_buffs(paired_bot, state.round_num)
                     if self.lobby is not None
-                    else (paired_bot.team_hp_bonus_pct, paired_bot.team_atk_bonus_pct, 0.0)
+                    else (paired_bot.team_hp_bonus_pct, paired_bot.team_atk_bonus_pct, paired_bot.team_aspd_bonus_pct)
                 )
+                opp_ls_buff = float(getattr(paired_bot, "team_lifesteal_bonus_pct", 0.0))
+                opp_sh_buff = float(getattr(paired_bot, "team_shield_bonus_pct", 0.0))
                 opp_echo = paired_bot.echo_energy
                 if self.config.feature_flags.use_commanders:
                     o_cmd_cfg = dict(self._commander_map.get(paired_bot.commander_id, {}))
                     if o_cmd_cfg:
                         o_cmd_cfg["_runtime_duel_wins"] = int(paired_bot.commander_state.get("ling_duel_wins", 0))
+                if self.config.feature_flags.use_emblems and self.lobby is not None:
+                    o_emblem_cfg = self.lobby.get_bot_emblem_cfg(paired_bot)
             elif self.lobby is not None:
                 return True, 0, 0, 0, 0, 0.0, 0.0, 0, 0, []
             else:
@@ -788,7 +816,7 @@ class MCGGSimEnv(_BaseEnv):
                 match_bonus_synergies=state.match_bonus_synergies,
                 player_hp_buff=state.team_hp_bonus_pct + cmd_hp_buff,
                 player_atk_buff=state.team_atk_bonus_pct + cmd_atk_buff,
-                player_aspd_buff=cmd_aspd_buff,
+                player_aspd_buff=state.team_aspd_bonus_pct + cmd_aspd_buff,
                 opponent_hp_buff=opp_hp_buff,
                 opponent_atk_buff=opp_atk_buff,
                 opponent_aspd_buff=opp_aspd_buff,
@@ -796,6 +824,12 @@ class MCGGSimEnv(_BaseEnv):
                 opponent_echo_energy=opp_echo,
                 player_cmd_cfg=p_cmd_cfg,
                 opponent_cmd_cfg=o_cmd_cfg,
+                player_emblem_cfg=p_emblem_cfg,
+                opponent_emblem_cfg=o_emblem_cfg,
+                player_lifesteal_buff=state.team_lifesteal_bonus_pct,
+                player_shield_buff=state.team_shield_bonus_pct,
+                opponent_lifesteal_buff=opp_ls_buff,
+                opponent_shield_buff=opp_sh_buff,
             )
             return (
                 bool(res["player_won"]),
@@ -881,6 +915,10 @@ class MCGGSimEnv(_BaseEnv):
             cmd_id = self._rng.choice(list(self._commander_map.keys()))
             start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
+        emblem_id = ""
+        if self.config.feature_flags.use_emblems and self._emblem_map:
+            emblem_id = self._rng.choice(list(self._emblem_map.keys()))
+
         thresholds = {int(k): int(v) for k, v in self.config.economy["level_xp_thresholds"].items()}
         start_xp = thresholds.get(start_lvl, 0)
 
@@ -897,6 +935,7 @@ class MCGGSimEnv(_BaseEnv):
             match_bonus_synergies=match_bonus,
             shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
             commander_id=cmd_id,
+            emblem_id=emblem_id,
             alive_bots_count=sum(1 for b in self.lobby.bots if b.alive) if self.lobby else 0,
             formation_id=0,
         )
@@ -978,25 +1017,27 @@ class MCGGSimEnv(_BaseEnv):
         if card_offset >= 0 and card_offset <= action < card_offset + 3:
             c_act = action - card_offset
             if c_act in (0, 1) and c_act < len(state.card_offers):
-                picked_type = state.card_offers[c_act]
-                eff = self._card_effects.get(picked_type, {})
-                rar_mults = self.config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
-                r_mult = float(rar_mults.get(state.current_card_rarity, 1.0))
-                state.active_cards.append(f"{state.current_card_rarity}:{picked_type}")
-                state.gold += int(round(int(eff.get("gold_gain", 0)) * r_mult))
-                if int(eff.get("exp_gain", 0)) > 0:
-                    self._apply_xp_and_level(state, int(round(int(eff["exp_gain"]) * r_mult)))
-                state.bonus_capacity += int(eff.get("extra_capacity", 0))
-                state.team_atk_bonus_pct += float(eff.get("team_atk_pct", 0.0)) * r_mult
-                state.team_hp_bonus_pct += float(eff.get("team_hp_pct", 0.0)) * r_mult
-                if int(eff.get("free_items", 0)) > 0:
-                    self._grant_random_items(state, int(eff["free_items"]))
-                if int(eff.get("free_crystals", 0)) > 0:
-                    self._grant_crystals(state, int(eff["free_crystals"]))
+                picked_card = state.card_offers[c_act]
+                reward += apply_card_effect(
+                    entity=state,
+                    card_id=picked_card,
+                    rarity=state.current_card_rarity,
+                    config=self.config,
+                    rng=self._rng,
+                    pool_remaining=state.pool_remaining,
+                    apply_xp_fn=lambda dxp: self._apply_xp_and_level(state, dxp),
+                    grant_items_fn=lambda n: self._grant_random_items(state, n),
+                    grant_crystals_fn=lambda n: self._grant_crystals(state, n),
+                    merge_fn=lambda ex: self._try_merge_units(state, extra_unit=ex),
+                )
                 if state.extra_card_picks_pending > 0:
                     state.extra_card_picks_pending -= 1
                     card_cfg = self.config.board.get("gogo_card_rounds", {})
-                    state.card_offers = self._roll_card_offers(int(card_cfg.get("offers_per_player", 2)))
+                    state.card_offers = self._roll_card_offers(
+                        int(card_cfg.get("offers_per_player", 2)),
+                        rarity=state.current_card_rarity,
+                        exclude_ids=[picked_card],
+                    )
                     state.card_rerolls_left = int(card_cfg.get("rerolls_per_player", 2))
                 else:
                     state.card_phase_active = False
@@ -1004,7 +1045,11 @@ class MCGGSimEnv(_BaseEnv):
                     state.card_rerolls_left = 0
             elif c_act == 2 and state.card_rerolls_left > 0:
                 state.card_rerolls_left -= 1
-                state.card_offers = self._roll_card_offers(len(state.card_offers) or 2)
+                state.card_offers = self._roll_card_offers(
+                    len(state.card_offers) or 2,
+                    rarity=state.current_card_rarity,
+                    exclude_ids=list(state.card_offers),
+                )
 
         elif 1 <= action <= shop_slots:
             slot = action - 1
@@ -1039,7 +1084,7 @@ class MCGGSimEnv(_BaseEnv):
                         reward += self._try_merge_units(state, extra_unit=new_inst)
 
         elif action == reroll_idx:
-            state.gold -= int(self.config.economy["reroll_cost"])
+            consume_reroll_payment(state, self.config)
             self._return_shop_to_pool(state.shop, state.pool_remaining)
             state.shop = self._roll_shop(state.level, state.pool_remaining)
             state.shop_free_slots = [False] * shop_slots
@@ -1312,7 +1357,7 @@ class MCGGSimEnv(_BaseEnv):
             else:
                 interest_step = max(1, int(self.config.economy["interest_step"]))
                 interest_per_step = int(self.config.economy.get("interest_per_step", 1))
-                max_interest = int(self.config.economy["max_interest"])
+                max_interest = get_effective_max_interest(state, self.config)
                 if bool(cmd_def.get("no_interest", False)):
                     interest = 0
                 else:
@@ -1354,7 +1399,7 @@ class MCGGSimEnv(_BaseEnv):
                                 state.pool_remaining[uid] = state.pool_remaining.get(uid, 0) + 1
                     state.alive_bots_count = sum(1 for b in self.lobby.bots if b.alive)
 
-                state.gold += base_income + interest + streak_bonus + cmd_gold
+                state.gold += base_income + interest + streak_bonus + cmd_gold + int(state.gold_per_round_bonus)
                 state.round_num += 1
                 state.prep_actions_this_round = 0
                 state.formation_changed_this_round = False

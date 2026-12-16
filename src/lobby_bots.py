@@ -6,6 +6,15 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.card_engine import (
+    apply_card_effect,
+    consume_reroll_payment,
+    get_effective_max_interest,
+    get_effective_reroll_cost,
+    on_card_round_start,
+    resolve_card_obs_archetype,
+    roll_card_offers,
+)
 from src.combat_sim import _round_base_damage
 from src.commander_engine import (
     apply_commander_hp_damage,
@@ -47,7 +56,17 @@ class BotPlayer:
     bonus_capacity: int = 0
     team_atk_bonus_pct: float = 0.0
     team_hp_bonus_pct: float = 0.0
+    team_aspd_bonus_pct: float = 0.0
+    team_lifesteal_bonus_pct: float = 0.0
+    team_shield_bonus_pct: float = 0.0
+    free_rerolls_left: int = 0
+    free_rerolls_per_round: int = 0
+    reroll_cost_discount: int = 0
+    max_interest_bonus: int = 0
+    gold_per_round_bonus: int = 0
+    active_cards: List[str] = field(default_factory=list)
     commander_id: str = ""
+    emblem_id: str = ""
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_special_progress: float = 0.0
@@ -103,6 +122,10 @@ class LobbyManager:
         self._commander_map: Dict[str, Dict[str, Any]] = {
             str(c["id"]): c for c in config.raw.get("commander_archetypes", [])
         }
+        emblem_list = config.raw.get("emblem_archetypes") or config.raw.get("commander_emblems", [])
+        self._emblem_map: Dict[str, Dict[str, Any]] = {
+            str(e["id"]): e for e in emblem_list if isinstance(e, dict) and e.get("id")
+        }
         self._creep_rounds_by_index: Dict[int, Dict[str, Any]] = {
             int(v["round_index"]): v
             for v in config.board.get("creep_rounds", {}).values()
@@ -135,8 +158,15 @@ class LobbyManager:
         cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
         hp_buff = bot.team_hp_bonus_pct + float(cmd_def.get("hp_bonus_pct", 0.0))
         atk_buff = bot.team_atk_bonus_pct + float(cmd_def.get("atk_bonus_pct", 0.0))
-        aspd_buff = float(cmd_def.get("aspd_per_round", 0.0)) * round_num
+        aspd_buff = bot.team_aspd_bonus_pct + float(cmd_def.get("aspd_per_round", 0.0)) * round_num
         return hp_buff, atk_buff, aspd_buff
+
+    def get_bot_emblem_cfg(self, bot: BotPlayer) -> Optional[Dict[str, Any]]:
+        """Return the bot's pre-match Commander Emblem config dict if emblems are enabled."""
+        if not self.config.feature_flags.use_emblems or not bot.emblem_id:
+            return None
+        cfg = self._emblem_map.get(bot.emblem_id)
+        return dict(cfg) if cfg is not None else None
 
     def init_lobby(
         self,
@@ -193,6 +223,10 @@ class LobbyManager:
                 cmd_id = self.rng.choice(cmd_keys)
                 start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
+            emblem_id = ""
+            if self.config.feature_flags.use_emblems and self._emblem_map:
+                emblem_id = self.rng.choice(list(self._emblem_map.keys()))
+
             new_bot = BotPlayer(
                 bot_id=f"bot_{b_idx + 1}",
                 hp=start_hp,
@@ -202,6 +236,7 @@ class LobbyManager:
                 board=board,
                 bench=[None] * bench_size,
                 commander_id=cmd_id,
+                emblem_id=emblem_id,
                 shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
                 formation_id=0,
                 bot_style=styles[b_idx] if b_idx < len(styles) else "economy",
@@ -419,32 +454,20 @@ class LobbyManager:
         max_items: int,
         use_bag: bool,
         rarity: str = "blue",
+        pool_remaining: Optional[Dict[str, int]] = None,
     ) -> None:
-        eff = self._card_effects.get(picked_key, {})
-        rar_mults = self.config.board.get("gogo_card_rounds", {}).get("rarity_multipliers", {})
-        r_mult = float(rar_mults.get(rarity, 1.0))
-        bot.gold += int(round(int(eff.get("gold_gain", 0)) * r_mult))
-        if int(eff.get("exp_gain", 0)) > 0:
-            self._apply_bot_xp(bot, int(round(int(eff["exp_gain"]) * r_mult)))
-        bot.bonus_capacity += int(eff.get("extra_capacity", 0))
-        bot.team_atk_bonus_pct += float(eff.get("team_atk_pct", 0.0)) * r_mult
-        bot.team_hp_bonus_pct += float(eff.get("team_hp_pct", 0.0)) * r_mult
-        free_items = int(eff.get("free_items", 0))
-        if free_items > 0 and self.config.feature_flags.use_items and self._item_ids:
-            bag_cap = int(self.config.board.get("item_bag_size", 6))
-            for _ in range(free_items):
-                it = self.rng.choice(self._item_ids)
-                if use_bag and len(bot.item_bag) < bag_cap:
-                    bot.item_bag.append(it)
-                elif bot.board:
-                    eligible = [u for u in bot.board if len(u.items) < max_items]
-                    if eligible:
-                        carrier = self._select_bot_item_target(it, eligible)
-                        carrier.items.append(it)
-        free_crystals = int(eff.get("free_crystals", 0))
-        if free_crystals > 0 and self.config.feature_flags.use_items:
-            cap = int(self.config.board.get("crystal_bag_size", 3))
-            bot.crystal_bag = min(cap, bot.crystal_bag + free_crystals)
+        apply_card_effect(
+            entity=bot,
+            card_id=picked_key,
+            rarity=rarity,
+            config=self.config,
+            rng=self.rng,
+            pool_remaining=pool_remaining if pool_remaining is not None else {},
+            apply_xp_fn=lambda dxp: self._apply_bot_xp(bot, dxp),
+            grant_items_fn=lambda n: self._grant_bot_items(bot, n, use_bag=use_bag),
+            grant_crystals_fn=lambda n: self._grant_bot_crystals(bot, n),
+            merge_fn=lambda ex: self._try_merge_bot(bot, extra_unit=ex, pool_remaining=pool_remaining),
+        )
 
     def _select_bot_item_target(self, item_id: str, eligible_units: List[UnitInstance]) -> UnitInstance:
         """Select optimal board unit using config-driven preferred_synergies and preferred_role."""
@@ -552,9 +575,8 @@ class LobbyManager:
         syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
         return owned * 10.0 + syn_overlap * 2.5 + udef.cost * 1.2
 
-    def _roll_card_offers(self) -> List[str]:
-        keys = list(self._card_effects.keys()) or ["economy", "combat_buff"]
-        return [self.rng.choice(keys) for _ in range(2)]
+    def _roll_card_offers(self, rarity: str = "blue", exclude_ids: Optional[List[str]] = None) -> List[str]:
+        return roll_card_offers(self.config, rarity=rarity, rng=self.rng, count=2, exclude_ids=exclude_ids)
 
     def _step_bot_with_actor(
         self,
@@ -614,7 +636,7 @@ class LobbyManager:
                 exp_bonus = int(cmd_def.get("exp_by_card_rarity", {}).get(card_rarity, 0))
                 if exp_bonus > 0:
                     self._apply_bot_xp(bot, exp_bonus)
-        card_offers = self._roll_card_offers() if card_phase_active else []
+        card_offers = self._roll_card_offers(rarity=card_rarity) if card_phase_active else []
         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2)) if card_phase_active else 0
 
         max_prep_steps = int(
@@ -649,7 +671,16 @@ class LobbyManager:
                 bonus_capacity=bot.bonus_capacity,
                 team_atk_bonus_pct=bot.team_atk_bonus_pct,
                 team_hp_bonus_pct=bot.team_hp_bonus_pct,
+                team_aspd_bonus_pct=bot.team_aspd_bonus_pct,
+                team_lifesteal_bonus_pct=bot.team_lifesteal_bonus_pct,
+                team_shield_bonus_pct=bot.team_shield_bonus_pct,
+                free_rerolls_left=bot.free_rerolls_left,
+                free_rerolls_per_round=bot.free_rerolls_per_round,
+                reroll_cost_discount=bot.reroll_cost_discount,
+                max_interest_bonus=bot.max_interest_bonus,
+                gold_per_round_bonus=bot.gold_per_round_bonus,
                 commander_id=bot.commander_id,
+                emblem_id=bot.emblem_id,
                 commander_shield=bot.commander_shield,
                 commander_skill_charges=bot.commander_skill_charges,
                 commander_special_progress=bot.commander_special_progress,
@@ -675,7 +706,9 @@ class LobbyManager:
 
             if action < 0 or action >= layout["total"] or mask[action] == 0:
                 if card_phase_active and card_offers:
-                    self._apply_card_effect_to_bot(bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity)
+                    self._apply_card_effect_to_bot(
+                        bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
                     card_phase_active = False
                     card_offers = []
                     card_rerolls_left = 0
@@ -688,10 +721,13 @@ class LobbyManager:
             if card_offset >= 0 and card_offset <= action < card_offset + 3:
                 c_act = action - card_offset
                 if c_act in (0, 1) and c_act < len(card_offers):
-                    self._apply_card_effect_to_bot(bot, card_offers[c_act], max_items, use_bag=True, rarity=card_rarity)
+                    picked_c = card_offers[c_act]
+                    self._apply_card_effect_to_bot(
+                        bot, picked_c, max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
                     if extra_card_picks > 0:
                         extra_card_picks -= 1
-                        card_offers = self._roll_card_offers()
+                        card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=[picked_c])
                         card_rerolls_left = int(self.config.board.get("gogo_card_rounds", {}).get("rerolls_per_player", 2))
                     else:
                         card_phase_active = False
@@ -699,7 +735,7 @@ class LobbyManager:
                         card_rerolls_left = 0
                 elif c_act == 2 and card_rerolls_left > 0:
                     card_rerolls_left -= 1
-                    card_offers = self._roll_card_offers()
+                    card_offers = self._roll_card_offers(rarity=card_rarity, exclude_ids=list(card_offers))
             elif 1 <= action <= shop_slots:
                 slot = action - 1
                 uid = shop[slot]
@@ -728,7 +764,7 @@ class LobbyManager:
                         elif can_buy_and_merge(bot_state, uid, self.config):
                             self._try_merge_bot(bot, extra_unit=new_inst, pool_remaining=pool_remaining)
             elif action == reroll_idx:
-                bot.gold -= int(self.config.economy["reroll_cost"])
+                consume_reroll_payment(bot, self.config)
                 for u_rem in shop:
                     if u_rem is not None:
                         pool_remaining[u_rem] = pool_remaining.get(u_rem, 0) + 1
@@ -817,7 +853,9 @@ class LobbyManager:
 
         # Guarantee card pick finishes if prep step budget exhausted during card phase
         if card_phase_active and card_offers:
-            self._apply_card_effect_to_bot(bot, card_offers[0], max_items, use_bag=True)
+            self._apply_card_effect_to_bot(
+                bot, card_offers[0], max_items, use_bag=True, rarity=card_rarity, pool_remaining=pool_remaining
+            )
 
         # Auto-fill empty board slots from bench up to capacity and ensure valid (row, col)
         cap = min(max_board_slots, bot.level + bot.bonus_capacity)
@@ -949,13 +987,16 @@ class LobbyManager:
 
             # Round 1 starts with starting_gold=2 (no pre-Round-1 income); end-of-round income/XP starts Round 2+
             if round_num >= 2:
+                eff_max_int = get_effective_max_interest(bot, self.config)
                 if bool(cmd_def.get("no_interest", False)):
                     interest = 0
                 else:
-                    interest = min(max_interest, (bot.gold // interest_step) * interest_per)
+                    interest = min(eff_max_int, (bot.gold // interest_step) * interest_per)
                 c_gold, c_xp = compute_commander_round_end_bonuses(cmd_def, bot, round_num - 1)
-                bot.gold += base_inc + interest + c_gold
+                bot.gold += base_inc + interest + c_gold + int(bot.gold_per_round_bonus)
                 self._apply_bot_xp(bot, int(self.config.economy.get("round_auto_xp", 2)) + c_xp)
+                if self.config.feature_flags.use_cards:
+                    on_card_round_start(bot)
 
             use_actor_loop = use_sp_for_bot or (bot.bot_style == "smart_reroll")
 
@@ -1049,9 +1090,14 @@ class LobbyManager:
                             self._apply_bot_xp(bot, exp_bonus)
                 pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
                 for _ in range(n_picks):
-                    offers = self._roll_card_offers()
-                    picked_key = max(offers, key=lambda k: pref.get(k, 0))
-                    self._apply_card_effect_to_bot(bot, picked_key, max_items, use_bag=False, rarity=card_rarity)
+                    offers = self._roll_card_offers(rarity=card_rarity)
+                    picked_key = max(
+                        offers,
+                        key=lambda k: pref.get(resolve_card_obs_archetype(k, self.config), 0),
+                    )
+                    self._apply_card_effect_to_bot(
+                        bot, picked_key, max_items, use_bag=False, rarity=card_rarity, pool_remaining=pool_remaining
+                    )
 
             if self.config.feature_flags.use_commanders and cmd_def:
                 econ_state = GameState(
@@ -1152,8 +1198,9 @@ class LobbyManager:
                 for uid in remaining_slots.values():
                     pool_remaining[uid] = pool_remaining.get(uid, 0) + 1
 
-                if rolls_left > 0 and bot.gold >= reroll_cost + (10 if bot.hp > 40 else 0):
-                    bot.gold -= reroll_cost
+                eff_rc = get_effective_reroll_cost(bot, self.config)
+                if rolls_left > 0 and (eff_rc == 0 or bot.gold >= eff_rc + (10 if bot.hp > 40 else 0)):
+                    consume_reroll_payment(bot, self.config)
                     rolls_left -= 1
                 else:
                     break
@@ -1227,7 +1274,21 @@ class LobbyManager:
     def _bot_strength(self, bot: BotPlayer, round_num: int) -> float:
         base = sum((u.star ** 1.5) * (1.0 + 0.5 * self.unit_map[u.unit_id].cost) * (1.0 + 0.15 * len(u.items)) for u in bot.board)
         hp_b, atk_b, aspd_b = self.get_bot_combat_buffs(bot, round_num)
-        buff = (1.0 + atk_b) * (1.0 + hp_b) * (1.0 + aspd_b * 0.5)
+        ls_b = float(getattr(bot, "team_lifesteal_bonus_pct", 0.0))
+        sh_b = float(getattr(bot, "team_shield_bonus_pct", 0.0))
+        emb = self.get_bot_emblem_cfg(bot)
+        emb_mult = 1.0
+        if emb:
+            emb_mult += (
+                float(emb.get("dmg_inc_pct", 0.0))
+                + float(emb.get("dmg_red_pct", 0.0))
+                + float(emb.get("hp_pct", 0.0))
+                + float(emb.get("aspd_pct", 0.0)) * 0.5
+                + float(emb.get("crit_chance", 0.0)) * 0.5
+                + float(emb.get("lifesteal_pct", 0.0)) * 0.5
+                + (0.02 if float(emb.get("hp_regen_per_sec", 0.0)) > 0.0 else 0.0)
+            )
+        buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * 0.6) * (1.0 + aspd_b * 0.5 + ls_b * 0.4) * emb_mult
         return base * buff * self.rng.uniform(0.9, 1.1)
 
     def resolve_bot_pairs_outcome(

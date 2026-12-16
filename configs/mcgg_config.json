@@ -7,7 +7,8 @@
     "use_synergies": true,
     "use_commanders": true,
     "use_lobby_bots": true,
-    "use_spatial_combat": true
+    "use_spatial_combat": true,
+    "use_emblems": true
   },
   "economy": {
     "starting_gold": 2,
@@ -4897,29 +4898,29 @@
     }
   },
   "rewards": {
-    "win_round": 1.0,
-    "lose_round": -0.5,
-    "win_match": 10.0,
-    "lose_match": -10.0,
-    "hp_delta_weight": 0.05,
-    "synergy_step_bonus": 0.25,
+    "win_round": 0.5,
+    "lose_round": -0.35,
+    "win_match": 28.0,
+    "lose_match": -28.0,
+    "hp_delta_weight": 0.04,
+    "synergy_step_bonus": 0.12,
     "illegal_action_penalty": -0.1,
-    "star_2_upgrade_bonus": 0.75,
-    "star_3_upgrade_bonus": 4.5,
-    "star_3_high_cost_multiplier": 0.5,
-    "interest_earned_weight": 0.05,
+    "star_2_upgrade_bonus": 0.08,
+    "star_3_upgrade_bonus": 0.35,
+    "star_3_high_cost_multiplier": 0.2,
+    "interest_earned_weight": 0.1,
     "placement_rewards": {
-      "1": 15.0,
-      "2": 9.0,
-      "3": 5.0,
-      "4": 2.0,
-      "5": -2.0,
-      "6": -5.0,
-      "7": -8.0,
-      "8": -12.0
+      "1": 32.0,
+      "2": 24.0,
+      "3": 16.0,
+      "4": 8.0,
+      "5": -4.0,
+      "6": -12.0,
+      "7": -20.0,
+      "8": -28.0
     },
-    "star_3_five_cost_bonus": 8.0,
-    "ultra_synergy_bonus": 6.0
+    "star_3_five_cost_bonus": 1.0,
+    "ultra_synergy_bonus": 2.0
   },
   "manual_notes_metadata": {
     "notes_count": 2,
@@ -5729,6 +5730,261 @@
       "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
       "lifesteal_pct": 0.02,
       "source_image": "data/Commander/Emblem (7).png"
+    }
+  ],
+  "emblem_archetypes": [
+    {
+      "id": "onslaught",
+      "name": "Onslaught",
+      "description": "Increase your Heroes' DMG by 2%.",
+      "dmg_inc_pct": 0.02,
+      "source_image": "data/Commander/Emblem (1).png"
+    },
+    {
+      "id": "aegis",
+      "name": "Aegis",
+      "description": "Reduce your Heroes' DMG taken by 2%.",
+      "dmg_red_pct": 0.02,
+      "source_image": "data/Commander/Emblem (2).png"
+    },
+    {
+      "id": "longevity",
+      "name": "Longevity",
+      "description": "Increase your Heroes' Max HP by 2%.",
+      "hp_pct": 0.02,
+      "source_image": "data/Commander/Emblem (3).png"
+    },
+    {
+      "id": "rejuvenate",
+      "name": "Rejuvenate",
+      "description": "Restore your Heroes' HP by 12 per second.",
+      "hp_regen_per_sec": 12.0,
+      "source_image": "data/Commander/Emblem (4).png"
+    },
+    {
+      "id": "thunderbolt",
+      "name": "Thunderbolt",
+      "description": "Increase your Heroes' Crit Rate by 4%.",
+      "crit_chance": 0.04,
+      "source_image": "data/Commander/Emblem (5).png"
+    },
+    {
+      "id": "gale",
+      "name": "Gale",
+      "description": "Increase your Heroes' ATK Speed by 2%.",
+      "aspd_pct": 0.02,
+      "source_image": "data/Commander/Emblem (6).png"
+    },
+    {
+      "id": "bloodthirst",
+      "name": "Bloodthirst",
+      "description": "Increase your Heroes' Hybrid Lifesteal by 2%.",
+      "lifesteal_pct": 0.02,
+      "source_image": "data/Commander/Emblem (7).png"
+    }
+  ],
+  "card_catalog": [
+    {
+      "id": "glittering_jewels",
+      "name": "Glittering Jewels",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "instant_free_rerolls": 5,
+      "gold_gain": 2
+    },
+    {
+      "id": "steady_income",
+      "name": "Steady Income",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "gold_gain": 4,
+      "gold_per_round_bonus": 1
+    },
+    {
+      "id": "jump_the_gun",
+      "name": "Jump the Gun",
+      "rarity": "blue",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 10
+    },
+    {
+      "id": "thrifty_shop",
+      "name": "Thrifty Shop",
+      "rarity": "blue",
+      "obs_archetype_id": "economy",
+      "free_rerolls_per_round": 1,
+      "gold_gain": 2
+    },
+    {
+      "id": "cyclical_support",
+      "name": "Cyclical Support",
+      "rarity": "blue",
+      "obs_archetype_id": "equipment",
+      "free_items": 1,
+      "gold_gain": 3
+    },
+    {
+      "id": "excellent_recruit_blue",
+      "name": "Excellent Recruit",
+      "rarity": "blue",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 2
+    },
+    {
+      "id": "crystal_spark",
+      "name": "Crystal Spark",
+      "rarity": "blue",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "team_atk_bonus_pct": 0.04
+    },
+    {
+      "id": "breath_of_berserk",
+      "name": "Breath of Berserk",
+      "rarity": "blue",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.08,
+      "team_lifesteal_bonus_pct": 0.06,
+      "commander_heal": 8
+    },
+    {
+      "id": "golden_interest",
+      "name": "Golden Interest",
+      "rarity": "purple",
+      "obs_archetype_id": "economy",
+      "gold_gain": 6,
+      "max_interest_bonus": 2
+    },
+    {
+      "id": "discount_market",
+      "name": "Discount Market",
+      "rarity": "purple",
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1,
+      "gold_gain": 4
+    },
+    {
+      "id": "fast_promotion",
+      "name": "Fast Promotion",
+      "rarity": "purple",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 16,
+      "gold_gain": 3
+    },
+    {
+      "id": "arsenal_supply",
+      "name": "Arsenal Supply",
+      "rarity": "purple",
+      "obs_archetype_id": "equipment",
+      "free_items": 2
+    },
+    {
+      "id": "elite_reinforcement",
+      "name": "Elite Reinforcement",
+      "rarity": "purple",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 3,
+      "gold_gain": 2
+    },
+    {
+      "id": "emblem_resonance",
+      "name": "Emblem Resonance",
+      "rarity": "purple",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 1,
+      "team_hp_bonus_pct": 0.08,
+      "team_atk_bonus_pct": 0.06
+    },
+    {
+      "id": "vanguard_aegis",
+      "name": "Vanguard Aegis",
+      "rarity": "purple",
+      "obs_archetype_id": "combat_buff",
+      "team_hp_bonus_pct": 0.12,
+      "team_shield_bonus_pct": 0.12,
+      "commander_heal": 12
+    },
+    {
+      "id": "battle_frenzy",
+      "name": "Battle Frenzy",
+      "rarity": "purple",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.12,
+      "team_aspd_bonus_pct": 0.12,
+      "team_lifesteal_bonus_pct": 0.08
+    },
+    {
+      "id": "royal_treasury",
+      "name": "Royal Treasury",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "gold_gain": 14,
+      "max_interest_bonus": 4,
+      "gold_per_round_bonus": 2
+    },
+    {
+      "id": "endless_refresh",
+      "name": "Endless Refresh",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "reroll_cost_discount": 1,
+      "free_rerolls_per_round": 2,
+      "gold_gain": 6
+    },
+    {
+      "id": "team_expansion",
+      "name": "Team Expansion",
+      "rarity": "orange",
+      "obs_archetype_id": "exp_or_capacity",
+      "extra_capacity": 1,
+      "exp_gain": 8
+    },
+    {
+      "id": "grand_leveling",
+      "name": "Grand Leveling",
+      "rarity": "orange",
+      "obs_archetype_id": "exp_or_capacity",
+      "exp_gain": 28,
+      "gold_gain": 6
+    },
+    {
+      "id": "forge_mastery",
+      "name": "Forge Mastery",
+      "rarity": "orange",
+      "obs_archetype_id": "equipment",
+      "free_items": 3,
+      "team_atk_bonus_pct": 0.06
+    },
+    {
+      "id": "legendary_recruit",
+      "name": "Legendary Recruit",
+      "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
+    },
+    {
+      "id": "prismatic_crystal",
+      "name": "Prismatic Crystal",
+      "rarity": "orange",
+      "obs_archetype_id": "synergy",
+      "free_crystals": 2,
+      "team_hp_bonus_pct": 0.1
+    },
+    {
+      "id": "divine_blessing",
+      "name": "Divine Blessing",
+      "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.18,
+      "team_hp_bonus_pct": 0.18,
+      "team_aspd_bonus_pct": 0.15,
+      "team_shield_bonus_pct": 0.15,
+      "team_lifesteal_bonus_pct": 0.1,
+      "commander_heal": 20
     }
   ]
 }

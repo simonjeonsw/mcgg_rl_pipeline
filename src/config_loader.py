@@ -23,6 +23,7 @@ class FeatureFlags:
     use_cards: bool = False
     use_synergies: bool = True
     use_commanders: bool = False
+    use_emblems: bool = True
     use_lobby_bots: bool = False
     use_spatial_combat: bool = False
 
@@ -34,6 +35,7 @@ class FeatureFlags:
             use_cards=bool(data.get("use_cards", False)),
             use_synergies=bool(data.get("use_synergies", True)),
             use_commanders=bool(data.get("use_commanders", False)),
+            use_emblems=bool(data.get("use_emblems", True)),
             use_lobby_bots=bool(data.get("use_lobby_bots", False)),
             use_spatial_combat=bool(data.get("use_spatial_combat", False)),
         )

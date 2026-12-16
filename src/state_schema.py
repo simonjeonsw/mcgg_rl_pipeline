@@ -48,7 +48,16 @@ class GameState:
     bonus_capacity: int = 0
     team_atk_bonus_pct: float = 0.0
     team_hp_bonus_pct: float = 0.0
+    team_aspd_bonus_pct: float = 0.0
+    team_lifesteal_bonus_pct: float = 0.0
+    team_shield_bonus_pct: float = 0.0
+    free_rerolls_left: int = 0
+    free_rerolls_per_round: int = 0
+    reroll_cost_discount: int = 0
+    max_interest_bonus: int = 0
+    gold_per_round_bonus: int = 0
     commander_id: str = ""
+    emblem_id: str = ""
     commander_shield: int = 0
     commander_skill_charges: int = 0
     commander_skill_ready: bool = False
@@ -127,6 +136,11 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
     }
 
     card_keys = list(config.raw.get("card_effect_archetypes", {}).keys()) or ["economy", "combat_buff"]
+    card_to_obs_archetype: Dict[str, str] = {
+        str(c["id"]): str(c.get("obs_archetype_id", ""))
+        for c in config.raw.get("card_catalog", [])
+        if isinstance(c, dict) and c.get("id") and c.get("obs_archetype_id")
+    }
     item_keys = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
     exclusive_to_obs_archetype: Dict[str, str] = {
         str(ex["id"]): str(ex.get("obs_archetype_id", ""))
@@ -177,6 +191,7 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
         "commander_map": {str(c["id"]): c for c in config.raw.get("commander_archetypes", [])},
         "card_keys": card_keys,
         "card_idx": {ck: i for i, ck in enumerate(card_keys)},
+        "card_to_obs_archetype": card_to_obs_archetype,
         "item_keys": item_keys,
         "item_idx": {ik: i for i, ik in enumerate(item_keys)},
         "exclusive_to_obs_archetype": exclusive_to_obs_archetype,
@@ -541,6 +556,7 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
     if config.feature_flags.use_cards:
         card_keys = meta["card_keys"]
         card_idx = meta["card_idx"]
+        card_map = meta.get("card_to_obs_archetype", {})
         obs.extend([
             1.0 if state.card_phase_active else 0.0,
             _clamp01(state.card_rerolls_left / 2.0),
@@ -551,8 +567,9 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
             offer_vec = [0.0] * len(card_keys)
             if state.card_phase_active and offer_pos < len(state.card_offers):
                 c_key = state.card_offers[offer_pos]
-                if c_key in card_idx:
-                    offer_vec[card_idx[c_key]] = 1.0
+                mapped_c = c_key if c_key in card_idx else card_map.get(c_key, "")
+                if mapped_c in card_idx:
+                    offer_vec[card_idx[mapped_c]] = 1.0
             obs.extend(offer_vec)
 
     if config.feature_flags.use_commanders:
@@ -611,7 +628,11 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
     shop_slots = layout["shop_slots"]
     bench_size = layout["bench_size"]
     max_board_slots = layout["max_board_slots"]
-    reroll_cost = int(config.economy["reroll_cost"])
+    base_reroll_cost = int(config.economy["reroll_cost"])
+    if state.free_rerolls_left > 0:
+        eff_reroll_cost = 0
+    else:
+        eff_reroll_cost = max(1, base_reroll_cost - max(0, int(state.reroll_cost_discount)))
     xp_cost = int(config.economy["xp_buy_cost"])
     max_level = int(config.economy["max_level"])
     unit_map: Dict[str, UnitDef] = config.unit_by_id
@@ -637,7 +658,7 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
             if state.gold >= eff_cost and (has_bench_space or can_buy_and_merge(state, uid, config) or alice_stackable):
                 mask[1 + i] = 1
 
-    if state.gold >= reroll_cost:
+    if state.gold >= eff_reroll_cost:
         mask[layout["reroll_idx"]] = 1
 
     if state.level < max_level and state.gold >= xp_cost:

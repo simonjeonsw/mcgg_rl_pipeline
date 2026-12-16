@@ -178,6 +178,8 @@ def _build_actors(
     team_cmd_cfg: Optional[Dict[str, Any]] = None,
     round_num: int = 1,
     team_emblem_cfg: Optional[Dict[str, Any]] = None,
+    team_lifesteal_buff: float = 0.0,
+    team_shield_buff: float = 0.0,
 ) -> Tuple[List[CombatActor], Dict[str, Dict[str, Any]]]:
     unit_map = config.unit_by_id
     raw_units_by_id = {str(u["id"]): u for u in config.raw.get("units", [])}
@@ -461,6 +463,8 @@ def _build_actors(
         hp *= (1.0 + team_hp_buff + hp_pct_bonus)
         atk *= (1.0 + team_atk_buff + atk_pct_bonus)
         aspd *= (1.0 + aspd_bonus + syn_aspd_pct)
+        lifesteal_pct += team_lifesteal_buff
+        syn_shield_pct += team_shield_buff
         init_shield = hp * syn_shield_pct if syn_shield_pct > 0.0 else 0.0
 
         has_backline = any(s in backline_roles for s in unit_syns)
@@ -822,6 +826,10 @@ def resolve_spatial_combat_detailed(
     opponent_cmd_cfg: Optional[Dict[str, Any]] = None,
     player_emblem_cfg: Optional[Dict[str, Any]] = None,
     opponent_emblem_cfg: Optional[Dict[str, Any]] = None,
+    player_lifesteal_buff: float = 0.0,
+    player_shield_buff: float = 0.0,
+    opponent_lifesteal_buff: float = 0.0,
+    opponent_shield_buff: float = 0.0,
 ) -> Dict[str, Any]:
     """Simulate collision-free 7x6 grid combat and return full outcome details."""
     base_dmg = _round_base_damage(round_num, config)
@@ -892,6 +900,8 @@ def resolve_spatial_combat_detailed(
         team_cmd_cfg=player_cmd_cfg,
         round_num=round_num,
         team_emblem_cfg=player_emblem_cfg,
+        team_lifesteal_buff=player_lifesteal_buff,
+        team_shield_buff=player_shield_buff,
     )
     e_actors, e_tier_mods = _build_actors(
         opponent_board, 1, config, match_bonus_synergies,
@@ -900,6 +910,8 @@ def resolve_spatial_combat_detailed(
         team_cmd_cfg=opponent_cmd_cfg,
         round_num=round_num,
         team_emblem_cfg=opponent_emblem_cfg,
+        team_lifesteal_buff=opponent_lifesteal_buff,
+        team_shield_buff=opponent_shield_buff,
     )
     all_actors = p_actors + e_actors
 
