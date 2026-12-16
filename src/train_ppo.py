@@ -1,4 +1,4 @@
-"""MaskablePPO training script (v2.6.9) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
+"""MaskablePPO training script (v2.6.10) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
 
 Loads all balance parameters from `configs/mcgg_config.json` via `config_loader`,
 trains using `sb3_contrib.MaskablePPO` with `ActionMasker` invalid-action masking
@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.sim_env import MCGGSimEnv
@@ -255,6 +256,28 @@ class ActorFreezeWarmupCallback(_SB3BaseCallback):
 
     def _on_training_end(self) -> None:
         self.unfreeze()
+
+
+def _extract_branch_features(policy: Any, obs_t: Any, branch: str = "pi") -> Any:
+    """Extract features for a single policy branch ('pi' or 'vf') without tuple-return or UserWarning.
+
+    In SB3 / `sb3-contrib`, `ActorCriticPolicy.extract_features(obs, features_extractor)` returns a
+    `(pi_features, vf_features)` tuple and emits a `UserWarning` whenever `share_features_extractor=False`.
+    Dispatching through `BaseModel.extract_features(policy, obs_t, extractor)` runs ONLY the requested
+    branch's extractor, always returns a single Tensor for both shared and decoupled policies, and emits
+    zero warnings. Falls back cleanly to `extractor(obs_t)` when `policy` is a lightweight mock or SB3 is absent.
+    """
+    if branch not in ("pi", "vf"):
+        raise ValueError(f"Unsupported policy branch '{branch}'; expected 'pi' or 'vf'.")
+    extractor = policy.pi_features_extractor if branch == "pi" else policy.vf_features_extractor
+    try:
+        from stable_baselines3.common.policies import BaseModel  # type: ignore
+
+        if isinstance(policy, BaseModel):
+            return BaseModel.extract_features(policy, obs_t, extractor)
+    except ImportError:
+        pass
+    return extractor(obs_t)
 
 
 def _export_policy_to_onnx(model: Any, obs_dim: int, onnx_path: Path) -> Optional[str]:
@@ -1256,7 +1279,7 @@ def _pretrain_behavior_cloning(
                 ob = torch.as_tensor(obs_arr[sl], dtype=torch.float32, device=device)
                 mb = torch.as_tensor(mask_arr[sl], dtype=torch.bool, device=device)
                 ab = torch.as_tensor(act_arr[sl], dtype=torch.long, device=device)
-                feats = model.policy.extract_features(ob, model.policy.pi_features_extractor)
+                feats = _extract_branch_features(model.policy, ob, branch="pi")
                 l_pi = model.policy.mlp_extractor.forward_actor(feats)
                 ml = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
                 l_val = F.cross_entropy(ml, ab)
@@ -1283,7 +1306,7 @@ def _pretrain_behavior_cloning(
             mask_b = torch.as_tensor(mask_arr[idx], dtype=torch.bool, device=device)
             act_b = torch.as_tensor(act_arr[idx], dtype=torch.long, device=device)
 
-            features = model.policy.extract_features(obs_b, model.policy.pi_features_extractor)
+            features = _extract_branch_features(model.policy, obs_b, branch="pi")
             latent_pi = model.policy.mlp_extractor.forward_actor(features)
             logits = model.policy.action_net(latent_pi)
             masked_logits = logits.masked_fill(~mask_b, -1e8)
@@ -1389,7 +1412,7 @@ def _pretrain_behavior_cloning(
                 for st in range(0, n_samples, bs):
                     ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
                     rb = torch.as_tensor(ret_arr[st : st + bs], dtype=torch.float32, device=device)
-                    vf_feat = model.policy.extract_features(ob, model.policy.vf_features_extractor)
+                    vf_feat = _extract_branch_features(model.policy, ob, branch="vf")
                     lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
                     vals = model.policy.value_net(lat_vf).squeeze(-1)
                     sq_err_sum += float(((vals - rb) ** 2).sum().item())
@@ -1430,9 +1453,9 @@ def _pretrain_behavior_cloning(
 
                     if extractors_shared:
                         with torch.no_grad():
-                            vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
+                            vf_feat = _extract_branch_features(model.policy, obs_b, branch="vf")
                     else:
-                        vf_feat = model.policy.extract_features(obs_b, model.policy.vf_features_extractor)
+                        vf_feat = _extract_branch_features(model.policy, obs_b, branch="vf")
                     lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
                     vals = model.policy.value_net(lat_vf).squeeze(-1)
                     c_loss = F.smooth_l1_loss(vals, ret_b)

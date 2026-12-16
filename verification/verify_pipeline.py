@@ -1369,6 +1369,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         _collect_bc_dataset,
         _compute_bc_category_accuracies,
         _export_policy_to_onnx,
+        _extract_branch_features,
         _greedy_economy_merge_action,
         _load_existing_best_state,
         _resolve_effective_hw_params,
@@ -1670,14 +1671,48 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     )
     bc_sr = bc_mix
 
-    # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly
-    #    AND verify v2.6.7 LayerNorm in SlotSharedMCGGExtractor + ReLU activation_fn in train_ppo
+    # 5. Guard that _export_policy_to_onnx never deep-copies model.policy directly,
+    #    verify v2.6.10 single-branch _extract_branch_features contract (pure-Python mock + source guard),
+    #    AND verify LayerNorm in SlotSharedMCGGExtractor + ReLU activation_fn + TF_ENABLE_ONEDNN_OPTS in train_ppo
     export_src = inspect.getsource(_export_policy_to_onnx)
     _assert("copy.deepcopy(model.policy)" not in export_src, "_export_policy_to_onnx must not deep-copy model.policy")
     train_ppo_file_src = (project_root / "src" / "train_ppo.py").read_text(encoding="utf-8")
     _assert("nn.LayerNorm(slot_hidden)" in train_ppo_file_src and "nn.LayerNorm(128)" in train_ppo_file_src and "nn.LayerNorm(features_dim)" in train_ppo_file_src, "SlotSharedMCGGExtractor missing LayerNorm layers")
     _assert("mask_empty_slots" in train_ppo_file_src and '"share_features_extractor": bool(share_features_extractor)' in train_ppo_file_src, "Missing v2.6.8 occupancy masking or decoupled extractor wiring")
     _assert('"activation_fn": nn.ReLU' in train_ppo_file_src, "train_ppo policy_kwargs missing '\"activation_fn\": nn.ReLU'")
+    _assert("model.policy.extract_features(" not in train_ppo_file_src, "Direct model.policy.extract_features() call found in train_ppo.py; use _extract_branch_features()")
+    _assert('TF_ENABLE_ONEDNN_OPTS' in train_ppo_file_src, "Missing TF_ENABLE_ONEDNN_OPTS=0 env default in train_ppo.py")
+
+    # Pure-Python mock test verifying _extract_branch_features dispatches ONLY to the requested branch and never returns a tuple
+    _branch_calls = {"pi": 0, "vf": 0, "policy_extract": 0}
+
+    def _mock_pi_ext(x: Any) -> Any:
+        _branch_calls["pi"] += 1
+        return f"pi_out:{x}"
+
+    def _mock_vf_ext(x: Any) -> Any:
+        _branch_calls["vf"] += 1
+        return f"vf_out:{x}"
+
+    def _mock_bad_extract(*_args: Any, **_kwargs: Any) -> Any:
+        _branch_calls["policy_extract"] += 1
+        raise AssertionError("Should never call policy.extract_features directly")
+
+    _mock_policy = SimpleNamespace(
+        pi_features_extractor=_mock_pi_ext,
+        vf_features_extractor=_mock_vf_ext,
+        extract_features=_mock_bad_extract,
+    )
+    _res_pi = _extract_branch_features(_mock_policy, "obs_sample", branch="pi")
+    _assert(not isinstance(_res_pi, tuple) and _res_pi == "pi_out:obs_sample" and _branch_calls == {"pi": 1, "vf": 0, "policy_extract": 0}, f"pi branch dispatch failed: {_res_pi}, {_branch_calls}")
+    _res_vf = _extract_branch_features(_mock_policy, "obs_sample", branch="vf")
+    _assert(not isinstance(_res_vf, tuple) and _res_vf == "vf_out:obs_sample" and _branch_calls == {"pi": 1, "vf": 1, "policy_extract": 0}, f"vf branch dispatch failed: {_res_vf}, {_branch_calls}")
+    _bad_branch_raised = False
+    try:
+        _extract_branch_features(_mock_policy, "obs_sample", branch="bad")
+    except ValueError:
+        _bad_branch_raised = True
+    _assert(_bad_branch_raised, "_extract_branch_features must raise ValueError for unsupported branch names")
 
     # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
     onnx_test_report: Dict[str, Any]
@@ -1744,7 +1779,9 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 model.policy.pi_features_extractor is not model.policy.vf_features_extractor,
                 "share_features_extractor=False failed to decouple pi and vf feature extractors",
             )
-            # Verify empty-slot invariance: perturbing non-occupied payload of an empty slot (occ=0) must NOT change output
+            # Verify empty-slot invariance AND single-branch _extract_branch_features (zero UserWarning, Tensor return for pi & vf)
+            import warnings as _warnings
+
             with torch.no_grad():
                 model.policy.set_training_mode(False)
                 z_a = torch.zeros((2, obs_n), dtype=torch.float32)
@@ -1756,22 +1793,39 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
                 f_b = model.policy.pi_features_extractor(z_b)
                 _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
 
-            # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO
-            bc_smoke = _pretrain_behavior_cloning(
-                model=model,
-                config=cfg,
-                bc_episodes=4,
-                bc_epochs=2,
-                bc_critic_epochs=2,
-                bc_lr=1e-3,
-                bc_batch_size=64,
-                bc_teacher="smart_reroll",
-                bc_val_ratio=0.25,
-                bc_weight_decay=1e-4,
-                seed=4242,
-                eval_episodes=1,
-                verbose=False,
-            )
+                with _warnings.catch_warnings(record=True) as _ext_warns:
+                    _warnings.simplefilter("always")
+                    feat_pi = _extract_branch_features(model.policy, z_a, branch="pi")
+                    feat_vf = _extract_branch_features(model.policy, z_a, branch="vf")
+                _assert(isinstance(feat_pi, torch.Tensor) and tuple(feat_pi.shape) == (2, 256), f"Unexpected pi branch feature output: {type(feat_pi)}")
+                _assert(isinstance(feat_vf, torch.Tensor) and tuple(feat_vf.shape) == (2, 256), f"Unexpected vf branch feature output: {type(feat_vf)}")
+                _ext_uwarns = [str(w.message) for w in _ext_warns if issubclass(w.category, UserWarning)]
+                _assert(len(_ext_uwarns) == 0, f"_extract_branch_features emitted unexpected UserWarning(s): {_ext_uwarns}")
+
+            # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO (must emit ZERO UserWarnings)
+            with _warnings.catch_warnings(record=True) as _bc_warns:
+                _warnings.simplefilter("always")
+                bc_smoke = _pretrain_behavior_cloning(
+                    model=model,
+                    config=cfg,
+                    bc_episodes=4,
+                    bc_epochs=2,
+                    bc_critic_epochs=2,
+                    bc_lr=1e-3,
+                    bc_batch_size=64,
+                    bc_teacher="smart_reroll",
+                    bc_val_ratio=0.25,
+                    bc_weight_decay=1e-4,
+                    seed=4242,
+                    eval_episodes=1,
+                    verbose=False,
+                )
+            _bc_ext_uwarns = [
+                str(w.message)
+                for w in _bc_warns
+                if issubclass(w.category, UserWarning) and "features_extractor" in str(w.message)
+            ]
+            _assert(len(_bc_ext_uwarns) == 0, f"Decoupled BC emitted features_extractor UserWarning(s): {_bc_ext_uwarns}")
             _assert(int(bc_smoke.get("samples", 0)) > 0 and int(bc_smoke.get("val_samples", 0)) > 0, f"BC val split failed: {bc_smoke}")
             _assert(bc_smoke.get("optimizer") == "AdamW" and bc_smoke.get("best_val_epoch") in (1, 2), f"BC AdamW/best_val metadata missing: {bc_smoke}")
             _assert(isinstance(bc_smoke.get("val_category_accuracies"), dict), f"Missing val_category_accuracies: {bc_smoke}")
@@ -1818,7 +1872,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
             with torch.no_grad():
                 model.policy.set_training_mode(False)
                 obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
-                feats = model.policy.extract_features(obs_t, model.policy.pi_features_extractor)
+                feats = _extract_branch_features(model.policy, obs_t, branch="pi")
                 lat_pi = model.policy.mlp_extractor.forward_actor(feats)
                 pt_logits = model.policy.action_net(lat_pi).cpu().numpy()
 
@@ -1829,6 +1883,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
             onnx_test_report = {
                 "status": "passed",
+                "zero_userwarning_decoupled_bc": True,
                 "rollout_export_ok": True,
                 "post_learn_export_ok": True,
                 "max_abs_logit_diff": round(max_abs_diff, 8),
@@ -1837,6 +1892,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 
     return {
         "status": "passed",
+        "single_branch_feature_extraction_verified": True,
         "greedy_baseline_ssot_verified": True,
         "auto_hw_l4_a100_512x8_and_cli_overrides_verified": True,
         "cli_v269_flags_verified": True,
