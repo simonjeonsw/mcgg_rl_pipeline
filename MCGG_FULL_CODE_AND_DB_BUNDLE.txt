@@ -1,14 +1,14 @@
-# MCGG RL Pipeline v2.7.1+ (Final Simulator Freeze + Per-Unit Ling Duel Stacks + Per-Commander ONNX Leaderboard Benchmark) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T10:27:49.808130+00:00
+# MCGG RL Pipeline v2.7.2 (Season 8 Meta Comps Engine: Shared configs/meta_comps.json + MetaCompBot Lobby Opponents + Overlay Goal-Comp & Positioning HUD + Per-Unit Ling Stacks + Commander Benchmark) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T10:42:45.054896+00:00
 # Root: C:\Users\Simon\Downloads\mcgg_rl_pipeline-20261216T002804Z-1-001\mcgg_rl_pipeline
 # Schema Version: 2.6.3 (Frozen) | obs_n: 1712 | action_n: 65 | Pool Invariant: sum(pool)+held-minted_clones==914 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION BENCHMARK (50 Same-Seed Episodes seed=5000..5049, v2.7.1)
-- Trained MaskablePPO (ppo_mcgg.onnx, 50 eps): AvgPlace=2.340 | Top4=84.0% | 1st=52.0% | Avg2★=9.400  | Avg3★=0.080 | AvgRew=+31.313
-- MetaHybridBaseline (50 eps):                 AvgPlace=2.860 | Top4=84.0% | 1st=32.0% | Avg2★=12.080 | Avg3★=0.860 | AvgRew=+27.989
-- SmartRerollMergeBaseline (50 eps):           AvgPlace=4.320 | Top4=56.0% | 1st=18.0% | Avg2★=11.800 | Avg3★=1.200 | AvgRew=+10.807
-- GreedyEconomyMergeBaseline (50 eps):         AvgPlace=4.360 | Top4=60.0% | 1st=12.0% | Avg2★=6.280  | Avg3★=0.000 | AvgRew=+9.710
+## LATEST VERIFICATION BENCHMARK (50 Same-Seed Episodes seed=5000..5049 with 2 MetaCompBots in Lobby, v2.7.2)
+- MetaHybridBaseline (50 eps, MetaCompBot lobby):     AvgPlace=2.720 | Top4=86.0% | 1st=26.0% | AvgRew=+28.093
+- ppo_mcgg.onnx v2.7.1 (50 eps, MetaCompBot lobby):   AvgPlace=2.780 | Top4=80.0% | 1st=32.0% | AvgRew=+26.918
+- GreedyEconomyMergeBaseline (30 eps, MetaCompBot):   AvgPlace=4.500 | Top4=63.3% | 1st=13.3% | AvgRew=+8.919
+- SmartRerollMergeBaseline (30 eps, MetaCompBot):     AvgPlace=4.967 | Top4=43.3% | 1st=13.3% | AvgRew=+4.276
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
@@ -16,20 +16,22 @@
 - src/state_schema.py (792 lines, 34241 bytes)
 - src/card_engine.py (379 lines, 15286 bytes)
 - src/commander_engine.py (594 lines, 26788 bytes)
+- src/meta_comps.py (403 lines, 17973 bytes)
 - src/combat_sim.py (1448 lines, 69217 bytes)
-- src/lobby_bots.py (1450 lines, 74333 bytes)
+- src/lobby_bots.py (1490 lines, 76507 bytes)
 - src/sim_env.py (1472 lines, 75057 bytes)
 - src/train_ppo.py (2304 lines, 106015 bytes)
 - src/local_infer_runner.py (986 lines, 43918 bytes)
 - src/cv_stub_and_guard.py (134 lines, 6281 bytes)
 - src/cv_adapter.py (1548 lines, 72943 bytes)
 - src/replay_extractor.py (570 lines, 23934 bytes)
-- src/overlay_advisor.py (657 lines, 28388 bytes)
+- src/overlay_advisor.py (715 lines, 30963 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- verification/verify_pipeline.py (2537 lines, 138833 bytes)
-- colab_bootstrap.ipynb (260 lines, 11979 bytes)
+- verification/verify_pipeline.py (2569 lines, 140718 bytes)
+- colab_bootstrap.ipynb (261 lines, 12061 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
-- configs/mcgg_config.json (6019 lines, 154195 bytes)
+- configs/mcgg_config.json (6020 lines, 154230 bytes)
+- configs/meta_comps.json (176 lines, 8419 bytes)
 - configs/cv_rois.json (100 lines, 4653 bytes)
 - db/units_db.json (4216 lines, 126497 bytes)
 - db/synergies_db.json (628 lines, 27084 bytes)
@@ -2043,6 +2045,413 @@ def execute_commander_active_skill(
     return shop, extra_reward
 
 ================================================================================
+FILE: src/meta_comps.py (403 lines)
+================================================================================
+"""Config-driven Season 8 Meta Composition loader, matcher, and MetaCompBot policy (v2.7.2).
+
+Reads `configs/meta_comps.json` and validates every hero/synergy ID against `MCGGConfig`.
+Shared by:
+  1) `LobbyManager` (`src/lobby_bots.py`) to run realistic `meta_comp` opponents that build
+     toward real current-season meta lineups without modifying `obs_n == 1712` or `action_n == 65`.
+  2) `MCGGOverlayApp` (`src/overlay_advisor.py`) to display the best-matching Goal Comp,
+     completion percentage, missing core heroes, recommended carry items, and positioning hints.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from src.card_engine import (
+    get_effective_max_interest,
+    get_effective_reroll_cost,
+    resolve_card_obs_archetype,
+)
+from src.config_loader import MCGGConfig, resolve_project_root
+from src.state_schema import (
+    GameState,
+    UnitInstance,
+    can_buy_and_merge,
+    compute_active_synergies,
+    get_action_layout,
+    get_merge_count_for_unit,
+)
+
+
+def load_meta_comps(
+    config: MCGGConfig,
+    project_root: Optional[Path] = None,
+    meta_comps_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Load and validate current-season meta comps from `configs/meta_comps.json` (cached on config)."""
+    if meta_comps_path is None:
+        cached = getattr(config, "_meta_comps_cache", None)
+        if cached is not None:
+            return cached
+
+    if meta_comps_path is not None:
+        path = Path(meta_comps_path)
+    else:
+        root = resolve_project_root(project_root)
+        path = root / "configs" / "meta_comps.json"
+    if not path.exists():
+        return []
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    unit_ids = set(config.unit_by_id.keys())
+    syn_ids = set(config.synergy_by_id.keys())
+    valid_comps: List[Dict[str, Any]] = []
+
+    for comp in raw.get("comps", []):
+        if not isinstance(comp, dict) or not comp.get("id"):
+            continue
+        core = [str(u) for u in comp.get("core_units", []) if str(u) in unit_ids]
+        flex = [str(u) for u in comp.get("flex_units", []) if str(u) in unit_ids]
+        syns = {str(k): int(v) for k, v in comp.get("target_synergies", {}).items() if str(k) in syn_ids}
+        if not core:
+            continue
+        cleaned = dict(comp)
+        cleaned["core_units"] = core
+        cleaned["flex_units"] = flex
+        cleaned["target_synergies"] = syns
+        valid_comps.append(cleaned)
+
+    if meta_comps_path is None:
+        setattr(config, "_meta_comps_cache", valid_comps)
+    return valid_comps
+
+
+def match_best_meta_comps(
+    board: Sequence[UnitInstance],
+    bench: Sequence[Optional[UnitInstance]],
+    config: MCGGConfig,
+    meta_comps: Optional[Sequence[Dict[str, Any]]] = None,
+    commander_id: str = "",
+    match_bonus_synergies: Optional[Dict[str, List[str]]] = None,
+    top_k: int = 2,
+) -> List[Dict[str, Any]]:
+    """Rank current-season meta comps against owned board/bench heroes, active synergies & commander."""
+    comps = list(meta_comps) if meta_comps is not None else load_meta_comps(config)
+    if not comps:
+        return []
+
+    unit_map = config.unit_by_id
+    item_names = {
+        str(it["id"]): str(it.get("name", it["id"]))
+        for it in config.raw.get("item_archetypes", [])
+        if isinstance(it, dict) and it.get("id")
+    }
+    owned_max_star: Dict[str, int] = {}
+    for u in board:
+        owned_max_star[u.unit_id] = max(owned_max_star.get(u.unit_id, 0), int(u.star))
+    for u in bench:
+        if u is not None:
+            owned_max_star[u.unit_id] = max(owned_max_star.get(u.unit_id, 0), int(u.star))
+
+    syn_counts = compute_active_synergies(list(board), config, match_bonus_synergies)
+    tier_bonus_map = {"S": 3.5, "A": 1.5, "B": 0.0}
+
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for comp in comps:
+        core = comp["core_units"]
+        flex = comp.get("flex_units", [])
+        target_syns = comp.get("target_synergies", {})
+
+        owned_core = [u for u in core if u in owned_max_star]
+        missing_core = [u for u in core if u not in owned_max_star]
+        owned_flex = [u for u in flex if u in owned_max_star]
+
+        score = tier_bonus_map.get(str(comp.get("tier", "A")), 0.0)
+        for uid in owned_core:
+            udef = unit_map.get(uid)
+            cost_w = (udef.cost if udef else 2) * 1.6
+            star_w = owned_max_star[uid] * 5.0
+            score += 8.0 + cost_w + star_w
+            if uid == comp.get("main_carry"):
+                score += 6.0
+        for uid in owned_flex:
+            score += 3.5 + owned_max_star[uid] * 1.5
+        for sid, target_cnt in target_syns.items():
+            cur_cnt = syn_counts.get(sid, 0)
+            score += min(cur_cnt, target_cnt) * 4.0
+        if commander_id and commander_id in comp.get("recommended_commanders", []):
+            score += 4.5
+
+        completion_pct = round(100.0 * len(owned_core) / max(1, len(core)), 1)
+        carry_id = str(comp.get("main_carry", ""))
+        tank_id = str(comp.get("main_tank", ""))
+        carry_name = unit_map[carry_id].name if carry_id in unit_map else carry_id
+        tank_name = unit_map[tank_id].name if tank_id in unit_map else tank_id
+        carry_item_names = [item_names.get(it_id, it_id) for it_id in comp.get("carry_items", [])]
+        missing_names = [unit_map[u].name if u in unit_map else u for u in missing_core]
+
+        scored.append(
+            (
+                score,
+                {
+                    "id": comp["id"],
+                    "name": comp["name"],
+                    "tier": comp.get("tier", "A"),
+                    "score": round(score, 2),
+                    "completion_pct": completion_pct,
+                    "owned_core_count": len(owned_core),
+                    "total_core_count": len(core),
+                    "missing_core": missing_core,
+                    "missing_core_names": missing_names,
+                    "main_carry_id": carry_id,
+                    "main_carry_name": carry_name,
+                    "main_tank_id": tank_id,
+                    "main_tank_name": tank_name,
+                    "carry_items": carry_item_names,
+                    "preferred_formation": int(comp.get("preferred_formation", 0)),
+                    "positioning_hint": str(comp.get("positioning_hint", "")),
+                },
+            )
+        )
+
+    scored.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
+    return [item for _, item in scored[: max(1, int(top_k))]]
+
+
+def meta_comp_bot_action(
+    state: GameState,
+    mask: List[int],
+    config: MCGGConfig,
+    target_comp: Dict[str, Any],
+) -> int:
+    """Goal-comp-driven competitive bot policy (`MetaCompBot`) targeting a Season 8 meta lineup.
+
+    Combines tempo economy/leveling (`Lv.7->8->9`), bench clutter clearing, full-board quality swaps,
+    and emergency roll-down with strong buy/deploy preference for `target_comp['core_units']`,
+    `target_comp['flex_units']`, and `target_comp['target_synergies']`.
+    """
+    layout = get_action_layout(config)
+    unit_map = config.unit_by_id
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+
+    core_set = set(target_comp.get("core_units", []))
+    flex_set = set(target_comp.get("flex_units", []))
+    target_syns = set(target_comp.get("target_synergies", {}).keys())
+    main_carry = str(target_comp.get("main_carry", ""))
+    pref_form = int(target_comp.get("preferred_formation", 0))
+
+    # 1. Go Go Card pick (favor exp/capacity, combat, economy, synergy)
+    if layout["card_offset"] >= 0 and state.card_phase_active:
+        pref = {
+            "exp_or_capacity": 6,
+            "combat_buff": 5,
+            "economy": 5,
+            "synergy": 4,
+            "equipment": 4,
+            "hero_recruit": 2,
+        }
+        best_c: Optional[int] = None
+        best_sc = -1
+        for k in range(2):
+            act = layout["card_offset"] + k
+            if mask[act] == 1:
+                arch = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
+                sc = pref.get(arch, 0)
+                if sc > best_sc:
+                    best_sc = sc
+                    best_c = act
+        reroll_c_act = layout["card_offset"] + 2
+        if best_sc <= 2 and mask[reroll_c_act] == 1:
+            return reroll_c_act
+        if best_c is not None:
+            return best_c
+
+    # 2. Consume crystal, equip items, and trigger active Commander Skill
+    if layout["crystal_idx"] >= 0 and mask[layout["crystal_idx"]] == 1:
+        return layout["crystal_idx"]
+    for k in range(layout["item_bag_size"]):
+        if mask[layout["equip_offset"] + k] == 1:
+            return layout["equip_offset"] + k
+    cmd_idx = layout.get("cmd_skill_idx", -1)
+    if cmd_idx >= 0 and mask[cmd_idx] == 1:
+        if state.commander_id != "franco" or len(state.commander_state.get("franco_loot", [])) >= 2 or state.hp <= 40:
+            return cmd_idx
+
+    # 3. Formation alignment (respect target comp preference or counter heavy assassin threat)
+    if len(state.board) >= 3 and not state.formation_changed_this_round:
+        desired_form = 1 if (state.next_opp_assassin_count >= 2 or pref_form == 1) else 0
+        f_act = layout["formation_offset"] + desired_form
+        if state.formation_id != desired_form and mask[f_act] == 1:
+            return f_act
+
+    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    board_uids = {u.unit_id for u in state.board}
+
+    def _comp_unit_value(uid: str, star: int, item_cnt: int = 0) -> float:
+        udef = unit_map[uid]
+        in_core = 14.0 if uid in core_set else (6.0 if uid in flex_set else 0.0)
+        carry_b = 7.0 if uid == main_carry else 0.0
+        syn_b = sum(3.2 for s in udef.synergies if s in target_syns)
+        syn_b += sum(1.5 for s in udef.synergies if syn_counts.get(s, 0) >= 1)
+        return (star ** 1.7) * (5.0 + udef.cost * 2.2) + in_core + carry_b + syn_b + item_cnt * 3.0
+
+    # 4. Deploy highest-value comp bench unit if board has space
+    best_dep: Optional[Tuple[float, int]] = None
+    for j in range(layout["bench_size"]):
+        act = layout["deploy_offset"] + j
+        if mask[act] == 1 and j < len(state.bench) and state.bench[j] is not None:
+            inst = state.bench[j]
+            dup_pen = -12.0 if (inst.unit_id in board_uids and inst.star == 1) else 0.0
+            val = _comp_unit_value(inst.unit_id, inst.star, len(inst.items)) + dup_pen
+            if best_dep is None or val > best_dep[0]:
+                best_dep = (val, act)
+    if best_dep is not None:
+        return best_dep[1]
+
+    # Count copies across board + bench
+    copies_by_uid: Dict[str, int] = {}
+    has_3star: set[str] = set()
+    for u in state.board:
+        mc = get_merge_count_for_unit(u.unit_id, config)
+        copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+        if u.star >= 3:
+            has_3star.add(u.unit_id)
+    for u in state.bench:
+        if u is not None:
+            mc = get_merge_count_for_unit(u.unit_id, config)
+            copies_by_uid[u.unit_id] = copies_by_uid.get(u.unit_id, 0) + (mc ** (u.star - 1))
+            if u.star >= 3:
+                has_3star.add(u.unit_id)
+
+    # 5. Always buy immediate merges (2★ or 3★) for comp units or strong carries
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] == 1:
+            uid = state.shop[i]
+            if uid is not None and uid not in has_3star and can_buy_and_merge(state, uid, config):
+                if uid in core_set or uid in flex_set or state.round_num <= 10 or unit_map[uid].cost >= 4:
+                    return act
+
+    # 6. Upgrade full board by swapping out non-comp 1★ filler for a stronger core comp bench unit
+    board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
+    if len(state.board) >= board_cap and state.prep_actions_this_round < max_prep - 2:
+        best_bench_val = -1.0
+        for inst in state.bench:
+            if inst is not None and (inst.unit_id not in board_uids or inst.star >= 2):
+                v = _comp_unit_value(inst.unit_id, inst.star, len(inst.items))
+                if v > best_bench_val:
+                    best_bench_val = v
+        if best_bench_val > 0.0:
+            weak_cands: List[Tuple[float, int]] = []
+            for k, u in enumerate(state.board):
+                if u.star == 1 and len(u.items) == 0 and len(u.bonus_synergies) == 0:
+                    bv = _comp_unit_value(u.unit_id, u.star, 0)
+                    if best_bench_val - bv >= 6.0:
+                        weak_cands.append((bv, k))
+            if weak_cands:
+                weak_cands.sort(key=lambda t: t[0])
+                wk_idx = weak_cands[0][1]
+                wk_u = state.board[wk_idx]
+                recall_act = layout["recall_board_offset"] + wk_idx
+                sell_b_act = layout["sell_board_offset"] + wk_idx
+                if (wk_u.unit_id in core_set or copies_by_uid.get(wk_u.unit_id, 1) >= 2) and mask[recall_act] == 1:
+                    return recall_act
+                if mask[sell_b_act] == 1:
+                    return sell_b_act
+
+    # 7. Clear non-comp 1★ bench clutter when bench >= 6
+    occupied_bench = sum(1 for b in state.bench if b is not None)
+    if occupied_bench >= 6:
+        clutter: List[Tuple[Tuple[int, int, int], int]] = []
+        for j in range(layout["bench_size"]):
+            inst = state.bench[j]
+            if inst is not None and inst.star == 1 and copies_by_uid.get(inst.unit_id, 0) == 1:
+                act = layout["sell_offset"] + j
+                if mask[act] == 1:
+                    in_comp = 2 if inst.unit_id in core_set else (1 if inst.unit_id in flex_set else 0)
+                    clutter.append(((in_comp, unit_map[inst.unit_id].cost, j), act))
+        if clutter:
+            clutter.sort(key=lambda t: t[0])
+            if clutter[0][0][0] == 0 or occupied_bench >= 7:
+                return clutter[0][1]
+
+    # Interest & tempo leveling
+    interest_step = int(config.economy.get("interest_step", 10))
+    max_interest = get_effective_max_interest(state, config)
+    interest_per = max(1, int(config.economy.get("interest_per_step", 2)))
+    max_interest_gold = (max_interest // interest_per) * interest_step
+    low_hp = state.hp <= 38
+    gold_floor = 0 if (low_hp or state.round_num <= 3) else min(max_interest_gold, 20 + state.max_interest_bonus * 5)
+
+    # 8. Buy comp core/flex heroes, free slots, and early synergy holders
+    best_buy: Optional[Tuple[float, int]] = None
+    for i in range(layout["shop_slots"]):
+        act = 1 + i
+        if mask[act] != 1:
+            continue
+        uid = state.shop[i]
+        if uid is None or uid not in unit_map or uid in has_3star:
+            continue
+        udef = unit_map[uid]
+        is_free = (state.free_shop_buys_left > 0) or (i < len(state.shop_free_slots) and bool(state.shop_free_slots[i]))
+        eff_cost = 0 if is_free else udef.cost
+        owned = copies_by_uid.get(uid, 0)
+        in_core = uid in core_set
+        in_flex = uid in flex_set
+        syn_hit = any(s in target_syns for s in udef.synergies)
+
+        if is_free:
+            sc = 85.0 + (20.0 if in_core else 0.0) + udef.cost * 3.0
+            if best_buy is None or sc > best_buy[0]:
+                best_buy = (sc, act)
+        elif in_core and (owned == 0 or owned < 3 or uid == main_carry or udef.cost >= 3):
+            if state.gold - eff_cost >= gold_floor or low_hp or owned == 0 or owned == 2 or state.round_num <= 5:
+                sc = 55.0 + (15.0 if uid == main_carry else 0.0) + (12.0 if owned == 0 else owned * 5.0) + udef.cost * 3.0
+                if best_buy is None or sc > best_buy[0]:
+                    best_buy = (sc, act)
+        elif in_flex and (state.gold - eff_cost >= gold_floor or len(state.board) < board_cap):
+            if owned < 3:
+                sc = 32.0 + owned * 4.0 + udef.cost * 2.0
+                if best_buy is None or sc > best_buy[0]:
+                    best_buy = (sc, act)
+        elif (len(state.board) < board_cap) or (state.round_num <= 7 and syn_hit and occupied_bench < 5 and state.gold - eff_cost >= gold_floor):
+            sc = 18.0 + (6.0 if syn_hit else 0.0) + udef.cost * 1.8 + owned * 4.0
+            if best_buy is None or sc > best_buy[0]:
+                best_buy = (sc, act)
+    if best_buy is not None:
+        return best_buy[1]
+
+    # 9. Free rerolls & tempo leveling toward Lv.8/9 where core 4G/5G comp carries appear
+    xp_cost = int(config.economy["xp_buy_cost"])
+    max_level = int(config.economy["max_level"])
+    eff_rc = get_effective_reroll_cost(state, config)
+
+    if (
+        eff_rc == 0
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        return layout["reroll_idx"]
+
+    target_lvl = 4 if state.round_num <= 4 else (6 if state.round_num <= 7 else (7 if state.round_num <= 11 else (8 if state.round_num <= 16 else min(max_level, 9))))
+    if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    # 10. Roll down at Lv.8+ or low HP to finish core 2★ comp carries
+    missing_core_cnt = sum(1 for u in core_set if copies_by_uid.get(u, 0) < 3)
+    if (
+        mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+    ):
+        if low_hp and state.level >= 6 and state.gold >= eff_rc + 2:
+            return layout["reroll_idx"]
+        if state.level >= 8 and missing_core_cnt > 0 and state.gold - eff_rc >= gold_floor:
+            return layout["reroll_idx"]
+
+    if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
+        return layout["xp_idx"]
+
+    return 0
+
+================================================================================
 FILE: src/combat_sim.py (1448 lines)
 ================================================================================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
@@ -3495,7 +3904,7 @@ def resolve_spatial_combat(
     return bool(res["player_won"]), int(res["player_damage"])
 
 ================================================================================
-FILE: src/lobby_bots.py (1450 lines)
+FILE: src/lobby_bots.py (1490 lines)
 ================================================================================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
 
@@ -3527,6 +3936,7 @@ from src.commander_engine import (
 )
 from src.config_loader import MCGGConfig, UnitDef
 from src.local_infer_runner import smart_reroll_merge_action
+from src.meta_comps import load_meta_comps, match_best_meta_comps, meta_comp_bot_action
 from src.state_schema import (
     GameState,
     UnitInstance,
@@ -3576,7 +3986,8 @@ class BotPlayer:
     shop_free_slots: List[bool] = field(default_factory=list)
     free_shop_buys_left: int = 0
     formation_id: int = 0
-    bot_style: str = "economy"  # "smart_reroll" or "economy"
+    bot_style: str = "economy"  # "smart_reroll", "meta_comp", or "economy"
+    target_comp_id: str = ""
     win_streak: int = 0
     loss_streak: int = 0
     spirit_sand: int = 0
@@ -3651,6 +4062,8 @@ class LobbyManager:
         self._card_effects: Dict[str, Dict[str, Any]] = dict(
             config.raw.get("card_effect_archetypes", {})
         )
+        self._meta_comps: List[Dict[str, Any]] = load_meta_comps(config)
+        self._meta_comp_by_id: Dict[str, Dict[str, Any]] = {str(c["id"]): c for c in self._meta_comps}
 
     def _merge_count(self, uid: str) -> int:
         return get_merge_count_for_unit(uid, self.config)
@@ -3692,10 +4105,19 @@ class LobbyManager:
         start_spec = self.config.economy.get("starting_units", {})
         smart_ratio = max(0.0, min(1.0, float(bot_cfg.get("smart_bot_ratio", 0.4))))
         num_smart = int(round(num_bots * smart_ratio))
+        meta_ratio = 0.0 if smart_ratio >= 0.999 else max(0.0, min(1.0, float(bot_cfg.get("meta_comp_bot_ratio", 0.0))))
+        num_meta = min(max(0, num_bots - num_smart), int(round(num_bots * meta_ratio))) if self._meta_comps else 0
         cmd_keys = list(self._commander_map.keys())
 
-        styles = ["smart_reroll"] * num_smart + ["economy"] * max(0, num_bots - num_smart)
+        styles = (
+            ["smart_reroll"] * num_smart
+            + ["meta_comp"] * num_meta
+            + ["economy"] * max(0, num_bots - num_smart - num_meta)
+        )
         self.rng.shuffle(styles)
+        comp_pool_ids = [str(c["id"]) for c in self._meta_comps]
+        self.rng.shuffle(comp_pool_ids)
+        meta_comp_cursor = 0
 
         self.bots = []
         for b_idx in range(num_bots):
@@ -3729,6 +4151,12 @@ class LobbyManager:
             if self.config.feature_flags.use_emblems and self._emblem_map:
                 emblem_id = self.rng.choice(list(self._emblem_map.keys()))
 
+            style_now = styles[b_idx] if b_idx < len(styles) else "economy"
+            assigned_comp = ""
+            if style_now == "meta_comp" and comp_pool_ids:
+                assigned_comp = comp_pool_ids[meta_comp_cursor % len(comp_pool_ids)]
+                meta_comp_cursor += 1
+
             new_bot = BotPlayer(
                 bot_id=f"bot_{b_idx + 1}",
                 hp=start_hp,
@@ -3741,10 +4169,11 @@ class LobbyManager:
                 emblem_id=emblem_id,
                 shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
                 formation_id=0,
-                bot_style=styles[b_idx] if b_idx < len(styles) else "economy",
+                bot_style=style_now,
+                target_comp_id=assigned_comp,
             )
             if self.config.feature_flags.use_commanders and cmd_id:
-                use_bag = (self.bot_policy_fn is not None) or (new_bot.bot_style == "smart_reroll")
+                use_bag = (self.bot_policy_fn is not None) or (new_bot.bot_style in ("smart_reroll", "meta_comp"))
                 init_commander_runtime(
                     self._commander_map.get(cmd_id, {}),
                     new_bot,
@@ -3907,7 +4336,7 @@ class LobbyManager:
         if not bot.alive or damage <= 0:
             return False
         cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         apply_commander_hp_damage(
             cmd_def,
             bot,
@@ -4042,7 +4471,7 @@ class LobbyManager:
         if not bot.alive or not self.config.feature_flags.use_synergies:
             return
         syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         for sdef in self.config.synergies:
             cnt = syn_counts.get(sdef.id, 0)
             reached = [t for t in sdef.thresholds if cnt >= t]
@@ -4088,6 +4517,7 @@ class LobbyManager:
         pool_remaining: Dict[str, int],
         policy_callable: Optional[Callable[[List[float], List[int]], int]] = None,
         use_smart_heuristic: bool = False,
+        use_meta_comp: bool = False,
     ) -> None:
         """Execute a bot's full prep phase (including Go Go Cards & formations) with parity to MCGGSimEnv."""
         layout = get_action_layout(self.config)
@@ -4203,6 +4633,21 @@ class LobbyManager:
             if policy_callable is not None:
                 obs = encode_observation(bot_state, self.config)
                 action = int(policy_callable(obs, mask))
+            elif use_meta_comp and self._meta_comps:
+                if round_num == 5 and bot_prep_actions == 0:
+                    best_m = match_best_meta_comps(
+                        bot.board,
+                        bot.bench,
+                        self.config,
+                        meta_comps=self._meta_comps,
+                        commander_id=bot.commander_id,
+                        match_bonus_synergies=self.match_bonus_synergies,
+                        top_k=1,
+                    )
+                    if best_m and best_m[0]["owned_core_count"] >= 2:
+                        bot.target_comp_id = best_m[0]["id"]
+                t_comp = self._meta_comp_by_id.get(bot.target_comp_id) or self._meta_comps[0]
+                action = meta_comp_bot_action(bot_state, mask, self.config, t_comp)
             elif use_smart_heuristic:
                 action = smart_reroll_merge_action(bot_state, mask, self.config)
             else:
@@ -4498,7 +4943,7 @@ class LobbyManager:
                 if self.config.feature_flags.use_cards:
                     on_card_round_start(bot)
 
-            use_actor_loop = use_sp_for_bot or (bot.bot_style == "smart_reroll")
+            use_actor_loop = use_sp_for_bot or (bot.bot_style in ("smart_reroll", "meta_comp"))
 
             # Synergy economy parity for bots: Scavenger free hero + Dawnbringer tier equipment
             if self.config.feature_flags.use_synergies:
@@ -4555,6 +5000,10 @@ class LobbyManager:
 
             if use_sp_for_bot:
                 self._step_bot_with_actor(bot, round_num, pool_remaining, policy_callable=self.bot_policy_fn)
+                continue
+
+            if bot.bot_style == "meta_comp" and self._meta_comps:
+                self._step_bot_with_actor(bot, round_num, pool_remaining, use_meta_comp=True)
                 continue
 
             if bot.bot_style == "smart_reroll":
@@ -4924,7 +5373,7 @@ class LobbyManager:
                         bot.bonus_capacity += 1
                 elif picked["kind"] == "equipment":
                     if bot is not None:
-                        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+                        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
                         self._grant_bot_items(bot, 1, use_bag=use_bag)
                 elif picked["kind"] == "crystal":
                     if bot is not None:
@@ -11987,7 +12436,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/overlay_advisor.py (657 lines)
+FILE: src/overlay_advisor.py (715 lines)
 ================================================================================
 """Advisory-only real-time HUD overlay for Magic Chess: Go Go (v2).
 
@@ -12016,6 +12465,7 @@ from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
 from src.local_infer_runner import recommend_action
+from src.meta_comps import load_meta_comps, match_best_meta_comps
 from src.state_schema import compute_active_synergies, get_action_space_size, get_observation_size
 
 
@@ -12071,6 +12521,16 @@ def run_headless_image(
     raw_obs = tracker.update(parsed)
     rec = recommend_action(raw_obs, config, onnx_session=sess)
     eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
+    state_now = tracker.to_game_state()
+    meta_comps = load_meta_comps(config, project_root=project_root)
+    comp_guide = match_best_meta_comps(
+        state_now.board,
+        state_now.bench,
+        config,
+        meta_comps=meta_comps,
+        commander_id=tracker.commander_id,
+        top_k=2,
+    )
 
     return {
         "advisory_only": True,
@@ -12107,6 +12567,7 @@ def run_headless_image(
         },
         "equipment_choices": parsed.equipment_choices,
         "equipment_recommendation": eq_rec,
+        "meta_comp_guide": comp_guide,
         "recommendation": rec,
     }
 
@@ -12135,6 +12596,7 @@ class MCGGOverlayApp:
 
         resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
         self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
+        self.meta_comps = load_meta_comps(self.config, project_root=self.project_root)
 
         self.interval_s = max(0.15, interval_ms / 1000.0)
         self.preview_image = preview_image
@@ -12160,7 +12622,7 @@ class MCGGOverlayApp:
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", 0.89)
         self.root.configure(bg="#0F172A")
-        self.root.geometry(f"378x495+{pos_x}+{pos_y}")
+        self.root.geometry(f"378x575+{pos_x}+{pos_y}")
 
         # Outer border frame
         outer = tk.Frame(self.root, bg="#1E293B", padx=1, pady=1)
@@ -12305,6 +12767,24 @@ class MCGGOverlayApp:
             wraplength=340,
         )
         self.roster_lbl.pack(fill="both", expand=True, pady=(2, 6))
+
+        # Goal Meta Comp & Positioning Guide (Season 8 configs/meta_comps.json)
+        tk.Label(
+            body, text="GOAL COMP & POSITIONING GUIDE", fg="#38BDF8", bg="#0F172A", font=("Segoe UI", 8, "bold"), anchor="w"
+        ).pack(fill="x")
+        self.comp_guide_lbl = tk.Label(
+            body,
+            text="Matching Season 8 meta comp...",
+            fg="#E2E8F0",
+            bg="#111827",
+            font=("Consolas", 8),
+            anchor="nw",
+            justify="left",
+            padx=6,
+            pady=5,
+            wraplength=346,
+        )
+        self.comp_guide_lbl.pack(fill="x", pady=(2, 6))
 
         # Controls bar
         ctrl = tk.Frame(body, bg="#0F172A")
@@ -12452,6 +12932,14 @@ class MCGGOverlayApp:
                     if parsed.equipment_choices
                     else None
                 )
+                comp_guide = match_best_meta_comps(
+                    state_now.board,
+                    state_now.bench,
+                    self.config,
+                    meta_comps=self.meta_comps,
+                    commander_id=self.tracker.commander_id,
+                    top_k=2,
+                )
 
                 payload = {
                     "waiting": False,
@@ -12486,6 +12974,7 @@ class MCGGOverlayApp:
                         if u is not None and u.unit_id in self.config.unit_by_id
                     ],
                     "active_syns": active_syns[:6],
+                    "meta_comp_guide": comp_guide,
                 }
                 self._push_ui(payload)
             except Exception as exc:
@@ -12595,6 +13084,24 @@ class MCGGOverlayApp:
                 bn_txt = ", ".join(latest.get("bench_names", [])) or "-"
                 syn_txt = ", ".join(f"{k}:{v}" for k, v in latest.get("active_syns", [])) or "-"
                 self.roster_lbl.config(text=f"Board({len(latest.get('board_names', []))}): {b_txt}\nBench({len(latest.get('bench_names', []))}): {bn_txt}\nSynergies: {syn_txt}")
+
+                guide = latest.get("meta_comp_guide", [])
+                if guide:
+                    top_c = guide[0]
+                    need_list = ", ".join(top_c.get("missing_core_names", [])[:4]) or "Complete!"
+                    items_s = ", ".join(top_c.get("carry_items", [])[:2]) or "-"
+                    pos_s = top_c.get("positioning_hint", "")
+                    alt_s = f"\nAlt: [{guide[1]['tier']}] {guide[1]['name']} ({guide[1]['completion_pct']:.0f}%)" if len(guide) > 1 else ""
+                    self.comp_guide_lbl.config(
+                        text=(
+                            f"[{top_c['tier']}] {top_c['name']} ({top_c['completion_pct']:.0f}% | {top_c['owned_core_count']}/{top_c['total_core_count']})\n"
+                            f"Need: {need_list}\n"
+                            f"Carry: {top_c['main_carry_name']} ({items_s})\n"
+                            f"Pos: {pos_s}{alt_s}"
+                        )
+                    )
+                else:
+                    self.comp_guide_lbl.config(text="No meta comp template loaded.")
 
         self.root.after(100, self._ui_tick)
 
@@ -12961,7 +13468,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: verification/verify_pipeline.py (2537 lines)
+FILE: verification/verify_pipeline.py (2569 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -15461,6 +15968,36 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
     md_tbl = format_commander_leaderboard_markdown(cb_rep)
     _assert("| Rank | Commander |" in md_tbl and "ling" in md_tbl and "aamon" in md_tbl, "Leaderboard Markdown formatting check failed")
 
+    # 6. Verify Season 8 configs/meta_comps.json + MetaCompBot lobby integration + Overlay goal-comp matcher
+    from src.meta_comps import load_meta_comps, match_best_meta_comps
+
+    comps = load_meta_comps(cfg, project_root=project_root)
+    _assert(len(comps) >= 8, f"Expected >=8 Season 8 meta comps, got {len(comps)}")
+    for c in comps:
+        _assert(c["main_carry"] in cfg.unit_by_id, f"Invalid main_carry in {c['id']}: {c['main_carry']}")
+        _assert(c["main_tank"] in cfg.unit_by_id, f"Invalid main_tank in {c['id']}: {c['main_tank']}")
+        _assert(all(u in cfg.unit_by_id for u in c["core_units"]), f"Invalid core_units in {c['id']}")
+        _assert(all(s in cfg.synergy_by_id for s in c["target_synergies"]), f"Invalid target_synergies in {c['id']}")
+
+    ft_board = [
+        UnitInstance("natsu", star=2),
+        UnitInstance("luci", star=2),
+        UnitInstance("elza", star=1),
+        UnitInstance("wendy", star=1),
+    ]
+    ft_matches = match_best_meta_comps(ft_board, [None] * 8, cfg, meta_comps=comps, commander_id="layla", top_k=2)
+    _assert(
+        ft_matches and ft_matches[0]["id"] == "fairy_tail_bruiser" and ft_matches[0]["owned_core_count"] == 4,
+        f"Expected fairy_tail_bruiser #1 match, got {ft_matches}",
+    )
+    _assert(bool(ft_matches[0]["positioning_hint"]) and len(ft_matches[0]["carry_items"]) >= 2, "Missing positioning_hint or carry_items")
+
+    mc_env = MCGGSimEnv(config=cfg, seed=2720, obs_noise_dropout_prob=0.0)
+    mc_env.reset(seed=2720)
+    assert mc_env.lobby is not None
+    meta_bots = [b for b in mc_env.lobby.bots if b.bot_style == "meta_comp"]
+    _assert(len(meta_bots) == 2 and all(b.target_comp_id for b in meta_bots), f"Expected 2 MetaCompBots, got {[(b.bot_style, b.target_comp_id) for b in mc_env.lobby.bots]}")
+
     return {
         "status": "passed",
         "schema_version": cfg.schema_version,
@@ -15472,6 +16009,8 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
         "pool_invariant_with_clones_verified": expected_pool,
         "bc_teacher_default_meta_hybrid_verified": True,
         "commander_override_and_benchmark_verified": True,
+        "meta_comps_loaded": len(comps),
+        "meta_comp_bots_active": len(meta_bots),
     }
 
 
@@ -15502,7 +16041,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: colab_bootstrap.ipynb (260 lines)
+FILE: colab_bootstrap.ipynb (261 lines)
 ================================================================================
 {
   "cells": [
@@ -15549,7 +16088,8 @@ FILE: colab_bootstrap.ipynb (260 lines)
       "outputs": [],
       "source": [
         "!pip install -q gymnasium stable-baselines3 sb3-contrib torch onnx onnxruntime pyyaml numpy\n",
-        "!nvidia-smi -L || true"
+        "!nvidia-smi -L || true\n",
+        "!lscpu | grep -E \"Model name|CPU\\(s\\):|Architecture|Thread|Core\""
       ]
     },
     {
@@ -15776,7 +16316,7 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ================================================================================
-FILE: configs/mcgg_config.json (6019 lines)
+FILE: configs/mcgg_config.json (6020 lines)
 ================================================================================
 {
   "schema_version": "2.6.3",
@@ -21230,7 +21770,8 @@ FILE: configs/mcgg_config.json (6019 lines)
     "bot_reroll_budget_per_round": 3,
     "smart_bot_ratio": 0.6,
     "self_play_max_prep_steps": 14,
-    "difficulty": "hard"
+    "difficulty": "hard",
+    "meta_comp_bot_ratio": 0.2857
   },
   "training": {
     "obs_noise_dropout_prob": 0.0
@@ -21796,6 +22337,186 @@ FILE: configs/mcgg_config.json (6019 lines)
       "bruiser"
     ]
   }
+}
+
+================================================================================
+FILE: configs/meta_comps.json (176 lines)
+================================================================================
+{
+  "schema_version": "2.6.3",
+  "source_note": "Season 8 MCGG meta compositions filtered strictly to the 53 heroes and 20 synergies in configs/mcgg_config.json (shared by LobbyManager MetaCompBot and MCGGOverlayApp goal-comp guide).",
+  "comps": [
+    {
+      "id": "fairy_tail_bruiser",
+      "name": "6 FAIRY TAIL + 4 Bruiser",
+      "tier": "S",
+      "target_synergies": {"fairy_tail": 6, "bruiser": 4},
+      "core_units": ["wendy", "juvia", "elza", "gray", "luci", "natsu", "jhong", "masha"],
+      "flex_units": ["aldous", "kupa", "grock", "argus"],
+      "main_carry": "natsu",
+      "secondary_carry": "luci",
+      "main_tank": "jhong",
+      "carry_items": ["item_lifesteal_crit", "item_phys_atk", "item_defense"],
+      "secondary_items": ["item_mana_cast", "item_mag_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Natsu, Yu Zhong, Erza, Masha | Back: Lucy, Wendy, Juvia",
+      "recommended_commanders": ["layla", "wanwan", "ling", "harley"]
+    },
+    {
+      "id": "dawnbringer_weapon_master",
+      "name": "6 Dawnbringer + 2 Weapon Master",
+      "tier": "S",
+      "target_synergies": {"dawnbringer": 6, "weapon_master": 2, "defender": 2},
+      "core_units": ["angela", "rapu", "karina", "eudora", "jhong", "terizla", "argus", "edith"],
+      "flex_units": ["nana", "thamuz", "grock", "lita"],
+      "main_carry": "eudora",
+      "secondary_carry": "karina",
+      "main_tank": "terizla",
+      "carry_items": ["item_mana_cast", "item_mag_atk", "item_hybrid_aspd"],
+      "secondary_items": ["item_lifesteal_crit", "item_phys_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Terizla, Yu Zhong, Lapu-Lapu, Argus | Back: Eudora, Angela",
+      "recommended_commanders": ["layla", "valir", "ruby", "vale"]
+    },
+    {
+      "id": "frostrider_weapon_master",
+      "name": "6 Frostrider + 4 Weapon Master",
+      "tier": "S",
+      "target_synergies": {"frostrider": 6, "weapon_master": 4},
+      "core_units": ["leo", "rithe", "barbi", "kupa", "leomord", "popol", "argus", "thamuz"],
+      "flex_units": ["elza", "rapu", "cici", "harley"],
+      "main_carry": "popol",
+      "secondary_carry": "leomord",
+      "main_tank": "barbi",
+      "carry_items": ["item_hybrid_aspd", "item_phys_atk", "item_lifesteal_crit"],
+      "secondary_items": ["item_lifesteal_crit", "item_defense"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Barbiel, Leomord, Thamuz, Argus | Back: Popol, Irithel",
+      "recommended_commanders": ["ling", "wanwan", "paquito", "nana"]
+    },
+    {
+      "id": "spectre_mage_alpha",
+      "name": "6 Spectre + 4 Mage (Alpha Ladder)",
+      "tier": "S",
+      "target_synergies": {"spectre": 6, "mage": 4},
+      "core_units": ["jaw", "shin", "hilda", "mathilda", "atlas", "valen", "zhuxin", "kadita"],
+      "flex_units": ["luci", "pharsa", "vale", "alpha"],
+      "main_carry": "valen",
+      "secondary_carry": "alpha",
+      "main_tank": "atlas",
+      "carry_items": ["item_mana_cast", "item_mag_atk", "item_defense"],
+      "secondary_items": ["item_phys_atk", "item_lifesteal_crit", "item_hybrid_aspd"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Atlas, Hilda, Jawhead | Back: Valentina, Kadita, Mathilda",
+      "recommended_commanders": ["harley", "layla", "lunox", "vale"]
+    },
+    {
+      "id": "titan_super_mecha",
+      "name": "6 Titan Super Mecha + 2 Deadeye",
+      "tier": "S",
+      "target_synergies": {"titan": 6, "deadeye": 2, "dauntless": 2},
+      "core_units": ["grock", "helcurt", "bruno", "argus", "pharsa", "balmond", "kimmy", "lita"],
+      "flex_units": ["terizla", "mel", "edith", "uranus"],
+      "main_carry": "balmond",
+      "secondary_carry": "pharsa",
+      "main_tank": "balmond",
+      "carry_items": ["item_lifesteal_crit", "item_defense", "item_phys_atk"],
+      "secondary_items": ["item_mana_cast", "item_mag_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Balmond(Mecha), Argus, Grock, Lolita | Back: Pharsa, Bruno, Kimmy",
+      "recommended_commanders": ["nana", "ruby", "minotaour", "layla"]
+    },
+    {
+      "id": "echomancer_stargazer",
+      "name": "6 Echomancer + 4 Stargazer",
+      "tier": "A",
+      "target_synergies": {"echomancer": 6, "stargazer": 4, "mage": 2},
+      "core_units": ["vale", "harley", "selena", "john", "sora", "thamuz", "nana", "eudora"],
+      "flex_units": ["valir", "mathilda", "juvia", "kadita"],
+      "main_carry": "thamuz",
+      "secondary_carry": "nana",
+      "main_tank": "john",
+      "carry_items": ["item_lifesteal_crit", "item_phys_atk", "item_defense"],
+      "secondary_items": ["item_mana_cast", "item_mag_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Johnson, Thamuz, Sora | Back: Nana, Eudora, Selena, Vale",
+      "recommended_commanders": ["valir", "layla", "lunox", "dyroth"]
+    },
+    {
+      "id": "starbelle_shadeweaver",
+      "name": "6 Starbelle + 3 Shadeweaver",
+      "tier": "A",
+      "target_synergies": {"starbelle": 6, "shadeweaver": 3, "defender": 2, "deadeye": 2},
+      "core_units": ["cici", "miya", "zhuxin", "edith", "lita", "fanny", "hylos", "kadita"],
+      "flex_units": ["mel", "terizla", "gray", "karina"],
+      "main_carry": "fanny",
+      "secondary_carry": "mel",
+      "main_tank": "lita",
+      "carry_items": ["item_lifesteal_crit", "item_phys_atk", "item_hybrid_aspd"],
+      "secondary_items": ["item_hybrid_aspd", "item_phys_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 1,
+      "positioning_hint": "Front: Lolita, Edith, Hylos | Back Corner: Melissa, Miya, Zhuxin | Dive: Fanny",
+      "recommended_commanders": ["wanwan", "ling", "harley", "chou"]
+    },
+    {
+      "id": "dragonslayer_deadeye",
+      "name": "4 Dragonslayer + 4 Deadeye",
+      "tier": "A",
+      "target_synergies": {"dragonslayer": 4, "deadeye": 4, "defender": 2},
+      "core_units": ["masha", "valir", "kimmy", "ling", "mel", "bruno", "hylos", "grock"],
+      "flex_units": ["rithe", "miya", "wendy", "terizla"],
+      "main_carry": "kimmy",
+      "secondary_carry": "mel",
+      "main_tank": "hylos",
+      "carry_items": ["item_hybrid_aspd", "item_phys_atk", "item_lifesteal_crit"],
+      "secondary_items": ["item_hybrid_aspd", "item_lifesteal_crit"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Hylos, Masha, Grock | Back: Kimmy, Melissa, Bruno, Valir",
+      "recommended_commanders": ["ling", "wanwan", "layla", "paquito"]
+    },
+    {
+      "id": "dauntless_stargazer_mist",
+      "name": "4 Dauntless + 4 Stargazer + 3 Mistbender",
+      "tier": "A",
+      "target_synergies": {"dauntless": 4, "stargazer": 4, "mistbender": 3},
+      "core_units": ["uranus", "aldous", "nana", "lita", "balmond", "hilda", "eudora", "mathilda"],
+      "flex_units": ["valir", "selena", "john", "rapu"],
+      "main_carry": "nana",
+      "secondary_carry": "balmond",
+      "main_tank": "lita",
+      "carry_items": ["item_mana_cast", "item_mag_atk", "item_hybrid_aspd"],
+      "secondary_items": ["item_defense", "item_lifesteal_crit"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 0,
+      "positioning_hint": "Front: Balmond, Lolita, Uranus, Hilda | Back: Nana, Eudora, Mathilda",
+      "recommended_commanders": ["nana", "ruby", "minotaour", "franco"]
+    },
+    {
+      "id": "swiftblade_phasewarper_dive",
+      "name": "4 Swiftblade + 3 Phasewarper",
+      "tier": "A",
+      "target_synergies": {"swiftblade": 4, "phasewarper": 3, "shadeweaver": 2},
+      "core_units": ["leo", "shin", "karina", "gray", "ling", "fanny", "harley", "kadita"],
+      "flex_units": ["popol", "hylos", "mel", "terizla"],
+      "main_carry": "fanny",
+      "secondary_carry": "ling",
+      "main_tank": "hylos",
+      "carry_items": ["item_lifesteal_crit", "item_phys_atk", "item_defense"],
+      "secondary_items": ["item_lifesteal_crit", "item_phys_atk"],
+      "tank_items": ["item_defense"],
+      "preferred_formation": 1,
+      "positioning_hint": "Backline Dive: Fanny, Ling, Karina, Gray, Popol, Kadita | Front: Hylos",
+      "recommended_commanders": ["ling", "wanwan", "paquito", "gusion"]
+    }
+  ]
 }
 
 ================================================================================

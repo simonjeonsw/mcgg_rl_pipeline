@@ -25,6 +25,7 @@ from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
 from src.local_infer_runner import recommend_action
+from src.meta_comps import load_meta_comps, match_best_meta_comps
 from src.state_schema import compute_active_synergies, get_action_space_size, get_observation_size
 
 
@@ -80,6 +81,16 @@ def run_headless_image(
     raw_obs = tracker.update(parsed)
     rec = recommend_action(raw_obs, config, onnx_session=sess)
     eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
+    state_now = tracker.to_game_state()
+    meta_comps = load_meta_comps(config, project_root=project_root)
+    comp_guide = match_best_meta_comps(
+        state_now.board,
+        state_now.bench,
+        config,
+        meta_comps=meta_comps,
+        commander_id=tracker.commander_id,
+        top_k=2,
+    )
 
     return {
         "advisory_only": True,
@@ -116,6 +127,7 @@ def run_headless_image(
         },
         "equipment_choices": parsed.equipment_choices,
         "equipment_recommendation": eq_rec,
+        "meta_comp_guide": comp_guide,
         "recommendation": rec,
     }
 
@@ -144,6 +156,7 @@ class MCGGOverlayApp:
 
         resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
         self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
+        self.meta_comps = load_meta_comps(self.config, project_root=self.project_root)
 
         self.interval_s = max(0.15, interval_ms / 1000.0)
         self.preview_image = preview_image
@@ -169,7 +182,7 @@ class MCGGOverlayApp:
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", 0.89)
         self.root.configure(bg="#0F172A")
-        self.root.geometry(f"378x495+{pos_x}+{pos_y}")
+        self.root.geometry(f"378x575+{pos_x}+{pos_y}")
 
         # Outer border frame
         outer = tk.Frame(self.root, bg="#1E293B", padx=1, pady=1)
@@ -314,6 +327,24 @@ class MCGGOverlayApp:
             wraplength=340,
         )
         self.roster_lbl.pack(fill="both", expand=True, pady=(2, 6))
+
+        # Goal Meta Comp & Positioning Guide (Season 8 configs/meta_comps.json)
+        tk.Label(
+            body, text="GOAL COMP & POSITIONING GUIDE", fg="#38BDF8", bg="#0F172A", font=("Segoe UI", 8, "bold"), anchor="w"
+        ).pack(fill="x")
+        self.comp_guide_lbl = tk.Label(
+            body,
+            text="Matching Season 8 meta comp...",
+            fg="#E2E8F0",
+            bg="#111827",
+            font=("Consolas", 8),
+            anchor="nw",
+            justify="left",
+            padx=6,
+            pady=5,
+            wraplength=346,
+        )
+        self.comp_guide_lbl.pack(fill="x", pady=(2, 6))
 
         # Controls bar
         ctrl = tk.Frame(body, bg="#0F172A")
@@ -461,6 +492,14 @@ class MCGGOverlayApp:
                     if parsed.equipment_choices
                     else None
                 )
+                comp_guide = match_best_meta_comps(
+                    state_now.board,
+                    state_now.bench,
+                    self.config,
+                    meta_comps=self.meta_comps,
+                    commander_id=self.tracker.commander_id,
+                    top_k=2,
+                )
 
                 payload = {
                     "waiting": False,
@@ -495,6 +534,7 @@ class MCGGOverlayApp:
                         if u is not None and u.unit_id in self.config.unit_by_id
                     ],
                     "active_syns": active_syns[:6],
+                    "meta_comp_guide": comp_guide,
                 }
                 self._push_ui(payload)
             except Exception as exc:
@@ -604,6 +644,24 @@ class MCGGOverlayApp:
                 bn_txt = ", ".join(latest.get("bench_names", [])) or "-"
                 syn_txt = ", ".join(f"{k}:{v}" for k, v in latest.get("active_syns", [])) or "-"
                 self.roster_lbl.config(text=f"Board({len(latest.get('board_names', []))}): {b_txt}\nBench({len(latest.get('bench_names', []))}): {bn_txt}\nSynergies: {syn_txt}")
+
+                guide = latest.get("meta_comp_guide", [])
+                if guide:
+                    top_c = guide[0]
+                    need_list = ", ".join(top_c.get("missing_core_names", [])[:4]) or "Complete!"
+                    items_s = ", ".join(top_c.get("carry_items", [])[:2]) or "-"
+                    pos_s = top_c.get("positioning_hint", "")
+                    alt_s = f"\nAlt: [{guide[1]['tier']}] {guide[1]['name']} ({guide[1]['completion_pct']:.0f}%)" if len(guide) > 1 else ""
+                    self.comp_guide_lbl.config(
+                        text=(
+                            f"[{top_c['tier']}] {top_c['name']} ({top_c['completion_pct']:.0f}% | {top_c['owned_core_count']}/{top_c['total_core_count']})\n"
+                            f"Need: {need_list}\n"
+                            f"Carry: {top_c['main_carry_name']} ({items_s})\n"
+                            f"Pos: {pos_s}{alt_s}"
+                        )
+                    )
+                else:
+                    self.comp_guide_lbl.config(text="No meta comp template loaded.")
 
         self.root.after(100, self._ui_tick)
 

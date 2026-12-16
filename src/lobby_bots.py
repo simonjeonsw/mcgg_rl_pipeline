@@ -28,6 +28,7 @@ from src.commander_engine import (
 )
 from src.config_loader import MCGGConfig, UnitDef
 from src.local_infer_runner import smart_reroll_merge_action
+from src.meta_comps import load_meta_comps, match_best_meta_comps, meta_comp_bot_action
 from src.state_schema import (
     GameState,
     UnitInstance,
@@ -77,7 +78,8 @@ class BotPlayer:
     shop_free_slots: List[bool] = field(default_factory=list)
     free_shop_buys_left: int = 0
     formation_id: int = 0
-    bot_style: str = "economy"  # "smart_reroll" or "economy"
+    bot_style: str = "economy"  # "smart_reroll", "meta_comp", or "economy"
+    target_comp_id: str = ""
     win_streak: int = 0
     loss_streak: int = 0
     spirit_sand: int = 0
@@ -152,6 +154,8 @@ class LobbyManager:
         self._card_effects: Dict[str, Dict[str, Any]] = dict(
             config.raw.get("card_effect_archetypes", {})
         )
+        self._meta_comps: List[Dict[str, Any]] = load_meta_comps(config)
+        self._meta_comp_by_id: Dict[str, Dict[str, Any]] = {str(c["id"]): c for c in self._meta_comps}
 
     def _merge_count(self, uid: str) -> int:
         return get_merge_count_for_unit(uid, self.config)
@@ -193,10 +197,19 @@ class LobbyManager:
         start_spec = self.config.economy.get("starting_units", {})
         smart_ratio = max(0.0, min(1.0, float(bot_cfg.get("smart_bot_ratio", 0.4))))
         num_smart = int(round(num_bots * smart_ratio))
+        meta_ratio = 0.0 if smart_ratio >= 0.999 else max(0.0, min(1.0, float(bot_cfg.get("meta_comp_bot_ratio", 0.0))))
+        num_meta = min(max(0, num_bots - num_smart), int(round(num_bots * meta_ratio))) if self._meta_comps else 0
         cmd_keys = list(self._commander_map.keys())
 
-        styles = ["smart_reroll"] * num_smart + ["economy"] * max(0, num_bots - num_smart)
+        styles = (
+            ["smart_reroll"] * num_smart
+            + ["meta_comp"] * num_meta
+            + ["economy"] * max(0, num_bots - num_smart - num_meta)
+        )
         self.rng.shuffle(styles)
+        comp_pool_ids = [str(c["id"]) for c in self._meta_comps]
+        self.rng.shuffle(comp_pool_ids)
+        meta_comp_cursor = 0
 
         self.bots = []
         for b_idx in range(num_bots):
@@ -230,6 +243,12 @@ class LobbyManager:
             if self.config.feature_flags.use_emblems and self._emblem_map:
                 emblem_id = self.rng.choice(list(self._emblem_map.keys()))
 
+            style_now = styles[b_idx] if b_idx < len(styles) else "economy"
+            assigned_comp = ""
+            if style_now == "meta_comp" and comp_pool_ids:
+                assigned_comp = comp_pool_ids[meta_comp_cursor % len(comp_pool_ids)]
+                meta_comp_cursor += 1
+
             new_bot = BotPlayer(
                 bot_id=f"bot_{b_idx + 1}",
                 hp=start_hp,
@@ -242,10 +261,11 @@ class LobbyManager:
                 emblem_id=emblem_id,
                 shop_free_slots=[False] * int(self.config.economy["shop_slots"]),
                 formation_id=0,
-                bot_style=styles[b_idx] if b_idx < len(styles) else "economy",
+                bot_style=style_now,
+                target_comp_id=assigned_comp,
             )
             if self.config.feature_flags.use_commanders and cmd_id:
-                use_bag = (self.bot_policy_fn is not None) or (new_bot.bot_style == "smart_reroll")
+                use_bag = (self.bot_policy_fn is not None) or (new_bot.bot_style in ("smart_reroll", "meta_comp"))
                 init_commander_runtime(
                     self._commander_map.get(cmd_id, {}),
                     new_bot,
@@ -408,7 +428,7 @@ class LobbyManager:
         if not bot.alive or damage <= 0:
             return False
         cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         apply_commander_hp_damage(
             cmd_def,
             bot,
@@ -543,7 +563,7 @@ class LobbyManager:
         if not bot.alive or not self.config.feature_flags.use_synergies:
             return
         syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         for sdef in self.config.synergies:
             cnt = syn_counts.get(sdef.id, 0)
             reached = [t for t in sdef.thresholds if cnt >= t]
@@ -589,6 +609,7 @@ class LobbyManager:
         pool_remaining: Dict[str, int],
         policy_callable: Optional[Callable[[List[float], List[int]], int]] = None,
         use_smart_heuristic: bool = False,
+        use_meta_comp: bool = False,
     ) -> None:
         """Execute a bot's full prep phase (including Go Go Cards & formations) with parity to MCGGSimEnv."""
         layout = get_action_layout(self.config)
@@ -704,6 +725,21 @@ class LobbyManager:
             if policy_callable is not None:
                 obs = encode_observation(bot_state, self.config)
                 action = int(policy_callable(obs, mask))
+            elif use_meta_comp and self._meta_comps:
+                if round_num == 5 and bot_prep_actions == 0:
+                    best_m = match_best_meta_comps(
+                        bot.board,
+                        bot.bench,
+                        self.config,
+                        meta_comps=self._meta_comps,
+                        commander_id=bot.commander_id,
+                        match_bonus_synergies=self.match_bonus_synergies,
+                        top_k=1,
+                    )
+                    if best_m and best_m[0]["owned_core_count"] >= 2:
+                        bot.target_comp_id = best_m[0]["id"]
+                t_comp = self._meta_comp_by_id.get(bot.target_comp_id) or self._meta_comps[0]
+                action = meta_comp_bot_action(bot_state, mask, self.config, t_comp)
             elif use_smart_heuristic:
                 action = smart_reroll_merge_action(bot_state, mask, self.config)
             else:
@@ -999,7 +1035,7 @@ class LobbyManager:
                 if self.config.feature_flags.use_cards:
                     on_card_round_start(bot)
 
-            use_actor_loop = use_sp_for_bot or (bot.bot_style == "smart_reroll")
+            use_actor_loop = use_sp_for_bot or (bot.bot_style in ("smart_reroll", "meta_comp"))
 
             # Synergy economy parity for bots: Scavenger free hero + Dawnbringer tier equipment
             if self.config.feature_flags.use_synergies:
@@ -1056,6 +1092,10 @@ class LobbyManager:
 
             if use_sp_for_bot:
                 self._step_bot_with_actor(bot, round_num, pool_remaining, policy_callable=self.bot_policy_fn)
+                continue
+
+            if bot.bot_style == "meta_comp" and self._meta_comps:
+                self._step_bot_with_actor(bot, round_num, pool_remaining, use_meta_comp=True)
                 continue
 
             if bot.bot_style == "smart_reroll":
@@ -1425,7 +1465,7 @@ class LobbyManager:
                         bot.bonus_capacity += 1
                 elif picked["kind"] == "equipment":
                     if bot is not None:
-                        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style == "smart_reroll")
+                        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
                         self._grant_bot_items(bot, 1, use_bag=use_bag)
                 elif picked["kind"] == "crystal":
                     if bot is not None:

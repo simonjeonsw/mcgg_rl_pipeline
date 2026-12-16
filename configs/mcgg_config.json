@@ -5450,7 +5450,8 @@
     "bot_reroll_budget_per_round": 3,
     "smart_bot_ratio": 0.6,
     "self_play_max_prep_steps": 14,
-    "difficulty": "hard"
+    "difficulty": "hard",
+    "meta_comp_bot_ratio": 0.2857
   },
   "training": {
     "obs_noise_dropout_prob": 0.0

@@ -2496,6 +2496,36 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
     md_tbl = format_commander_leaderboard_markdown(cb_rep)
     _assert("| Rank | Commander |" in md_tbl and "ling" in md_tbl and "aamon" in md_tbl, "Leaderboard Markdown formatting check failed")
 
+    # 6. Verify Season 8 configs/meta_comps.json + MetaCompBot lobby integration + Overlay goal-comp matcher
+    from src.meta_comps import load_meta_comps, match_best_meta_comps
+
+    comps = load_meta_comps(cfg, project_root=project_root)
+    _assert(len(comps) >= 8, f"Expected >=8 Season 8 meta comps, got {len(comps)}")
+    for c in comps:
+        _assert(c["main_carry"] in cfg.unit_by_id, f"Invalid main_carry in {c['id']}: {c['main_carry']}")
+        _assert(c["main_tank"] in cfg.unit_by_id, f"Invalid main_tank in {c['id']}: {c['main_tank']}")
+        _assert(all(u in cfg.unit_by_id for u in c["core_units"]), f"Invalid core_units in {c['id']}")
+        _assert(all(s in cfg.synergy_by_id for s in c["target_synergies"]), f"Invalid target_synergies in {c['id']}")
+
+    ft_board = [
+        UnitInstance("natsu", star=2),
+        UnitInstance("luci", star=2),
+        UnitInstance("elza", star=1),
+        UnitInstance("wendy", star=1),
+    ]
+    ft_matches = match_best_meta_comps(ft_board, [None] * 8, cfg, meta_comps=comps, commander_id="layla", top_k=2)
+    _assert(
+        ft_matches and ft_matches[0]["id"] == "fairy_tail_bruiser" and ft_matches[0]["owned_core_count"] == 4,
+        f"Expected fairy_tail_bruiser #1 match, got {ft_matches}",
+    )
+    _assert(bool(ft_matches[0]["positioning_hint"]) and len(ft_matches[0]["carry_items"]) >= 2, "Missing positioning_hint or carry_items")
+
+    mc_env = MCGGSimEnv(config=cfg, seed=2720, obs_noise_dropout_prob=0.0)
+    mc_env.reset(seed=2720)
+    assert mc_env.lobby is not None
+    meta_bots = [b for b in mc_env.lobby.bots if b.bot_style == "meta_comp"]
+    _assert(len(meta_bots) == 2 and all(b.target_comp_id for b in meta_bots), f"Expected 2 MetaCompBots, got {[(b.bot_style, b.target_comp_id) for b in mc_env.lobby.bots]}")
+
     return {
         "status": "passed",
         "schema_version": cfg.schema_version,
@@ -2507,6 +2537,8 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
         "pool_invariant_with_clones_verified": expected_pool,
         "bc_teacher_default_meta_hybrid_verified": True,
         "commander_override_and_benchmark_verified": True,
+        "meta_comps_loaded": len(comps),
+        "meta_comp_bots_active": len(meta_bots),
     }
 
 
