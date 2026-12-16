@@ -18,6 +18,7 @@ class UnitInstance:
     bonus_synergies: List[str] = field(default_factory=list)
     enhanced_items: int = 0
     alice_stacks: int = 0
+    ling_duel_stacks: int = 0
     cloned_copies: int = 0
     shadow_empowered: bool = False
     blessed_synergy: Optional[str] = None

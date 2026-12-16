@@ -387,11 +387,18 @@ def _build_actors(
                         dmg_inc_pct += c_dmg
                         mechanics_triggered.add("crystal_dmg_inc")
 
-        # Apply Alice stat stacks & Moskov Shadow Field empowerment (config-driven via unit flags)
+        # Apply Alice stat stacks, Ling per-unit duel stacks, & Moskov Shadow Field empowerment (config-driven)
         if inst.alice_stacks > 0:
             hp_pct_bonus += inst.alice_stacks * 0.10
             atk_pct_bonus += inst.alice_stacks * 0.10
             mechanics_triggered.add("cmd_alice_stacks")
+        if (
+            team_cmd_cfg
+            and str(team_cmd_cfg.get("skill_type", "")) == "combat_dueling_ring"
+            and inst.ling_duel_stacks > 0
+        ):
+            atk_pct_bonus += int(inst.ling_duel_stacks) * float(team_cmd_cfg.get("atk_pct_per_win_stack", 0.08))
+            mechanics_triggered.add("cmd_ling_duel_ring")
         if inst.shadow_empowered:
             hp_pct_bonus += 0.15
             atk_pct_bonus += 0.15
@@ -672,9 +679,6 @@ def _build_actors(
         elif cmd_st == "combat_dueling_ring":
             duelist = max(actors, key=lambda a: (a.star, a.atk))
             duelist.aspd = min(5.0, duelist.aspd * (1.0 + float(team_cmd_cfg.get("duel_aspd_bonus_pct", 1.0))))
-            duel_stacks = int(team_cmd_cfg.get("_runtime_duel_wins", 0))
-            if duel_stacks > 0:
-                duelist.atk *= 1.0 + duel_stacks * float(team_cmd_cfg.get("atk_pct_per_win_stack", 0.08))
             mechanics_triggered.add("cmd_ling_duel_ring")
 
     return actors, active_tier_mods

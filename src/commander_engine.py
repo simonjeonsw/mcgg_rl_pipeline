@@ -88,7 +88,8 @@ def update_commander_progress(cmd_def: Dict[str, Any], entity: Any) -> None:
         val = float(top_st) / max_st
     elif stype == "combat_dueling_ring":
         max_st = max(1, int(cmd_def.get("max_win_stacks", 11)))
-        val = float(cs.get("ling_duel_wins", 0)) / max_st
+        top_duel = max((int(u.ling_duel_stacks) for u in entity.board), default=int(cs.get("ling_duel_wins", 0)))
+        val = float(top_duel) / max_st
     entity.commander_special_progress = max(0.0, min(1.0, val))
 
 
@@ -345,11 +346,14 @@ def on_commander_post_combat(
         per_k = int(cmd_def.get("gold_per_kill", 1))
         cap_g = int(cmd_def.get("max_kill_gold_per_round", 3))
         entity.gold += min(cap_g, enemy_kills * per_k)
-    elif stype == "combat_dueling_ring" and won and not is_creep_round:
+    elif stype == "combat_dueling_ring" and won and not is_creep_round and entity.board:
         max_w = int(cmd_def.get("max_win_stacks", 11))
-        cur_w = int(cs.get("ling_duel_wins", 0))
-        if cur_w < max_w:
-            cs["ling_duel_wins"] = cur_w + 1
+        duelist = max(
+            entity.board,
+            key=lambda u: (u.star, unit_map[u.unit_id].cost if u.unit_id in unit_map else 1, u.ling_duel_stacks),
+        )
+        duelist.ling_duel_stacks = min(max_w, int(duelist.ling_duel_stacks) + 1)
+        cs["ling_duel_wins"] = max((int(u.ling_duel_stacks) for u in entity.board), default=0)
 
     update_commander_progress(cmd_def, entity)
 

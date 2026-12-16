@@ -39,6 +39,7 @@ from src.commander_engine import (
     on_commander_merge_2star,
     on_commander_post_combat,
     on_commander_round_start,
+    update_commander_progress,
 )
 from src.config_loader import MCGGConfig, UnitDef, load_config
 from src.lobby_bots import BotPlayer, LobbyManager
@@ -413,6 +414,14 @@ class MCGGSimEnv(_BaseEnv):
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            max_ling_st = (
+                                int(self._commander_map.get(state.commander_id, {}).get("max_win_stacks", 11))
+                                if self.config.feature_flags.use_commanders
+                                else 11
+                            )
+                            keep_unit.ling_duel_stacks = min(
+                                max_ling_st, keep_unit.ling_duel_stacks + consumed.ling_duel_stacks
+                            )
                             keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
@@ -759,8 +768,6 @@ class MCGGSimEnv(_BaseEnv):
     ) -> Tuple[bool, int, int, int, int, float, float, int, int, List[UnitInstance]]:
         if self.config.feature_flags.use_spatial_combat:
             p_cmd_cfg = dict(self._commander_map.get(state.commander_id, {})) if self.config.feature_flags.use_commanders else {}
-            if p_cmd_cfg:
-                p_cmd_cfg["_runtime_duel_wins"] = int(state.commander_state.get("ling_duel_wins", 0))
             p_emblem_cfg = (
                 dict(self._emblem_map.get(state.emblem_id, {}))
                 if (self.config.feature_flags.use_emblems and state.emblem_id in self._emblem_map)
@@ -786,8 +793,6 @@ class MCGGSimEnv(_BaseEnv):
                 opp_echo = paired_bot.echo_energy
                 if self.config.feature_flags.use_commanders:
                     o_cmd_cfg = dict(self._commander_map.get(paired_bot.commander_id, {}))
-                    if o_cmd_cfg:
-                        o_cmd_cfg["_runtime_duel_wins"] = int(paired_bot.commander_state.get("ling_duel_wins", 0))
                 if self.config.feature_flags.use_emblems and self.lobby is not None:
                     o_emblem_cfg = self.lobby.get_bot_emblem_cfg(paired_bot)
             elif self.lobby is not None:
@@ -902,12 +907,26 @@ class MCGGSimEnv(_BaseEnv):
         cmd_id = ""
         start_gold = int(self.config.economy["starting_gold"])
         if self.config.feature_flags.use_commanders and self._commander_map:
-            cmd_id = self._rng.choice(list(self._commander_map.keys()))
+            override_cmd = options.get("commander_id") if isinstance(options, dict) else None
+            if override_cmd is not None and str(override_cmd).strip() != "":
+                cmd_id = str(override_cmd).strip()
+                if cmd_id not in self._commander_map:
+                    valid_ids = sorted(self._commander_map.keys())
+                    raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
+            else:
+                cmd_id = self._rng.choice(list(self._commander_map.keys()))
             start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
         emblem_id = ""
         if self.config.feature_flags.use_emblems and self._emblem_map:
-            emblem_id = self._rng.choice(list(self._emblem_map.keys()))
+            override_emb = options.get("emblem_id") if isinstance(options, dict) else None
+            if override_emb is not None and str(override_emb).strip() != "":
+                emblem_id = str(override_emb).strip()
+                if emblem_id not in self._emblem_map:
+                    valid_embs = sorted(self._emblem_map.keys())
+                    raise ValueError(f"Unknown emblem_id '{emblem_id}'. Valid emblem IDs: {valid_embs}")
+            else:
+                emblem_id = self._rng.choice(list(self._emblem_map.keys()))
 
         thresholds = {int(k): int(v) for k, v in self.config.economy["level_xp_thresholds"].items()}
         start_xp = thresholds.get(start_lvl, 0)
@@ -1102,6 +1121,13 @@ class MCGGSimEnv(_BaseEnv):
                 state.gold += refund
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
+                if self.config.feature_flags.use_commanders and state.commander_id:
+                    cmd_s = self._commander_map.get(state.commander_id, {})
+                    if str(cmd_s.get("skill_type", "")) == "combat_dueling_ring":
+                        state.commander_state["ling_duel_wins"] = max(
+                            (int(u.ling_duel_stacks) for u in state.board), default=0
+                        )
+                        update_commander_progress(cmd_s, state)
                 state.bench[b_idx] = None
 
         elif recall_board_offset <= action < sell_board_offset:
@@ -1123,6 +1149,13 @@ class MCGGSimEnv(_BaseEnv):
                 state.gold += refund
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
+                if self.config.feature_flags.use_commanders and state.commander_id:
+                    cmd_s = self._commander_map.get(state.commander_id, {})
+                    if str(cmd_s.get("skill_type", "")) == "combat_dueling_ring":
+                        state.commander_state["ling_duel_wins"] = max(
+                            (int(u.ling_duel_stacks) for u in state.board), default=0
+                        )
+                        update_commander_progress(cmd_s, state)
 
         elif formation_offset <= action < equip_offset:
             state.formation_id = action - formation_offset

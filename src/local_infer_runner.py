@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.card_engine import (
     get_effective_max_interest,
@@ -730,18 +731,237 @@ def recommend_action(
     }
 
 
+def format_commander_leaderboard_markdown(report: Dict[str, Any]) -> str:
+    """Format per-commander benchmark results as a clean Markdown leaderboard table."""
+    rows = report.get("leaderboard", [])
+    lines = [
+        f"## Commander Efficiency Leaderboard ({report.get('episodes_per_commander', 0)} same-seed eps/commander, base_seed={report.get('base_seed', 5000)})",
+        f"- Backend: `{report.get('backend', 'onnxruntime')}` | Model: `{report.get('onnx_path', '')}`",
+        "",
+        "| Rank | Commander | ID | Type | AvgPlace | Top4% | Win1% | Avg2★ | Avg3★ | AvgRnd | AvgSkill | AvgRew |",
+        "| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for idx, r in enumerate(rows, start=1):
+        ctype = "Active" if r.get("is_active") else "Passive"
+        lines.append(
+            f"| {idx} | {r['commander_name']} | `{r['commander_id']}` | {ctype} "
+            f"| {r['avg_placement']:.3f} | {r['top4_rate'] * 100:.1f}% | {r['win1_rate'] * 100:.1f}% "
+            f"| {r['avg_2star']:.2f} | {r['avg_3star']:.2f} | {r['avg_round']:.2f} "
+            f"| {r['avg_skill_uses']:.2f} | {r['avg_reward']:+.3f} |"
+        )
+    return "\n".join(lines)
+
+
+def benchmark_commanders_onnx(
+    config: MCGGConfig,
+    onnx_path: Optional[Path] = None,
+    episodes_per_commander: int = 50,
+    base_seed: int = 5000,
+    commander_ids: Optional[List[str]] = None,
+    onnx_session: Optional[Any] = None,
+    policy_fn: Optional[Callable[[Any, List[int]], int]] = None,
+) -> Dict[str, Any]:
+    """Benchmark an ONNX policy deterministically across Commanders on identical episode seeds.
+
+    Evaluates every requested Commander (defaulting to all Commanders defined in
+    `config.raw["commander_archetypes"]`) across `base_seed .. base_seed + episodes_per_commander - 1`
+    with `obs_noise_dropout_prob=0.0`, returning sorted leaderboard metrics.
+    """
+    assert_advisory_only(DEFAULT_SAFETY_POLICY)
+    from src.sim_env import MCGGSimEnv
+
+    cmd_defs = list(config.raw.get("commander_archetypes", []))
+    cmd_by_id: Dict[str, Dict[str, Any]] = {
+        str(c["id"]): c for c in cmd_defs if isinstance(c, dict) and c.get("id")
+    }
+    if not cmd_by_id:
+        raise ValueError("No commander_archetypes defined in config.")
+
+    if commander_ids is not None:
+        selected_ids = [str(c).strip() for c in commander_ids if str(c).strip()]
+        invalid = [c for c in selected_ids if c not in cmd_by_id]
+        if invalid:
+            raise ValueError(f"Unknown commander ID(s): {invalid}. Valid IDs: {sorted(cmd_by_id.keys())}")
+    else:
+        selected_ids = [str(c["id"]) for c in cmd_defs if isinstance(c, dict) and c.get("id")]
+
+    n_eps = max(1, int(episodes_per_commander))
+    layout = get_action_layout(config)
+    cmd_skill_idx = int(layout.get("cmd_skill_idx", -1))
+
+    sess = onnx_session
+    backend = "onnxruntime"
+    if policy_fn is not None:
+        backend = "custom_callable"
+    else:
+        import numpy as np  # type: ignore
+
+        if sess is None:
+            if onnx_path is None or not Path(onnx_path).exists():
+                raise FileNotFoundError(f"ONNX model not found for --benchmark-commanders: {onnx_path}")
+            import onnxruntime as ort  # type: ignore
+
+            sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+
+    def _select_action(obs: Any, mask: List[int]) -> int:
+        if policy_fn is not None:
+            return int(policy_fn(obs, mask))
+        import numpy as np  # type: ignore
+
+        obs_arr = np.asarray(obs, dtype=np.float32).reshape(1, -1)
+        logits = sess.run(["action_logits"], {"obs": obs_arr})[0][0]
+        best_act = 0
+        best_val = float("-inf")
+        for idx, legal in enumerate(mask):
+            if legal == 1:
+                v = float(logits[idx])
+                if v > best_val:
+                    best_val = v
+                    best_act = idx
+        return best_act
+
+    leaderboard: List[Dict[str, Any]] = []
+    per_commander: Dict[str, Dict[str, Any]] = {}
+    env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
+
+    for cid in selected_ids:
+        cdef = cmd_by_id[cid]
+        tot_place = 0
+        top4 = 0
+        win1 = 0
+        tot_2star = 0
+        tot_3star = 0
+        tot_round = 0
+        tot_skill_uses = 0
+        tot_rew = 0.0
+
+        for ep in range(n_eps):
+            obs, info = env.reset(seed=base_seed + ep, options={"commander_id": cid})
+            done = False
+            steps = 0
+            while not done and steps < 600:
+                mask = info["action_mask"]
+                act = _select_action(obs, mask)
+                if act < 0 or act >= len(mask) or mask[act] != 1:
+                    legal_list = [i for i, m in enumerate(mask) if m == 1]
+                    act = legal_list[0] if legal_list else 0
+                if cmd_skill_idx >= 0 and act == cmd_skill_idx:
+                    tot_skill_uses += 1
+                obs, rew, term, trunc, info = env.step(act)
+                tot_rew += float(rew)
+                done = term or trunc
+                steps += 1
+
+            rank = int(info.get("placement", 0)) or 8
+            tot_place += rank
+            if rank <= 4:
+                top4 += 1
+            if rank == 1:
+                win1 += 1
+            tot_2star += int(info.get("star_2_upgrades", 0))
+            tot_3star += int(info.get("star_3_upgrades", 0))
+            tot_round += int(info.get("round", 1))
+
+        entry = {
+            "commander_id": cid,
+            "commander_name": str(cdef.get("name", cid)),
+            "is_active": bool(cdef.get("is_active", False)),
+            "episodes": n_eps,
+            "avg_placement": round(tot_place / n_eps, 3),
+            "top4_rate": round(top4 / n_eps, 4),
+            "win1_rate": round(win1 / n_eps, 4),
+            "avg_2star": round(tot_2star / n_eps, 3),
+            "avg_3star": round(tot_3star / n_eps, 3),
+            "avg_round": round(tot_round / n_eps, 2),
+            "avg_skill_uses": round(tot_skill_uses / n_eps, 3),
+            "avg_reward": round(tot_rew / n_eps, 3),
+        }
+        leaderboard.append(entry)
+        per_commander[cid] = entry
+
+    leaderboard.sort(key=lambda r: (r["avg_placement"], -r["avg_reward"], r["commander_id"]))
+    for rank_i, row in enumerate(leaderboard, start=1):
+        row["rank"] = rank_i
+
+    return {
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "schema_version": config.schema_version,
+        "backend": backend,
+        "onnx_path": str(onnx_path) if onnx_path is not None else None,
+        "episodes_per_commander": n_eps,
+        "base_seed": int(base_seed),
+        "commanders_evaluated": len(leaderboard),
+        "leaderboard": leaderboard,
+        "per_commander": per_commander,
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Advisory-only local inference runner.")
+    parser = argparse.ArgumentParser(description="Advisory-only local inference runner & Commander benchmark.")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--obs-json", type=str, default=None, help="Path to JSON snapshot.")
     parser.add_argument("--model", type=str, default=None, help="Optional PPO .zip path.")
     parser.add_argument("--onnx", type=str, default=None, help="Optional ONNX model path.")
+    parser.add_argument(
+        "--benchmark-commanders",
+        action="store_true",
+        help="Run deterministic per-Commander ONNX benchmark across identical seeds and print leaderboard.",
+    )
+    parser.add_argument(
+        "--episodes-per-commander",
+        type=int,
+        default=50,
+        help="Same-seed episodes per Commander for --benchmark-commanders (default 50).",
+    )
+    parser.add_argument(
+        "--base-seed",
+        type=int,
+        default=5000,
+        help="Base episode seed for --benchmark-commanders (default 5000).",
+    )
+    parser.add_argument(
+        "--commanders",
+        type=str,
+        default=None,
+        help="Optional comma-separated subset of Commander IDs (default: all Commanders in mcgg_config.json).",
+    )
+    parser.add_argument(
+        "--output-json",
+        type=str,
+        default=None,
+        help="Output JSON path for --benchmark-commanders (default checkpoints/commander_benchmark.json).",
+    )
     args = parser.parse_args()
 
     root = resolve_project_root(args.project_root)
     config = load_config(root / "configs" / "mcgg_config.json")
     model_path = Path(args.model) if args.model else (root / "checkpoints" / "ppo_mcgg.zip")
-    onnx_path = Path(args.onnx) if args.onnx else (root / "checkpoints" / "ppo_mcgg.onnx")
+    if args.onnx:
+        onnx_path = Path(args.onnx)
+    else:
+        default_onnx = root / "checkpoints" / "ppo_mcgg.onnx"
+        best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
+        onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
+
+    if args.benchmark_commanders:
+        cmd_filter = (
+            [c.strip() for c in args.commanders.split(",") if c.strip()]
+            if args.commanders
+            else None
+        )
+        report = benchmark_commanders_onnx(
+            config=config,
+            onnx_path=onnx_path,
+            episodes_per_commander=args.episodes_per_commander,
+            base_seed=args.base_seed,
+            commander_ids=cmd_filter,
+        )
+        out_path = Path(args.output_json) if args.output_json else (root / "checkpoints" / "commander_benchmark.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(format_commander_leaderboard_markdown(report))
+        print(f"\nSaved full Commander benchmark JSON -> {out_path}")
+        return
 
     if args.obs_json:
         with Path(args.obs_json).open("r", encoding="utf-8") as f:

@@ -1,32 +1,32 @@
-# MCGG RL Pipeline v2.7.1 (Final Simulator Freeze: Carry 3-Item Stacking + 4 Core Item Passives + Mirror Clone Pool-Overflow + CLI Default Parity) — Full Source Code, Config & DB Bundle
-# Generated UTC: 2026-12-16T07:05:24.082695+00:00
+# MCGG RL Pipeline v2.7.1+ (Final Simulator Freeze + Per-Unit Ling Duel Stacks + Per-Commander ONNX Leaderboard Benchmark) — Full Source Code, Config & DB Bundle
+# Generated UTC: 2026-12-16T10:27:49.808130+00:00
 # Root: C:\Users\Simon\Downloads\mcgg_rl_pipeline-20261216T002804Z-1-001\mcgg_rl_pipeline
 # Schema Version: 2.6.3 (Frozen) | obs_n: 1712 | action_n: 65 | Pool Invariant: sum(pool)+held-minted_clones==914 | verify_pipeline.py: EXIT 0
 # Note: Redundant CSV mirrors of JSON DBs (units/synergies/commanders/cards/items) are omitted to save tokens; JSON DBs contain identical complete records.
 
-## LATEST VERIFICATION BENCHMARK (50 Same-Seed Episodes seed=5000..5049 + 30 Episodes seed=1000..1029, v2.7.1 Final Simulator Freeze)
-- MetaHybridBaseline (50 eps):         AvgPlace=2.860 | Top4=84.0% | 1st=32.0% | Avg3★=0.860 | Avg2★=12.080 | AvgRnd=23.54 | AvgRew=+27.989
-- SmartRerollMergeBaseline (50 eps):   AvgPlace=4.320 | Top4=56.0% | 1st=18.0% | Avg3★=1.200 | Avg2★=11.800 | AvgRnd=20.84 | AvgRew=+10.807
-- GreedyEconomyMergeBaseline (50 eps): AvgPlace=4.360 | Top4=60.0% | 1st=12.0% | Avg3★=0.000 | Avg2★=6.280  | AvgRnd=21.24 | AvgRew=+9.710
-- RandomMaskedPolicy (30 eps):         AvgPlace=8.000 | Top4=0.0%  | 1st=0.0%  | Avg3★=0.000 | Avg2★=0.300  | AvgRnd=12.93 | AvgRew=-29.872
+## LATEST VERIFICATION BENCHMARK (50 Same-Seed Episodes seed=5000..5049, v2.7.1)
+- Trained MaskablePPO (ppo_mcgg.onnx, 50 eps): AvgPlace=2.340 | Top4=84.0% | 1st=52.0% | Avg2★=9.400  | Avg3★=0.080 | AvgRew=+31.313
+- MetaHybridBaseline (50 eps):                 AvgPlace=2.860 | Top4=84.0% | 1st=32.0% | Avg2★=12.080 | Avg3★=0.860 | AvgRew=+27.989
+- SmartRerollMergeBaseline (50 eps):           AvgPlace=4.320 | Top4=56.0% | 1st=18.0% | Avg2★=11.800 | Avg3★=1.200 | AvgRew=+10.807
+- GreedyEconomyMergeBaseline (50 eps):         AvgPlace=4.360 | Top4=60.0% | 1st=12.0% | Avg2★=6.280  | Avg3★=0.000 | AvgRew=+9.710
 
 ## TABLE OF CONTENTS
 - src/__init__.py (1 lines, 32 bytes)
 - src/config_loader.py (212 lines, 7475 bytes)
-- src/state_schema.py (791 lines, 34211 bytes)
+- src/state_schema.py (792 lines, 34241 bytes)
 - src/card_engine.py (379 lines, 15286 bytes)
-- src/commander_engine.py (590 lines, 26447 bytes)
-- src/combat_sim.py (1444 lines, 69072 bytes)
-- src/lobby_bots.py (1442 lines, 73842 bytes)
-- src/sim_env.py (1439 lines, 72892 bytes)
+- src/commander_engine.py (594 lines, 26788 bytes)
+- src/combat_sim.py (1448 lines, 69217 bytes)
+- src/lobby_bots.py (1450 lines, 74333 bytes)
+- src/sim_env.py (1472 lines, 75057 bytes)
 - src/train_ppo.py (2304 lines, 106015 bytes)
-- src/local_infer_runner.py (766 lines, 34904 bytes)
+- src/local_infer_runner.py (986 lines, 43918 bytes)
 - src/cv_stub_and_guard.py (134 lines, 6281 bytes)
 - src/cv_adapter.py (1548 lines, 72943 bytes)
 - src/replay_extractor.py (570 lines, 23934 bytes)
 - src/overlay_advisor.py (657 lines, 28388 bytes)
 - src/safe_data_extractor.py (309 lines, 10891 bytes)
-- verification/verify_pipeline.py (2439 lines, 133376 bytes)
+- verification/verify_pipeline.py (2537 lines, 138833 bytes)
 - colab_bootstrap.ipynb (260 lines, 11979 bytes)
 - launch_advisor.bat (6 lines, 236 bytes)
 - configs/mcgg_config.json (6019 lines, 154195 bytes)
@@ -266,7 +266,7 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
     )
 
 ================================================================================
-FILE: src/state_schema.py (791 lines)
+FILE: src/state_schema.py (792 lines)
 ================================================================================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
 
@@ -288,6 +288,7 @@ class UnitInstance:
     bonus_synergies: List[str] = field(default_factory=list)
     enhanced_items: int = 0
     alice_stacks: int = 0
+    ling_duel_stacks: int = 0
     cloned_copies: int = 0
     shadow_empowered: bool = False
     blessed_synergy: Optional[str] = None
@@ -1444,7 +1445,7 @@ def apply_card_effect(
     return reward_delta
 
 ================================================================================
-FILE: src/commander_engine.py (590 lines)
+FILE: src/commander_engine.py (594 lines)
 ================================================================================
 """Config-driven 20-Commander lifecycle & active-skill engine shared by MCGGSimEnv and LobbyManager.
 
@@ -1536,7 +1537,8 @@ def update_commander_progress(cmd_def: Dict[str, Any], entity: Any) -> None:
         val = float(top_st) / max_st
     elif stype == "combat_dueling_ring":
         max_st = max(1, int(cmd_def.get("max_win_stacks", 11)))
-        val = float(cs.get("ling_duel_wins", 0)) / max_st
+        top_duel = max((int(u.ling_duel_stacks) for u in entity.board), default=int(cs.get("ling_duel_wins", 0)))
+        val = float(top_duel) / max_st
     entity.commander_special_progress = max(0.0, min(1.0, val))
 
 
@@ -1793,11 +1795,14 @@ def on_commander_post_combat(
         per_k = int(cmd_def.get("gold_per_kill", 1))
         cap_g = int(cmd_def.get("max_kill_gold_per_round", 3))
         entity.gold += min(cap_g, enemy_kills * per_k)
-    elif stype == "combat_dueling_ring" and won and not is_creep_round:
+    elif stype == "combat_dueling_ring" and won and not is_creep_round and entity.board:
         max_w = int(cmd_def.get("max_win_stacks", 11))
-        cur_w = int(cs.get("ling_duel_wins", 0))
-        if cur_w < max_w:
-            cs["ling_duel_wins"] = cur_w + 1
+        duelist = max(
+            entity.board,
+            key=lambda u: (u.star, unit_map[u.unit_id].cost if u.unit_id in unit_map else 1, u.ling_duel_stacks),
+        )
+        duelist.ling_duel_stacks = min(max_w, int(duelist.ling_duel_stacks) + 1)
+        cs["ling_duel_wins"] = max((int(u.ling_duel_stacks) for u in entity.board), default=0)
 
     update_commander_progress(cmd_def, entity)
 
@@ -2038,7 +2043,7 @@ def execute_commander_active_skill(
     return shop, extra_reward
 
 ================================================================================
-FILE: src/combat_sim.py (1444 lines)
+FILE: src/combat_sim.py (1448 lines)
 ================================================================================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
 
@@ -2429,11 +2434,18 @@ def _build_actors(
                         dmg_inc_pct += c_dmg
                         mechanics_triggered.add("crystal_dmg_inc")
 
-        # Apply Alice stat stacks & Moskov Shadow Field empowerment (config-driven via unit flags)
+        # Apply Alice stat stacks, Ling per-unit duel stacks, & Moskov Shadow Field empowerment (config-driven)
         if inst.alice_stacks > 0:
             hp_pct_bonus += inst.alice_stacks * 0.10
             atk_pct_bonus += inst.alice_stacks * 0.10
             mechanics_triggered.add("cmd_alice_stacks")
+        if (
+            team_cmd_cfg
+            and str(team_cmd_cfg.get("skill_type", "")) == "combat_dueling_ring"
+            and inst.ling_duel_stacks > 0
+        ):
+            atk_pct_bonus += int(inst.ling_duel_stacks) * float(team_cmd_cfg.get("atk_pct_per_win_stack", 0.08))
+            mechanics_triggered.add("cmd_ling_duel_ring")
         if inst.shadow_empowered:
             hp_pct_bonus += 0.15
             atk_pct_bonus += 0.15
@@ -2714,9 +2726,6 @@ def _build_actors(
         elif cmd_st == "combat_dueling_ring":
             duelist = max(actors, key=lambda a: (a.star, a.atk))
             duelist.aspd = min(5.0, duelist.aspd * (1.0 + float(team_cmd_cfg.get("duel_aspd_bonus_pct", 1.0))))
-            duel_stacks = int(team_cmd_cfg.get("_runtime_duel_wins", 0))
-            if duel_stacks > 0:
-                duelist.atk *= 1.0 + duel_stacks * float(team_cmd_cfg.get("atk_pct_per_win_stack", 0.08))
             mechanics_triggered.add("cmd_ling_duel_ring")
 
     return actors, active_tier_mods
@@ -3486,7 +3495,7 @@ def resolve_spatial_combat(
     return bool(res["player_won"]), int(res["player_damage"])
 
 ================================================================================
-FILE: src/lobby_bots.py (1442 lines)
+FILE: src/lobby_bots.py (1450 lines)
 ================================================================================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
 
@@ -3821,6 +3830,14 @@ class LobbyManager:
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            max_ling_st = (
+                                int(self._commander_map.get(bot.commander_id, {}).get("max_win_stacks", 11))
+                                if self.config.feature_flags.use_commanders
+                                else 11
+                            )
+                            keep_unit.ling_duel_stacks = min(
+                                max_ling_st, keep_unit.ling_duel_stacks + consumed.ling_duel_stacks
+                            )
                             keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
@@ -4932,7 +4949,7 @@ class LobbyManager:
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
 
 ================================================================================
-FILE: src/sim_env.py (1439 lines)
+FILE: src/sim_env.py (1472 lines)
 ================================================================================
 """Config-driven MCGG simulation environment v2 (Gymnasium-compatible).
 
@@ -4975,6 +4992,7 @@ from src.commander_engine import (
     on_commander_merge_2star,
     on_commander_post_combat,
     on_commander_round_start,
+    update_commander_progress,
 )
 from src.config_loader import MCGGConfig, UnitDef, load_config
 from src.lobby_bots import BotPlayer, LobbyManager
@@ -5349,6 +5367,14 @@ class MCGGSimEnv(_BaseEnv):
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            max_ling_st = (
+                                int(self._commander_map.get(state.commander_id, {}).get("max_win_stacks", 11))
+                                if self.config.feature_flags.use_commanders
+                                else 11
+                            )
+                            keep_unit.ling_duel_stacks = min(
+                                max_ling_st, keep_unit.ling_duel_stacks + consumed.ling_duel_stacks
+                            )
                             keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
@@ -5695,8 +5721,6 @@ class MCGGSimEnv(_BaseEnv):
     ) -> Tuple[bool, int, int, int, int, float, float, int, int, List[UnitInstance]]:
         if self.config.feature_flags.use_spatial_combat:
             p_cmd_cfg = dict(self._commander_map.get(state.commander_id, {})) if self.config.feature_flags.use_commanders else {}
-            if p_cmd_cfg:
-                p_cmd_cfg["_runtime_duel_wins"] = int(state.commander_state.get("ling_duel_wins", 0))
             p_emblem_cfg = (
                 dict(self._emblem_map.get(state.emblem_id, {}))
                 if (self.config.feature_flags.use_emblems and state.emblem_id in self._emblem_map)
@@ -5722,8 +5746,6 @@ class MCGGSimEnv(_BaseEnv):
                 opp_echo = paired_bot.echo_energy
                 if self.config.feature_flags.use_commanders:
                     o_cmd_cfg = dict(self._commander_map.get(paired_bot.commander_id, {}))
-                    if o_cmd_cfg:
-                        o_cmd_cfg["_runtime_duel_wins"] = int(paired_bot.commander_state.get("ling_duel_wins", 0))
                 if self.config.feature_flags.use_emblems and self.lobby is not None:
                     o_emblem_cfg = self.lobby.get_bot_emblem_cfg(paired_bot)
             elif self.lobby is not None:
@@ -5838,12 +5860,26 @@ class MCGGSimEnv(_BaseEnv):
         cmd_id = ""
         start_gold = int(self.config.economy["starting_gold"])
         if self.config.feature_flags.use_commanders and self._commander_map:
-            cmd_id = self._rng.choice(list(self._commander_map.keys()))
+            override_cmd = options.get("commander_id") if isinstance(options, dict) else None
+            if override_cmd is not None and str(override_cmd).strip() != "":
+                cmd_id = str(override_cmd).strip()
+                if cmd_id not in self._commander_map:
+                    valid_ids = sorted(self._commander_map.keys())
+                    raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
+            else:
+                cmd_id = self._rng.choice(list(self._commander_map.keys()))
             start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
         emblem_id = ""
         if self.config.feature_flags.use_emblems and self._emblem_map:
-            emblem_id = self._rng.choice(list(self._emblem_map.keys()))
+            override_emb = options.get("emblem_id") if isinstance(options, dict) else None
+            if override_emb is not None and str(override_emb).strip() != "":
+                emblem_id = str(override_emb).strip()
+                if emblem_id not in self._emblem_map:
+                    valid_embs = sorted(self._emblem_map.keys())
+                    raise ValueError(f"Unknown emblem_id '{emblem_id}'. Valid emblem IDs: {valid_embs}")
+            else:
+                emblem_id = self._rng.choice(list(self._emblem_map.keys()))
 
         thresholds = {int(k): int(v) for k, v in self.config.economy["level_xp_thresholds"].items()}
         start_xp = thresholds.get(start_lvl, 0)
@@ -6038,6 +6074,13 @@ class MCGGSimEnv(_BaseEnv):
                 state.gold += refund
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
+                if self.config.feature_flags.use_commanders and state.commander_id:
+                    cmd_s = self._commander_map.get(state.commander_id, {})
+                    if str(cmd_s.get("skill_type", "")) == "combat_dueling_ring":
+                        state.commander_state["ling_duel_wins"] = max(
+                            (int(u.ling_duel_stacks) for u in state.board), default=0
+                        )
+                        update_commander_progress(cmd_s, state)
                 state.bench[b_idx] = None
 
         elif recall_board_offset <= action < sell_board_offset:
@@ -6059,6 +6102,13 @@ class MCGGSimEnv(_BaseEnv):
                 state.gold += refund
                 if inst.items:
                     self._return_items_to_bag(state, inst.items)
+                if self.config.feature_flags.use_commanders and state.commander_id:
+                    cmd_s = self._commander_map.get(state.commander_id, {})
+                    if str(cmd_s.get("skill_type", "")) == "combat_dueling_ring":
+                        state.commander_state["ling_duel_wins"] = max(
+                            (int(u.ling_duel_stacks) for u in state.board), default=0
+                        )
+                        update_commander_progress(cmd_s, state)
 
         elif formation_offset <= action < equip_offset:
             state.formation_id = action - formation_offset
@@ -8683,7 +8733,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: src/local_infer_runner.py (766 lines)
+FILE: src/local_infer_runner.py (986 lines)
 ================================================================================
 """Advisory-only local inference runner for MCGG RL pipeline (v2)."""
 
@@ -8692,8 +8742,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.card_engine import (
     get_effective_max_interest,
@@ -9417,18 +9468,237 @@ def recommend_action(
     }
 
 
+def format_commander_leaderboard_markdown(report: Dict[str, Any]) -> str:
+    """Format per-commander benchmark results as a clean Markdown leaderboard table."""
+    rows = report.get("leaderboard", [])
+    lines = [
+        f"## Commander Efficiency Leaderboard ({report.get('episodes_per_commander', 0)} same-seed eps/commander, base_seed={report.get('base_seed', 5000)})",
+        f"- Backend: `{report.get('backend', 'onnxruntime')}` | Model: `{report.get('onnx_path', '')}`",
+        "",
+        "| Rank | Commander | ID | Type | AvgPlace | Top4% | Win1% | Avg2★ | Avg3★ | AvgRnd | AvgSkill | AvgRew |",
+        "| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for idx, r in enumerate(rows, start=1):
+        ctype = "Active" if r.get("is_active") else "Passive"
+        lines.append(
+            f"| {idx} | {r['commander_name']} | `{r['commander_id']}` | {ctype} "
+            f"| {r['avg_placement']:.3f} | {r['top4_rate'] * 100:.1f}% | {r['win1_rate'] * 100:.1f}% "
+            f"| {r['avg_2star']:.2f} | {r['avg_3star']:.2f} | {r['avg_round']:.2f} "
+            f"| {r['avg_skill_uses']:.2f} | {r['avg_reward']:+.3f} |"
+        )
+    return "\n".join(lines)
+
+
+def benchmark_commanders_onnx(
+    config: MCGGConfig,
+    onnx_path: Optional[Path] = None,
+    episodes_per_commander: int = 50,
+    base_seed: int = 5000,
+    commander_ids: Optional[List[str]] = None,
+    onnx_session: Optional[Any] = None,
+    policy_fn: Optional[Callable[[Any, List[int]], int]] = None,
+) -> Dict[str, Any]:
+    """Benchmark an ONNX policy deterministically across Commanders on identical episode seeds.
+
+    Evaluates every requested Commander (defaulting to all Commanders defined in
+    `config.raw["commander_archetypes"]`) across `base_seed .. base_seed + episodes_per_commander - 1`
+    with `obs_noise_dropout_prob=0.0`, returning sorted leaderboard metrics.
+    """
+    assert_advisory_only(DEFAULT_SAFETY_POLICY)
+    from src.sim_env import MCGGSimEnv
+
+    cmd_defs = list(config.raw.get("commander_archetypes", []))
+    cmd_by_id: Dict[str, Dict[str, Any]] = {
+        str(c["id"]): c for c in cmd_defs if isinstance(c, dict) and c.get("id")
+    }
+    if not cmd_by_id:
+        raise ValueError("No commander_archetypes defined in config.")
+
+    if commander_ids is not None:
+        selected_ids = [str(c).strip() for c in commander_ids if str(c).strip()]
+        invalid = [c for c in selected_ids if c not in cmd_by_id]
+        if invalid:
+            raise ValueError(f"Unknown commander ID(s): {invalid}. Valid IDs: {sorted(cmd_by_id.keys())}")
+    else:
+        selected_ids = [str(c["id"]) for c in cmd_defs if isinstance(c, dict) and c.get("id")]
+
+    n_eps = max(1, int(episodes_per_commander))
+    layout = get_action_layout(config)
+    cmd_skill_idx = int(layout.get("cmd_skill_idx", -1))
+
+    sess = onnx_session
+    backend = "onnxruntime"
+    if policy_fn is not None:
+        backend = "custom_callable"
+    else:
+        import numpy as np  # type: ignore
+
+        if sess is None:
+            if onnx_path is None or not Path(onnx_path).exists():
+                raise FileNotFoundError(f"ONNX model not found for --benchmark-commanders: {onnx_path}")
+            import onnxruntime as ort  # type: ignore
+
+            sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+
+    def _select_action(obs: Any, mask: List[int]) -> int:
+        if policy_fn is not None:
+            return int(policy_fn(obs, mask))
+        import numpy as np  # type: ignore
+
+        obs_arr = np.asarray(obs, dtype=np.float32).reshape(1, -1)
+        logits = sess.run(["action_logits"], {"obs": obs_arr})[0][0]
+        best_act = 0
+        best_val = float("-inf")
+        for idx, legal in enumerate(mask):
+            if legal == 1:
+                v = float(logits[idx])
+                if v > best_val:
+                    best_val = v
+                    best_act = idx
+        return best_act
+
+    leaderboard: List[Dict[str, Any]] = []
+    per_commander: Dict[str, Dict[str, Any]] = {}
+    env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
+
+    for cid in selected_ids:
+        cdef = cmd_by_id[cid]
+        tot_place = 0
+        top4 = 0
+        win1 = 0
+        tot_2star = 0
+        tot_3star = 0
+        tot_round = 0
+        tot_skill_uses = 0
+        tot_rew = 0.0
+
+        for ep in range(n_eps):
+            obs, info = env.reset(seed=base_seed + ep, options={"commander_id": cid})
+            done = False
+            steps = 0
+            while not done and steps < 600:
+                mask = info["action_mask"]
+                act = _select_action(obs, mask)
+                if act < 0 or act >= len(mask) or mask[act] != 1:
+                    legal_list = [i for i, m in enumerate(mask) if m == 1]
+                    act = legal_list[0] if legal_list else 0
+                if cmd_skill_idx >= 0 and act == cmd_skill_idx:
+                    tot_skill_uses += 1
+                obs, rew, term, trunc, info = env.step(act)
+                tot_rew += float(rew)
+                done = term or trunc
+                steps += 1
+
+            rank = int(info.get("placement", 0)) or 8
+            tot_place += rank
+            if rank <= 4:
+                top4 += 1
+            if rank == 1:
+                win1 += 1
+            tot_2star += int(info.get("star_2_upgrades", 0))
+            tot_3star += int(info.get("star_3_upgrades", 0))
+            tot_round += int(info.get("round", 1))
+
+        entry = {
+            "commander_id": cid,
+            "commander_name": str(cdef.get("name", cid)),
+            "is_active": bool(cdef.get("is_active", False)),
+            "episodes": n_eps,
+            "avg_placement": round(tot_place / n_eps, 3),
+            "top4_rate": round(top4 / n_eps, 4),
+            "win1_rate": round(win1 / n_eps, 4),
+            "avg_2star": round(tot_2star / n_eps, 3),
+            "avg_3star": round(tot_3star / n_eps, 3),
+            "avg_round": round(tot_round / n_eps, 2),
+            "avg_skill_uses": round(tot_skill_uses / n_eps, 3),
+            "avg_reward": round(tot_rew / n_eps, 3),
+        }
+        leaderboard.append(entry)
+        per_commander[cid] = entry
+
+    leaderboard.sort(key=lambda r: (r["avg_placement"], -r["avg_reward"], r["commander_id"]))
+    for rank_i, row in enumerate(leaderboard, start=1):
+        row["rank"] = rank_i
+
+    return {
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "schema_version": config.schema_version,
+        "backend": backend,
+        "onnx_path": str(onnx_path) if onnx_path is not None else None,
+        "episodes_per_commander": n_eps,
+        "base_seed": int(base_seed),
+        "commanders_evaluated": len(leaderboard),
+        "leaderboard": leaderboard,
+        "per_commander": per_commander,
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Advisory-only local inference runner.")
+    parser = argparse.ArgumentParser(description="Advisory-only local inference runner & Commander benchmark.")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--obs-json", type=str, default=None, help="Path to JSON snapshot.")
     parser.add_argument("--model", type=str, default=None, help="Optional PPO .zip path.")
     parser.add_argument("--onnx", type=str, default=None, help="Optional ONNX model path.")
+    parser.add_argument(
+        "--benchmark-commanders",
+        action="store_true",
+        help="Run deterministic per-Commander ONNX benchmark across identical seeds and print leaderboard.",
+    )
+    parser.add_argument(
+        "--episodes-per-commander",
+        type=int,
+        default=50,
+        help="Same-seed episodes per Commander for --benchmark-commanders (default 50).",
+    )
+    parser.add_argument(
+        "--base-seed",
+        type=int,
+        default=5000,
+        help="Base episode seed for --benchmark-commanders (default 5000).",
+    )
+    parser.add_argument(
+        "--commanders",
+        type=str,
+        default=None,
+        help="Optional comma-separated subset of Commander IDs (default: all Commanders in mcgg_config.json).",
+    )
+    parser.add_argument(
+        "--output-json",
+        type=str,
+        default=None,
+        help="Output JSON path for --benchmark-commanders (default checkpoints/commander_benchmark.json).",
+    )
     args = parser.parse_args()
 
     root = resolve_project_root(args.project_root)
     config = load_config(root / "configs" / "mcgg_config.json")
     model_path = Path(args.model) if args.model else (root / "checkpoints" / "ppo_mcgg.zip")
-    onnx_path = Path(args.onnx) if args.onnx else (root / "checkpoints" / "ppo_mcgg.onnx")
+    if args.onnx:
+        onnx_path = Path(args.onnx)
+    else:
+        default_onnx = root / "checkpoints" / "ppo_mcgg.onnx"
+        best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
+        onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
+
+    if args.benchmark_commanders:
+        cmd_filter = (
+            [c.strip() for c in args.commanders.split(",") if c.strip()]
+            if args.commanders
+            else None
+        )
+        report = benchmark_commanders_onnx(
+            config=config,
+            onnx_path=onnx_path,
+            episodes_per_commander=args.episodes_per_commander,
+            base_seed=args.base_seed,
+            commander_ids=cmd_filter,
+        )
+        out_path = Path(args.output_json) if args.output_json else (root / "checkpoints" / "commander_benchmark.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(format_commander_leaderboard_markdown(report))
+        print(f"\nSaved full Commander benchmark JSON -> {out_path}")
+        return
 
     if args.obs_json:
         with Path(args.obs_json).open("r", encoding="utf-8") as f:
@@ -12691,7 +12961,7 @@ if __name__ == "__main__":
     main()
 
 ================================================================================
-FILE: verification/verify_pipeline.py (2439 lines)
+FILE: verification/verify_pipeline.py (2537 lines)
 ================================================================================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -13769,17 +14039,16 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
     _assert("battle_spell_team_aura" in w_aeg_mechs, f"Expected battle_spell_team_aura in {w_aeg_mechs}")
     _assert(w_aeg_actors[1].shield_hp > 0.0, f"spell_water_aegis did not shield ally: {w_aeg_actors[1].shield_hp}")
 
-    # (3) Ling win-only PvP trigger (NO stack on Round 1 Creep or lost PvP; +1 stack on won PvP)
+    # (3) Ling per-unit win-only PvP trigger (NO stack on Creep/loss; +1 on active UnitInstance on PvP win; persists on merge; disappears on sell/replace)
     from src.commander_engine import on_commander_post_combat
 
     ling_env = MCGGSimEnv(config=cfg, seed=2630)
-    ling_env.reset(seed=2630)
+    ling_env.reset(seed=2630, options={"commander_id": "ling"})
     assert ling_env.state is not None
-    ling_env.state.commander_id = "ling"
-    ling_env.state.commander_state = {}
     ling_env.step(0)  # Round 1 is PvE Creep round
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and all(u.ling_duel_stacks == 0 for u in ling_env.state.board),
         f"Ling erroneously gained stack on Round 1 Creep: {ling_env.state.commander_state}",
     )
     on_commander_post_combat(
@@ -13787,16 +14056,57 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
         won=False, is_creep_round=False,
     )
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and all(u.ling_duel_stacks == 0 for u in ling_env.state.board),
         "Ling erroneously gained stack on lost PvP round!",
     )
-    on_commander_post_combat(
-        cmd_map["ling"], ling_env.state, 2, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
-        won=True, is_creep_round=False,
+    # Place a single known 1★ duelist on board, win 2 PvP rounds -> duelist.ling_duel_stacks == 2
+    ling_env.state.board = [UnitInstance(deadeye_uid, star=1)]
+    ling_env.state.bench = [None] * len(ling_env.state.bench)
+    for rnd_w in (2, 3):
+        on_commander_post_combat(
+            cmd_map["ling"], ling_env.state, rnd_w, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
+            won=True, is_creep_round=False,
+        )
+    _assert(
+        ling_env.state.board[0].ling_duel_stacks == 2
+        and int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 2
+        and ling_env.state.commander_special_progress > 0.0,
+        f"Ling failed to accumulate per-unit duel stacks: unit={ling_env.state.board[0].ling_duel_stacks}, cs={ling_env.state.commander_state}",
+    )
+    # Verify _build_actors applies ATK bonus ONLY to the stacked UnitInstance, not a fresh 0-stack unit
+    stacked_actors, _ = _build_actors(
+        [UnitInstance(deadeye_uid, star=1, ling_duel_stacks=2)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), team_cmd_cfg=cmd_map["ling"],
+    )
+    fresh_actors, _ = _build_actors(
+        [UnitInstance(deadeye_uid, star=1, ling_duel_stacks=0)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), team_cmd_cfg=cmd_map["ling"],
     )
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 1,
-        "Ling failed to gain stack on won PvP round!",
+        stacked_actors[0].atk > fresh_actors[0].atk * 1.10,
+        f"Expected stacked Ling unit ATK > fresh unit ATK: {stacked_actors[0].atk} vs {fresh_actors[0].atk}",
+    )
+    # Verify merging preserves ling_duel_stacks on the resulting 2★ unit
+    ling_env.state.bench[0] = UnitInstance(deadeye_uid, star=1, ling_duel_stacks=1)
+    ling_env.state.bench[1] = UnitInstance(deadeye_uid, star=1, ling_duel_stacks=0)
+    ling_env._try_merge_units(ling_env.state)
+    merged_duelist = next((u for u in ling_env.state.board if u.unit_id == deadeye_uid and u.star == 2), None)
+    _assert(
+        merged_duelist is not None and merged_duelist.ling_duel_stacks == 3,
+        f"Ling duel stacks not preserved across merge: {merged_duelist}",
+    )
+    # Verify selling the stacked unit & replacing with a fresh unit resets stacks & progress to 0
+    sell_b0 = get_action_layout(cfg)["sell_board_offset"] + ling_env.state.board.index(merged_duelist)
+    ling_env.state.card_phase_active = False
+    ling_env.state.prep_actions_this_round = 0
+    ling_env.step(sell_b0)
+    ling_env.state.board.append(UnitInstance(deadeye_uid, star=1))
+    _assert(
+        ling_env.state.board[0].ling_duel_stacks == 0
+        and int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and ling_env.state.commander_special_progress == 0.0,
+        f"Selling stacked Ling duelist did not reset stacks/progress: unit={ling_env.state.board[0].ling_duel_stacks}, cs={ling_env.state.commander_state}, prog={ling_env.state.commander_special_progress}",
     )
 
     # (4) Full 21-commander pool conservation stress test across complete episodes
@@ -15094,6 +15404,63 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
     _assert(inspect.signature(_pretrain_behavior_cloning).parameters["bc_teacher"].default == "meta_hybrid", "_pretrain_behavior_cloning default bc_teacher mismatch")
     _assert(inspect.signature(train_ppo).parameters["bc_teacher"].default == "meta_hybrid", "train_ppo default bc_teacher mismatch")
 
+    # 5. Verify MCGGSimEnv.reset(options={"commander_id": ..., "emblem_id": ...}) override + benchmark_commanders_onnx 2x2 smoke check
+    import numpy as _np_cb  # type: ignore
+    from src.local_infer_runner import benchmark_commanders_onnx, format_commander_leaderboard_markdown
+
+    ov_cmd_env = MCGGSimEnv(config=cfg, seed=7777, obs_noise_dropout_prob=0.0)
+    ov_cmd_env.reset(seed=7777, options={"commander_id": "ling", "emblem_id": "onslaught"})
+    assert ov_cmd_env.state is not None
+    _assert(
+        ov_cmd_env.state.commander_id == "ling" and ov_cmd_env.state.emblem_id == "onslaught",
+        f"reset(options) override failed: cmd={ov_cmd_env.state.commander_id}, emb={ov_cmd_env.state.emblem_id}",
+    )
+    bad_cmd_raised = False
+    try:
+        ov_cmd_env.reset(seed=7777, options={"commander_id": "invalid_commander_xyz"})
+    except ValueError:
+        bad_cmd_raised = True
+    _assert(bad_cmd_raised, "Expected ValueError on unknown commander_id override")
+    bad_emb_raised = False
+    try:
+        ov_cmd_env.reset(seed=7777, options={"emblem_id": "invalid_emblem_xyz"})
+    except ValueError:
+        bad_emb_raised = True
+    _assert(bad_emb_raised, "Expected ValueError on unknown emblem_id override")
+
+    class _MockOnnxSession:
+        def run(self, _out_names: Any, feed: Dict[str, Any]) -> List[Any]:
+            obs_b = feed["obs"]
+            _assert(obs_b.shape == (1, 1712), f"Unexpected ONNX obs batch shape: {obs_b.shape}")
+            logits = _np_cb.zeros((1, 65), dtype=_np_cb.float32)
+            # Prefer legal commander skill > card pick > buy > deploy > end_prep
+            logits[0, 64] = 5.0
+            logits[0, 61] = 4.0
+            logits[0, 1:6] = 3.0
+            logits[0, 8:16] = 2.0
+            logits[0, 0] = 1.0
+            return [logits]
+
+    cb_rep = benchmark_commanders_onnx(
+        config=cfg,
+        onnx_path=None,
+        episodes_per_commander=2,
+        base_seed=5000,
+        commander_ids=["ling", "aamon"],
+        onnx_session=_MockOnnxSession(),
+    )
+    _assert(
+        cb_rep["commanders_evaluated"] == 2
+        and len(cb_rep["leaderboard"]) == 2
+        and set(cb_rep["per_commander"].keys()) == {"ling", "aamon"},
+        f"Unexpected commander benchmark summary: {cb_rep}",
+    )
+    for row in cb_rep["leaderboard"]:
+        for req_k in ("avg_placement", "top4_rate", "win1_rate", "avg_2star", "avg_3star", "avg_round", "avg_skill_uses", "avg_reward"):
+            _assert(req_k in row, f"Missing key '{req_k}' in leaderboard row: {row}")
+    md_tbl = format_commander_leaderboard_markdown(cb_rep)
+    _assert("| Rank | Commander |" in md_tbl and "ling" in md_tbl and "aamon" in md_tbl, "Leaderboard Markdown formatting check failed")
+
     return {
         "status": "passed",
         "schema_version": cfg.schema_version,
@@ -15104,6 +15471,7 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
         "contested_5g_3star_mirror_overflow_verified": True,
         "pool_invariant_with_clones_verified": expected_pool,
         "bc_teacher_default_meta_hybrid_verified": True,
+        "commander_override_and_benchmark_verified": True,
     }
 
 

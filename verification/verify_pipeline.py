@@ -1074,17 +1074,16 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
     _assert("battle_spell_team_aura" in w_aeg_mechs, f"Expected battle_spell_team_aura in {w_aeg_mechs}")
     _assert(w_aeg_actors[1].shield_hp > 0.0, f"spell_water_aegis did not shield ally: {w_aeg_actors[1].shield_hp}")
 
-    # (3) Ling win-only PvP trigger (NO stack on Round 1 Creep or lost PvP; +1 stack on won PvP)
+    # (3) Ling per-unit win-only PvP trigger (NO stack on Creep/loss; +1 on active UnitInstance on PvP win; persists on merge; disappears on sell/replace)
     from src.commander_engine import on_commander_post_combat
 
     ling_env = MCGGSimEnv(config=cfg, seed=2630)
-    ling_env.reset(seed=2630)
+    ling_env.reset(seed=2630, options={"commander_id": "ling"})
     assert ling_env.state is not None
-    ling_env.state.commander_id = "ling"
-    ling_env.state.commander_state = {}
     ling_env.step(0)  # Round 1 is PvE Creep round
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and all(u.ling_duel_stacks == 0 for u in ling_env.state.board),
         f"Ling erroneously gained stack on Round 1 Creep: {ling_env.state.commander_state}",
     )
     on_commander_post_combat(
@@ -1092,16 +1091,57 @@ def verify_v25_combat_scouting_and_names(project_root: Path) -> Dict[str, Any]:
         won=False, is_creep_round=False,
     )
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0,
+        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and all(u.ling_duel_stacks == 0 for u in ling_env.state.board),
         "Ling erroneously gained stack on lost PvP round!",
     )
-    on_commander_post_combat(
-        cmd_map["ling"], ling_env.state, 2, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
-        won=True, is_creep_round=False,
+    # Place a single known 1★ duelist on board, win 2 PvP rounds -> duelist.ling_duel_stacks == 2
+    ling_env.state.board = [UnitInstance(deadeye_uid, star=1)]
+    ling_env.state.bench = [None] * len(ling_env.state.bench)
+    for rnd_w in (2, 3):
+        on_commander_post_combat(
+            cmd_map["ling"], ling_env.state, rnd_w, [UnitInstance(tank_uid, star=1)], 0.0, 2, cfg, random.Random(1),
+            won=True, is_creep_round=False,
+        )
+    _assert(
+        ling_env.state.board[0].ling_duel_stacks == 2
+        and int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 2
+        and ling_env.state.commander_special_progress > 0.0,
+        f"Ling failed to accumulate per-unit duel stacks: unit={ling_env.state.board[0].ling_duel_stacks}, cs={ling_env.state.commander_state}",
+    )
+    # Verify _build_actors applies ATK bonus ONLY to the stacked UnitInstance, not a fresh 0-stack unit
+    stacked_actors, _ = _build_actors(
+        [UnitInstance(deadeye_uid, star=1, ling_duel_stacks=2)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), team_cmd_cfg=cmd_map["ling"],
+    )
+    fresh_actors, _ = _build_actors(
+        [UnitInstance(deadeye_uid, star=1, ling_duel_stacks=0)],
+        0, cfg, {}, 0.0, 0.0, 0.0, 0, set(), team_cmd_cfg=cmd_map["ling"],
     )
     _assert(
-        int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 1,
-        "Ling failed to gain stack on won PvP round!",
+        stacked_actors[0].atk > fresh_actors[0].atk * 1.10,
+        f"Expected stacked Ling unit ATK > fresh unit ATK: {stacked_actors[0].atk} vs {fresh_actors[0].atk}",
+    )
+    # Verify merging preserves ling_duel_stacks on the resulting 2★ unit
+    ling_env.state.bench[0] = UnitInstance(deadeye_uid, star=1, ling_duel_stacks=1)
+    ling_env.state.bench[1] = UnitInstance(deadeye_uid, star=1, ling_duel_stacks=0)
+    ling_env._try_merge_units(ling_env.state)
+    merged_duelist = next((u for u in ling_env.state.board if u.unit_id == deadeye_uid and u.star == 2), None)
+    _assert(
+        merged_duelist is not None and merged_duelist.ling_duel_stacks == 3,
+        f"Ling duel stacks not preserved across merge: {merged_duelist}",
+    )
+    # Verify selling the stacked unit & replacing with a fresh unit resets stacks & progress to 0
+    sell_b0 = get_action_layout(cfg)["sell_board_offset"] + ling_env.state.board.index(merged_duelist)
+    ling_env.state.card_phase_active = False
+    ling_env.state.prep_actions_this_round = 0
+    ling_env.step(sell_b0)
+    ling_env.state.board.append(UnitInstance(deadeye_uid, star=1))
+    _assert(
+        ling_env.state.board[0].ling_duel_stacks == 0
+        and int(ling_env.state.commander_state.get("ling_duel_wins", 0)) == 0
+        and ling_env.state.commander_special_progress == 0.0,
+        f"Selling stacked Ling duelist did not reset stacks/progress: unit={ling_env.state.board[0].ling_duel_stacks}, cs={ling_env.state.commander_state}, prog={ling_env.state.commander_special_progress}",
     )
 
     # (4) Full 21-commander pool conservation stress test across complete episodes
@@ -2399,6 +2439,63 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
     _assert(inspect.signature(_pretrain_behavior_cloning).parameters["bc_teacher"].default == "meta_hybrid", "_pretrain_behavior_cloning default bc_teacher mismatch")
     _assert(inspect.signature(train_ppo).parameters["bc_teacher"].default == "meta_hybrid", "train_ppo default bc_teacher mismatch")
 
+    # 5. Verify MCGGSimEnv.reset(options={"commander_id": ..., "emblem_id": ...}) override + benchmark_commanders_onnx 2x2 smoke check
+    import numpy as _np_cb  # type: ignore
+    from src.local_infer_runner import benchmark_commanders_onnx, format_commander_leaderboard_markdown
+
+    ov_cmd_env = MCGGSimEnv(config=cfg, seed=7777, obs_noise_dropout_prob=0.0)
+    ov_cmd_env.reset(seed=7777, options={"commander_id": "ling", "emblem_id": "onslaught"})
+    assert ov_cmd_env.state is not None
+    _assert(
+        ov_cmd_env.state.commander_id == "ling" and ov_cmd_env.state.emblem_id == "onslaught",
+        f"reset(options) override failed: cmd={ov_cmd_env.state.commander_id}, emb={ov_cmd_env.state.emblem_id}",
+    )
+    bad_cmd_raised = False
+    try:
+        ov_cmd_env.reset(seed=7777, options={"commander_id": "invalid_commander_xyz"})
+    except ValueError:
+        bad_cmd_raised = True
+    _assert(bad_cmd_raised, "Expected ValueError on unknown commander_id override")
+    bad_emb_raised = False
+    try:
+        ov_cmd_env.reset(seed=7777, options={"emblem_id": "invalid_emblem_xyz"})
+    except ValueError:
+        bad_emb_raised = True
+    _assert(bad_emb_raised, "Expected ValueError on unknown emblem_id override")
+
+    class _MockOnnxSession:
+        def run(self, _out_names: Any, feed: Dict[str, Any]) -> List[Any]:
+            obs_b = feed["obs"]
+            _assert(obs_b.shape == (1, 1712), f"Unexpected ONNX obs batch shape: {obs_b.shape}")
+            logits = _np_cb.zeros((1, 65), dtype=_np_cb.float32)
+            # Prefer legal commander skill > card pick > buy > deploy > end_prep
+            logits[0, 64] = 5.0
+            logits[0, 61] = 4.0
+            logits[0, 1:6] = 3.0
+            logits[0, 8:16] = 2.0
+            logits[0, 0] = 1.0
+            return [logits]
+
+    cb_rep = benchmark_commanders_onnx(
+        config=cfg,
+        onnx_path=None,
+        episodes_per_commander=2,
+        base_seed=5000,
+        commander_ids=["ling", "aamon"],
+        onnx_session=_MockOnnxSession(),
+    )
+    _assert(
+        cb_rep["commanders_evaluated"] == 2
+        and len(cb_rep["leaderboard"]) == 2
+        and set(cb_rep["per_commander"].keys()) == {"ling", "aamon"},
+        f"Unexpected commander benchmark summary: {cb_rep}",
+    )
+    for row in cb_rep["leaderboard"]:
+        for req_k in ("avg_placement", "top4_rate", "win1_rate", "avg_2star", "avg_3star", "avg_round", "avg_skill_uses", "avg_reward"):
+            _assert(req_k in row, f"Missing key '{req_k}' in leaderboard row: {row}")
+    md_tbl = format_commander_leaderboard_markdown(cb_rep)
+    _assert("| Rank | Commander |" in md_tbl and "ling" in md_tbl and "aamon" in md_tbl, "Leaderboard Markdown formatting check failed")
+
     return {
         "status": "passed",
         "schema_version": cfg.schema_version,
@@ -2409,6 +2506,7 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
         "contested_5g_3star_mirror_overflow_verified": True,
         "pool_invariant_with_clones_verified": expected_pool,
         "bc_teacher_default_meta_hybrid_verified": True,
+        "commander_override_and_benchmark_verified": True,
     }
 
 

@@ -331,6 +331,14 @@ class LobbyManager:
                                 len(keep_unit.items), keep_unit.enhanced_items + consumed.enhanced_items
                             )
                             keep_unit.alice_stacks += consumed.alice_stacks
+                            max_ling_st = (
+                                int(self._commander_map.get(bot.commander_id, {}).get("max_win_stacks", 11))
+                                if self.config.feature_flags.use_commanders
+                                else 11
+                            )
+                            keep_unit.ling_duel_stacks = min(
+                                max_ling_st, keep_unit.ling_duel_stacks + consumed.ling_duel_stacks
+                            )
                             keep_unit.cloned_copies += consumed.cloned_copies
                             keep_unit.shadow_empowered = keep_unit.shadow_empowered or consumed.shadow_empowered
                             if keep_unit.blessed_synergy is None and consumed.blessed_synergy is not None:
