@@ -448,17 +448,25 @@ class LobbyManager:
         )
         costs = sorted(odds.keys())
         weights = [odds[c] for c in costs]
+        owned_3star = {u.unit_id for u in bot.board if u.star >= 3} | {
+            u.unit_id for u in bot.bench if u is not None and u.star >= 3
+        }
         offers: List[Optional[str]] = []
         for _ in range(shop_slots):
             chosen_cost = self.rng.choices(costs, weights=weights, k=1)[0]
             cands = [
                 u.id
                 for u in self.config.units
-                if u.shop_rollable and u.cost == chosen_cost and pool_remaining.get(u.id, 0) > 0
+                if u.shop_rollable
+                and u.cost == chosen_cost
+                and pool_remaining.get(u.id, 0) > 0
+                and u.id not in owned_3star
             ]
             if not cands:
                 cands = [
-                    u.id for u in self.config.units if u.shop_rollable and pool_remaining.get(u.id, 0) > 0
+                    u.id
+                    for u in self.config.units
+                    if u.shop_rollable and pool_remaining.get(u.id, 0) > 0 and u.id not in owned_3star
                 ]
             if not cands:
                 offers.append(None)
@@ -968,12 +976,22 @@ class LobbyManager:
         rand_o = self.rng.sample(rem_p, k=min(max(0, offer_count - len(own_o)), len(rem_p))) if rem_p else []
         offers_c = own_o + rand_o
 
-        def _offer_score(sid: str) -> Tuple[int, int]:
-            has_non_dup = 1 if any(sid not in self.unit_map[u.unit_id].synergies for u in eligible) else 0
-            return (has_non_dup, syn_counts.get(sid, 0))
+        def _unit_has_syn(u: UnitInstance, sid: str) -> bool:
+            return (sid in self.unit_map[u.unit_id].synergies) or (
+                sid in self.match_bonus_synergies.get(u.unit_id, [])
+            )
+
+        syn_by_id = self.config.synergy_by_id
+
+        def _offer_score(sid: str) -> Tuple[int, int, int]:
+            has_non_dup = 1 if any(not _unit_has_syn(u, sid) for u in eligible) else 0
+            cur_cnt = syn_counts.get(sid, 0)
+            sdef = syn_by_id.get(sid)
+            crosses_tier = 1 if (has_non_dup and sdef is not None and (cur_cnt + 1) in sdef.thresholds) else 0
+            return (has_non_dup, crosses_tier, cur_cnt)
 
         best_syn = max(offers_c, key=_offer_score) if offers_c else elig_syns[0]
-        non_dup = [u for u in eligible if best_syn not in self.unit_map[u.unit_id].synergies]
+        non_dup = [u for u in eligible if not _unit_has_syn(u, best_syn)]
         target = max(non_dup or eligible, key=lambda u: (u.star, self.unit_map[u.unit_id].cost))
         target.bonus_synergies.append(best_syn)
         bot.crystal_bag -= 1
@@ -1367,7 +1385,7 @@ class LobbyManager:
                     l_cmd, loser, round_num, winner.board, l_dmg, max(0, len(winner.board) // 2), self.config, self.rng,
                     won=False, is_creep_round=False,
                 )
-            surv_stars = max(1, sum(u.star for u in winner.board) // 2)
+            surv_stars = max(1, int(round(sum(u.star for u in winner.board) * 0.6)))
             self.damage_bot(loser, base_dmg + surv_stars, pool_remaining)
 
         if ghost_bot is not None and ghost_bot.alive:
@@ -1386,7 +1404,7 @@ class LobbyManager:
                         won=ghost_won, is_creep_round=False,
                     )
                 if not ghost_won:
-                    surv_stars = max(1, sum(u.star for u in ghost_ref.board) // 2)
+                    surv_stars = max(1, int(round(sum(u.star for u in ghost_ref.board) * 0.6)))
                     self.damage_bot(ghost_bot, base_dmg + surv_stars, pool_remaining)
 
     def apply_bot_round_outcome(self, round_num: int, pool_remaining: Dict[str, int]) -> None:

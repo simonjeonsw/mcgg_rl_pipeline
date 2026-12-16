@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import random
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 try:
     import numpy as np  # type: ignore
@@ -189,13 +189,24 @@ class MCGGSimEnv(_BaseEnv):
             pool[u.id] = int(self.config.pool_sizes_by_cost.get(u.cost, 10))
         return pool
 
-    def _roll_shop(self, level: int, pool: Dict[str, int]) -> List[Optional[str]]:
+    def _get_owned_3star_ids(self, state: GameState) -> Set[str]:
+        return {u.unit_id for u in state.board if u.star >= 3} | {
+            u.unit_id for u in state.bench if u is not None and u.star >= 3
+        }
+
+    def _roll_shop(
+        self,
+        level: int,
+        pool: Dict[str, int],
+        exclude_unit_ids: Optional[Set[str]] = None,
+    ) -> List[Optional[str]]:
         shop_slots = int(self.config.economy["shop_slots"])
         odds = self.config.shop_odds_by_level.get(
             level, self.config.shop_odds_by_level[max(self.config.shop_odds_by_level.keys())]
         )
         costs = sorted(odds.keys())
         weights = [odds[c] for c in costs]
+        excl = exclude_unit_ids or set()
 
         result: List[Optional[str]] = []
         for _ in range(shop_slots):
@@ -203,11 +214,13 @@ class MCGGSimEnv(_BaseEnv):
             candidates = [
                 u.id
                 for u in self.config.units
-                if u.shop_rollable and u.cost == chosen_cost and pool.get(u.id, 0) > 0
+                if u.shop_rollable and u.cost == chosen_cost and pool.get(u.id, 0) > 0 and u.id not in excl
             ]
             if not candidates:
                 candidates = [
-                    u.id for u in self.config.units if u.shop_rollable and pool.get(u.id, 0) > 0
+                    u.id
+                    for u in self.config.units
+                    if u.shop_rollable and pool.get(u.id, 0) > 0 and u.id not in excl
                 ]
             if not candidates:
                 result.append(None)
@@ -1095,7 +1108,11 @@ class MCGGSimEnv(_BaseEnv):
         elif action == reroll_idx:
             consume_reroll_payment(state, self.config)
             self._return_shop_to_pool(state.shop, state.pool_remaining)
-            state.shop = self._roll_shop(state.level, state.pool_remaining)
+            state.shop = self._roll_shop(
+                state.level,
+                state.pool_remaining,
+                exclude_unit_ids=self._get_owned_3star_ids(state),
+            )
             state.shop_free_slots = [False] * shop_slots
 
         elif action == xp_idx:
@@ -1203,12 +1220,22 @@ class MCGGSimEnv(_BaseEnv):
                 rand_offers = self._rng.sample(rem_pool, k=min(rand_need, len(rem_pool))) if rem_pool else []
                 crystal_offers = own_offers + rand_offers
 
-                def _offer_score(sid: str) -> Tuple[int, int]:
-                    has_non_dup = 1 if any(sid not in self.unit_map[u.unit_id].synergies for u in eligible_units) else 0
-                    return (has_non_dup, syn_counts.get(sid, 0))
+                def _unit_has_syn(u: UnitInstance, sid: str) -> bool:
+                    return (sid in self.unit_map[u.unit_id].synergies) or (
+                        sid in state.match_bonus_synergies.get(u.unit_id, [])
+                    )
+
+                syn_by_id = self.config.synergy_by_id
+
+                def _offer_score(sid: str) -> Tuple[int, int, int]:
+                    has_non_dup = 1 if any(not _unit_has_syn(u, sid) for u in eligible_units) else 0
+                    cur_cnt = syn_counts.get(sid, 0)
+                    sdef = syn_by_id.get(sid)
+                    crosses_tier = 1 if (has_non_dup and sdef is not None and (cur_cnt + 1) in sdef.thresholds) else 0
+                    return (has_non_dup, crosses_tier, cur_cnt)
 
                 best_syn = max(crystal_offers, key=_offer_score) if crystal_offers else eligible_syns[0]
-                non_dup_units = [u for u in eligible_units if best_syn not in self.unit_map[u.unit_id].synergies]
+                non_dup_units = [u for u in eligible_units if not _unit_has_syn(u, best_syn)]
                 target = max(non_dup_units or eligible_units, key=lambda u: (u.star, self.unit_map[u.unit_id].cost))
                 target.bonus_synergies.append(best_syn)
                 state.crystal_bag -= 1
@@ -1423,7 +1450,11 @@ class MCGGSimEnv(_BaseEnv):
                     int(self.config.economy.get("round_auto_xp", 2)) + cmd_exp + unspent_xp_bonus,
                 )
                 self._return_shop_to_pool(state.shop, state.pool_remaining)
-                state.shop = self._roll_shop(state.level, state.pool_remaining)
+                state.shop = self._roll_shop(
+                    state.level,
+                    state.pool_remaining,
+                    exclude_unit_ids=self._get_owned_3star_ids(state),
+                )
                 reward += self._trigger_round_start_events(state)
                 self._refresh_scouting_state(state)
 

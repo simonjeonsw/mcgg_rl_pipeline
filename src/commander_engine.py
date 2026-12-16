@@ -497,10 +497,26 @@ def execute_commander_active_skill(
     # 6. Harley: Midas Touch! Fill shop with 5x 5-Gold heroes + 2 free buys
     elif stype == "active_five_cost_shop":
         cost_tier = int(cmd_def.get("shop_cost_tier", 5))
+        owned_3star = {u.unit_id for u in entity.board if u.star >= 3} | {
+            u.unit_id for u in entity.bench if u is not None and u.star >= 3
+        }
         return_shop_fn(shop, pool_remaining)
         new_shop: List[Optional[str]] = []
         for _ in range(shop_slots):
-            cands = [u.id for u in config.units if u.shop_rollable and u.cost == cost_tier and pool_remaining.get(u.id, 0) > 0]
+            cands = [
+                u.id
+                for u in config.units
+                if u.shop_rollable
+                and u.cost == cost_tier
+                and pool_remaining.get(u.id, 0) > 0
+                and u.id not in owned_3star
+            ]
+            if not cands:
+                cands = [
+                    u.id
+                    for u in config.units
+                    if u.shop_rollable and u.cost == cost_tier and pool_remaining.get(u.id, 0) > 0
+                ]
             if cands:
                 picked = rng.choices(cands, weights=[pool_remaining[u] for u in cands], k=1)[0]
                 pool_remaining[picked] -= 1
@@ -571,13 +587,34 @@ def execute_commander_active_skill(
     elif stype == "active_synergy_shop" and entity.board:
         anchor = max(entity.board, key=lambda u: (u.star, unit_map[u.unit_id].cost))
         anchor_syns = set(unit_map[anchor.unit_id].synergies)
+        owned_3star = {u.unit_id for u in entity.board if u.star >= 3} | {
+            u.unit_id for u in entity.bench if u is not None and u.star >= 3
+        }
         return_shop_fn(shop, pool_remaining)
         new_shop = []
         for _ in range(shop_slots):
             cands = [
-                u.id for u in config.units
-                if u.shop_rollable and pool_remaining.get(u.id, 0) > 0 and bool(set(u.synergies) & anchor_syns)
+                u.id
+                for u in config.units
+                if u.shop_rollable
+                and pool_remaining.get(u.id, 0) > 0
+                and bool(set(u.synergies) & anchor_syns)
+                and u.id not in owned_3star
             ]
+            if not cands:
+                cands = [
+                    u.id
+                    for u in config.units
+                    if u.shop_rollable
+                    and pool_remaining.get(u.id, 0) > 0
+                    and bool(set(u.synergies) & anchor_syns)
+                ]
+            if not cands:
+                cands = [
+                    u.id
+                    for u in config.units
+                    if u.shop_rollable and pool_remaining.get(u.id, 0) > 0 and u.id not in owned_3star
+                ]
             if not cands:
                 cands = [u.id for u in config.units if u.shop_rollable and pool_remaining.get(u.id, 0) > 0]
             if cands:

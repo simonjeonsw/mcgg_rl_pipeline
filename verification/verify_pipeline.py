@@ -2542,6 +2542,266 @@ def verify_v271_late_game_freeze(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v273_realism_parity_and_synergy_exp(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.3 Part A realism parity fixes (overtime, 3★ shop exclusion, crystal threshold, bot dmg) & Part B helpers."""
+    import numpy as _np_se
+
+    from src.combat_sim import resolve_spatial_combat_detailed
+    from src.commander_engine import execute_commander_active_skill
+    from src.local_infer_runner import smart_reroll_merge_action
+    from src.state_schema import compute_active_synergies, get_action_layout
+    from src.synergy_experiment import _compute_paired_stats, select_action_with_soft_bias
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(
+        int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units
+    )
+    _assert(expected_pool == 914, f"Expected 914 total pool copies, got {expected_pool}")
+
+    # 1. A1: Battle Acceleration / Overtime triggers at >= 20.0s & dampens healing by 50%
+    tank_uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 1)
+    ot_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(tank_uid, star=3, row=2, col=3)],
+        opponent_board=[UnitInstance(tank_uid, star=3, row=2, col=3)],
+        round_num=10,
+        config=cfg,
+        rng=random.Random(101),
+        match_bonus_synergies={},
+        player_hp_buff=12.0,
+        opponent_hp_buff=12.0,
+        player_atk_buff=-0.75,
+        opponent_atk_buff=-0.75,
+        player_emblem_cfg={"id": "test_regen", "hp_regen_per_sec": 300.0},
+        opponent_emblem_cfg={"id": "test_regen", "hp_regen_per_sec": 300.0},
+    )
+    _assert(
+        "battle_acceleration" in ot_res["mechanics_triggered"],
+        f"Expected battle_acceleration in long overtime duel, got {ot_res['mechanics_triggered']}",
+    )
+    fast_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(tank_uid, star=3, row=2, col=3)],
+        opponent_board=[UnitInstance(tank_uid, star=1, row=2, col=3)],
+        round_num=1,
+        config=cfg,
+        rng=random.Random(101),
+        match_bonus_synergies={},
+        player_atk_buff=5.0,
+    )
+    _assert(
+        "battle_acceleration" not in fast_res["mechanics_triggered"],
+        f"Unexpected battle_acceleration in quick 1v1 duel: {fast_res['mechanics_triggered']}",
+    )
+    combat_src = (project_root / "src" / "combat_sim.py").read_text(encoding="utf-8")
+    _assert(
+        "eff_heal = raw_heal * (0.50 if in_overtime else 1.0)" in combat_src,
+        "Missing 50% overtime healing dampening in src/combat_sim.py",
+    )
+
+    # 2. A2: Owned 3★ exclusion from personal shop rolls + ZERO cross-episode leakage across reset()
+    c1_units = [u.id for u in cfg.units if u.shop_rollable and u.cost == 1]
+    target_3s = c1_units[0]
+    env_a = MCGGSimEnv(config=cfg, seed=2731, obs_noise_dropout_prob=0.0)
+    env_a.reset(seed=2731)
+    assert env_a.state is not None
+    # Force target_3s to be owned at 3★ on board while keeping plenty in pool
+    env_a.state.board = [UnitInstance(unit_id=target_3s, star=3, row=2, col=3)]
+    env_a.state.pool_remaining[target_3s] = 18
+    env_a.state.gold = 200
+    env_a.state.level = 3
+    layout = get_action_layout(cfg)
+    reroll_idx = layout["reroll_idx"]
+    for _ in range(30):
+        env_a.state.prep_actions_this_round = 0
+        env_a.step(reroll_idx)
+        _assert(
+            target_3s not in env_a.state.shop,
+            f"Owned 3★ hero '{target_3s}' appeared in personal shop after reroll: {env_a.state.shop}",
+        )
+
+    # Zero cross-episode leakage: find a seed where target_3s appears on Round 1 in a fresh env,
+    # then verify an env whose previous episode ended with target_3s at 3★ gets the EXACT same Round 1 shop!
+    leak_seed: Optional[int] = None
+    ref_r1_shop: List[Optional[str]] = []
+    for s_cand in range(3000, 3200):
+        probe = MCGGSimEnv(config=cfg, seed=s_cand, obs_noise_dropout_prob=0.0)
+        probe.reset(seed=s_cand)
+        assert probe.state is not None
+        if target_3s in probe.state.shop:
+            leak_seed = s_cand
+            ref_r1_shop = list(probe.state.shop)
+            break
+    _assert(leak_seed is not None, f"Could not find Round-1 seed containing {target_3s}")
+    # Now reset env_a (which currently holds 3★ target_3s on self.state.board!) with leak_seed
+    env_a.reset(seed=leak_seed)
+    assert env_a.state is not None
+    _assert(
+        list(env_a.state.shop) == ref_r1_shop and target_3s in env_a.state.shop,
+        f"Cross-episode 3★ shop leakage detected! got={env_a.state.shop}, expected={ref_r1_shop}",
+    )
+
+    # Bot shop 3★ exclusion
+    assert env_a.lobby is not None and len(env_a.lobby.bots) > 0
+    b0 = env_a.lobby.bots[0]
+    b0.board = [UnitInstance(unit_id=target_3s, star=3, row=2, col=3)]
+    b0.level = 3
+    test_pool = {u.id: int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units}
+    for _ in range(30):
+        b_shop = env_a.lobby._roll_bot_shop(b0, test_pool)
+        _assert(
+            target_3s not in b_shop,
+            f"Bot rolled owned 3★ hero '{target_3s}' in shop: {b_shop}",
+        )
+        for uid_r in b_shop:
+            if uid_r is not None:
+                test_pool[uid_r] += 1
+
+    # Harley active_five_cost_shop prefers non-3★ 5-cost units
+    c5_units = [u.id for u in cfg.units if u.shop_rollable and u.cost == 5]
+    if len(c5_units) >= 2:
+        h_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "active_five_cost_shop")
+        h_env = MCGGSimEnv(config=cfg, seed=2732, obs_noise_dropout_prob=0.0)
+        h_env.reset(seed=2732, options={"commander_id": h_cmd["id"]})
+        assert h_env.state is not None
+        h_env.state.board = [UnitInstance(unit_id=c5_units[0], star=3, row=2, col=3)]
+        h_env.state.commander_skill_charges = 1
+        h_env.state.pool_remaining[c5_units[0]] = 8
+        h_shop, _ = execute_commander_active_skill(
+            cmd_def=h_cmd,
+            entity=h_env.state,
+            shop=h_env.state.shop,
+            pool_remaining=h_env.state.pool_remaining,
+            config=cfg,
+            rng=random.Random(7),
+            return_shop_fn=h_env._return_shop_to_pool,
+            apply_xp_fn=lambda dx: h_env._apply_xp_and_level(h_env.state, dx),
+            return_items_fn=lambda its: h_env._return_items_to_bag(h_env.state, its),
+            merge_fn=lambda ex: h_env._try_merge_units(h_env.state, extra_unit=ex),
+        )
+        _assert(
+            c5_units[0] not in h_shop,
+            f"Harley custom shop rolled owned 3★ 5-cost hero '{c5_units[0]}': {h_shop}",
+        )
+
+    # 3. A3: Choice Magic Crystal prefers threshold-crossing (3->4) over non-crossing (4->5)
+    excl_syns = set(cfg.board.get("crystal_excluded_synergies", []))
+    # Find two eligible synergies sharing a hero where both have threshold 4 and NOT threshold 5
+    syn_a_id: Optional[str] = None
+    syn_b_id: Optional[str] = None
+    shared_hero_id: Optional[str] = None
+    elig_4_syns = [
+        s.id for s in cfg.synergies
+        if s.id not in excl_syns and (4 in s.thresholds) and (5 not in s.thresholds)
+    ]
+    for u in cfg.units:
+        u_elig = [sid for sid in u.synergies if sid in elig_4_syns]
+        if len(u_elig) >= 2:
+            # Verify enough unique heroes exist to build counts 4 and 3 without colliding
+            sa, sb = u_elig[0], u_elig[1]
+            sa_heroes = [x.id for x in cfg.units if sa in x.synergies and sb not in x.synergies]
+            sb_heroes = [x.id for x in cfg.units if sb in x.synergies and sa not in x.synergies]
+            neutral_heroes = [x.id for x in cfg.units if sa not in x.synergies and sb not in x.synergies]
+            if len(sa_heroes) >= 3 and len(sb_heroes) >= 2 and neutral_heroes:
+                syn_a_id, syn_b_id, shared_hero_id = sa, sb, u.id
+                break
+    _assert(
+        syn_a_id is not None and syn_b_id is not None and shared_hero_id is not None,
+        "Could not locate two eligible synergies with threshold 4 (no threshold 5) sharing a hero",
+    )
+    sa_only = [x.id for x in cfg.units if syn_a_id in x.synergies and syn_b_id not in x.synergies][:3]
+    sb_only = [x.id for x in cfg.units if syn_b_id in x.synergies and syn_a_id not in x.synergies][:2]
+    neutral_u = next(x.id for x in cfg.units if syn_a_id not in x.synergies and syn_b_id not in x.synergies)
+
+    cr_env = MCGGSimEnv(config=cfg, seed=2733, obs_noise_dropout_prob=0.0)
+    cr_env.reset(seed=2733)
+    assert cr_env.state is not None
+    # ref_unit is shared_hero_id at 3★ (highest star) so own_offers = [syn_a_id, syn_b_id]
+    # Board synergy counts: syn_a_id = 4 (shared + 3 sa_only -> +1=5 NOT a threshold),
+    #                       syn_b_id = 3 (shared + 2 sb_only -> +1=4 CROSSES threshold!)
+    cr_env.state.match_bonus_synergies = {}
+    cr_env.state.board = (
+        [UnitInstance(shared_hero_id, star=3, row=2, col=0)]
+        + [UnitInstance(uid, star=1, row=2, col=i + 1) for i, uid in enumerate(sa_only)]
+        + [UnitInstance(uid, star=1, row=1, col=i) for i, uid in enumerate(sb_only)]
+        + [UnitInstance(neutral_u, star=2, row=0, col=3)]
+    )
+    cr_env.state.crystal_bag = 1
+    cr_env.state.card_phase_active = False
+    pre_syns = compute_active_synergies(cr_env.state.board, cfg, cr_env.state.match_bonus_synergies)
+    _assert(
+        pre_syns.get(syn_a_id, 0) == 4 and pre_syns.get(syn_b_id, 0) == 3,
+        f"Crystal test setup mismatch: {syn_a_id}={pre_syns.get(syn_a_id)}, {syn_b_id}={pre_syns.get(syn_b_id)}",
+    )
+    # Run crystal action (neutral_u has 2★ and neither syn_a nor syn_b, so it is the top non-dup recipient)
+    cr_env.step(layout["crystal_idx"])
+    post_syns = compute_active_synergies(cr_env.state.board, cfg, cr_env.state.match_bonus_synergies)
+    _assert(
+        post_syns.get(syn_b_id, 0) == 4,
+        f"Crystal failed to prioritize threshold-crossing {syn_b_id} (3->4) over {syn_a_id} (4->5): post={post_syns}",
+    )
+
+    # 4. Full-episode 914 pool conservation with Part A active (3 full episodes)
+    for ep_s in (2740, 2741, 2742):
+        pe = MCGGSimEnv(config=cfg, seed=ep_s, obs_noise_dropout_prob=0.0)
+        _, info = pe.reset(seed=ep_s)
+        done = False
+        while not done:
+            assert pe.state is not None
+            act = smart_reroll_merge_action(pe.state, info["action_mask"], cfg)
+            _, _, term, trunc, info = pe.step(act)
+            done = bool(term or trunc)
+            _assert(
+                _total_pool_copies_accounted(pe) == expected_pool,
+                f"Pool conservation violated on seed={ep_s} round={pe.state.round_num}",
+            )
+            for uid, rem in pe.state.pool_remaining.items():
+                max_p = int(cfg.pool_sizes_by_cost.get(cfg.unit_by_id[uid].cost, 10))
+                _assert(0 <= rem <= max_p, f"Pool bounds violated for {uid}: {rem} not in [0, {max_p}]")
+
+    # 5. Part B: Soft-logit-bias buy-sell thrashing guard & CRN paired SE/t-stat math
+    sb_env = MCGGSimEnv(config=cfg, seed=2750, obs_noise_dropout_prob=0.0)
+    sb_env.reset(seed=2750)
+    assert sb_env.state is not None
+    tgt_syn = cfg.synergies[0].id
+    tgt_uid = next(u.id for u in cfg.units if tgt_syn in u.synergies)
+    non_tgt_uid = next(u.id for u in cfg.units if tgt_syn not in u.synergies)
+    sb_env.state.bench = [UnitInstance(tgt_uid, star=1), UnitInstance(non_tgt_uid, star=1)] + [None] * 6
+    sb_env.state.match_bonus_synergies = {}
+    sb_env.state.card_phase_active = False
+    mask_sb = [0] * layout["total"]
+    sell_tgt_act = layout["sell_offset"] + 0
+    sell_non_act = layout["sell_offset"] + 1
+    mask_sb[sell_tgt_act] = 1
+    mask_sb[sell_non_act] = 1
+    equal_logits = _np_se.zeros(layout["total"], dtype=_np_se.float32)
+    picked_sell = select_action_with_soft_bias(
+        logits=equal_logits,
+        mask=mask_sb,
+        state=sb_env.state,
+        config=cfg,
+        layout=layout,
+        target_synergy=tgt_syn,
+        logit_bias=1.8,
+    )
+    _assert(
+        picked_sell == sell_non_act,
+        f"Buy-sell thrashing guard failed: picked target sell ({picked_sell}) instead of non-target ({sell_non_act})",
+    )
+    delta_v, se_v, t_v = _compute_paired_stats([4, 5, 3, 4], [2, 3, 2, 2])
+    _assert(
+        abs(delta_v - 1.75) < 1e-4 and se_v > 0.0 and t_v > 0.0,
+        f"Paired CRN stats mismatch: delta={delta_v}, se={se_v}, t={t_v}",
+    )
+
+    return {
+        "status": "passed",
+        "overtime_battle_acceleration_verified": True,
+        "owned_3star_shop_exclusion_and_no_reset_leak_verified": True,
+        "crystal_threshold_crossing_verified": f"{syn_b_id} (3->4) > {syn_a_id} (4->5)",
+        "pool_conservation_3_full_episodes": expected_pool,
+        "soft_bias_thrashing_guard_and_crn_stats_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -2559,6 +2819,7 @@ def main() -> None:
         "v266_replay_extractor": verify_v266_replay_extractor(project_root),
         "v270_emblems_cards_rewards_and_hybrid": verify_v270_emblems_cards_rewards_and_hybrid(project_root),
         "v271_late_game_freeze": verify_v271_late_game_freeze(project_root),
+        "v273_realism_parity_and_synergy_exp": verify_v273_realism_parity_and_synergy_exp(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

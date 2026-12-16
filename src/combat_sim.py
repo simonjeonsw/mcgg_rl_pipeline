@@ -985,10 +985,12 @@ def resolve_spatial_combat_detailed(
     wanwan_triggered = [False, False]
     stage_idx = 1 if round_num <= 4 else (2 if round_num <= 11 else (3 if round_num <= 18 else (4 if round_num <= 25 else 5)))
 
+    in_overtime: bool = False
+
     def _heal_actor(actor: CombatActor, raw_heal: float) -> None:
         if actor.hp <= 0 or raw_heal <= 0.0:
             return
-        eff_heal = raw_heal
+        eff_heal = raw_heal * (0.50 if in_overtime else 1.0)
         if actor.anti_heal_ticks_left > 0 and actor.anti_heal_debuff_pct > 0.0:
             eff_heal *= max(0.0, 1.0 - actor.anti_heal_debuff_pct)
             mechanics_triggered.add("item_anti_heal")
@@ -1215,6 +1217,14 @@ def resolve_spatial_combat_detailed(
         e_alive = [a for a in e_actors if a.hp > 0]
         if not p_alive or not e_alive:
             break
+
+        in_overtime = elapsed_s >= 20.0
+        if in_overtime:
+            mechanics_triggered.add("battle_acceleration")
+            for act_ot in all_actors:
+                if act_ot.hp > 0:
+                    act_ot.aspd = min(5.0, act_ot.aspd * (1.0 + 0.12 * dt))
+                    act_ot.dmg_inc_pct += 0.15 * dt
 
         # Ultra-Synergy 10-FAIRY TAIL periodic ice/fire rain (config-driven)
         for t_idx in (0, 1):
