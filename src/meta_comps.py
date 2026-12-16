@@ -18,6 +18,7 @@ from src.card_engine import (
     get_effective_max_interest,
     get_effective_reroll_cost,
     resolve_card_obs_archetype,
+    score_card_offer,
 )
 from src.config_loader import MCGGConfig, resolve_project_root
 from src.state_schema import (
@@ -187,28 +188,24 @@ def meta_comp_bot_action(
     main_carry = str(target_comp.get("main_carry", ""))
     pref_form = int(target_comp.get("preferred_formation", 0))
 
-    # 1. Go Go Card pick (favor exp/capacity, combat, economy, synergy)
+    # 1. Go Go Card pick (v2.7.9 config-driven scoring aligned with target comp synergies)
     if layout["card_offset"] >= 0 and state.card_phase_active:
-        pref = {
-            "exp_or_capacity": 6,
-            "combat_buff": 5,
-            "economy": 5,
-            "synergy": 4,
-            "equipment": 4,
-            "hero_recruit": 2,
-        }
         best_c: Optional[int] = None
-        best_sc = -1
+        best_sc = -1e9
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                arch = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
-                sc = pref.get(arch, 0)
+                sc = (
+                    score_card_offer(state.card_offers[k], state, config, preferred_synergies=list(target_syns))
+                    if k < len(state.card_offers)
+                    else 0.0
+                )
                 if sc > best_sc:
                     best_sc = sc
                     best_c = act
         reroll_c_act = layout["card_offset"] + 2
-        if best_sc <= 2 and mask[reroll_c_act] == 1:
+        reroll_thresh = 6.5 if state.current_card_rarity == "blue" else 9.0
+        if best_sc < reroll_thresh and mask[reroll_c_act] == 1:
             return reroll_c_act
         if best_c is not None:
             return best_c

@@ -14,6 +14,7 @@ from src.card_engine import (
     on_card_round_start,
     resolve_card_obs_archetype,
     roll_card_offers,
+    score_card_offer,
 )
 from src.combat_sim import _round_base_damage
 from src.commander_engine import (
@@ -67,6 +68,8 @@ class BotPlayer:
     reroll_cost_discount: int = 0
     max_interest_bonus: int = 0
     gold_per_round_bonus: int = 0
+    temp_gold_per_round: int = 0
+    temp_gold_rounds_left: int = 0
     active_cards: List[str] = field(default_factory=list)
     hero_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
     synergy_card_modifiers: Dict[str, Dict[str, float]] = field(default_factory=dict)
@@ -1197,7 +1200,6 @@ class LobbyManager:
                         exp_bonus = int(cmd_def.get("exp_by_card_rarity", {}).get(card_rarity, 0))
                         if exp_bonus > 0:
                             self._apply_bot_xp(bot, exp_bonus)
-                pref = {"exp_or_capacity": 4, "combat_buff": 3, "equipment": 2, "economy": 2, "hero_recruit": 1, "synergy": 1}
                 for _ in range(n_picks):
                     offers = self._roll_card_offers(
                         rarity=card_rarity,
@@ -1206,7 +1208,7 @@ class LobbyManager:
                     )
                     picked_key = max(
                         offers,
-                        key=lambda k: pref.get(resolve_card_obs_archetype(k, self.config), 0),
+                        key=lambda k: score_card_offer(k, bot, self.config),
                     )
                     self._apply_card_effect_to_bot(
                         bot, picked_key, max_items, use_bag=False, rarity=card_rarity, pool_remaining=pool_remaining

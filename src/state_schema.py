@@ -60,6 +60,8 @@ class GameState:
     reroll_cost_discount: int = 0
     max_interest_bonus: int = 0
     gold_per_round_bonus: int = 0
+    temp_gold_per_round: int = 0
+    temp_gold_rounds_left: int = 0
     commander_id: str = ""
     emblem_id: str = ""
     minted_clone_copies: int = 0

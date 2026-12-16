@@ -1,8 +1,8 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.7.8)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.7.9)
 
 > **프로젝트 루트:** `C:\Users\User\Documents\mcgg_rl_pipeline`  
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`  
-> **현재 버전:** **`v2.7.8`** (`schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **2026-12-16 패치 + 핫픽스 완료**)  
+> **현재 버전:** **`v2.7.9`** (`schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **Pre-Fresh-Training 시뮬레이션 품질·카드 정밀 보정 완료**)  
 > **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "C:\Users\User\Documents\mcgg_rl_pipeline"` → **Exit Code `0` (All Passed)**
 
 ---
@@ -31,7 +31,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 
 ---
 
-## 3. 현재 디렉토리 및 파일 구성 (v2.7.5)
+## 3. 현재 디렉토리 및 파일 구성 (v2.7.9)
 
 ```text
 C:\Users\User\Documents\mcgg_rl_pipeline\
@@ -71,7 +71,7 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 │   ├── sim_env.py                     # MCGGSimEnv (8인 공유풀, 914 불변식, 배치-정렬 보상, Alice 2★+ 스택 규칙)
 │   ├── combat_sim.py                  # 7x6 공간 틱 전투, 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, Kagura 지휘관피해 우산 보호
 │   ├── commander_engine.py            # 21명 지휘관 액티브/패시브 엔진 (Alice/Aamon/Kagura/Ling/Layla/Valir 등)
-│   ├── card_engine.py                 # 25종 모듈러 Go Go Card 엔진 (Orange mirror_duplicator 포함)
+│   ├── card_engine.py                 # 212장 Go Go Card 엔진 (176장 활성, 시너지 지정 크리스탈, 유한 Payday, 지휘관 실드, score_card_offer)
 │   ├── lobby_bots.py                  # 8인 공유풀 7개 봇 (EconomyBot + MetaCompBot + Self-Play ONNX 봇)
 │   ├── meta_comps.py                  # 시즌 8 메타 덱 매처 & MetaCompBot 정책 (max_prep=22)
 │   ├── train_ppo.py                   # SlotSharedMCGGExtractor + Decoupled Actor/Critic + AdamW BC->PPO + Self-Play + ONNX export
@@ -96,10 +96,10 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
   * **v2.7.5 핵심 수정**:
     * **Alice 1★ Merge-Lock 해제**: `alice_fav_uid` 상점 구매 가로채기(`alice_stacks += 1`)를 `star >= 2`로 제한 → 1★ 축복 유닛이 스택을 보존한 채 2★ 합체 후 스택 누적.
     * **Kagura 지휘관 피해 우산 보호**: `_apply_commander_damage`에서 Layla 레이저 등 치명적 지휘관 피해에도 우산 실드(`hp=1.0` 생존)가 정상 발동.
-  * **v2.7.7~v2.7.8 공식 12/16 밸런스 패치, 212장 카드 정제 & 학습 핫픽스**:
-    * **학습 핫픽스 (`train_ppo.py`)**: `--resume` + `--lr-schedule cosine` 시 `resume_start_frac` 기반 스테이지 로컬 진행률 리매핑 + `stage_freeze_frac` 전달(조기 LR 감쇠 차단), Self-Play 품질 게이트 폴백 경로 탐색(`fallback_metrics_paths`).
-    * **지휘관/시너지/영웅 보정**: `Gusion` 설명 동기화, `Ruby` 낫(`190%` / 부활 공증 `+45%`), `Titan` 4/6티어 하향, `Aldous` `shield_basis="atk"`(`3★` 실드 `594.0 HP`, Max HP의 `6.8%`), `Karina`(`2★/3★: 3.88/4.39`)·`Irithel`(`3★: 3.21`) 정규화 보정(1★ 무변경).
-    * **212장 Go Go Card 정제 (`scripts/sync_cards_catalog.py --from-csv`)**: 수동 검수 완료된 `db/cards_db.csv` → `db/cards_db.json` → `card_catalog=212` 완전성 유지 + `sim_enabled=168/212` (`ocr_corrupted=0`, `blue 25/25`, `purple 74/78`, `orange 69/109`), `exclusive_commander_id` 16종 사령관 게이팅, Purple 3★ 영웅 증강 `min_round=7` 게이팅, `synergy_card_modifiers` 12종 시너지 한정 버프(`glacial_charge -> frostrider` 등), 풀벤치 2★→3★ 즉시 합체, `_bot_strength`/`_compute_board_power` 패리티 동기화.
+  * **v2.7.7~v2.7.9 공식 12/16 밸런스 패치, 212장 카드 정밀 보정 & Pre-Fresh-Training 마감**:
+    * **학습 핫픽스 (`train_ppo.py`, `colab_bootstrap.ipynb`)**: `--resume` + `--lr-schedule cosine` 시 `resume_start_frac` 기반 스테이지 로컬 진행률 리매핑 + `stage_freeze_frac` 전달(조기 LR 감쇠 차단), Self-Play 품질 게이트 폴백 경로 탐색(`fallback_metrics_paths`), Colab 원클릭 GitHub `git pull` 셀(`git_sync_cell_01`) + Stage 1/2 `--eval-freq 50000 --eval-episodes 30` 동기화.
+    * **지휘관/시너지/영웅 보정 & 전투 안전 클램프**: `Gusion` 설명 동기화, `Ruby` 낫(`190%` / 부활 공증 `+45%`), `Titan` 4/6티어 하향, `Aldous` `shield_basis="atk"`(`3★` 실드 `594.0 HP`, Max HP의 `6.8%`), `Karina`(`2★/3★: 3.88/4.39`)·`Irithel`(`3★: 3.21`) 정규화 보정(1★ 무변경), `combat_sim._build_actors` HP/ATK/ASPD 하한 클램프(`>= 0.25x`).
+    * **212장 Go Go Card 정밀 보정 (`scripts/sync_cards_catalog.py`, `card_engine.py`, `local_infer_runner.py`, `meta_comps.py`, `lobby_bots.py`)**: 수동 검수 완료 `db/cards_db.csv` → `db/cards_db.json` → `card_catalog=212` (`sim_enabled=176`, `ocr_corrupted=0`, `blue 25/25`, `purple 74/78`, `orange 77/109`). `victorys_blessing`(`commander_shield_gain=8`, 크리스탈 0), `rising_fury_i/ii/iii`(`0.08/0.13/0.22`), 유한 2라운드 `payday`/`payday_iii`(`temp_gold_per_round`), 지휘관 실드 카드 4종, **28종 Badge/Blessing 시너지 지정 크리스탈**(`grant_specific_crystal_synergy`, Orange 14종 모두 `free_items=1`), `exclusive_fan`(`starbelle` 한정), `jump_the_gun(8)`/`+(11)`, `uncertain_fortune([7, 15])`, **21/21 전 지휘관 대칭 `exclusive_commander_id` + `Alice`/`Lunox`/`Ruby` 일반→전용 변환(`exclude_commander_id` ↔ `exclusive_commander_id`)**, 그리고 공용 설정 기반 카드 평가기 `score_card_offer(...)`로 BC 티처 및 봇 카드 선택 고도화.
 * **무재학습 추론 부스트 (`local_infer_runner.py` v2.7.5~v2.7.6)**:
   * **1-Step Prep Lookahead (`--lookahead-k 3`, `--lookahead-margin 0.65`)**: 상위 로짓 격차가 작을 때 결정론적 1스텝 준비 단계 시뮬레이션으로 타이브레이크.
   * **3중 게이트 신뢰도 시너지 프라이어 (`--synergy-prior-weight 0.55`)**: `checkpoints/synergy_experiment.json`의 `phase2_full_matrix`에서 `target_active_rate >= 0.40`, `delta_vs_free >= 0.15`, `t_stat_vs_free >= 1.50` 통과 조합만 `conf_scale = min(1.0, t_stat / 2.5)`로 스케일링 적용 + 벤치/보드 매도 스래싱 가드(`-0.5 * eff_w`). 미통과 10명 지휘관은 정확히 `0.0` 적용.
@@ -122,6 +122,6 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 ---
 
 ## 6. 다음 세션 권장 과제 (Next Opportunities)
-1. **Colab L4/A100 Stage 3 적응 파인튜닝 (`+400k` 스텝)**: `origin/main`의 `v2.7.6`을 `git pull`한 뒤 `best/ppo_mcgg_best.zip`에서 이어서 학습해 강화된 `v2.7.6` 로비(`MetaCompBot`, 페어 유지 봇, `max_prep=22`, Alice `2★` 합체, Kagura 우산 보호)에 정책 자체를 적응.
-2. **Stage 3 ONNX 기반 `synergy_experiment.py` 1회 최종 갱신**: 새 ONNX로 2-Stage CRN 시너지 실험을 재측정해 `checkpoints/synergy_experiment.json` 최신화.
+1. **Colab L4/A100 Clean Fresh Training (`Stage 1 → Stage 2`, v2.7.9)**: `colab_bootstrap.ipynb`의 `git_sync_cell_01`으로 `origin/main` `v2.7.9`를 즉시 `git pull`한 뒤, 176장 정밀 보정 카드 + 12/16 패치 + `score_card_offer` BC 티처 환경에서 Stage 1 (`1M` steps, `--eval-freq 50000 --eval-episodes 30`) → Stage 2 Self-Play (`+500k` steps, 스테이지 로컬 코사인 LR) 신규 학습 실행.
+2. **신규 Stage 2 ONNX 기반 `synergy_experiment.py` 1회 갱신**: 새 ONNX로 2-Stage CRN 시너지 실험을 재측정해 `checkpoints/synergy_experiment.json` 최신화.
 3. **실전 화면 CV/오버레이 현장 검증**: `launch_advisor.bat` 실행 후 실제 인게임 `PREP`/`COMBAT`/`GO_GO_BOX` 프레임에서 `F10` 디버그 스냅샷 및 오프라인 리플레이(`replay_extractor.py`) 수집.

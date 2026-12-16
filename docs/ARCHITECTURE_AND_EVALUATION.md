@@ -1,6 +1,6 @@
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.8)
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.9)
 
-> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.8`, 12/16 공식 패치 + 정제 212카드 + resume 코사인 LR 핫픽스), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
+> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.9`, Pre-Fresh-Training 카드 정밀 보정 + 28종 시너지 지정 크리스탈 + 21/21 지휘관 전용·변환 카드 + 12/16 공식 패치 + BC 카드 평가기 + resume 코사인 LR 핫픽스), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
 
 ---
 
@@ -15,10 +15,10 @@
 
 ---
 
-## 2. 시스템 구성 (파일별 최신 현황, v2.7.5)
+## 2. 시스템 구성 (파일별 최신 현황, v2.7.9)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), **정제된 212장 Go Go Card 카탈로그**(`sim_enabled=168`, `ocr_corrupted=0`, `parse_status`/`exclusive_commander_id`/`min_round`/`synergy_modifier`/`hero_modifier` 포함), 보정된 성급별 영웅 스킬 계수(`Aldous` `shield_basis="atk"`, `Karina` `3.88/4.39`, `Irithel` `3.21`, 1★ 무변경), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
+* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=176`, `ocr_corrupted=0`, 28종 `grant_specific_crystal_synergy` Badge/Blessing, 유한 2라운드 `temp_gold_per_round`, `commander_shield_gain`, `random_gold_choices`, 21/21 대칭 `exclusive_commander_id` + `Alice`/`Lunox`/`Ruby` `exclude_commander_id` 일반→전용 변환, `min_round=7`, 13종 `synergy_modifier`, 12종 `hero_modifier`), 보정된 성급별 영웅 스킬 계수(`Aldous` `shield_basis="atk"`, `Karina` `3.88/4.39`, `Irithel` `3.21`, 1★ 무변경), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종(핵심/플렉스 유닛, 목표 시너지, 메인 캐리, 권장 배치). `MetaCompBot`과 실시간 오버레이 목표 덱 가이드가 공유.
 * **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표(상점 5칸, 벤치 8칸, 보드, 라운드 필, 골드/HP/레벨, 장비 선택 팝업, 지휘관 스킬 버튼).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ 실측, 53/53 마나 실측, 공식 영문 명칭), `synergies_db.json`(20종), `commanders_db.json`(21명, Ling 포함), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`.
@@ -27,7 +27,7 @@
 * **`src/state_schema.py`**: `obs_n = 1712`, `action_n = 65` 동결 스키마, `legal_action_mask`(풀벤치 자동합체, 보드 회수/매도, 포메이션 전환, 장비/크리스탈/카드/지휘관 액티브 스킬 `action=64`, Alice `2★+` `alice_stackable` 판정), 공용 캐리 3템 몰아주기 선택기(`select_optimal_item_target`), 방진 포메이션 배치기(`apply_team_formation`, 대-암살자 미끼 `(0,6)` / 캐리 `(0,0)`).
 * **`src/sim_env.py`**: 8인 공유 풀(`914`장 보존 + 4G/5G 3★ 미러 클론 오버플로우 추적), 본인 3★ 보유 유닛 상점 개인 제외, Stage II/III/IV 초이스 매직 크리스탈(제한 5시너지 제외 + 구간 돌파 우선), Alice `1★` 합체 우선 및 `2★+` 직접 스택 규칙.
 * **`src/combat_sim.py`**: `7×6` 충돌 없는 공간 틱(`0.5s`) 전투, `DEF/(DEF+120)` 방어 공식, `>= 20.0s` 오버타임 가속 + 치유 50% 감쇠, 안정 인덱스 `locked_target_idx` 포커스 파이어, 22+ 검증 전투 메커니즘(10-FAIRY TAIL 원소비, 10-Starbelle 3빔, 6종 Titan 슈퍼메카 특성, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 양쪽 치명타 우산 1 HP 생존).
-* **`src/commander_engine.py` & `src/card_engine.py`**: 21명 전 지휘관(액티브 10 + 패시브 11) 및 25종 모듈러 Go Go Card(Orange `mirror_duplicator` 포함) 생명주기 관리.
+* **`src/commander_engine.py` & `src/card_engine.py`**: 21명 전 지휘관(액티브 10 + 패시브 11) 및 212장 Go Go Card(`176`장 활성, 시너지 지정 크리스탈, 유한 Payday, 지휘관 실드, 일반→전용 카드 변환, 공용 설정 기반 카드 평가기 `score_card_offer`) 생명주기 관리.
 * **`src/lobby_bots.py` & `src/meta_comps.py`**: EconomyBot(페어 유지 + 대-암살자 스카우팅) + MetaCompBot(시즌 8 메타 덱 추구) + ONNX Self-Play 봇 혼합 로비.
 * **`src/train_ppo.py`**: `SlotSharedMCGGExtractor`(LayerNorm + 점유 마스킹 + ReLU), 분리형 Actor/Critic 추출기, 에피소드 분할 `AdamW` BC Warm-Start(`MetaHybridBaseline` 기본 티처) + Pre-PPO 품질 게이트 + Actor-Freeze 코사인 LR + 50판 동일 시드 Best 중재 + ONNX Self-Play 품질 게이트 + `opset 17` ONNX export.
 * **`src/synergy_experiment.py`**: 2-Stage CRN 병렬 지휘관×시너지(21×20 = 420셀, 14,910판) 실험기.
@@ -69,7 +69,7 @@
 
 ---
 
-## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.7.5)
+## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.7.9)
 
 | 영역 | 완성도 | 구현 완료 및 검증 사항 | 남은 근사 / 보완 과제 |
 | :--- | :---: | :--- | :--- |

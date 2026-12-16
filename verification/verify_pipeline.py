@@ -3648,11 +3648,12 @@ def verify_v278_hotfix_invariants(project_root: Path) -> Dict[str, Any]:
     _assert(len(enabled_cards) >= 100, f"Too few sim_enabled cards: {len(enabled_cards)}")
 
     pers_keys = (
-        "gold_per_round_bonus", "max_interest_bonus", "free_rerolls_per_round", "reroll_cost_discount",
-        "instant_free_rerolls", "extra_capacity", "team_atk_bonus_pct", "team_hp_bonus_pct",
-        "team_aspd_bonus_pct", "team_lifesteal_bonus_pct", "team_shield_bonus_pct", "free_items",
-        "free_crystals", "free_heroes_count", "mirror_clone_count", "grant_specific_unit_id",
-        "synergy_modifier", "hero_modifier", "commander_heal",
+        "gold_per_round_bonus", "temp_gold_per_round", "random_gold_choices", "max_interest_bonus",
+        "free_rerolls_per_round", "reroll_cost_discount", "instant_free_rerolls", "extra_capacity",
+        "team_atk_bonus_pct", "team_hp_bonus_pct", "team_aspd_bonus_pct", "team_lifesteal_bonus_pct",
+        "team_shield_bonus_pct", "free_items", "free_crystals", "grant_specific_crystal_synergy",
+        "free_heroes_count", "mirror_clone_count", "grant_specific_unit_id",
+        "synergy_modifier", "hero_modifier", "commander_heal", "commander_shield_gain",
     )
     for c in raw_catalog:
         _assert(str(c.get("obs_archetype_id", "")) in canon_archs, f"Invalid obs_archetype_id on {c.get('id')}")
@@ -3766,6 +3767,237 @@ def verify_v278_hotfix_invariants(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v279_card_and_teacher_calibration(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.9 card calibration, specific synergy crystals, finite payday, commander-exclusive transformation, combat safety clamps, and BC teacher card scoring."""
+    from src.card_engine import (
+        apply_card_effect,
+        get_card_catalog,
+        on_card_round_start,
+        roll_card_offers,
+        score_card_offer,
+    )
+    from src.combat_sim import _build_actors
+    from src.state_schema import encode_observation, get_action_layout
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+    catalog = get_card_catalog(cfg)
+    raw_catalog = cfg.raw.get("card_catalog", [])
+    _assert(len(raw_catalog) == 212, f"Expected 212 catalog cards, got {len(raw_catalog)}")
+
+    # 1. Commander Shield cards (`victorys_blessing` has 0 crystals; shield_gain increments commander_shield)
+    vb = catalog["victorys_blessing"]
+    _assert(
+        int(vb.get("commander_shield_gain", 0)) == 8 and int(vb.get("free_crystals", 0)) == 0,
+        f"victorys_blessing misconfigured: {vb}",
+    )
+    env = MCGGSimEnv(config=cfg, seed=2790, obs_noise_dropout_prob=0.0)
+    env.reset(seed=2790)
+    assert env.state is not None
+    env.state.commander_shield = 0
+    env.state.crystal_bag = 0
+    for cid, exp_sh in [("victorys_blessing", 8), ("rock_solid", 20), ("shield_of_fortune", 30), ("death_oracle", 35)]:
+        prev_sh = env.state.commander_shield
+        prev_cr = env.state.crystal_bag
+        apply_card_effect(
+            entity=env.state,
+            card_id=cid,
+            rarity=str(catalog[cid]["rarity"]),
+            config=cfg,
+            rng=random.Random(1),
+            pool_remaining=env.state.pool_remaining,
+            apply_xp_fn=lambda dx: env._apply_xp_and_level(env.state, dx),
+            grant_items_fn=lambda n: env._grant_random_items(env.state, n),
+            grant_crystals_fn=lambda n: env._grant_crystals(env.state, n),
+            merge_fn=lambda ex: env._try_merge_units(env.state, extra_unit=ex),
+        )
+        _assert(
+            env.state.commander_shield == prev_sh + exp_sh,
+            f"{cid} failed to increment commander_shield by {exp_sh}: {prev_sh} -> {env.state.commander_shield}",
+        )
+        if cid == "victorys_blessing":
+            _assert(env.state.crystal_bag == prev_cr, f"victorys_blessing falsely granted crystals: {env.state.crystal_bag}")
+
+    # 2. Finite-duration Payday & Payday III payouts (exactly 2 rounds, then stop; 0 permanent gold_per_round_bonus)
+    for pid, inst_g, per_r in [("payday", 7, 7), ("payday_iii", 12, 12)]:
+        pdef = catalog[pid]
+        _assert(
+            int(pdef.get("gold_per_round_bonus", 0)) == 0
+            and int(pdef.get("temp_gold_per_round", 0)) == per_r
+            and int(pdef.get("temp_gold_rounds", 0)) == 2,
+            f"{pid} must use finite 2-round temp_gold: {pdef}",
+        )
+        pe = MCGGSimEnv(config=cfg, seed=2791, obs_noise_dropout_prob=0.0)
+        pe.reset(seed=2791)
+        assert pe.state is not None
+        pe.state.gold = 10
+        pe.state.gold_per_round_bonus = 0
+        pe.state.temp_gold_per_round = 0
+        pe.state.temp_gold_rounds_left = 0
+        apply_card_effect(
+            entity=pe.state,
+            card_id=pid,
+            rarity=str(pdef["rarity"]),
+            config=cfg,
+            rng=random.Random(2),
+            pool_remaining=pe.state.pool_remaining,
+            apply_xp_fn=lambda dx: pe._apply_xp_and_level(pe.state, dx),
+            grant_items_fn=lambda n: pe._grant_random_items(pe.state, n),
+            grant_crystals_fn=lambda n: pe._grant_crystals(pe.state, n),
+            merge_fn=lambda ex: pe._try_merge_units(pe.state, extra_unit=ex),
+        )
+        _assert(pe.state.gold == 10 + inst_g and pe.state.gold_per_round_bonus == 0, f"{pid} instant gold mismatch: {pe.state.gold}")
+        on_card_round_start(pe.state)
+        _assert(pe.state.gold == 10 + inst_g + per_r and pe.state.temp_gold_rounds_left == 1, f"{pid} round+1 mismatch: {pe.state.gold}")
+        on_card_round_start(pe.state)
+        _assert(pe.state.gold == 10 + inst_g + 2 * per_r and pe.state.temp_gold_rounds_left == 0, f"{pid} round+2 mismatch: {pe.state.gold}")
+        on_card_round_start(pe.state)
+        _assert(pe.state.gold == 10 + inst_g + 2 * per_r, f"{pid} leaked gold on round+3: {pe.state.gold}")
+
+    # 3. All 28 Badge/Blessing cards use grant_specific_crystal_synergy with valid synergy IDs; 14 Orange Blessings have free_items >= 1
+    badges = [c for c in raw_catalog if str(c["id"]).endswith("_badge")]
+    blessings = [c for c in raw_catalog if str(c["id"]).endswith("_blessing") and str(c["id"]) != "victorys_blessing"]
+    _assert(len(badges) == 14 and len(blessings) == 14, f"Expected 14 badges & 14 blessings, got {len(badges)}/{len(blessings)}")
+    for c in badges + blessings:
+        sid = str(c.get("grant_specific_crystal_synergy", ""))
+        _assert(sid in cfg.synergy_by_id, f"Invalid grant_specific_crystal_synergy on {c['id']}: {sid}")
+        _assert(int(c.get("free_crystals", 0)) == 0, f"Badge/Blessing must not grant generic free_crystals: {c}")
+    for c in blessings:
+        _assert(int(c.get("free_items", 0)) >= 1, f"Orange Blessing missing free_items>=1: {c}")
+
+    # Verify applying a named Blessing attaches that exact synergy onto an eligible board unit
+    non_def_uid = next(u.id for u in cfg.units if "defender" not in u.synergies)
+    cr_env = MCGGSimEnv(config=cfg, seed=2792, obs_noise_dropout_prob=0.0)
+    cr_env.reset(seed=2792)
+    assert cr_env.state is not None
+    cr_env.state.board = [UnitInstance(non_def_uid, star=2, row=0, col=0)]
+    cr_env.state.crystal_bag = 0
+    apply_card_effect(
+        entity=cr_env.state,
+        card_id="defenders_blessing",
+        rarity="orange",
+        config=cfg,
+        rng=random.Random(3),
+        pool_remaining=cr_env.state.pool_remaining,
+        apply_xp_fn=lambda dx: cr_env._apply_xp_and_level(cr_env.state, dx),
+        grant_items_fn=lambda n: cr_env._grant_random_items(cr_env.state, n),
+        grant_crystals_fn=lambda n: cr_env._grant_crystals(cr_env.state, n),
+        merge_fn=lambda ex: cr_env._try_merge_units(cr_env.state, extra_unit=ex),
+    )
+    _assert("defender" in cr_env.state.board[0].bonus_synergies, f"defenders_blessing failed to attach defender crystal: {cr_env.state.board[0]}")
+    _assert(len(encode_observation(cr_env.state, cfg)) == 1712 and get_action_layout(cfg)["total"] == 65, "Frozen dims drifted after named crystal")
+
+    # 4. Calibrated card progressions + symmetric 21/21 commander exclusive coverage + dual-variant transformation
+    rf1 = float(catalog["rising_fury_i"]["team_atk_bonus_pct"])
+    rf2 = float(catalog["rising_fury_ii"]["team_atk_bonus_pct"])
+    rf3 = float(catalog["rising_fury_iii"]["team_atk_bonus_pct"])
+    _assert(abs(rf1 - 0.08) < 1e-6 and abs(rf2 - 0.13) < 1e-6 and abs(rf3 - 0.22) < 1e-6 and rf1 < rf2 < rf3, f"Rising Fury mismatch: {rf1}/{rf2}/{rf3}")
+    _assert(int(catalog["jump_the_gun"]["exp_gain"]) == 8 and int(catalog["jump_the_gun_plus"]["exp_gain"]) == 11, "Jump the Gun EXP mismatch")
+    _assert(catalog["exclusive_fan"].get("synergy_modifier", {}).get("synergy_id") == "starbelle", f"exclusive_fan scope mismatch: {catalog['exclusive_fan']}")
+    _assert(catalog["uncertain_fortune"].get("random_gold_choices") == [7, 15], f"uncertain_fortune choices mismatch: {catalog['uncertain_fortune']}")
+
+    # Verify uncertain_fortune rolls both 7 and 15 across seeds
+    uf_outcomes = set()
+    for s_i in range(30):
+        ue = MCGGSimEnv(config=cfg, seed=2800 + s_i, obs_noise_dropout_prob=0.0)
+        ue.reset(seed=2800 + s_i)
+        assert ue.state is not None
+        ue.state.gold = 0
+        apply_card_effect(
+            entity=ue.state,
+            card_id="uncertain_fortune",
+            rarity="blue",
+            config=cfg,
+            rng=random.Random(s_i),
+            pool_remaining=ue.state.pool_remaining,
+            apply_xp_fn=lambda dx: ue._apply_xp_and_level(ue.state, dx),
+            grant_items_fn=lambda n: ue._grant_random_items(ue.state, n),
+            grant_crystals_fn=lambda n: ue._grant_crystals(ue.state, n),
+            merge_fn=lambda ex: ue._try_merge_units(ue.state, extra_unit=ex),
+        )
+        uf_outcomes.add(ue.state.gold)
+    _assert(uf_outcomes == {7, 15}, f"uncertain_fortune unexpected outcomes: {uf_outcomes}")
+
+    roster_cmds = {str(c["id"]) for c in cfg.raw.get("commander_archetypes", [])}
+    excl_enabled = [c for c in raw_catalog if c.get("sim_enabled", True) and c.get("exclusive_commander_id")]
+    excl_cmd_set = {str(c["exclusive_commander_id"]) for c in excl_enabled}
+    _assert(len(excl_enabled) == len(roster_cmds) == 21 and excl_cmd_set == roster_cmds, f"Commander exclusive symmetry mismatch: {len(excl_enabled)} vs {roster_cmds - excl_cmd_set}")
+
+    # Dual-variant transformation check: Lunox/Alice/Ruby NEVER roll their *_shared version & CAN roll their Exclusive version,
+    # whereas another commander (Layla) NEVER rolls Lunox/Alice/Ruby Exclusive & CAN roll their *_shared versions.
+    rng_t = random.Random(2795)
+    for target_cid, excl_id, shared_id in [
+        ("lunox", "lunoxs_power", "lunoxs_power_shared"),
+        ("alice", "alices_power", "alices_power_shared"),
+        ("ruby", "rubys_power", "rubys_power_shared"),
+    ]:
+        seen_self = set()
+        seen_other = set()
+        for _ in range(400):
+            seen_self.update(roll_card_offers(cfg, rarity="orange", rng=rng_t, count=2, commander_id=target_cid, round_num=14))
+            seen_other.update(roll_card_offers(cfg, rarity="orange", rng=rng_t, count=2, commander_id="layla", round_num=14))
+        _assert(excl_id in seen_self and shared_id not in seen_self, f"{target_cid} exclusive transform failed: self saw excl={excl_id in seen_self}, shared={shared_id in seen_self}")
+        _assert(shared_id in seen_other and excl_id not in seen_other, f"layla shared roll failed for {target_cid}: other saw shared={shared_id in seen_other}, excl={excl_id in seen_other}")
+
+    # 5. Config-driven score_card_offer prefers on-synergy synergy_modifier & values 3★ Hero Augments / Mirror Devices above weak fillers
+    fr_uid = next(u.id for u in cfg.units if "frostrider" in u.synergies)
+    sc_state = GameState(
+        round_num=10,
+        hp=70,
+        gold=20,
+        level=6,
+        xp=0,
+        shop=[],
+        bench=[None] * 8,
+        board=[UnitInstance(fr_uid, star=2, row=0, col=0), UnitInstance(fr_uid, star=1, row=0, col=1)],
+        pool_remaining=dict(env.state.pool_remaining),
+    )
+    sc_on_syn = score_card_offer("glacial_charge", sc_state, cfg)
+    sc_off_syn = score_card_offer("exclusive_fan", sc_state, cfg)
+    sc_aug3 = score_card_offer("strings_attached", sc_state, cfg)
+    sc_mirror = score_card_offer("paquitos_power", sc_state, cfg)
+    sc_weak = score_card_offer("victorys_blessing", sc_state, cfg)
+    _assert(sc_on_syn > sc_off_syn + 10.0 and sc_off_syn < 0.0, f"score_card_offer failed synergy match: on={sc_on_syn}, off={sc_off_syn}")
+    _assert(sc_aug3 > sc_weak and sc_mirror > sc_weak, f"score_card_offer failed high-value ranking: aug3={sc_aug3}, mirror={sc_mirror}, weak={sc_weak}")
+
+    # 6. Combat safety clamp (>= 0.25x base HP/ATK/ASPD under extreme negative modifiers)
+    base_acts, _ = _build_actors([UnitInstance(fr_uid, star=2, row=2, col=3)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    clamped_acts, _ = _build_actors(
+        [UnitInstance(fr_uid, star=2, row=2, col=3)],
+        0,
+        cfg,
+        {},
+        -0.95,
+        -0.95,
+        -0.95,
+        0,
+        set(),
+    )
+    _assert(
+        clamped_acts[0].max_hp >= base_acts[0].max_hp * 0.249
+        and clamped_acts[0].atk >= base_acts[0].atk * 0.249
+        and clamped_acts[0].aspd >= base_acts[0].aspd * 0.249,
+        f"Combat safety clamp failed: base=({base_acts[0].max_hp},{base_acts[0].atk},{base_acts[0].aspd}) vs clamped=({clamped_acts[0].max_hp},{clamped_acts[0].atk},{clamped_acts[0].aspd})",
+    )
+    _assert(_total_pool_copies_accounted(env) == expected_pool, f"Pool conservation drifted: {_total_pool_copies_accounted(env)}")
+
+    return {
+        "status": "passed",
+        "commander_shield_and_victorys_blessing_verified": True,
+        "finite_2round_payday_verified": True,
+        "badge_blessing_28_specific_crystals_verified": True,
+        "symmetric_21_commander_exclusives_and_dual_transform_verified": True,
+        "score_card_offer_and_combat_clamp_verified": True,
+        "sample_scores": {
+            "on_syn_glacial_charge": sc_on_syn,
+            "off_syn_exclusive_fan": sc_off_syn,
+            "3star_augment_strings_attached": sc_aug3,
+            "weak_victorys_blessing": sc_weak,
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -3789,6 +4021,7 @@ def main() -> None:
         "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
         "v277_dec16_patch_and_full_cards_db": verify_v277_dec16_patch_and_full_cards_db(project_root),
         "v278_hotfix_invariants": verify_v278_hotfix_invariants(project_root),
+        "v279_card_and_teacher_calibration": verify_v279_card_and_teacher_calibration(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

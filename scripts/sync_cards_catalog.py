@@ -463,6 +463,17 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "free_heroes_count": 1,
         "free_heroes_cost_tier": 3,
     },
+    ("purple", "payday"): {
+        "id": "payday",
+        "name": "Payday",
+        "rarity": "purple",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 7,
+        "temp_gold_per_round": 7,
+        "temp_gold_rounds": 2,
+    },
     ("orange", "payday_iii"): {
         "id": "payday_iii",
         "name": "Payday III",
@@ -470,8 +481,112 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "obs_archetype_id": "economy",
         "sim_enabled": True,
         "parse_status": "curated",
-        "gold_gain": 24,
-        "gold_per_round_bonus": 2,
+        "gold_gain": 12,
+        "temp_gold_per_round": 12,
+        "temp_gold_rounds": 2,
+    },
+    ("blue", "victorys_blessing"): {
+        "id": "victorys_blessing",
+        "name": "Victory's Blessing",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "commander_shield_gain": 8,
+    },
+    ("blue", "rock_solid"): {
+        "id": "rock_solid",
+        "name": "Rock Solid",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "commander_shield_gain": 20,
+    },
+    ("orange", "shield_of_fortune"): {
+        "id": "shield_of_fortune",
+        "name": "Shield of Fortune",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 10,
+        "commander_shield_gain": 30,
+    },
+    ("orange", "shield_of_fortune_plus"): {
+        "id": "shield_of_fortune_plus",
+        "name": "Shield of Fortune+",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "gold_gain": 15,
+        "commander_shield_gain": 30,
+    },
+    ("orange", "death_oracle"): {
+        "id": "death_oracle",
+        "name": "Death Oracle",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "reroll_cost_discount": 1,
+        "commander_shield_gain": 35,
+    },
+    ("blue", "rising_fury_i"): {
+        "id": "rising_fury_i",
+        "name": "Rising Fury I",
+        "rarity": "blue",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.08,
+    },
+    ("purple", "rising_fury_ii"): {
+        "id": "rising_fury_ii",
+        "name": "Rising Fury II",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.13,
+    },
+    ("orange", "rising_fury_iii"): {
+        "id": "rising_fury_iii",
+        "name": "Rising Fury III",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.22,
+    },
+    ("purple", "pas_de_deux"): {
+        "id": "pas_de_deux",
+        "name": "Pas de Deux",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "team_atk_bonus_pct": 0.14,
+        "team_hp_bonus_pct": 0.08,
+    },
+    ("purple", "exclusive_fan"): {
+        "id": "exclusive_fan",
+        "name": "Exclusive Fan",
+        "rarity": "purple",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "synergy_modifier": {"synergy_id": "starbelle", "atk_pct": 0.16},
+    },
+    ("blue", "uncertain_fortune"): {
+        "id": "uncertain_fortune",
+        "name": "Uncertain Fortune",
+        "rarity": "blue",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "random_gold_choices": [7, 15],
     },
     ("orange", "journeys_windfall"): {
         "id": "journeys_windfall",
@@ -587,7 +702,16 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "obs_archetype_id": "exp_or_capacity",
         "sim_enabled": True,
         "parse_status": "curated",
-        "exp_gain": 10,
+        "exp_gain": 8,
+    },
+    ("blue", "jump_the_gun_plus"): {
+        "id": "jump_the_gun_plus",
+        "name": "Jump the Gun+",
+        "rarity": "blue",
+        "obs_archetype_id": "exp_or_capacity",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exp_gain": 11,
     },
     ("blue", "cyclical_support"): {
         "id": "cyclical_support",
@@ -665,7 +789,126 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "exp_gain": 24,
     },
-    # Roster Commander-Exclusive cards with clean modeled effects (strictly gated via exclusive_commander_id)
+    # Symmetric 21-Roster Commander-Exclusive `<Name>'s Power` cards (strictly gated via exclusive_commander_id).
+    # For commanders that have BOTH a generic and an `(Exclusive to ...)` DB record (Alice, Lunox, Ruby),
+    # the exclusive variant is matched via `CURATED_EXCLUSIVE_POWER_OVERRIDES` and the generic variant
+    # is matched via `CURATED_SHARED_POWER_OVERRIDES` with `exclude_commander_id` so the active commander
+    # automatically receives their transformed Exclusive variant while other commanders roll the generic one.
+    ("orange", "aamons_power"): {
+        "id": "aamons_power",
+        "name": "Aamon's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "aamon",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "chous_power"): {
+        "id": "chous_power",
+        "name": "Chou's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "chou",
+        "free_items": 2,
+        "gold_gain": 4,
+    },
+    ("orange", "dyrroths_power"): {
+        "id": "dyrroths_power",
+        "name": "Dyrroth's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "dyroth",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+        "exp_gain": 6,
+    },
+    ("orange", "francos_power"): {
+        "id": "francos_power",
+        "name": "Franco's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "franco",
+        "free_items": 1,
+        "gold_gain": 10,
+        "gold_per_round_bonus": 1,
+    },
+    ("orange", "guineveres_power"): {
+        "id": "guineveres_power",
+        "name": "Guinevere's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "guinevere",
+        "free_rerolls_per_round": 2,
+        "gold_gain": 6,
+    },
+    ("orange", "gusions_power"): {
+        "id": "gusions_power",
+        "name": "Gusion's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "synergy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "gusion",
+        "free_crystals": 1,
+        "gold_gain": 6,
+    },
+    ("orange", "harleys_power"): {
+        "id": "harleys_power",
+        "name": "Harley's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "harley",
+        "gold_gain": 6,
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+    },
+    ("orange", "kaguras_power"): {
+        "id": "kaguras_power",
+        "name": "Kagura's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "kagura",
+        "team_atk_bonus_pct": 0.12,
+        "team_lifesteal_bonus_pct": 0.10,
+        "gold_gain": 4,
+    },
+    ("orange", "lancelots_power"): {
+        "id": "lancelots_power",
+        "name": "Lancelot's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "lancelot",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "laylas_power"): {
+        "id": "laylas_power",
+        "name": "Layla's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "layla",
+        "free_heroes_count": 2,
+        "free_heroes_cost_tier": 4,
+        "gold_gain": 6,
+    },
     ("orange", "lings_power"): {
         "id": "lings_power",
         "name": "Ling's Power",
@@ -676,17 +919,18 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "exclusive_commander_id": "ling",
         "free_heroes_count": 2,
         "free_heroes_cost_tier": 4,
+        "gold_gain": 4,
     },
-    ("orange", "vales_power"): {
-        "id": "vales_power",
-        "name": "Vale's Power",
+    ("orange", "minotaurs_power"): {
+        "id": "minotaurs_power",
+        "name": "Minotaur's Power",
         "rarity": "orange",
-        "obs_archetype_id": "economy",
+        "obs_archetype_id": "equipment",
         "sim_enabled": True,
         "parse_status": "commander_exclusive",
-        "exclusive_commander_id": "vale",
-        "gold_gain": 9,
-        "free_rerolls_per_round": 1,
+        "exclusive_commander_id": "minotaour",
+        "free_items": 2,
+        "gold_gain": 6,
     },
     ("orange", "moskovs_power"): {
         "id": "moskovs_power",
@@ -700,6 +944,18 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "free_heroes_cost_tier": 4,
         "gold_gain": 4,
     },
+    ("orange", "nanas_power"): {
+        "id": "nanas_power",
+        "name": "Nana's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "nana",
+        "free_items": 1,
+        "gold_gain": 8,
+        "commander_shield_gain": 15,
+    },
     ("orange", "paquitos_power"): {
         "id": "paquitos_power",
         "name": "Paquito's Power",
@@ -710,6 +966,40 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "exclusive_commander_id": "paquito",
         "mirror_clone_count": 2,
         "gold_gain": 3,
+    },
+    ("orange", "vales_power"): {
+        "id": "vales_power",
+        "name": "Vale's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "vale",
+        "gold_gain": 9,
+        "free_rerolls_per_round": 1,
+    },
+    ("orange", "valirs_power"): {
+        "id": "valirs_power",
+        "name": "Valir's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "valir",
+        "gold_gain": 10,
+        "free_items": 1,
+        "exp_gain": 6,
+    },
+    ("orange", "wanwans_power"): {
+        "id": "wanwans_power",
+        "name": "Wanwan's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "wanwan",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
     },
     # Equipment-condition passive cards (must NOT falsely grant free_items)
     ("blue", "magic_immersion_i"): {
@@ -759,6 +1049,85 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "sim_enabled": True,
         "parse_status": "curated",
         "team_atk_bonus_pct": 0.14,
+    },
+}
+
+# Dual-variant Orange `<Commander>'s Power` pairs (Alice, Lunox, Ruby):
+# When the active commander rolls their own Power card, it transforms into the `(Exclusive to ...)`
+# variant (`exclusive_commander_id == cid`); other commanders roll the generic shared variant
+# (`exclude_commander_id == cid`) with its distinct non-exclusive effect.
+CURATED_EXCLUSIVE_POWER_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
+    ("orange", "alices_power"): {
+        "id": "alices_power",
+        "name": "Alice's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "alice",
+        "exp_gain": 5,
+        "team_atk_bonus_pct": 0.14,
+        "gold_gain": 6,
+    },
+    ("orange", "lunoxs_power"): {
+        "id": "lunoxs_power",
+        "name": "Lunox's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "lunox",
+        "gold_gain": 10,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "rubys_power"): {
+        "id": "rubys_power",
+        "name": "Ruby's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "ruby",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+    },
+}
+
+CURATED_SHARED_POWER_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
+    ("orange", "alices_power"): {
+        "id": "alices_power_shared",
+        "name": "Alice's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "alice",
+        "mirror_clone_count": 1,
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 4,
+        "gold_gain": 4,
+    },
+    ("orange", "lunoxs_power"): {
+        "id": "lunoxs_power_shared",
+        "name": "Lunox's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "synergy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "lunox",
+        "gold_gain": 6,
+        "free_crystals": 1,
+    },
+    ("orange", "rubys_power"): {
+        "id": "rubys_power_shared",
+        "name": "Ruby's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "ruby",
+        "free_items": 2,
+        "team_lifesteal_bonus_pct": 0.06,
     },
 }
 
@@ -815,6 +1184,8 @@ LEGACY_CURATED_ALIASES: Dict[str, Dict[str, Any]] = {
 
 _PERSISTENT_OR_STRONG_KEYS = (
     "gold_per_round_bonus",
+    "temp_gold_per_round",
+    "random_gold_choices",
     "max_interest_bonus",
     "free_rerolls_per_round",
     "reroll_cost_discount",
@@ -827,12 +1198,14 @@ _PERSISTENT_OR_STRONG_KEYS = (
     "team_shield_bonus_pct",
     "free_items",
     "free_crystals",
+    "grant_specific_crystal_synergy",
     "free_heroes_count",
     "mirror_clone_count",
     "grant_specific_unit_id",
     "synergy_modifier",
     "hero_modifier",
     "commander_heal",
+    "commander_shield_gain",
 )
 
 
@@ -870,7 +1243,10 @@ def _clean_display_name(raw_name: str) -> str:
     if key in OCR_NAME_REPAIRS:
         return OCR_NAME_REPAIRS[key]
     cleaned = re.sub(r"^[•,\s-]+", "", raw_name.strip())
-    cleaned = re.sub(r"[\s,]+$", "", cleaned)
+    cleaned = re.sub(r"[\s,\.]+$", "", cleaned)
+    # Strip stray trailing single apostrophe (e.g. "Mage's Blessing'") without touching possessive "Dauntless'"
+    if cleaned.endswith("'") and not cleaned.lower().endswith("s'"):
+        cleaned = cleaned[:-1].strip()
     if cleaned.lower().startswith("agusion"):
         cleaned = "Gusion" + cleaned[7:]
     if cleaned.lower() in OCR_NAME_REPAIRS:
@@ -913,6 +1289,40 @@ def _import_csv_into_db_cards(csv_path: Path, existing_db_cards: List[Dict[str, 
             }
         )
     return merged
+
+
+def _build_synergy_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
+    mapping: Dict[str, str] = {}
+    for s in cfg.get("synergies", []):
+        sid = str(s.get("id", "")).strip()
+        sname = str(s.get("name", "")).strip()
+        if sid:
+            mapping[sid.lower()] = sid
+            mapping[sid.lower().replace("_", " ")] = sid
+        if sname:
+            mapping[sname.lower()] = sid
+            mapping[_slugify(sname)] = sid
+    return mapping
+
+
+def _resolve_badge_blessing_synergy(
+    clean_name: str,
+    text: str,
+    syn_name_map: Dict[str, str],
+) -> Optional[str]:
+    """Resolve the specific synergy ID for Badge/Blessing/named Magic Crystal cards."""
+    n_low = clean_name.lower()
+    t_low = text.lower()
+    # Sort longest key first so "weapon master" matches before shorter substrings
+    ordered = sorted(syn_name_map.items(), key=lambda kv: -len(kv[0]))
+    for key, sid in ordered:
+        if len(key) < 4:
+            continue
+        if re.search(rf"\b{re.escape(key)}(?:['’]s|['’])?\s+(?:badge|blessing)\b", n_low):
+            return sid
+        if re.search(rf"\b{re.escape(key)}\s+(?:i\s+)?(?:i)?magic\s+crystal\b", t_low):
+            return sid
+    return None
 
 
 def _build_unit_name_map(cfg: Dict[str, Any]) -> Dict[str, str]:
@@ -1012,6 +1422,7 @@ def _parse_db_card(
     clean_name: str,
     unit_name_map: Dict[str, str],
     cmd_name_map: Dict[str, str],
+    syn_name_map: Dict[str, str],
     is_duplicate_power: bool,
     is_ocr_corrupted: bool,
 ) -> Dict[str, Any]:
@@ -1091,23 +1502,29 @@ def _parse_db_card(
             if m_g:
                 base["gold_gain"] = max(1, min(15, int(m_g.group(1))))
         else:
-            m_xp = re.search(r"(\d+)\s+exp", t_low)
+            m_xp = re.search(r"(\d+)\s+(?:commander\s+)?exp", t_low)
             if m_xp:
                 base["exp_gain"] = max(4, min(40, int(m_xp.group(1))))
             else:
                 base["exp_gain"] = 10 if rarity == "blue" else (18 if rarity == "purple" else 28)
         return _enforce_orange_quality(base)
 
-    # 4. Synergy / Magic Crystal / Badge cards
-    if (
+    # 4. Synergy / Magic Crystal / Badge / Blessing cards (specific synergy crystal vs universal choice crystal)
+    spec_syn = _resolve_badge_blessing_synergy(clean_name, text, syn_name_map)
+    if spec_syn or (
         "magic crystal" in t_low
         or "badge" in clean_name.lower()
-        or "blessing" in clean_name.lower()
+        or ("blessing" in clean_name.lower() and "victory" not in clean_name.lower())
         or "emblem" in t_low
     ):
         base["obs_archetype_id"] = "synergy"
-        base["free_crystals"] = 1
-        if "equipment chest" in t_low:
+        if spec_syn:
+            base["grant_specific_crystal_synergy"] = spec_syn
+        else:
+            base["free_crystals"] = 1
+        if rarity == "orange" and ("blessing" in clean_name.lower() or "equipment chest" in t_low):
+            base["free_items"] = 1
+        elif "equipment chest" in t_low:
             base["free_items"] = 1
         if rarity == "orange":
             base["gold_gain"] = 6
@@ -1179,7 +1596,12 @@ def _parse_db_card(
             else:
                 base["instant_free_rerolls"] = 4 if rarity == "blue" else (6 if rarity == "purple" else 8)
             added_any = True
-        if ("each round" in t_low or "per round" in t_low) and "gold" in t_low:
+        m_temp = re.search(r"(\d+)\s+gold\s+(?:each|per)\s+round\s+for\s+(?:the\s+)?next\s+(\d+)\s+rounds?", t_low)
+        if m_temp:
+            base["temp_gold_per_round"] = max(1, min(20, int(m_temp.group(1))))
+            base["temp_gold_rounds"] = max(1, min(5, int(m_temp.group(2))))
+            added_any = True
+        elif ("each round" in t_low or "per round" in t_low) and "gold" in t_low:
             base["gold_per_round_bonus"] = 1 if rarity == "blue" else (2 if rarity == "purple" else 3)
             added_any = True
         if not added_any:
@@ -1275,6 +1697,7 @@ def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, 
 
     unit_name_map = _build_unit_name_map(cfg)
     cmd_name_map = _build_commander_name_map(cfg)
+    syn_name_map = _build_synergy_name_map(cfg)
 
     # First pass: count rarities per normalized slug so Purple 3-Star augments keep bare canonical slugs
     rarities_by_slug: Dict[str, set] = {}
@@ -1295,7 +1718,17 @@ def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, 
         clean_name = raw_name if is_ocr_bad else _clean_display_name(raw_name)
         base_slug = _slugify(clean_name)
 
-        override = CURATED_DB_CARD_OVERRIDES.get((rar, base_slug))
+        raw_eff_low = str(rec.get("effect_text", "")).lower()
+        is_explicit_excl_text = ("exclusive to" in raw_eff_low) or bool(re.search(r"commander\s+[a-z]+\s+only", raw_eff_low))
+
+        override: Optional[Dict[str, Any]] = None
+        if is_explicit_excl_text and (rar, base_slug) in CURATED_EXCLUSIVE_POWER_OVERRIDES:
+            override = CURATED_EXCLUSIVE_POWER_OVERRIDES[(rar, base_slug)]
+        elif (not is_explicit_excl_text) and (rar, base_slug) in CURATED_SHARED_POWER_OVERRIDES:
+            override = CURATED_SHARED_POWER_OVERRIDES[(rar, base_slug)]
+        else:
+            override = CURATED_DB_CARD_OVERRIDES.get((rar, base_slug))
+
         if override is not None:
             entry = dict(override)
             cid = str(entry["id"])
@@ -1317,6 +1750,7 @@ def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, 
                 clean_name=clean_name,
                 unit_name_map=unit_name_map,
                 cmd_name_map=cmd_name_map,
+                syn_name_map=syn_name_map,
                 is_duplicate_power=is_dup_power,
                 is_ocr_corrupted=is_ocr_bad,
             )

@@ -13,6 +13,7 @@ from src.card_engine import (
     get_effective_max_interest,
     get_effective_reroll_cost,
     resolve_card_obs_archetype,
+    score_card_offer,
 )
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_stub_and_guard import (
@@ -376,28 +377,20 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     )
     cmd_stype = str(cmd_def.get("skill_type", ""))
 
-    # 1. Go Go Card selection (reroll once if both offers are low-value archetypes)
+    # 1. Go Go Card selection (v2.7.9 config-driven card scoring across all catalog attributes)
     if layout["card_offset"] >= 0 and state.card_phase_active:
-        pref = {
-            "exp_or_capacity": 6,
-            "combat_buff": 5,
-            "economy": 5,
-            "equipment": 4,
-            "synergy": 3,
-            "hero_recruit": 2,
-        }
         best_c: Optional[int] = None
-        best_score = -1
+        best_score = -1e9
         for k in range(2):
             act = layout["card_offset"] + k
             if mask[act] == 1:
-                c_key = resolve_card_obs_archetype(state.card_offers[k], config) if k < len(state.card_offers) else ""
-                sc = pref.get(c_key, 0)
+                sc = score_card_offer(state.card_offers[k], state, config) if k < len(state.card_offers) else 0.0
                 if sc > best_score:
                     best_score = sc
                     best_c = act
         reroll_card_act = layout["card_offset"] + 2
-        if best_score <= 2 and mask[reroll_card_act] == 1:
+        reroll_thresh = 6.5 if state.current_card_rarity == "blue" else 9.0
+        if best_score < reroll_thresh and mask[reroll_card_act] == 1:
             return reroll_card_act
         if best_c is not None:
             return best_c
@@ -883,6 +876,8 @@ def _fast_clone_prep_state(state: GameState) -> GameState:
         reroll_cost_discount=state.reroll_cost_discount,
         max_interest_bonus=state.max_interest_bonus,
         gold_per_round_bonus=state.gold_per_round_bonus,
+        temp_gold_per_round=state.temp_gold_per_round,
+        temp_gold_rounds_left=state.temp_gold_rounds_left,
         commander_id=state.commander_id,
         emblem_id=state.emblem_id,
         minted_clone_copies=state.minted_clone_copies,

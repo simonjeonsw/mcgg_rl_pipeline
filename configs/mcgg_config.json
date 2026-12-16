@@ -5838,7 +5838,7 @@
       "obs_archetype_id": "exp_or_capacity",
       "sim_enabled": true,
       "parse_status": "curated",
-      "exp_gain": 10
+      "exp_gain": 8
     },
     {
       "id": "glittering_jewels_i",
@@ -5853,10 +5853,10 @@
       "id": "rock_solid",
       "name": "Rock Solid",
       "rarity": "blue",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_shield_bonus_pct": 0.08
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "commander_shield_gain": 20
     },
     {
       "id": "barriers_seal_i",
@@ -5891,10 +5891,10 @@
       "id": "jump_the_gun_plus",
       "name": "Jump the Gun+",
       "rarity": "blue",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "exp_or_capacity",
-      "exp_gain": 10
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exp_gain": 11
     },
     {
       "id": "healing_fountain",
@@ -5928,10 +5928,13 @@
       "id": "uncertain_fortune",
       "name": "Uncertain Fortune",
       "rarity": "blue",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "gold_gain": 7
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "random_gold_choices": [
+        7,
+        15
+      ]
     },
     {
       "id": "purest_power_i_blue",
@@ -5964,19 +5967,19 @@
       "id": "rising_fury_i",
       "name": "Rising Fury I",
       "rarity": "blue",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.04
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.08
     },
     {
       "id": "victorys_blessing",
       "name": "Victory's Blessing",
       "rarity": "blue",
+      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
-      "parse_status": "parsed_verified",
-      "obs_archetype_id": "synergy",
-      "free_crystals": 1
+      "parse_status": "curated",
+      "commander_shield_gain": 8
     },
     {
       "id": "untamed_soul_i",
@@ -6287,10 +6290,11 @@
       "id": "death_oracle",
       "name": "Death Oracle",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "reroll_cost_discount": 1
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "reroll_cost_discount": 1,
+      "commander_shield_gain": 35
     },
     {
       "id": "dimensional_shot_iii",
@@ -6315,10 +6319,11 @@
       "id": "shield_of_fortune",
       "name": "Shield of Fortune",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "gold_gain": 10
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 10,
+      "commander_shield_gain": 30
     },
     {
       "id": "defenders_blessing",
@@ -6327,17 +6332,19 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "defender",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
       "id": "dauntless_blessing",
-      "name": "Dauntless' Blessing .",
+      "name": "Dauntless' Blessing",
       "rarity": "orange",
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "dauntless",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
@@ -6347,7 +6354,8 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "weapon_master",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
@@ -6357,7 +6365,8 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "deadeye",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
@@ -6367,7 +6376,8 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "stargazer",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
@@ -6377,17 +6387,19 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "swiftblade",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
       "id": "mages_blessing",
-      "name": "Mage's Blessing'",
+      "name": "Mage's Blessing",
       "rarity": "orange",
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "mage",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
@@ -6397,7 +6409,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "titan",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6408,7 +6420,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "echomancer",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6419,7 +6431,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "fairy_tail",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6430,7 +6442,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "spectre",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6441,7 +6453,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "starbelle",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6452,7 +6464,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "dawnbringer",
       "free_items": 1,
       "gold_gain": 6
     },
@@ -6463,17 +6475,19 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "bruiser",
+      "free_items": 1,
       "gold_gain": 6
     },
     {
       "id": "shield_of_fortune_plus",
       "name": "Shield of Fortune+",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "gold_gain": 15
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "gold_gain": 15,
+      "commander_shield_gain": 30
     },
     {
       "id": "glorious_claim",
@@ -6515,10 +6529,10 @@
       "id": "rising_fury_iii",
       "name": "Rising Fury III",
       "rarity": "orange",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.05
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.22
     },
     {
       "id": "divine_execution",
@@ -6595,8 +6609,9 @@
       "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "curated",
-      "gold_gain": 24,
-      "gold_per_round_bonus": 2
+      "gold_gain": 12,
+      "temp_gold_per_round": 12,
+      "temp_gold_rounds": 2
     },
     {
       "id": "journeys_windfall",
@@ -6623,33 +6638,36 @@
       "id": "lancelots_power",
       "name": "Lancelot's Power",
       "rarity": "orange",
+      "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "lancelot",
-      "obs_archetype_id": "economy",
-      "gold_gain": 2,
-      "gold_per_round_bonus": 3
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "alices_power",
       "name": "Alice's Power",
       "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "alice",
-      "obs_archetype_id": "exp_or_capacity",
-      "exp_gain": 5
+      "exp_gain": 5,
+      "team_atk_bonus_pct": 0.14,
+      "gold_gain": 6
     },
     {
       "id": "harleys_power",
       "name": "Harley's Power",
       "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "harley",
-      "obs_archetype_id": "economy",
       "gold_gain": 6,
-      "instant_free_rerolls": 8
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4
     },
     {
       "id": "popol_and_kupas_power",
@@ -6663,22 +6681,24 @@
       "id": "minotaurs_power",
       "name": "Minotaur's Power",
       "rarity": "orange",
+      "obs_archetype_id": "equipment",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "minotaour",
-      "obs_archetype_id": "equipment",
-      "free_items": 2
+      "free_items": 2,
+      "gold_gain": 6
     },
     {
       "id": "kaguras_power",
       "name": "Kagura's Power",
       "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "kagura",
-      "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.2,
-      "team_lifesteal_bonus_pct": 0.2
+      "team_atk_bonus_pct": 0.12,
+      "team_lifesteal_bonus_pct": 0.1,
+      "gold_gain": 4
     },
     {
       "id": "johnsons_power",
@@ -6692,11 +6712,12 @@
       "id": "lunoxs_power",
       "name": "Lunox's Power",
       "rarity": "orange",
+      "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "lunox",
-      "obs_archetype_id": "economy",
-      "gold_gain": 8
+      "gold_gain": 10,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "lylias_power",
@@ -6710,11 +6731,12 @@
       "id": "aamons_power",
       "name": "Aamon's Power",
       "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "aamon",
-      "obs_archetype_id": "economy",
-      "gold_gain": 5
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "cyclops_power",
@@ -6728,32 +6750,35 @@
       "id": "chous_power",
       "name": "Chou's Power",
       "rarity": "orange",
+      "obs_archetype_id": "equipment",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "chou",
-      "obs_archetype_id": "equipment",
-      "free_items": 1
+      "free_items": 2,
+      "gold_gain": 4
     },
     {
       "id": "wanwans_power",
       "name": "Wanwan's Power",
       "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "wanwan",
-      "obs_archetype_id": "economy",
-      "gold_gain": 2
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "nanas_power",
       "name": "Nana's Power",
       "rarity": "orange",
+      "obs_archetype_id": "equipment",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "nana",
-      "obs_archetype_id": "equipment",
       "free_items": 1,
-      "gold_gain": 8
+      "gold_gain": 8,
+      "commander_shield_gain": 15
     },
     {
       "id": "lings_power",
@@ -6764,17 +6789,20 @@
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "ling",
       "free_heroes_count": 2,
-      "free_heroes_cost_tier": 4
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
     },
     {
       "id": "laylas_power",
       "name": "Layla's Power",
       "rarity": "orange",
+      "obs_archetype_id": "hero_recruit",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "layla",
-      "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.2
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 6
     },
     {
       "id": "vales_power",
@@ -6819,11 +6847,12 @@
       "id": "guineveres_power",
       "name": "Guinevere's Power",
       "rarity": "orange",
+      "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "guinevere",
-      "obs_archetype_id": "economy",
-      "free_rerolls_per_round": 2
+      "free_rerolls_per_round": 2,
+      "gold_gain": 6
     },
     {
       "id": "lukass_power",
@@ -6861,19 +6890,25 @@
       "id": "valirs_power",
       "name": "Valir's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "valir",
-      "obs_archetype_id": "economy"
+      "gold_gain": 10,
+      "free_items": 1,
+      "exp_gain": 6
     },
     {
       "id": "dyrroths_power",
       "name": "Dyrroth's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "dyroth",
-      "obs_archetype_id": "economy"
+      "free_heroes_count": 2,
+      "free_heroes_cost_tier": 4,
+      "exp_gain": 6
     },
     {
       "id": "paquitos_power",
@@ -6890,10 +6925,10 @@
       "id": "gusions_power",
       "name": "Gusion's Power",
       "rarity": "orange",
+      "obs_archetype_id": "synergy",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "gusion",
-      "obs_archetype_id": "synergy",
       "free_crystals": 1,
       "gold_gain": 6
     },
@@ -6930,13 +6965,15 @@
       "obs_archetype_id": "economy"
     },
     {
-      "id": "lunoxs_power_2",
+      "id": "lunoxs_power_shared",
       "name": "Lunox's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "lunox",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "synergy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "lunox",
+      "gold_gain": 6,
+      "free_crystals": 1
     },
     {
       "id": "yu_zhongs_power",
@@ -6947,13 +6984,17 @@
       "obs_archetype_id": "economy"
     },
     {
-      "id": "alices_power_2",
+      "id": "alices_power_shared",
       "name": "Alice's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "alice",
-      "obs_archetype_id": "hero_recruit"
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "alice",
+      "mirror_clone_count": 1,
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 4,
+      "gold_gain": 4
     },
     {
       "id": "luo_yis_power",
@@ -6996,23 +7037,26 @@
       "obs_archetype_id": "economy"
     },
     {
+      "id": "rubys_power_shared",
+      "name": "Ruby's Power",
+      "rarity": "orange",
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "ruby",
+      "free_items": 2,
+      "team_lifesteal_bonus_pct": 0.06
+    },
+    {
       "id": "rubys_power",
       "name": "Ruby's Power",
       "rarity": "orange",
+      "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "ruby",
-      "obs_archetype_id": "equipment",
-      "free_items": 2
-    },
-    {
-      "id": "rubys_power_2",
-      "name": "Ruby's Power",
-      "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "ruby",
-      "obs_archetype_id": "economy"
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "kaleas_power",
@@ -7066,11 +7110,13 @@
       "id": "francos_power",
       "name": "Franco's Power",
       "rarity": "orange",
+      "obs_archetype_id": "equipment",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "franco",
-      "obs_archetype_id": "equipment",
-      "free_items": 2
+      "free_items": 1,
+      "gold_gain": 10,
+      "gold_per_round_bonus": 1
     },
     {
       "id": "pregys_power",
@@ -7090,7 +7136,7 @@
     },
     {
       "id": "odettes_power_2",
-      "name": "Odette's Power.",
+      "name": "Odette's Power",
       "rarity": "orange",
       "sim_enabled": false,
       "parse_status": "commander_exclusive",
@@ -7147,11 +7193,12 @@
       "id": "payday",
       "name": "Payday",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
       "gold_gain": 7,
-      "gold_per_round_bonus": 2
+      "temp_gold_per_round": 7,
+      "temp_gold_rounds": 2
     },
     {
       "id": "full_throttle",
@@ -7285,11 +7332,11 @@
       "id": "pas_de_deux",
       "name": "Pas de Deux",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.28,
-      "team_hp_bonus_pct": 0.14
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.14,
+      "team_hp_bonus_pct": 0.08
     },
     {
       "id": "all_around_warrior_ii",
@@ -7470,10 +7517,13 @@
       "id": "exclusive_fan",
       "name": "Exclusive Fan",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.14
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "synergy_modifier": {
+        "synergy_id": "starbelle",
+        "atk_pct": 0.16
+      }
     },
     {
       "id": "transmutation",
@@ -7595,10 +7645,10 @@
       "id": "rising_fury_ii",
       "name": "Rising Fury II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.04
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.13
     },
     {
       "id": "emergency_rift",
@@ -7635,7 +7685,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "bruiser",
       "gold_gain": 2
     },
     {
@@ -7645,7 +7695,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "defender",
       "gold_gain": 2
     },
     {
@@ -7655,7 +7705,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "dauntless",
       "gold_gain": 2
     },
     {
@@ -7665,7 +7715,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "weapon_master",
       "gold_gain": 2
     },
     {
@@ -7675,7 +7725,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "deadeye",
       "gold_gain": 2
     },
     {
@@ -7685,7 +7735,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "stargazer",
       "gold_gain": 2
     },
     {
@@ -7695,7 +7745,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "swiftblade",
       "gold_gain": 2
     },
     {
@@ -7705,7 +7755,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "mage",
       "gold_gain": 2
     },
     {
@@ -7715,7 +7765,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "titan",
       "gold_gain": 2
     },
     {
@@ -7725,7 +7775,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "echomancer",
       "gold_gain": 2
     },
     {
@@ -7735,7 +7785,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "fairy_tail",
       "gold_gain": 2
     },
     {
@@ -7745,7 +7795,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "spectre",
       "gold_gain": 2
     },
     {
@@ -7755,7 +7805,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "starbelle",
       "gold_gain": 2
     },
     {
@@ -7765,7 +7815,7 @@
       "sim_enabled": true,
       "parse_status": "parsed_verified",
       "obs_archetype_id": "synergy",
-      "free_crystals": 1,
+      "grant_specific_crystal_synergy": "dawnbringer",
       "gold_gain": 2
     },
     {

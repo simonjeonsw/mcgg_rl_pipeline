@@ -528,9 +528,9 @@ def _build_actors(
                     lifesteal_pct += float(sm.get("lifesteal_pct", 0.0))
                     mechanics_triggered.add(f"card_syn_mod_{sid}")
 
-        hp *= (1.0 + team_hp_buff + hp_pct_bonus)
-        atk *= (1.0 + team_atk_buff + atk_pct_bonus)
-        aspd *= (1.0 + aspd_bonus + syn_aspd_pct)
+        hp *= max(0.25, 1.0 + team_hp_buff + hp_pct_bonus)
+        atk *= max(0.25, 1.0 + team_atk_buff + atk_pct_bonus)
+        aspd *= max(0.25, 1.0 + aspd_bonus + syn_aspd_pct)
         lifesteal_pct += team_lifesteal_buff
         syn_shield_pct += team_shield_buff
         init_shield = hp * syn_shield_pct if syn_shield_pct > 0.0 else 0.0
