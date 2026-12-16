@@ -772,7 +772,9 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
                 i < len(state.shop_free_slots) and bool(state.shop_free_slots[i])
             )
             eff_cost = 0 if is_free else unit_map[uid].cost
-            alice_stackable = bool(alice_fav and uid == alice_fav and any(u.unit_id == uid for u in state.board))
+            alice_stackable = bool(
+                alice_fav and uid == alice_fav and any(u.unit_id == uid and u.star >= 2 for u in state.board)
+            )
             if state.gold >= eff_cost and (has_bench_space or can_buy_and_merge(state, uid, config) or alice_stackable):
                 mask[1 + i] = 1
 

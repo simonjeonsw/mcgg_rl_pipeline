@@ -798,10 +798,15 @@ class LobbyManager:
                         bot.gold -= self.unit_map[uid].cost
                     shop[slot] = None
                     alice_fav = str(bot.commander_state.get("alice_fav_uid", ""))
-                    alice_target = next((u for u in bot.board if u.unit_id == uid), None) if (alice_fav and uid == alice_fav) else None
+                    alice_target = (
+                        next((u for u in bot.board if u.unit_id == uid and u.star >= 2), None)
+                        if (alice_fav and uid == alice_fav)
+                        else None
+                    )
                     if (
                         str(cmd_def.get("skill_type", "")) == "alice_stat_stacking"
                         and alice_target is not None
+                        and alice_target.star >= 2
                         and alice_target.alice_stacks < int(cmd_def.get("max_stacks", 12))
                     ):
                         alice_target.alice_stacks += 1

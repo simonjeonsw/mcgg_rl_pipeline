@@ -601,13 +601,27 @@ class MCGGSimEnv(_BaseEnv):
                         aspd *= 1.0 + sdef.bonus_aspd_pct * active_tiers
 
             if self.config.feature_flags.use_items:
+                enh_left = max(0, int(inst.enhanced_items))
                 for item_id in inst.items:
                     it_def = self._item_archetypes.get(item_id)
                     if it_def:
-                        hp += float(it_def.get("hp_flat", 0.0))
-                        atk *= 1.0 + float(it_def.get("atk_pct", 0.0))
-                        aspd *= 1.0 + float(it_def.get("aspd_pct", 0.0))
-                        base_def += float(it_def.get("def_flat", 0.0))
+                        mult = 1.5 if (enh_left > 0 and not it_def.get("special_tag")) else 1.0
+                        if mult > 1.0:
+                            enh_left -= 1
+                        hp += float(it_def.get("hp_flat", 0.0)) * mult
+                        atk *= 1.0 + float(it_def.get("atk_pct", 0.0)) * mult
+                        aspd *= 1.0 + float(it_def.get("aspd_pct", 0.0)) * mult
+                        base_def += float(it_def.get("def_flat", 0.0)) * mult
+
+            # Persistent unit-level commander empowerments (matching combat_sim.py)
+            if inst.alice_stacks > 0:
+                hp *= 1.0 + 0.10 * inst.alice_stacks
+                atk *= 1.0 + 0.10 * inst.alice_stacks
+            if inst.ling_duel_stacks > 0:
+                atk *= 1.0 + 0.08 * inst.ling_duel_stacks
+            if inst.shadow_empowered:
+                hp *= 1.15
+                atk *= 1.15
 
             if self.config.feature_flags.use_cards:
                 hp *= 1.0 + state.team_hp_bonus_pct
@@ -1086,13 +1100,18 @@ class MCGGSimEnv(_BaseEnv):
                     state.gold -= self.unit_map[uid].cost
                 state.shop[slot] = None
 
-                # Alice stat-stacking rule: buying identical copy of Alice's blessed unit directly stacks +10% ATK/HP
+                # Alice stat-stacking rule: buying identical copy of Alice's blessed 2★+ unit directly stacks +10% ATK/HP
                 cmd_def_cur = self._commander_map.get(state.commander_id, {}) if self.config.feature_flags.use_commanders else {}
                 alice_fav = str(state.commander_state.get("alice_fav_uid", ""))
-                alice_target = next((u for u in state.board if u.unit_id == uid), None) if (alice_fav and uid == alice_fav) else None
+                alice_target = (
+                    next((u for u in state.board if u.unit_id == uid and u.star >= 2), None)
+                    if (alice_fav and uid == alice_fav)
+                    else None
+                )
                 if (
                     str(cmd_def_cur.get("skill_type", "")) == "alice_stat_stacking"
                     and alice_target is not None
+                    and alice_target.star >= 2
                     and alice_target.alice_stacks < int(cmd_def_cur.get("max_stacks", 12))
                 ):
                     alice_target.alice_stacks += 1

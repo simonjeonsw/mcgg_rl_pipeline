@@ -179,7 +179,7 @@ def meta_comp_bot_action(
     """
     layout = get_action_layout(config)
     unit_map = config.unit_by_id
-    max_prep = int(config.economy.get("max_prep_actions_per_round", 15))
+    max_prep = int(config.economy.get("max_prep_actions_per_round", 22))
 
     core_set = set(target_comp.get("core_units", []))
     flex_set = set(target_comp.get("flex_units", []))

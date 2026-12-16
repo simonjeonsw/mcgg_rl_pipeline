@@ -1015,6 +1015,19 @@ def resolve_spatial_combat_detailed(
             dmg -= absorbed
         defender.hp -= dmg
         team_cmd_dmg[team_idx] += dealt
+        if (
+            defender.umbrella_shield_pct > 0.0
+            and not defender.umbrella_used
+            and (defender.hp / max(1.0, defender.max_hp)) <= defender.umbrella_hp_thresh
+        ):
+            defender.umbrella_used = True
+            saved_lethal = defender.hp <= 0.0
+            if saved_lethal:
+                defender.hp = 1.0
+            defender.shield_hp += defender.max_hp * defender.umbrella_shield_pct
+            mechanics_triggered.add("cmd_kagura_umbrella")
+            if saved_lethal:
+                return dealt
         if defender.hp <= 0:
             if defender.has_ruby_cloak and not defender.ruby_cloak_revived:
                 defender.ruby_cloak_revived = True

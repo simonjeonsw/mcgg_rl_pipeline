@@ -1,111 +1,92 @@
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.6)
 
-> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드, DB, 및 `verification/verify_pipeline.py` 실행 결과 기준 (과장/추정 없이 미구현 및 한계점 포함)
+> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.6`), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
 
 ---
 
 ## 1. 프로젝트 개요 및 안전 경계 (Safety & Design Principles)
 
-* **목적:** Magic Chess: Go Go(MCGG)의 실제 규칙과 데이터를 기반으로 Google Colab에서 강화학습(`MaskablePPO`) 에이전트를 학습시키고, 로컬에서는 게임 프로세스 메모리/바이너리를 건드리지 않는 **읽기 전용 어드바이저(추천 오버레이)** 형태로 활용할 수 있는 파이프라인 구축.
-* **엄격한 경계:**
-  * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 금지 (`cv_stub_and_guard.py`의 `SafetyPolicy`로 강제).
-  * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 출력).
-  * 모든 게임 밸런스 수치는 코드에 하드코딩하지 않고 `configs/mcgg_config.json`에서 로드.
+* **목적:** Magic Chess: Go Go(MCGG)의 실제 규칙과 데이터를 기반으로 Google Colab에서 강화학습(`MaskablePPO` + BC Warm-Start + Self-Play) 에이전트를 학습시키고, 로컬에서는 게임 프로세스 메모리/바이너리를 건드리지 않는 **읽기 전용 어드바이저(실시간 추천 HUD 오버레이)**로 활용하는 End-to-End 파이프라인 구축.
+* **엄격한 안전 경계:**
+  * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 절대 금지.
+  * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제).
+  * 모든 밸런스 수치는 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
+  * 동결 스키마/불변식: `schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
 
 ---
 
-## 2. 현재까지 구축된 시스템 구성 (파일별 현황)
+## 2. 시스템 구성 (파일별 최신 현황, v2.7.5)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: 시뮬레이션용 핵심 규칙·밸런스 파라미터 저장.
-  * 시작 조건: `Lv.3`, 초기 골드 `2`, 스타팅 유닛 `2G×2 + 1G×1`, 벤치 `8칸`, 체스판 `7×6` (내 진영 `7×3` / 상대 `7×3`), 총 `32라운드` (`I-1..I-4`, `II-1..II-7`, `III-1..III-7`, `IV-1..IV-7`, `V-1..V-7`).
-  * 경제: 기본 수입 `5`, 승리 보상 `+1`, 이자 `10골드당 +2(최대 +4)`, 연승·연패 동일 보너스(`3:+1, 4:+2, 5+:+3`), 레벨업 골드 비용(`3→4:3` .. `9→10:74`).
-  * 풀 수량: `1G:25, 2G:21, 3G:18, 4G:14, 5G:9, 7G:18`.
-  * 승급: `1~5G` 3장 합체, `7G(Alpha)` 4장 합체(1★→2★ 및 2★→3★).
-  * 방어력 공식: `Damage Reduction = DEF / (DEF + 120)` (11개 실측 표본으로 오차 0% 검증).
-  * 2★/3★ 성장 배율: `2★` 전 코스트 공통 `HP 1.80x / ATK 1.50x`, `3★` 코스트별 실측 배율(`5G`의 경우 `HP 12.40x / ATK 3.23x`).
-  * 매 판 랜덤 시너지: `Dragonslayer` 1골드 랜덤 1명 + 5골드 랜덤 1명 매 판 `reset()` 시 동적 부여.
-* **`db/` (12개 구조화 파일)**:
-  * `units_db.json / .csv` (53명: 1★ 실측 전수 + 23명 1/2/3★ 상세표 + `Hero_Images` 250개 아이콘 연결)
-  * `synergies_db.json / .csv` (20종: 10 Faction + 10 Role, `Templates_Captured` 26개 아이콘 연결)
-  * `cards_db.json / .csv` (220 슬롯: Blue/Purple/Orange Go Go Cards OCR 추출, `needs_manual_check: 11`)
-  * `items_db.json / .csv` (155건: Items 121 + 배틀스펠/매직크리스탈 34, `needs_manual_check: 2`)
-  * `commanders_db.json / .csv` (20명 커맨더 스킬 OCR 추출)
-  * `encyclopedia_rules.yaml`, `shop_odds.csv`, `db_manifest.xml`, `db_status.ini`
+* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터, 25종 모듈러 Go Go Card 카탈로그, 6종 아이템 아키타입 + 4대 코어 아이템 패시브(`anti_heal`, `armor_shred`, `max_hp_burn`, `revive_once`), 불/물 배틀스펠, 20종 시너지 구간 보너스 및 특수 메커니즘, `max_prep_actions_per_round = 22`, 배치-정렬 보상(`1st=+32 .. 8th=-28`) 저장.
+* **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종(핵심/플렉스 유닛, 목표 시너지, 메인 캐리, 권장 배치). `MetaCompBot`과 실시간 오버레이 목표 덱 가이드가 공유.
+* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표(상점 5칸, 벤치 8칸, 보드, 라운드 필, 골드/HP/레벨, 장비 선택 팝업, 지휘관 스킬 버튼).
+* **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ 실측, 53/53 마나 실측, 공식 영문 명칭), `synergies_db.json`(20종), `commanders_db.json`(21명, Ling 포함), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`.
 
-### B. 시뮬레이션 및 RL 엔진 (`src/`)
-* **`src/state_schema.py`**:
-  * 동적 관측 벡터: **`obs_n = 340`** (라운드/HP/골드/레벨/EXP/유닛수/수용량 + 상점 5슬롯 원핫 + 벤치 8칸 + 보드 최대 10칸 + 20개 시너지 카운트 + 아이템/크리스탈 가방 상태 + Go Go Card 페이즈 상태).
-  * 동적 이산 행동 공간: **`action_n = 34`**:
-    * `0`: `END_PREP`
-    * `1..5`: `BUY_SHOP_SLOT_1..5`
-    * `6`: `REROLL_SHOP`
-    * `7`: `BUY_XP`
-    * `8..15`: `DEPLOY_BENCH_1..8`
-    * `16..23`: `SELL_BENCH_1..8`
-    * `24..29`: `EQUIP_ITEM_1..6` (최대 3슬롯 장착)
-    * `30`: `USE_CHOICE_MAGIC_CRYSTAL` (Stage II/III/IV 및 `IV-3` 획득 크리스탈 적용)
-    * `31..33`: `PICK_GOGO_CARD_1`, `PICK_GOGO_CARD_2`, `REROLL_GOGO_CARDS` (`I-2`, `II-3`, `III-3`에서 로비 동일 랜덤 등급, 2장 제시, 리롤 2회, 택 1)
-* **`src/sim_env.py`**: Gymnasium 호환 `MCGGSimEnv` (로컬 순수 Python fallback 포함).
-* **`src/train_ppo.py`**: Google Colab용 `sb3_contrib.MaskablePPO` + `ActionMasker` + `CheckpointCallback`(주기 저장) + `ppo_mcgg.onnx` export.
-* **`src/local_infer_runner.py`**: 경량 추론기 (`onnxruntime` 우선 → `MaskablePPO` `.zip` → `heuristic_fallback`), 항상 `legal_action_mask` 마스킹 및 `advisory_only: true` 출력.
-* **`src/cv_stub_and_guard.py`**: 메모리 읽기/자동 입력 차단 가드 + JSON 스냅샷 파서 스텁.
-* **`verification/verify_pipeline.py`**: 학습/정책과 완전히 독립된 검증 스크립트 (현재 모든 테스트 **exit code `0`** 통과).
+### B. 시뮬레이션, 전투 & RL 엔진 (`src/`)
+* **`src/state_schema.py`**: `obs_n = 1712`, `action_n = 65` 동결 스키마, `legal_action_mask`(풀벤치 자동합체, 보드 회수/매도, 포메이션 전환, 장비/크리스탈/카드/지휘관 액티브 스킬 `action=64`, Alice `2★+` `alice_stackable` 판정), 공용 캐리 3템 몰아주기 선택기(`select_optimal_item_target`), 방진 포메이션 배치기(`apply_team_formation`, 대-암살자 미끼 `(0,6)` / 캐리 `(0,0)`).
+* **`src/sim_env.py`**: 8인 공유 풀(`914`장 보존 + 4G/5G 3★ 미러 클론 오버플로우 추적), 본인 3★ 보유 유닛 상점 개인 제외, Stage II/III/IV 초이스 매직 크리스탈(제한 5시너지 제외 + 구간 돌파 우선), Alice `1★` 합체 우선 및 `2★+` 직접 스택 규칙.
+* **`src/combat_sim.py`**: `7×6` 충돌 없는 공간 틱(`0.5s`) 전투, `DEF/(DEF+120)` 방어 공식, `>= 20.0s` 오버타임 가속 + 치유 50% 감쇠, 안정 인덱스 `locked_target_idx` 포커스 파이어, 22+ 검증 전투 메커니즘(10-FAIRY TAIL 원소비, 10-Starbelle 3빔, 6종 Titan 슈퍼메카 특성, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 양쪽 치명타 우산 1 HP 생존).
+* **`src/commander_engine.py` & `src/card_engine.py`**: 21명 전 지휘관(액티브 10 + 패시브 11) 및 25종 모듈러 Go Go Card(Orange `mirror_duplicator` 포함) 생명주기 관리.
+* **`src/lobby_bots.py` & `src/meta_comps.py`**: EconomyBot(페어 유지 + 대-암살자 스카우팅) + MetaCompBot(시즌 8 메타 덱 추구) + ONNX Self-Play 봇 혼합 로비.
+* **`src/train_ppo.py`**: `SlotSharedMCGGExtractor`(LayerNorm + 점유 마스킹 + ReLU), 분리형 Actor/Critic 추출기, 에피소드 분할 `AdamW` BC Warm-Start(`MetaHybridBaseline` 기본 티처) + Pre-PPO 품질 게이트 + Actor-Freeze 코사인 LR + 50판 동일 시드 Best 중재 + ONNX Self-Play 품질 게이트 + `opset 17` ONNX export.
+* **`src/synergy_experiment.py`**: 2-Stage CRN 병렬 지휘관×시너지(21×20 = 420셀, 14,910판) 실험기.
+
+### C. 로컬 추론, 실시간 CV & 오버레이 (`src/`)
+* **`src/local_infer_runner.py`**: `onnxruntime` 추론 + 1-Step 결정론적 준비 단계 Lookahead(`--lookahead-k`, `--lookahead-margin`) + **v2.7.5 3중 게이트 신뢰도 시너지 프라이어**(`target_active_rate >= 0.40`, `delta_vs_free >= 0.15`, `t_stat_vs_free >= 1.50`, `conf_scale = min(1.0, t_stat/2.5)`, 매도 스래싱 가드 `-0.5 * eff_w`) + 21명 동일시드 지휘관 벤치마크 CLI.
+* **`src/cv_adapter.py` & `src/overlay_advisor.py`**: 53유닛/20시너지 템플릿 매칭, 라운드/골드/HP/레벨 OCR, 연결요소 기반 `1★/2★/3★` 성급 판별(실제 스크린샷 `24/24` 1★, `Angela 2★`, `Cici 3★` 검증), `PREP`/`COMBAT`/`GO_GO_BOX` 모드 전환, Win32 클릭스루(`F8`) HUD 오버레이(활성률 `>= 40%` Top-3 시너지 + `[+Δ]` 유의 태그, 목표 메타 덱 및 배치 가이드, 장비/지휘관 스킬 알림).
+* **`src/replay_extractor.py`**: 오프라인 `.mp4`/프레임 수동 리플레이에서 상태 차분으로 합법 행동(`0..64`)을 역추론해 BC 학습용 `.jsonl`/`.npz` 추출.
+* **`verification/verify_pipeline.py`**: 학습 코드와 완전히 분리된 통합 검증 스위트 (현재 **Exit Code `0`**).
 
 ---
 
-## 3. 실전 게임 화면 연동 및 플레이 적용 가능 여부 (객관적 평가)
-
-### Q1. "실전 게임 화면을 감안해서 만든 건가?"
-* **부분적으로 맞음 (데이터/템플릿 준비 완료, 실시간 캡처 루프 미연결):**
-  * `Hero_Images/` (250개 초상화)와 `Templates_Captured/` (20개 시너지 아이콘 + `Refresh1.png`, `free_refresh.png`, `item.png` 등 6개 UI 버튼), 그리고 화면 비율(벤치 8칸, 체스판 `7×6`) 및 스탯창 구조(`defend*.png`, `Unit_stats/*.png`)를 기준으로 상태 스키마와 CV 스텁을 설계했습니다.
-  * **단, 현재 실제 화면을 실시간 캡처(`mss`/`DXCam`)해 `Hero_Images` 템플릿 매칭과 숫자 OCR(골드/HP/레벨/라운드)을 수행해 `raw_obs` JSON을 자동으로 뽑아주는 실시간 CV 어댑터 스크립트는 아직 작성되지 않았습니다.** 현재 `cv_stub_and_guard.py`는 JSON 스냅샷을 입력받는 인터페이스까지만 구현되어 있습니다.
-
-### Q2. "학습시키고 실제 게임 플레이에 적용 가능한가? 어떻게 적용되는가?"
-* **적용 방식 (권장 워크플로우):**
-  1. **Colab 학습**: `colab_bootstrap.ipynb`로 Google Drive에 마운트 후 `MaskablePPO` 학습(예: 50만~100만 스텝) → `checkpoints/ppo_mcgg.onnx` 생성.
-  2. **로컬 추론**: 학습된 `ppo_mcgg.onnx`만 로컬 PC로 가져와 `onnxruntime`으로 수 밀리초(ms) 단위로 추론 (`local_infer_runner.py`).
-  3. **화면 어드바이저(예정)**: 로컬 화면 캡처(ROI OCR + 템플릿 매칭) → `parse_cv_observation_stub()` → `recommend_action()` → 화면 한쪽 투명 오버레이에 *"추천: 상점 2번 구매 / 리롤 / 경험치 구매"* 표시. (자동 클릭/메모리 접근 없음)
-
----
-
-## 4. 객관적 완성도 평가 및 현재 한계점 (Sim-to-Real Gap)
-
-| 영역 | 현재 완성도 | 객관적 한계 및 보완 필요 사항 |
-| :--- | :---: | :--- |
-| **정적 게임 DB (`db/`, `configs/`)** | **85%** | 53유닛, 20시너지, 20커맨더, 220카드 슬롯, 155아이템/스펠, 방어력·성장배율 DB화 완료.<br>단, 35개 상세표 중 12유닛의 2★/3★ 표는 OCR 누락(평균 배율 보간), 유닛별 `def` 및 스킬 상세 계수는 미연결. |
-| **경제·상점·페이즈 규칙 (`sim_env.py`)** | **80%** | Lv.3 시작, 20골드 이자, 연승/연패, 7G 4합체, 크립 드랍, 크리스탈, Go Go Card 페이즈 구현 완료.<br>단, Go Go Box(`I-4`~`V-7` 체력순 선점) 인터랙티브 선택과 커맨더 패시브/액티브 스킬 효과는 아직 미구현. |
-| **전투 시뮬레이션 (`_compute_board_power`)** | **40%** | 현재는 **총합 전투력 공식 비교(`sqrt(effective_hp * dps)`)** 방식. 실제 `7×3` 전열/후열 배치, 어그로, 사거리 이동, 마나 수급 및 스킬 발동/CC기는 시뮬레이션하지 않음. |
-| **상대 모델 (Opponent Modeling)** | **35%** | 현재는 1인 환경에서 라운드 비례 합성 파워와 대결. 실제 8인 로비의 **공유 풀 고갈 경쟁, 겹치는 덱 피벗, Go Go Box 선점**이 반영되지 않음. |
-| **학습/추론 파이프라인 (`train_ppo.py`)** | **90%** | `MaskablePPO`, `ActionMasker`, 주기적 체크포인트, `.onnx` export 및 `onnxruntime` 추론 구조 완성. (Colab 실전 대규모 학습 실행 전 단계) |
-| **실시간 화면 인식 (`CV Adapter`)** | **25%** | `Hero_Images`·`Templates_Captured` 템플릿과 `SafetyPolicy` 가드는 준비됐으나, 실제 게임 창 ROI 캡처 + 템플릿 매칭 + OCR 파이프라인은 미구현. |
-
----
-
-## 5. 전체 시스템 블루프린트 (End-to-End Blueprint)
+## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint)
 
 ```text
 [1. Offline Data & Rules]
-  Screenshot_data/ (578 files) ──▶ db/ (*.json, *.csv, *.yaml, *.xml, *.ini)
-                                          │
-                                          ▼
-[2. Colab RL Training]          configs/mcgg_config.json (Feature Flags + Rules)
-  MCGGSimEnv (obs=340, act=34) ──▶ ActionMasker ──▶ MaskablePPO (sb3-contrib)
-                                                         │
-                                    CheckpointCallback ◀─┼─▶ torch.onnx.export
-                                    (Drive periodic)     │       (ppo_mcgg.onnx)
-                                                         ▼
-[3. Local Advisory Inference]
-  Live Game Screen (7x6 board, 8 bench, 5 shop)
-    ──▶ [TODO: ROI Capture + Template Matcher + OCR]
-    ──▶ cv_stub_and_guard.py (No Memory Read / No Auto-Input)
-    ──▶ local_infer_runner.py (onnxruntime + legal_action_mask)
-    ──▶ Overlay UI: "Recommended Action" (Human decides & plays)
+  db/ (53 Heroes, 20 Synergies, 21 Commanders, 7 Emblems, 212 Cards, 155 Items)
+  configs/ (mcgg_config.json, meta_comps.json, cv_rois.json)
+                                   │
+                                   ▼
+[2. Colab GPU RL Training (colab_bootstrap.ipynb)]
+  MCGGSimEnv (obs=1712, act=65, 914 pool)
+    ──▶ Stage 1: MetaHybrid BC (600 ep) ──▶ Actor-Freeze + Cosine MaskablePPO (1M steps)
+    ──▶ Stage 2: ONNX Self-Play (+500k steps, Quality-Gated)
+    ──▶ checkpoints/best/ppo_mcgg_best.onnx (50-ep AvgPlace 2.34 / Top4 84% / Win1 52%)
+                                   │
+                                   ▼
+[3. Zero-Retraining Inference Boost & Experimentation]
+  synergy_experiment.py (14,910-ep 2-Stage CRN) ──▶ checkpoints/synergy_experiment.json
+  local_infer_runner.py (ONNX + k=3 Lookahead + 3-Gate Confidence Priors)
+                                   │
+                                   ▼
+[4. Local Advisory-Only Live HUD (launch_advisor.bat)]
+  Live Game Screen ──▶ cv_adapter.py (ROI/OCR/Star Detector)
+                   ──▶ cv_stub_and_guard.py (No Memory Read / No Auto-Input)
+                   ──▶ local_infer_runner.py (onnxruntime)
+                   ──▶ overlay_advisor.py (Win32 Click-Through HUD: Top-3 Actions + Meta Comp + Top-3 Synergies)
 ```
 
-### 다음 고도화 우선순위 (권장 로드맵)
-1. **단기 (바로 Colab 테스트):** 현재 상태로 `colab_bootstrap.ipynb`에서 10만~30만 스텝 학습을 돌려 보상 수렴과 `ppo_mcgg.onnx` 추론 속도 검증.
-2. **중기 (시뮬레이션 정밀도 향상):**
-   * `7×3` 전열/후열 배치 기반 간이 전투 루프(근접 앞라인 탱킹 + 원거리 후방 딜링 + 마나 100 도달 시 스킬 계수 발동) 추가.
-   * 8인 로비 봇(공유 풀 공유 + Go Go Box 선점) 및 커맨더 스킬 패시브 적용.
-3. **후기 (실전 화면 연동):** `Hero_Images` + `Templates_Captured` 기반 실시간 ROI 캡처/템플릿 매처 + 투명 오버레이 UI 구현.
+---
+
+## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.7.5)
+
+| 영역 | 완성도 | 구현 완료 및 검증 사항 | 남은 근사 / 보완 과제 |
+| :--- | :---: | :--- | :--- |
+| **정적 게임 DB (`db/`, `configs/`)** | **95%** | 53유닛(52/52 1/2/3★ + 53/53 마나), 20시너지, 21지휘관, 7엠블럼, 212카드, 155아이템, 시즌 8 메타 덱 10종 구축 완료. | 일부 특수 카드 세부 수치 및 패치 변동 시 주기적 갱신 필요. |
+| **경제·풀·지휘관·카드 (`sim_env`, `commander_engine`, `card_engine`)** | **92%** | Lv.3 시작, 914 공유풀 + 4G/5G 미러 오버플로우, 본인 3★ 상점 제외, 21명 전 지휘관(Alice 1★ 합체 우선 포함), 25종 모듈러 카드, 7엠블럼, 불/물 배틀스펠, 초이스 크리스탈 구현. | 212개 개별 Go Go Card를 25종 모듈러 카탈로그(6 관측 아키타입 매핑)로 압축 근사; 7엠블럼은 전투 반영하되 `obs_n=1712` 동결을 위해 관측 벡터 제외. |
+| **전투 시뮬레이션 (`combat_sim.py`)** | **85%** | `7×6` 공간 틱, `DEF/(DEF+120)`, `>=20s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 우산 생존, 22+ 메커니즘 검증. | 53유닛 개별 투사체/범위 기하 대신 6종 스킬 템플릿(`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) + `0.5s` 틱 근사. |
+| **상대 모델 (`lobby_bots.py`, `meta_comps.py`)** | **88%** | 8인 공유 풀, EconomyBot(페어/대-암살자 스카우팅) + MetaCompBot(시즌 8 10덱) + ONNX Self-Play 봇 패리티 구현. | 인간 상위 티어의 실시간 상대 보드 역스카우팅/후반 배치 심리전은 2종 포메이션(기본/대-암살자) 수준으로 근사. |
+| **학습·추론·실험 (`train_ppo`, `local_infer_runner`, `synergy_experiment`)** | **95%** | Colab L4 Stage 1+2 완료(`ppo_mcgg.onnx`), 14,910판 CRN 실험, 1-Step Lookahead + 3중 게이트 신뢰도 프라이어 + 3-Way Ablation 검증 완료. | 현재 체크포인트(`ppo_mcgg.onnx`)는 v2.7.1 환경 학습본 → v2.7.5 환경 재학습 및 Lookahead의 `Alice`/`Franco`/`Wanwan` 평가 가중치 보정 여지 존재. |
+| **실시간 CV & 오버레이 (`cv_adapter`, `overlay_advisor`, `replay_extractor`)** | **85%** | 53유닛/20시너지 매칭, 라운드 OCR, 1★/2★/3★ 성급 판별, 장비 팝업/Go Go Box/드래그 오클루전 방어, 클릭스루 HUD, 오프라인 리플레이 추출기 검증. | 다양한 해상도/DPI/스킨 환경에서의 장시간 실전 인게임 스트레스 테스트 및 자동 ROI 보정 고도화. |
+
+---
+
+## 5. v2.7.5~v2.7.6 Ablation 실측 요약 (630판/런, 동일 시드 `5000..5029`)
+
+| 설정 | AvgPlace | Top4% | Win1% | Avg2★ | Avg3★ | AvgRew | 핵심 관찰 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **v2.7.5 Run A: Base (`k=1, prior=0.0`)** | 2.662 | 84.1% | 31.9% | 9.15 | 0.078 | +26.668 | Alice `1★` 합체 수정으로 `3.533 → 2.667` (+0.866, 21위→10위) |
+| **v2.7.5 Run B: LA Only (`k=3, m=0.65`)** | 2.622 | **85.4%** | 30.5% | 9.54 | **0.143** | +27.660 | `Avg3★ +83%`, `Aamon(+0.700)`/`Kagura(+0.400)`/`Layla(+0.367)` 강세 |
+| **v2.7.5 Run C: LA+Gated (`k=3, m=0.65, p=0.55`)** | **2.618** | 84.6% | **32.1%** | **9.63** | 0.141 | **+27.751** | 미통과 10명 `B→C = 0.000` 무회귀, `Alice(+0.467)`/`Franco(+0.200)`/`Layla(1.367)` 개선 |
+| **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 | `Wanwan(+0.533)`/`Minotaur(+0.634)`/`Alice(+0.467)`/`Lancelot(+0.166)` 회복; 구형 `v2.7.1` 정책의 액티브 스킬 오발로 `Aamon`/`Dyrroth`/`Franco` 하락 → Stage 3 Colab 적응 학습 필요 |

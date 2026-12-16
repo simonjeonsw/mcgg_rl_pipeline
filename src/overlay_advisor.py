@@ -158,6 +158,7 @@ class MCGGOverlayApp:
         self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
         self.meta_comps = load_meta_comps(self.config, project_root=self.project_root)
         self.commander_synergy_priors = load_commander_synergy_priors(self.project_root)
+        self.commander_synergy_display = self._load_commander_synergy_display(self.project_root)
 
         self.interval_s = max(0.15, interval_ms / 1000.0)
         self.preview_image = preview_image
@@ -382,16 +383,71 @@ class MCGGOverlayApp:
 
         self.root.after(100, self._ui_tick)
 
+    @staticmethod
+    def _load_commander_synergy_display(project_root: Path) -> Dict[str, List[Dict[str, Any]]]:
+        """Load per-commander Top-3 display synergies preferring reliable activation (>= 40%)."""
+        exp_path = Path(project_root) / "checkpoints" / "synergy_experiment.json"
+        if not exp_path.exists():
+            return {}
+        try:
+            data = json.loads(exp_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+        rows_by_cmd: Dict[str, List[Dict[str, Any]]] = {}
+        full_matrix = data.get("phase2_full_matrix")
+        if isinstance(full_matrix, list) and full_matrix:
+            for row in full_matrix:
+                if isinstance(row, dict) and row.get("commander_id"):
+                    rows_by_cmd.setdefault(str(row["commander_id"]), []).append(row)
+        else:
+            top3 = data.get("phase2_commander_best_synergies_top3")
+            if isinstance(top3, dict):
+                for cid, entries in top3.items():
+                    if isinstance(entries, list):
+                        rows_by_cmd[str(cid)] = [r for r in entries if isinstance(r, dict)]
+
+        display: Dict[str, List[Dict[str, Any]]] = {}
+        for cid, entries in rows_by_cmd.items():
+            reliable = [r for r in entries if float(r.get("target_active_rate", 0.0)) >= 0.40]
+            pool = reliable if reliable else entries
+            pool.sort(
+                key=lambda r: (
+                    0
+                    if (
+                        float(r.get("delta_vs_free", 0.0)) >= 0.15
+                        and float(r.get("t_stat_vs_free", 0.0)) >= 1.50
+                    )
+                    else 1,
+                    -float(r.get("t_stat_vs_free", 0.0))
+                    if (
+                        float(r.get("delta_vs_free", 0.0)) >= 0.15
+                        and float(r.get("t_stat_vs_free", 0.0)) >= 1.50
+                    )
+                    else float(r.get("avg_placement", 9.0)),
+                    float(r.get("avg_placement", 9.0)),
+                )
+            )
+            display[cid] = pool[:3]
+        return display
+
     def _format_commander_top_synergies(self, cid: str) -> str:
-        if not cid or cid not in self.commander_synergy_priors:
+        if not cid:
             return "Best Synergies: (no CRN data for selected Commander)"
-        top3 = self.commander_synergy_priors.get(cid, [])[:3]
+        top3 = self.commander_synergy_display.get(cid) or self.commander_synergy_priors.get(cid, [])
+        top3 = top3[:3]
         if not top3:
-            return "Best Synergies: (none)"
-        parts = [
-            f"{e.get('synergy_name', e.get('target_synergy', '?'))} ({float(e.get('avg_placement', 0.0)):.2f})"
-            for e in top3
-        ]
+            return "Best Synergies: (no CRN data for selected Commander)"
+        parts = []
+        for e in top3:
+            is_sig = (
+                float(e.get("delta_vs_free", 0.0)) >= 0.15
+                and float(e.get("t_stat_vs_free", 0.0)) >= 1.50
+            )
+            tag = "[+Δ]" if is_sig else ""
+            parts.append(
+                f"{e.get('synergy_name', e.get('target_synergy', '?'))} ({float(e.get('avg_placement', 0.0)):.2f}){tag}"
+            )
         return "Best Synergies: " + " | ".join(parts)
 
     def _on_commander_selected(self, label: str) -> None:

@@ -680,8 +680,20 @@ def _masked_softmax_top_k(logits: List[float], mask: List[int], k: int = 3) -> L
 def load_commander_synergy_priors(
     project_root: Optional[Path] = None,
     experiment_json: Optional[Path] = None,
+    min_tstat: float = 1.50,
+    min_delta: float = 0.15,
+    min_active: float = 0.40,
 ) -> Dict[str, List[Dict[str, Any]]]:
-    """Load empirically measured Top-3 commander synergies from `checkpoints/synergy_experiment.json` if present."""
+    """Load confidence-gated Top-3 commander synergies from `checkpoints/synergy_experiment.json`.
+
+    Reads `phase2_full_matrix` (falling back to `phase2_commander_best_synergies_top3` if absent)
+    and strictly filters candidate rows per commander by:
+      - `target_active_rate >= min_active`
+      - `delta_vs_free >= min_delta`
+      - `t_stat_vs_free >= min_tstat`
+    Qualifying rows are sorted by `(-t_stat_vs_free, avg_placement)` and capped at Top 3 per commander.
+    Commanders with zero qualifying rows are omitted (applying 0.0 synergy prior).
+    """
     candidates: List[Path] = []
     if experiment_json is not None:
         candidates.append(Path(experiment_json))
@@ -689,13 +701,50 @@ def load_commander_synergy_priors(
         candidates.append(Path(project_root) / "checkpoints" / "synergy_experiment.json")
     else:
         candidates.append(resolve_project_root(None) / "checkpoints" / "synergy_experiment.json")
+
+    min_t = float(min_tstat)
+    min_d = float(min_delta)
+    min_a = float(min_active)
+
     for p in candidates:
         if p.exists():
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
-                top3 = data.get("phase2_commander_best_synergies_top3")
-                if isinstance(top3, dict):
-                    return top3
+                rows_by_cmd: Dict[str, List[Dict[str, Any]]] = {}
+                full_matrix = data.get("phase2_full_matrix")
+                if isinstance(full_matrix, list) and full_matrix:
+                    for row in full_matrix:
+                        if not isinstance(row, dict):
+                            continue
+                        cid = str(row.get("commander_id", "")).strip()
+                        if not cid:
+                            continue
+                        rows_by_cmd.setdefault(cid, []).append(row)
+                else:
+                    top3 = data.get("phase2_commander_best_synergies_top3")
+                    if isinstance(top3, dict):
+                        for cid, entries in top3.items():
+                            if isinstance(entries, list):
+                                rows_by_cmd[str(cid)] = [r for r in entries if isinstance(r, dict)]
+
+                filtered: Dict[str, List[Dict[str, Any]]] = {}
+                for cid, entries in rows_by_cmd.items():
+                    qual = [
+                        r
+                        for r in entries
+                        if float(r.get("target_active_rate", 0.0)) >= min_a
+                        and float(r.get("delta_vs_free", 0.0)) >= min_d
+                        and float(r.get("t_stat_vs_free", 0.0)) >= min_t
+                    ]
+                    if qual:
+                        qual.sort(
+                            key=lambda r: (
+                                -float(r.get("t_stat_vs_free", 0.0)),
+                                float(r.get("avg_placement", 9.0)),
+                            )
+                        )
+                        filtered[cid] = qual[:3]
+                return filtered
             except Exception:
                 return {}
     return {}
@@ -709,7 +758,7 @@ def _apply_commander_synergy_priors(
     commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]],
     synergy_prior_weight: float = 0.0,
 ) -> List[float]:
-    """Add data-driven Top-3 commander-synergy soft priors (+1.0x / +0.7x / +0.4x) to shop buy logits."""
+    """Add confidence-scaled Top-3 commander-synergy soft priors + buy-sell thrashing guard."""
     adj = [float(x) for x in logits]
     if synergy_prior_weight <= 0.0 or not commander_synergy_priors or not state.commander_id:
         return adj
@@ -721,13 +770,24 @@ def _apply_commander_synergy_priors(
     unit_map = config.unit_by_id
     syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
     rank_weights = (1.0, 0.7, 0.4)
+    sell_offset = layout["sell_offset"]
+    sell_board_offset = layout["sell_board_offset"]
+    bench_size = layout["bench_size"]
+    max_board_slots = layout["max_board_slots"]
 
     for r_mult, entry in zip(rank_weights, top3[:3]):
         sid = str(entry.get("target_synergy", ""))
         if not sid:
             continue
+        t_stat = float(entry.get("t_stat_vs_free", 0.0))
+        conf_scale = min(1.0, max(0.0, t_stat / 2.5))
+        prior_bonus = float(synergy_prior_weight) * r_mult * conf_scale
+        if prior_bonus <= 0.0:
+            continue
         cur_cnt = syn_counts.get(sid, 0)
-        eff_w = float(synergy_prior_weight) * r_mult * (0.5 if cur_cnt >= 6 else 1.0)
+        eff_w = prior_bonus * (0.5 if cur_cnt >= 6 else 1.0)
+
+        # Shop buy boost (+eff_w)
         for slot in range(layout["shop_slots"]):
             act = 1 + slot
             if act < len(mask) and mask[act] == 1 and slot < len(state.shop):
@@ -736,6 +796,38 @@ def _apply_commander_synergy_priors(
                     continue
                 if sid in unit_map[uid].synergies or sid in state.match_bonus_synergies.get(uid, ()):
                     adj[act] += eff_w
+
+        # Buy-sell thrashing guard (-0.5 * eff_w on selling bench/board units carrying qualifying prior synergy)
+        for j in range(bench_size):
+            if j >= len(state.bench):
+                break
+            inst = state.bench[j]
+            if inst is None or inst.unit_id not in unit_map:
+                continue
+            s_act = sell_offset + j
+            if s_act < len(mask) and mask[s_act] == 1:
+                if (
+                    sid in unit_map[inst.unit_id].synergies
+                    or sid in state.match_bonus_synergies.get(inst.unit_id, ())
+                    or sid in inst.bonus_synergies
+                    or inst.blessed_synergy == sid
+                ):
+                    adj[s_act] -= 0.5 * eff_w
+
+        for k, inst in enumerate(state.board):
+            if k >= max_board_slots:
+                break
+            if inst.unit_id not in unit_map:
+                continue
+            sb_act = sell_board_offset + k
+            if sb_act < len(mask) and mask[sb_act] == 1:
+                if (
+                    sid in unit_map[inst.unit_id].synergies
+                    or sid in state.match_bonus_synergies.get(inst.unit_id, ())
+                    or sid in inst.bonus_synergies
+                    or inst.blessed_synergy == sid
+                ):
+                    adj[sb_act] -= 0.5 * eff_w
     return adj
 
 
@@ -874,6 +966,7 @@ def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
             * (5.0 + udef.cost * 2.4)
             * (1.0 + 0.16 * len(u.items))
             * (1.0 + 0.08 * (int(u.alice_stacks) + int(u.ling_duel_stacks)))
+            * (1.15 if u.shadow_empowered else 1.0)
         )
         if u.star == 2:
             star2_cnt += 1.0
@@ -912,8 +1005,18 @@ def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
         {},
     )
     no_interest = bool(cmd_def.get("no_interest", False))
-    interest_val = 0.0 if no_interest else (2.5 * min(4, max(0, state.gold // 10)) * 10.0)
-    level_val = float(state.level) * 7.5 + float(state.xp) * 0.25
+    if no_interest:
+        interest_val = 0.0
+        level_val = float(state.level) * 22.0 + float(state.xp) * 1.8
+    else:
+        interest_scale = 0.25 if (state.hp <= 38 or state.round_num >= 18) else 1.0
+        interest_val = interest_scale * (2.5 * min(4, max(0, state.gold // 10)) * 10.0)
+        level_val = float(state.level) * 7.5 + float(state.xp) * 0.25
+
+    cmd_shield_val = 12.0 * float(state.commander_shield)
+    alice_stack_val = 28.0 * float(sum(int(u.alice_stacks) for u in state.board))
+    ling_stack_val = 18.0 * float(sum(int(u.ling_duel_stacks) for u in state.board))
+    free_buys_val = 10.0 * float(state.free_shop_buys_left)
 
     return (
         board_power
@@ -924,6 +1027,10 @@ def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
         + 0.45 * float(state.gold)
         + bench_pair_val
         + level_val
+        + cmd_shield_val
+        + alice_stack_val
+        + ling_stack_val
+        + free_buys_val
     )
 
 
@@ -983,7 +1090,11 @@ def _simulate_prep_action_value(state: GameState, action: int, config: MCGGConfi
                 st.gold -= unit_map[uid].cost
             st.shop[slot] = None
             alice_fav = str(st.commander_state.get("alice_fav_uid", ""))
-            alice_tgt = next((u for u in st.board if u.unit_id == uid), None) if (alice_fav and uid == alice_fav) else None
+            alice_tgt = (
+                next((u for u in st.board if u.unit_id == uid and u.star >= 2), None)
+                if (alice_fav and uid == alice_fav)
+                else None
+            )
             if alice_tgt is not None:
                 alice_tgt.alice_stacks += 1
             else:
@@ -1085,13 +1196,43 @@ def _simulate_prep_action_value(state: GameState, action: int, config: MCGGConfi
     return _evaluate_prep_board_value(st, config) + 6.0
 
 
+def _action_causes_immediate_merge(state: GameState, action: int, config: MCGGConfig) -> bool:
+    """Return True iff executing `action` immediately increases 2★ or 3★ unit count via merge."""
+    layout = get_action_layout(config)
+    shop_slots = layout["shop_slots"]
+    if not (1 <= action <= shop_slots):
+        return False
+    slot = action - 1
+    uid = state.shop[slot] if slot < len(state.shop) else None
+    if uid is None or uid not in config.unit_by_id:
+        return False
+    alice_fav = str(state.commander_state.get("alice_fav_uid", ""))
+    if alice_fav and uid == alice_fav and any(u.unit_id == uid and u.star >= 2 for u in state.board):
+        return False
+
+    st = _fast_clone_prep_state(state)
+    before_23 = sum(1 for u in st.board if u.star >= 2) + sum(1 for b in st.bench if b is not None and b.star >= 2)
+    before_3 = sum(1 for u in st.board if u.star >= 3) + sum(1 for b in st.bench if b is not None and b.star >= 3)
+    new_u = UnitInstance(unit_id=uid, star=1)
+    if any(b is None for b in st.bench):
+        st.bench[st.bench.index(None)] = new_u
+        _deterministic_merge_clone(st, config)
+    elif can_buy_and_merge(st, uid, config):
+        _deterministic_merge_clone(st, config, extra_unit=new_u)
+    else:
+        return False
+    after_23 = sum(1 for u in st.board if u.star >= 2) + sum(1 for b in st.bench if b is not None and b.star >= 2)
+    after_3 = sum(1 for u in st.board if u.star >= 3) + sum(1 for b in st.bench if b is not None and b.star >= 3)
+    return (after_23 > before_23) or (after_3 > before_3)
+
+
 def select_action_with_lookahead(
     logits: List[float],
     mask: List[int],
     state: GameState,
     config: MCGGConfig,
     lookahead_k: int = 1,
-    lookahead_margin: float = 0.65,
+    lookahead_margin: float = 0.50,
     synergy_prior_weight: float = 0.0,
     commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
 ) -> Tuple[int, List[Tuple[int, float]]]:
@@ -1137,6 +1278,18 @@ def select_action_with_lookahead(
     ]
     scored.sort(key=lambda pair: pair[1], reverse=True)
     best_act = scored[0][0]
+
+    # Protect top-1 commander active skills from being demoted by deterministic 1-step lookahead
+    # unless an alternative candidate produces a strictly higher immediate 2★/3★ merge.
+    cmd_skill_idx = int(get_action_layout(config).get("cmd_skill_idx", -1))
+    if (
+        cmd_skill_idx >= 0
+        and top1_act == cmd_skill_idx
+        and best_act != cmd_skill_idx
+        and not _action_causes_immediate_merge(state, best_act, config)
+    ):
+        best_act = top1_act
+
     if best_act != ranked_top3[0][0]:
         # Reorder top-3 display so the chosen lookahead winner appears first
         top3_map = dict(ranked_top3)
@@ -1155,9 +1308,12 @@ def recommend_action(
     onnx_path: Optional[Path] = None,
     onnx_session: Optional[Any] = None,
     lookahead_k: int = 1,
-    lookahead_margin: float = 0.65,
+    lookahead_margin: float = 0.50,
     synergy_prior_weight: float = 0.0,
     commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    prior_min_tstat: float = 1.50,
+    prior_min_delta: float = 0.15,
+    prior_min_active: float = 0.40,
 ) -> Dict[str, Any]:
     """Return an advisory-only action recommendation (with top-3 legal actions) for an observation snapshot."""
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
@@ -1183,7 +1339,11 @@ def recommend_action(
             if len(logits) == len(mask):
                 priors = commander_synergy_priors
                 if priors is None and synergy_prior_weight > 0.0:
-                    priors = load_commander_synergy_priors()
+                    priors = load_commander_synergy_priors(
+                        min_tstat=prior_min_tstat,
+                        min_delta=prior_min_delta,
+                        min_active=prior_min_active,
+                    )
                 chosen_action, top_actions = select_action_with_lookahead(
                     logits=[float(x) for x in logits],
                     mask=mask,
@@ -1290,9 +1450,12 @@ def benchmark_commanders_onnx(
     onnx_session: Optional[Any] = None,
     policy_fn: Optional[Callable[[Any, List[int]], int]] = None,
     lookahead_k: int = 1,
-    lookahead_margin: float = 0.65,
+    lookahead_margin: float = 0.50,
     synergy_prior_weight: float = 0.0,
     commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    prior_min_tstat: float = 1.50,
+    prior_min_delta: float = 0.15,
+    prior_min_active: float = 0.40,
 ) -> Dict[str, Any]:
     """Benchmark an ONNX policy deterministically across Commanders on identical episode seeds.
 
@@ -1341,7 +1504,10 @@ def benchmark_commanders_onnx(
     priors = commander_synergy_priors
     if priors is None and synergy_prior_weight > 0.0:
         priors = load_commander_synergy_priors(
-            project_root=Path(onnx_path).parent.parent if onnx_path is not None else None
+            project_root=Path(onnx_path).parent.parent if onnx_path is not None else None,
+            min_tstat=prior_min_tstat,
+            min_delta=prior_min_delta,
+            min_active=prior_min_active,
         )
 
     def _select_action(obs: Any, mask: List[int], state_now: GameState) -> int:
@@ -1445,6 +1611,10 @@ def benchmark_commanders_onnx(
         "lookahead_k": int(lookahead_k),
         "lookahead_margin": float(lookahead_margin),
         "synergy_prior_weight": float(synergy_prior_weight),
+        "prior_min_tstat": float(prior_min_tstat),
+        "prior_min_delta": float(prior_min_delta),
+        "prior_min_active": float(prior_min_active),
+        "active_prior_commanders": sorted(priors.keys()) if priors else [],
         "episodes_per_commander": n_eps,
         "base_seed": int(base_seed),
         "commanders_evaluated": len(leaderboard),
@@ -1468,14 +1638,32 @@ def main() -> None:
     parser.add_argument(
         "--lookahead-margin",
         type=float,
-        default=0.65,
-        help="Logit margin threshold below which 1-step lookahead tie-breaking activates (default 0.65).",
+        default=0.50,
+        help="Logit margin threshold below which 1-step lookahead tie-breaking activates (default 0.50).",
     )
     parser.add_argument(
         "--synergy-prior-weight",
         type=float,
         default=0.0,
-        help="Soft prior weight for empirical Top-3 commander synergies from checkpoints/synergy_experiment.json (default 0.0).",
+        help="Soft prior weight for confidence-gated Top-3 commander synergies from checkpoints/synergy_experiment.json (default 0.0).",
+    )
+    parser.add_argument(
+        "--prior-min-tstat",
+        type=float,
+        default=1.50,
+        help="Minimum t_stat_vs_free required to activate a commander-synergy prior (default 1.50).",
+    )
+    parser.add_argument(
+        "--prior-min-delta",
+        type=float,
+        default=0.15,
+        help="Minimum delta_vs_free placement uplift required to activate a commander-synergy prior (default 0.15).",
+    )
+    parser.add_argument(
+        "--prior-min-active",
+        type=float,
+        default=0.40,
+        help="Minimum target_active_rate required to activate a commander-synergy prior (default 0.40).",
     )
     parser.add_argument(
         "--benchmark-commanders",
@@ -1518,7 +1706,16 @@ def main() -> None:
         best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
         onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
 
-    priors = load_commander_synergy_priors(root) if args.synergy_prior_weight > 0.0 else None
+    priors = (
+        load_commander_synergy_priors(
+            root,
+            min_tstat=args.prior_min_tstat,
+            min_delta=args.prior_min_delta,
+            min_active=args.prior_min_active,
+        )
+        if args.synergy_prior_weight > 0.0
+        else None
+    )
 
     if args.benchmark_commanders:
         cmd_filter = (
@@ -1536,6 +1733,9 @@ def main() -> None:
             lookahead_margin=args.lookahead_margin,
             synergy_prior_weight=args.synergy_prior_weight,
             commander_synergy_priors=priors,
+            prior_min_tstat=args.prior_min_tstat,
+            prior_min_delta=args.prior_min_delta,
+            prior_min_active=args.prior_min_active,
         )
         out_path = Path(args.output_json) if args.output_json else (root / "checkpoints" / "commander_benchmark.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1568,6 +1768,9 @@ def main() -> None:
         lookahead_margin=args.lookahead_margin,
         synergy_prior_weight=args.synergy_prior_weight,
         commander_synergy_priors=priors,
+        prior_min_tstat=args.prior_min_tstat,
+        prior_min_delta=args.prior_min_delta,
+        prior_min_active=args.prior_min_active,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
 

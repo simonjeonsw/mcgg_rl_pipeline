@@ -3030,6 +3030,319 @@ def verify_v274_combat_bots_lookahead_and_rare_search(project_root: Path) -> Dic
     }
 
 
+def verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.5 confidence-gated synergy priors, Alice 1★ merge-lock fix, and Kagura commander-DMG save."""
+    from src.combat_sim import resolve_spatial_combat_detailed
+    from src.local_infer_runner import (
+        _apply_commander_synergy_priors,
+        load_commander_synergy_priors,
+    )
+    from src.overlay_advisor import MCGGOverlayApp
+    from src.state_schema import get_action_layout, legal_action_mask
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    _assert(expected_pool == 914, f"Expected 914 pool copies, got {expected_pool}")
+    layout = get_action_layout(cfg)
+
+    # 1. Alice 1★ merge-lock fix + 2★+ stacking + 914 pool conservation + legal_action_mask parity
+    alice_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "alice_stat_stacking")
+    al_env = MCGGSimEnv(config=cfg, seed=2751, obs_noise_dropout_prob=0.0)
+    _, al_info = al_env.reset(seed=2751, options={"commander_id": alice_cmd["id"]})
+    assert al_env.state is not None
+    cmd_act = layout["cmd_skill_idx"]
+    _assert(al_info["action_mask"][cmd_act] == 1, "Alice Round-1 Abyssal Gaze skill must be legal")
+    _, _, _, _, al_info = al_env.step(cmd_act)
+    _assert(_total_pool_copies_accounted(al_env) == expected_pool, "Pool mismatch right after Alice Round-1 skill")
+
+    fav_uid = str(al_env.state.commander_state.get("alice_fav_uid", ""))
+    _assert(bool(fav_uid), "Alice active skill did not set alice_fav_uid")
+    fav_board = next((u for u in al_env.state.board if u.unit_id == fav_uid), None)
+    _assert(fav_board is not None and fav_board.star == 1 and fav_board.alice_stacks == 1, f"Unexpected Alice 1★ state: {fav_board}")
+
+    # Inject 3 copies of fav_uid into shop[0..2] while strictly conserving the 914 shared pool
+    al_env.state.gold = 30
+    al_env.state.prep_actions_this_round = 0
+    for s_idx in range(3):
+        old_uid = al_env.state.shop[s_idx]
+        if old_uid is not None:
+            al_env.state.pool_remaining[old_uid] = al_env.state.pool_remaining.get(old_uid, 0) + 1
+        _assert(al_env.state.pool_remaining.get(fav_uid, 0) > 0, f"No remaining pool copy for {fav_uid}")
+        al_env.state.pool_remaining[fav_uid] -= 1
+        al_env.state.shop[s_idx] = fav_uid
+    _assert(_total_pool_copies_accounted(al_env) == expected_pool, "Pool mismatch after setting Alice test shop")
+
+    # Buy copy #1 -> must go to bench (NOT intercepted into stacks on 1★)
+    _, _, _, _, _ = al_env.step(1)
+    fav_board = next(u for u in al_env.state.board if u.unit_id == fav_uid)
+    _assert(
+        fav_board.star == 1 and fav_board.alice_stacks == 1,
+        f"1★ Alice fav should not intercept shop buy into stacks before 2★ merge: {fav_board}",
+    )
+    _assert(
+        any(b is not None and b.unit_id == fav_uid for b in al_env.state.bench),
+        "Bought copy of 1★ Alice fav should land on bench",
+    )
+    _assert(_total_pool_copies_accounted(al_env) == expected_pool, "Pool mismatch after Alice buy #1")
+
+    # Buy copy #2 -> must merge into 2★ while preserving alice_stacks == 1!
+    _, _, _, _, _ = al_env.step(2)
+    fav_board = next(u for u in al_env.state.board if u.unit_id == fav_uid)
+    _assert(
+        fav_board.star == 2 and fav_board.alice_stacks == 1,
+        f"Alice 1★ fav failed to merge into 2★ while preserving stacks=1: {fav_board}",
+    )
+    _assert(_total_pool_copies_accounted(al_env) == expected_pool, "Pool mismatch after Alice 2★ merge")
+
+    # Buy copy #3 -> now star >= 2, so MUST intercept directly into alice_stacks == 2!
+    _, _, _, _, _ = al_env.step(3)
+    fav_board = next(u for u in al_env.state.board if u.unit_id == fav_uid)
+    _assert(
+        fav_board.star == 2 and fav_board.alice_stacks == 2,
+        f"2★ Alice fav failed to increment alice_stacks to 2 on subsequent shop buy: {fav_board}",
+    )
+    _assert(_total_pool_copies_accounted(al_env) == expected_pool, "Pool mismatch after Alice 2★+ stack buy")
+
+    # Check legal_action_mask alice_stackable parity when bench is completely full
+    filler_uid = next(u.id for u in cfg.units if u.shop_rollable and u.id != fav_uid)
+    al_env.state.bench = [UnitInstance(filler_uid, star=1) for _ in range(8)]
+    al_env.state.shop = [fav_uid, None, None, None, None]
+    al_env.state.board = [UnitInstance(fav_uid, star=1, alice_stacks=1, row=2, col=3)]
+    mask_1s_full = legal_action_mask(al_env.state, cfg)
+    _assert(mask_1s_full[1] == 0, "Full-bench 1★ Alice fav (non-merging) must NOT be legal via alice_stackable")
+    al_env.state.board = [UnitInstance(fav_uid, star=2, alice_stacks=1, row=2, col=3)]
+    mask_2s_full = legal_action_mask(al_env.state, cfg)
+    _assert(mask_2s_full[1] == 1, "Full-bench 2★ Alice fav MUST be legal via alice_stackable")
+
+    # 2. Kagura Shield Umbrella saves carry from lethal commander damage (Layla Hologram Laser)
+    kagura_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "umbrella_low_hp_shield")
+    layla_cmd = next(c for c in cfg.raw["commander_archetypes"] if c.get("skill_type") == "combat_hologram_laser")
+    carry_uid = next(u.id for u in cfg.units if u.shop_rollable and u.role == "ranged" and u.cost == 3)
+    weak_uid = next(u.id for u in cfg.units if u.shop_rollable and u.role == "melee" and u.cost == 1)
+    lethal_layla = dict(layla_cmd)
+    lethal_layla["laser_base_dmg"] = 50000.0
+    lethal_layla["laser_base_interval_s"] = 120.0  # fire once lethally on tick 1 before any attacks
+    kag_cmd_res = resolve_spatial_combat_detailed(
+        player_board=[UnitInstance(carry_uid, star=2, row=0, col=0)],
+        opponent_board=[UnitInstance(weak_uid, star=1, row=0, col=6)],
+        round_num=8,
+        config=cfg,
+        rng=random.Random(275),
+        match_bonus_synergies={},
+        opponent_atk_buff=-0.80,
+        player_cmd_cfg=kagura_cmd,
+        opponent_cmd_cfg=lethal_layla,
+    )
+    _assert(
+        "cmd_layla_laser" in kag_cmd_res["mechanics_triggered"]
+        and "cmd_kagura_umbrella" in kag_cmd_res["mechanics_triggered"]
+        and bool(kag_cmd_res["player_won"]),
+        f"Kagura umbrella failed to save carry from lethal Layla commander laser: {kag_cmd_res}",
+    )
+
+    # 3. Confidence-gated synergy priors filter + confidence scaling + buy-sell thrashing guard + HUD display filter
+    exp_json = project_root / "checkpoints" / "synergy_experiment.json"
+    gated_priors_verified = False
+    active_prior_count = 0
+    if exp_json.exists():
+        priors = load_commander_synergy_priors(project_root)
+        active_prior_count = len(priors)
+        _assert(
+            len(priors.get("wanwan", [])) == 0,
+            f"Expected 0 confidence-gated priors for wanwan, got: {priors.get('wanwan')}",
+        )
+        _assert(
+            len(priors.get("minotaour", [])) == 0,
+            f"Expected 0 confidence-gated priors for minotaour, got: {priors.get('minotaour')}",
+        )
+        ruby_syns = [str(r.get("target_synergy", "")) for r in priors.get("ruby", [])]
+        alice_syns = [str(r.get("target_synergy", "")) for r in priors.get("alice", [])]
+        _assert("dauntless" in ruby_syns, f"Expected ruby -> dauntless to pass gates, got {ruby_syns}")
+        _assert("fairy_tail" in alice_syns, f"Expected alice -> fairy_tail to pass gates, got {alice_syns}")
+        for cid, rows in priors.items():
+            _assert(len(rows) <= 3, f"More than 3 priors returned for {cid}")
+            for r in rows:
+                _assert(
+                    float(r.get("target_active_rate", 0.0)) >= 0.40
+                    and float(r.get("delta_vs_free", 0.0)) >= 0.15
+                    and float(r.get("t_stat_vs_free", 0.0)) >= 1.50,
+                    f"Prior gate violated for {cid}: {r}",
+                )
+
+        # Verify confidence scaling, 0.0 prior on ungated commander, and buy-sell thrashing guard on gated commander
+        pr_env = MCGGSimEnv(config=cfg, seed=2752, obs_noise_dropout_prob=0.0)
+        pr_env.reset(seed=2752, options={"commander_id": "ruby"})
+        assert pr_env.state is not None
+        daunt_uid = next(u.id for u in cfg.units if "dauntless" in u.synergies)
+        pr_env.state.shop = [daunt_uid, None, None, None, None]
+        pr_env.state.bench = [UnitInstance(daunt_uid, star=1)] + [None] * 7
+        pr_env.state.board = [UnitInstance(daunt_uid, star=1, row=2, col=3)]
+        pr_env.state.match_bonus_synergies = {}
+        mask_pr = [0] * layout["total"]
+        mask_pr[1] = 1
+        mask_pr[layout["sell_offset"]] = 1
+        mask_pr[layout["sell_board_offset"]] = 1
+        base_logits = [0.0] * layout["total"]
+        adj_ruby = _apply_commander_synergy_priors(
+            logits=base_logits,
+            mask=mask_pr,
+            state=pr_env.state,
+            config=cfg,
+            commander_synergy_priors=priors,
+            synergy_prior_weight=0.55,
+        )
+        _assert(
+            adj_ruby[1] > 0.0 and adj_ruby[layout["sell_offset"]] < 0.0 and adj_ruby[layout["sell_board_offset"]] < 0.0,
+            f"Ruby confidence-gated prior / thrashing guard failed: buy={adj_ruby[1]}, sell_bench={adj_ruby[layout['sell_offset']]}, sell_board={adj_ruby[layout['sell_board_offset']]}",
+        )
+        pr_env.state.commander_id = "wanwan"
+        adj_wanwan = _apply_commander_synergy_priors(
+            logits=base_logits,
+            mask=mask_pr,
+            state=pr_env.state,
+            config=cfg,
+            commander_synergy_priors=priors,
+            synergy_prior_weight=0.55,
+        )
+        _assert(
+            adj_wanwan[1] == 0.0 and adj_wanwan[layout["sell_offset"]] == 0.0 and adj_wanwan[layout["sell_board_offset"]] == 0.0,
+            f"Wanwan should receive 0.0 prior adjustment, got buy={adj_wanwan[1]}, sell={adj_wanwan[layout['sell_offset']]}",
+        )
+
+        # Verify overlay HUD display prefers target_active_rate >= 0.40 (never recommends Wanwan + Phasewarper)
+        disp = MCGGOverlayApp._load_commander_synergy_display(project_root)
+        ww_disp = [str(r.get("target_synergy", "")) for r in disp.get("wanwan", [])]
+        _assert(
+            "phasewarper" not in ww_disp and "shadeweaver" not in ww_disp,
+            f"Overlay HUD display recommended low-activation trap for wanwan: {ww_disp}",
+        )
+        gated_priors_verified = True
+
+    return {
+        "status": "passed",
+        "alice_1star_merge_and_2star_stack_pool_914_verified": True,
+        "kagura_umbrella_commander_damage_save_verified": True,
+        "confidence_gated_priors_verified": gated_priors_verified,
+        "commanders_with_active_priors": active_prior_count,
+    }
+
+
+def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.7.6 stack-aware _compute_board_power and commander-/tempo-aware lookahead value function."""
+    from src.local_infer_runner import (
+        _evaluate_prep_board_value,
+        select_action_with_lookahead,
+    )
+    from src.state_schema import get_action_layout
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    layout = get_action_layout(cfg)
+    uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 3)
+    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+
+    # 1. _compute_board_power strictly increases with alice_stacks, ling_duel_stacks, shadow_empowered, enhanced_items
+    env = MCGGSimEnv(config=cfg, seed=2760, obs_noise_dropout_prob=0.0)
+    env.reset(seed=2760)
+    assert env.state is not None
+    env.state.match_bonus_synergies = {}
+    env.state.board = [UnitInstance(uid, star=2, items=[off_item], row=2, col=3)]
+    base_pwr = env._compute_board_power(env.state)
+
+    env.state.board = [UnitInstance(uid, star=2, items=[off_item], alice_stacks=2, row=2, col=3)]
+    alice_pwr = env._compute_board_power(env.state)
+    _assert(alice_pwr > base_pwr, f"_compute_board_power did not increase with alice_stacks: {alice_pwr} <= {base_pwr}")
+
+    env.state.board = [UnitInstance(uid, star=2, items=[off_item], ling_duel_stacks=3, row=2, col=3)]
+    ling_pwr = env._compute_board_power(env.state)
+    _assert(ling_pwr > base_pwr, f"_compute_board_power did not increase with ling_duel_stacks: {ling_pwr} <= {base_pwr}")
+
+    env.state.board = [UnitInstance(uid, star=2, items=[off_item], shadow_empowered=True, row=2, col=3)]
+    shadow_pwr = env._compute_board_power(env.state)
+    _assert(shadow_pwr > base_pwr, f"_compute_board_power did not increase with shadow_empowered: {shadow_pwr} <= {base_pwr}")
+
+    env.state.board = [UnitInstance(uid, star=2, items=[off_item], enhanced_items=1, row=2, col=3)]
+    enh_pwr = env._compute_board_power(env.state)
+    _assert(enh_pwr > base_pwr, f"_compute_board_power did not increase with enhanced_items: {enh_pwr} <= {base_pwr}")
+
+    # 2. Lancelot zero-interest (0.0 bracket jump), late-game/low-HP 0.25x interest decay, Franco shield & stack valuation
+    env.state.board = [UnitInstance(uid, star=2, row=2, col=3)]
+    env.state.bench = [None] * 8
+    env.state.round_num = 6
+    env.state.hp = 90
+    env.state.commander_id = "lancelot"
+    env.state.gold = 19
+    v_lan_19 = _evaluate_prep_board_value(env.state, cfg)
+    env.state.gold = 20
+    v_lan_20 = _evaluate_prep_board_value(env.state, cfg)
+    _assert(
+        abs((v_lan_20 - v_lan_19) - 0.45) < 1e-6,
+        f"Lancelot should have 0.0 interest bracket bonus (only +0.45 raw gold), got delta={v_lan_20 - v_lan_19:.4f}",
+    )
+
+    env.state.commander_id = "layla"
+    env.state.gold = 19
+    v_early_19 = _evaluate_prep_board_value(env.state, cfg)
+    env.state.gold = 20
+    v_early_20 = _evaluate_prep_board_value(env.state, cfg)
+    early_jump = v_early_20 - v_early_19
+    env.state.round_num = 20
+    env.state.gold = 19
+    v_late_19 = _evaluate_prep_board_value(env.state, cfg)
+    env.state.gold = 20
+    v_late_20 = _evaluate_prep_board_value(env.state, cfg)
+    late_jump = v_late_20 - v_late_19
+    _assert(
+        early_jump > 20.0 and late_jump < early_jump * 0.4,
+        f"Late-game interest decay not applied: early_jump={early_jump:.2f}, late_jump={late_jump:.2f}",
+    )
+
+    env.state.commander_id = "franco"
+    env.state.commander_shield = 0
+    v_sh0 = _evaluate_prep_board_value(env.state, cfg)
+    env.state.commander_shield = 2
+    v_sh2 = _evaluate_prep_board_value(env.state, cfg)
+    _assert(
+        abs((v_sh2 - v_sh0) - 24.0) < 1e-6,
+        f"Franco commander_shield valuation mismatch: expected +24.0, got {v_sh2 - v_sh0:.4f}",
+    )
+
+    # 3. Commander active skill protection against non-merging candidate in lookahead
+    cmd_idx = layout["cmd_skill_idx"]
+    env.state.card_phase_active = False
+    env.state.commander_id = "franco"
+    env.state.gold = 30
+    env.state.board = [UnitInstance(uid, star=1, row=2, col=3)]
+    env.state.bench = [None] * 8
+    env.state.shop = [None] * 5
+    mask_p = [0] * layout["total"]
+    mask_p[0] = 1
+    mask_p[layout["xp_idx"]] = 1
+    mask_p[cmd_idx] = 1
+    logits_p = [0.0] * layout["total"]
+    logits_p[cmd_idx] = 2.05
+    logits_p[layout["xp_idx"]] = 2.00
+    logits_p[0] = 1.95
+    picked_cmd, _ = select_action_with_lookahead(
+        logits=logits_p,
+        mask=mask_p,
+        state=env.state,
+        config=cfg,
+        lookahead_k=3,
+        lookahead_margin=0.50,
+    )
+    _assert(
+        picked_cmd == cmd_idx,
+        f"Lookahead wrongly demoted top-1 commander active skill ({cmd_idx}) to non-merging action {picked_cmd}",
+    )
+
+    return {
+        "status": "passed",
+        "board_power_stack_and_enhanced_items_verified": True,
+        "lancelot_zero_interest_and_late_decay_verified": True,
+        "franco_shield_and_cmd_skill_protection_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -3049,6 +3362,8 @@ def main() -> None:
         "v271_late_game_freeze": verify_v271_late_game_freeze(project_root),
         "v273_realism_parity_and_synergy_exp": verify_v273_realism_parity_and_synergy_exp(project_root),
         "v274_combat_bots_lookahead_and_rare_search": verify_v274_combat_bots_lookahead_and_rare_search(project_root),
+        "v275_gated_priors_alice_merge_and_kagura_cmd_save": verify_v275_gated_priors_alice_merge_and_kagura_cmd_save(project_root),
+        "v276_commander_aware_lookahead_and_board_power": verify_v276_commander_aware_lookahead_and_board_power(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
