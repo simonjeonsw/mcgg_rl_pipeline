@@ -29,7 +29,12 @@ from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCG
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
 from src.local_infer_runner import load_commander_synergy_priors, recommend_action
 from src.meta_comps import load_meta_comps, match_best_meta_comps
-from src.state_schema import compute_active_synergies, get_action_space_size, get_observation_size
+from src.state_schema import (
+    compute_active_synergies,
+    get_action_space_size,
+    get_observation_size,
+    sync_config_obs_schema_for_dim,
+)
 
 
 # Win32 constants for click-through & global hotkeys
@@ -84,9 +89,12 @@ def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Op
         exp_act = get_action_space_size(config)
         in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
         out_dim = out_shape[-1] if isinstance(out_shape, list) and len(out_shape) >= 2 else None
+        if isinstance(in_dim, int):
+            sync_config_obs_schema_for_dim(config, in_dim)
+        exp_obs = get_observation_size(config)
         if in_dim != exp_obs or out_dim != exp_act:
             return None, f"HEURISTIC (ONNX mismatch {in_dim}->{out_dim} != {exp_obs}->{exp_act})"
-        return sess, f"ONNX v{config.schema_version}"
+        return sess, f"ONNX v{config.obs_schema_version}"
     except Exception as exc:
         return None, f"HEURISTIC ({exc.__class__.__name__})"
 

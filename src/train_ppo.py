@@ -1720,6 +1720,7 @@ def evaluate_checkpoint(
     device: str = "auto",
     eval_episodes: int = 50,
     auto_unassign: bool = False,
+    obs_schema_version: Optional[str] = None,
 ) -> Path:
     """Load an existing MaskablePPO .zip checkpoint, export ONNX, run 50-ep PPO + Baseline evals, and write train_metrics.json."""
     try:
@@ -1736,6 +1737,8 @@ def evaluate_checkpoint(
 
     config_path = project_root / "configs" / "mcgg_config.json"
     config = load_config(config_path)
+    if obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(obs_schema_version)
     ckpt_dir = project_root / "checkpoints"
     best_dir = ckpt_dir / "best"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -1745,9 +1748,14 @@ def evaluate_checkpoint(
     if not ckpt_path.exists():
         raise FileNotFoundError(f"Checkpoint not found for --eval-only: {ckpt_path}")
 
-    sample_env = MCGGSimEnv(config=config, seed=seed)
     print(f"[train_ppo] --eval-only loading checkpoint: {ckpt_path} (device={resolved_device})")
     model = MaskablePPO.load(str(ckpt_path), device=resolved_device)
+    model_obs_shape = getattr(model.observation_space, "shape", None)
+    if isinstance(model_obs_shape, tuple) and len(model_obs_shape) == 1:
+        from src.state_schema import sync_config_obs_schema_for_dim
+
+        sync_config_obs_schema_for_dim(config, int(model_obs_shape[0]))
+    sample_env = MCGGSimEnv(config=config, seed=seed)
 
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
     exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path)
@@ -2493,6 +2501,7 @@ def main() -> None:
             device=args.device,
             eval_episodes=50,
             auto_unassign=args.auto_unassign,
+            obs_schema_version=args.obs_schema_version,
         )
         return
 

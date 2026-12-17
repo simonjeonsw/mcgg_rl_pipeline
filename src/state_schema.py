@@ -477,6 +477,23 @@ def get_observation_size(config: MCGGConfig) -> int:
     return get_observation_layout(config)["total"]
 
 
+def sync_config_obs_schema_for_dim(config: MCGGConfig, target_obs_dim: Optional[int]) -> bool:
+    """Auto-align `config.raw['obs_schema_version']` (`2.6.3` vs `3.0.0`) to a loaded checkpoint/ONNX input dim."""
+    if target_obs_dim is None:
+        return False
+    cur_ver = str(config.raw.get("obs_schema_version", "2.6.3"))
+    if get_observation_size(config) == int(target_obs_dim):
+        return True
+    for cand_ver in ("3.0.0", "2.6.3"):
+        if cand_ver == cur_ver:
+            continue
+        config.raw["obs_schema_version"] = cand_ver
+        if get_observation_size(config) == int(target_obs_dim):
+            return True
+    config.raw["obs_schema_version"] = cur_ver
+    return False
+
+
 def get_commander_extra_synergies(commander_state: Optional[Dict[str, Any]]) -> Optional[Dict[str, int]]:
     """Return bonus synergy counts granted by Commander passives (e.g., Odette chosen faction +1)."""
     if not commander_state:

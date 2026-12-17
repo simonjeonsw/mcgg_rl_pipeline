@@ -1332,6 +1332,13 @@ def recommend_action(
                 import onnxruntime as ort  # type: ignore
 
                 sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+            in_shape = sess.get_inputs()[0].shape
+            in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
+            if isinstance(in_dim, int) and in_dim != len(obs_vec):
+                from src.state_schema import sync_config_obs_schema_for_dim
+
+                if sync_config_obs_schema_for_dim(config, in_dim):
+                    obs_vec = encode_observation(state, config)
             logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
             if len(logits) == len(mask):
                 priors = commander_synergy_priors
@@ -1495,6 +1502,12 @@ def benchmark_commanders_onnx(
             import onnxruntime as ort  # type: ignore
 
             sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        in_shape_b = sess.get_inputs()[0].shape
+        in_dim_b = in_shape_b[-1] if isinstance(in_shape_b, list) and len(in_shape_b) >= 2 else None
+        if isinstance(in_dim_b, int):
+            from src.state_schema import sync_config_obs_schema_for_dim
+
+            sync_config_obs_schema_for_dim(config, in_dim_b)
         if lookahead_k > 1 or synergy_prior_weight > 0.0:
             backend = f"onnxruntime(k={lookahead_k},prior={synergy_prior_weight})"
 
