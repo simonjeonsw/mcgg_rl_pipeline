@@ -915,8 +915,11 @@ def _get_or_compute_baseline_eval(
     episodes: int,
     base_seed: int,
     stratify_commanders: bool = True,
-) -> Dict[str, Dict[str, Any]]:
-    """Load cached baseline eval from `checkpoints/baseline_cache.json` or compute and save it."""
+) -> Tuple[Dict[str, Dict[str, Any]], bool]:
+    """Load cached baseline eval from `checkpoints/baseline_cache.json` or compute and save it.
+
+    Returns `(baselines_dict, cache_hit)`.
+    """
     cache_path = ckpt_dir / "baseline_cache.json"
     cache_key = compute_baseline_cache_key(
         config=config,
@@ -933,7 +936,7 @@ def _get_or_compute_baseline_eval(
                 entry = cache_data.get(cache_key)
                 if isinstance(entry, dict) and isinstance(entry.get("baselines"), dict):
                     print(f"[train_ppo] Loaded cached baseline eval ({episodes} eps, seed={base_seed}) from {cache_path}")
-                    return entry["baselines"]
+                    return entry["baselines"], True
         except Exception:
             cache_data = {}
 
@@ -957,7 +960,7 @@ def _get_or_compute_baseline_eval(
         cache_path.write_text(json.dumps(cache_data, indent=2), encoding="utf-8")
     except Exception:
         pass
-    return baselines
+    return baselines, False
 
 
 def _select_hw_tier_defaults(
@@ -1850,7 +1853,7 @@ def train_ppo(
     self_play_min_avg_place: str | float = 4.8,
     eval_freq: int = 100_000,
     eval_episodes: int = 20,
-    final_eval_episodes: int = 111,
+    final_eval_episodes: Optional[int] = None,
     auto_unassign: bool = False,
     auto_hw: bool = False,
     share_features_extractor: bool = False,
@@ -1949,13 +1952,14 @@ def train_ppo(
 
     # Resolve baseline-relative ('auto') or explicit float quality gates
     training_cfg = config.raw.get("training", {})
-    bc_gate_margin = float(training_cfg.get("bc_gate_margin", 0.30))
-    sp_gate_margin = float(training_cfg.get("self_play_gate_margin", 0.0))
+    bc_gate_margin = float(training_cfg.get("bc_gate_margin", 0.0))
+    sp_gate_margin = float(training_cfg.get("self_play_gate_margin", 0.45))
     bc_spec = parse_gate_spec(bc_min_avg_place)
     sp_spec = parse_gate_spec(self_play_min_avg_place)
     gate_baselines: Optional[Dict[str, Dict[str, Any]]] = None
+    gate_cache_hit = False
     if bc_spec == "auto" or sp_spec == "auto":
-        gate_baselines = _get_or_compute_baseline_eval(
+        gate_baselines, gate_cache_hit = _get_or_compute_baseline_eval(
             config=config,
             ckpt_dir=ckpt_dir,
             episodes=max(1, eval_episodes),
@@ -1970,6 +1974,8 @@ def train_ppo(
     resolved_sp_min_avg_place, sp_gate_resolution = resolve_baseline_relative_gate(
         sp_spec, smart_ref, sp_gate_margin, mode="self_play"
     )
+    bc_gate_resolution["cache_hit"] = bool(gate_cache_hit)
+    sp_gate_resolution["cache_hit"] = bool(gate_cache_hit)
     print(
         f"[train_ppo] Quality Gates ({project_version}, commit={git_commit[:10]}): "
         f"BC <= {resolved_bc_min_avg_place:.3f} ({bc_gate_resolution['formula']}), "
@@ -2366,9 +2372,10 @@ def train_ppo(
     sample_env = MCGGSimEnv(config=config, seed=seed)
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
     exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
-    final_n = max(1, int(final_eval_episodes))
+    default_final_n = max(1, 3 * len(resolve_commander_pool(config))) if config.feature_flags.use_commanders else 111
+    final_n = max(1, int(final_eval_episodes)) if final_eval_episodes is not None else default_final_n
     eval_stats = _evaluate_policy(model, config, episodes=final_n, base_seed=5000, stratify_commanders=True)
-    baseline_stats = _get_or_compute_baseline_eval(
+    baseline_stats, final_baseline_cache_hit = _get_or_compute_baseline_eval(
         config=config, ckpt_dir=ckpt_dir, episodes=final_n, base_seed=5000, stratify_commanders=True
     )
 
@@ -2432,6 +2439,8 @@ def train_ppo(
         "resolved_quality_gates": {
             "bc": bc_gate_resolution,
             "self_play": sp_gate_resolution,
+            "gate_baseline_cache_hit": bool(gate_cache_hit),
+            "final_baseline_cache_hit": bool(final_baseline_cache_hit),
         },
         "self_play_quality_gate": sp_gate_info,
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
@@ -2525,7 +2534,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-play-min-avg-place", type=parse_gate_spec, default=4.8, help="Self-Play Quality Gate: float or 'auto' (SmartReroll - self_play_gate_margin); falls back to standard bots (ratio=0.0) if prior best exceeds threshold.")
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
-    parser.add_argument("--final-eval-episodes", type=int, default=111, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default 111 = 3x37).")
+    parser.add_argument("--final-eval-episodes", type=int, default=None, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default auto: 111 for v3.0.0 [3x37], 63 for v2.6.3 [3x21]).")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")

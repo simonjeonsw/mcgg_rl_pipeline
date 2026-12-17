@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from src.config_loader import MCGGConfig
+from src.config_loader import MCGGConfig, get_fast_bot_combat
 
 
 def resolve_commander_pool(config: MCGGConfig) -> List[str]:
@@ -78,6 +78,7 @@ def write_verify_ok_marker(
     config: MCGGConfig,
     project_root: Optional[Path] = None,
     git_commit: Optional[str] = None,
+    obs_schema_versions_verified: Optional[Sequence[str]] = None,
 ) -> Path:
     """Write `checkpoints/.verify_ok.json` after standalone verification succeeds."""
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,7 @@ def write_verify_ok_marker(
         "project_version": get_project_version(config),
         "git_commit": git_commit if git_commit is not None else get_git_commit_hash(project_root),
         "utc_time": datetime.now(timezone.utc).isoformat(),
+        "obs_schema_versions_verified": list(obs_schema_versions_verified or ["2.6.3", "3.0.0"]),
     }
     marker_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return marker_path

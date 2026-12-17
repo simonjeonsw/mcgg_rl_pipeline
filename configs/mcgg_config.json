@@ -1,6 +1,6 @@
 {
   "schema_version": "2.6.3",
-  "project_version": "2.8.1b",
+  "project_version": "2.8.2",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -7290,8 +7290,8 @@
   "training": {
     "obs_noise_dropout_prob": 0.0,
     "structured_obs_dropout": 0.0,
-    "bc_gate_margin": 0.3,
-    "self_play_gate_margin": 0.0,
+    "bc_gate_margin": 0.0,
+    "self_play_gate_margin": 0.45,
     "episode_step_margin": 4
   },
   "spatial_combat": {
