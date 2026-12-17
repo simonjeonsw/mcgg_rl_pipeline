@@ -1,0 +1,459 @@
+"""Pure, torch-free RL utility helpers for MCGG RL pipeline.
+
+Centralizes schedule math, commander-pool resolution, episode step-cap
+calculation, baseline-relative quality gates, verify-marker checks,
+BC episode splitting, replay NPZ loading, and teacher observability diagnostics
+so both `src/train_ppo.py` and `verification/verify_pipeline.py` can import
+them cleanly without requiring PyTorch or SB3.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from src.config_loader import MCGGConfig
+
+
+def resolve_commander_pool(config: MCGGConfig) -> List[str]:
+    """Return the active commander ID pool matching `config.obs_schema_version`.
+
+    - `"2.6.3"` returns the 21 legacy commanders (`legacy_obs_commander_ids`),
+      filtered to valid entries in `commander_archetypes`.
+    - `"3.0.0"` (and any newer schema) returns all configured commanders (37).
+    """
+    all_ids = [str(c["id"]) for c in config.raw.get("commander_archetypes", []) if isinstance(c, dict) and "id" in c]
+    if not all_ids:
+        return []
+    valid_set = set(all_ids)
+    if config.obs_schema_version == "2.6.3":
+        leg_ids = [str(x) for x in config.raw.get("legacy_obs_commander_ids", []) if str(x) in valid_set]
+        if leg_ids:
+            return leg_ids
+    return all_ids
+
+
+def resolve_max_episode_steps(config: MCGGConfig) -> int:
+    """Compute safe episode step cap from config: `max_rounds * (max_prep_actions_per_round + episode_step_margin)`."""
+    max_rounds = int(config.board["max_rounds"])
+    max_prep = int(config.economy["max_prep_actions_per_round"])
+    margin = int(config.raw.get("training", {}).get("episode_step_margin", 4))
+    return max(1, max_rounds * (max_prep + max(1, margin)))
+
+
+def get_project_version(config: MCGGConfig) -> str:
+    """Return machine-readable `project_version` from `configs/mcgg_config.json`."""
+    ver = config.raw.get("project_version")
+    return str(ver).strip() if ver else "unknown"
+
+
+def get_git_commit_hash(project_root: Optional[Path] = None) -> str:
+    """Return current `git rev-parse HEAD` hash or `'unknown'` if unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=str(project_root) if project_root is not None else None,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+        if proc.returncode == 0:
+            sha = proc.stdout.strip()
+            if sha:
+                return sha
+    except Exception:
+        pass
+    return "unknown"
+
+
+def write_verify_ok_marker(
+    ckpt_dir: Path,
+    config: MCGGConfig,
+    project_root: Optional[Path] = None,
+    git_commit: Optional[str] = None,
+) -> Path:
+    """Write `checkpoints/.verify_ok.json` after standalone verification succeeds."""
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    marker_path = ckpt_dir / ".verify_ok.json"
+    payload = {
+        "project_version": get_project_version(config),
+        "git_commit": git_commit if git_commit is not None else get_git_commit_hash(project_root),
+        "utc_time": datetime.now(timezone.utc).isoformat(),
+    }
+    marker_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return marker_path
+
+
+def assert_verify_ok_marker(
+    ckpt_dir: Path,
+    project_root: Optional[Path] = None,
+    expected_git_commit: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Validate `checkpoints/.verify_ok.json` exists and matches current `git rev-parse HEAD`."""
+    marker_path = ckpt_dir / ".verify_ok.json"
+    if not marker_path.exists():
+        raise RuntimeError(
+            f"Verification gate marker missing: {marker_path}. "
+            "Run verification/verify_pipeline.py cell successfully before starting training."
+        )
+    try:
+        payload = json.loads(marker_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Failed to parse verification gate marker {marker_path}: {exc}") from exc
+
+    cur_sha = expected_git_commit if expected_git_commit is not None else get_git_commit_hash(project_root)
+    marker_sha = str(payload.get("git_commit", "")).strip()
+    if cur_sha != "unknown" and marker_sha != cur_sha:
+        raise RuntimeError(
+            f"Verification gate marker is stale: marker git_commit={marker_sha!r} != HEAD {cur_sha!r}. "
+            "Re-run the verification cell after syncing code."
+        )
+    if not marker_sha:
+        raise RuntimeError(f"Verification gate marker {marker_path} is missing git_commit.")
+    return payload
+
+
+def _build_lr_schedule(
+    base_lr: float,
+    schedule_type: str = "constant",
+    freeze_frac: float = 0.0,
+    resume_start_frac: float = 0.0,
+) -> Callable[[float], float]:
+    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or stage-aligned `cosine` to 0.1x)."""
+    lr_f = float(base_lr)
+    ff = max(0.0, min(0.95, float(freeze_frac)))
+    rsf = max(0.0, min(0.9999, float(resume_start_frac)))
+    if schedule_type == "constant":
+        return lambda _progress_remaining: lr_f
+    if schedule_type == "cosine":
+        eta_min = lr_f * 0.1
+
+        def _cos_lr(progress_remaining: float) -> float:
+            done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
+            if rsf > 0.0:
+                stage_done = max(0.0, min(1.0, (done - rsf) / max(1e-8, 1.0 - rsf)))
+            else:
+                stage_done = done
+            if stage_done <= ff:
+                return lr_f
+            phase = (stage_done - ff) / max(1e-8, 1.0 - ff)
+            phase = max(0.0, min(1.0, phase))
+            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * phase))
+
+        return _cos_lr
+    raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
+
+
+def parse_gate_spec(raw: Any) -> str | float:
+    """Parse CLI gate spec (`'auto'` or float threshold)."""
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    s = str(raw).strip().lower()
+    if s == "auto":
+        return "auto"
+    return float(s)
+
+
+def resolve_baseline_relative_gate(
+    spec: str | float,
+    baseline_avg_place: float,
+    margin: float,
+    mode: str,
+) -> Tuple[float, Dict[str, Any]]:
+    """Resolve a numeric or `'auto'` baseline-relative quality gate threshold.
+
+    - `mode == 'bc'`: `'auto'` -> `GreedyEconomy avg_place + margin`
+    - `mode == 'self_play'`: `'auto'` -> `SmartReroll avg_place - margin`
+    """
+    parsed = parse_gate_spec(spec)
+    if parsed == "auto":
+        if mode == "bc":
+            resolved = round(float(baseline_avg_place) + float(margin), 4)
+            formula = f"GreedyEconomy({baseline_avg_place:.3f}) + bc_gate_margin({margin:.3f})"
+        elif mode == "self_play":
+            resolved = round(float(baseline_avg_place) - float(margin), 4)
+            formula = f"SmartReroll({baseline_avg_place:.3f}) - self_play_gate_margin({margin:.3f})"
+        else:
+            raise ValueError(f"Unknown gate resolution mode: {mode}")
+        return resolved, {
+            "spec": "auto",
+            "mode": mode,
+            "baseline_avg_place": float(baseline_avg_place),
+            "margin": float(margin),
+            "formula": formula,
+            "resolved_threshold": resolved,
+        }
+    val = float(parsed)
+    return val, {
+        "spec": val,
+        "mode": mode,
+        "baseline_avg_place": float(baseline_avg_place),
+        "margin": float(margin),
+        "formula": "explicit_float",
+        "resolved_threshold": val,
+    }
+
+
+def compute_baseline_cache_key(
+    config: MCGGConfig,
+    base_seed: int,
+    episodes: int,
+    stratify_commanders: bool = True,
+) -> str:
+    """Compute deterministic sha256 key for baseline eval caching (config.raw minus `training`, seeds, schema)."""
+    cfg_clean = copy.deepcopy(config.raw)
+    cfg_clean.pop("training", None)
+    cfg_clean.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
+    payload = {
+        "config": cfg_clean,
+        "base_seed": int(base_seed),
+        "episodes": int(episodes),
+        "obs_schema_version": config.obs_schema_version,
+        "stratify_commanders": bool(stratify_commanders),
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def _check_bc_quality_gate(
+    pre_ppo_eval: Optional[Dict[str, Any]],
+    bc_min_avg_place: float,
+) -> Dict[str, Any]:
+    """Evaluate Pre-PPO BC quality gate so Stage 2 PPO aborts early if BC collapsed."""
+    enabled = float(bc_min_avg_place) > 0.0 and isinstance(pre_ppo_eval, dict)
+    obs_p = (
+        float(pre_ppo_eval["avg_placement"])
+        if isinstance(pre_ppo_eval, dict) and "avg_placement" in pre_ppo_eval
+        else None
+    )
+    passed = (not enabled) or (obs_p is not None and obs_p <= float(bc_min_avg_place))
+    return {
+        "enabled": enabled,
+        "passed": passed,
+        "threshold": float(bc_min_avg_place),
+        "observed_avg_placement": obs_p,
+    }
+
+
+def _check_self_play_quality_gate(
+    ckpt_dir: Path,
+    self_play_model: Optional[str],
+    self_play_ratio: float,
+    min_avg_place: float = 4.8,
+    verbose: bool = True,
+    fallback_metrics_paths: Optional[Sequence[Path]] = None,
+) -> Tuple[Optional[str], float, Dict[str, Any]]:
+    """Gate Self-Play against train_metrics.json (with fallback paths) so PPO never self-plays against a weak policy."""
+    gate_info: Dict[str, Any] = {
+        "enabled": bool(self_play_model) and float(self_play_ratio) > 0.0,
+        "gated": False,
+        "threshold": float(min_avg_place),
+        "observed_best_avg_placement": None,
+        "metrics_source": None,
+    }
+    if not self_play_model or float(self_play_ratio) <= 0.0 or float(min_avg_place) <= 0.0:
+        return self_play_model, float(self_play_ratio), gate_info
+
+    candidates: List[Path] = [ckpt_dir / "train_metrics.json"]
+    if fallback_metrics_paths:
+        seen = {str(candidates[0])}
+        for fp in fallback_metrics_paths:
+            p = Path(fp)
+            key = str(p)
+            if key not in seen:
+                seen.add(key)
+                candidates.append(p)
+
+    best_p: Optional[float] = None
+    source_path: Optional[Path] = None
+    for metrics_path in candidates:
+        if not metrics_path.exists():
+            continue
+        try:
+            data = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        best_val = data.get("best_eval_avg_placement")
+        if best_val is None:
+            best_val = (data.get("post_train_eval_50_episodes") or {}).get("avg_placement")
+        if best_val is None:
+            continue
+        try:
+            best_p = float(best_val)
+            source_path = metrics_path
+            break
+        except (TypeError, ValueError):
+            continue
+
+    if best_p is None:
+        return self_play_model, float(self_play_ratio), gate_info
+
+    gate_info["observed_best_avg_placement"] = best_p
+    gate_info["metrics_source"] = str(source_path) if source_path is not None else None
+    if best_p > float(min_avg_place):
+        gate_info["gated"] = True
+        if verbose:
+            print(
+                f"[train_ppo] WARNING: Self-Play Quality Gate triggered! "
+                f"Observed best_eval_avg_placement={best_p:.3f} > --self-play-min-avg-place={min_avg_place:.3f}. "
+                f"Falling back to self_play_ratio=0.0 (standard bot lobby)."
+            )
+        return None, 0.0, gate_info
+
+    return self_play_model, float(self_play_ratio), gate_info
+
+
+def _load_bc_replay_npz(
+    npz_path: Path,
+    obs_n: int,
+    action_n: int,
+) -> Dict[str, Any]:
+    """Load and validate an offline replay `.npz` BC dataset `(obs, masks, actions, returns)`."""
+    import numpy as np  # type: ignore
+
+    if not npz_path.exists():
+        raise FileNotFoundError(f"--bc-replay-npz file not found: {npz_path}")
+
+    with np.load(str(npz_path)) as data:
+        for req_key in ("obs", "masks", "actions", "returns"):
+            if req_key not in data:
+                raise KeyError(f"Missing required array '{req_key}' in {npz_path}")
+        obs = np.asarray(data["obs"], dtype=np.float32)
+        masks = np.asarray(data["masks"], dtype=bool)
+        actions = np.asarray(data["actions"], dtype=np.int64)
+        returns = np.asarray(data["returns"], dtype=np.float32)
+
+    if obs.ndim != 2 or obs.shape[1] != int(obs_n):
+        raise ValueError(f"Replay NPZ obs shape {obs.shape} does not match expected (*, {obs_n})")
+    if masks.ndim != 2 or masks.shape != (obs.shape[0], int(action_n)):
+        raise ValueError(f"Replay NPZ masks shape {masks.shape} does not match expected ({obs.shape[0]}, {action_n})")
+    if actions.shape != (obs.shape[0],) or returns.shape != (obs.shape[0],):
+        raise ValueError(
+            f"Replay NPZ actions/returns shapes {actions.shape}/{returns.shape} mismatch obs count {obs.shape[0]}"
+        )
+
+    valid = (actions >= 0) & (actions < int(action_n)) & np.isfinite(returns)
+    if obs.shape[0] > 0:
+        clipped_acts = np.clip(actions, 0, int(action_n) - 1)
+        valid &= masks[np.arange(obs.shape[0]), clipped_acts]
+
+    return {
+        "obs": obs[valid],
+        "masks": masks[valid],
+        "actions": actions[valid],
+        "returns": returns[valid],
+        "raw_samples": int(obs.shape[0]),
+        "valid_samples": int(valid.sum()),
+    }
+
+
+def _split_bc_train_val_indices(
+    episode_ids: Any,
+    val_ratio: float = 0.1,
+    seed: int = 42,
+) -> Tuple[Any, Any, List[int], List[int]]:
+    """Deterministically split transition indices into train/val at episode boundaries (zero trajectory leakage)."""
+    import numpy as np  # type: ignore
+
+    ep_arr = np.asarray(episode_ids, dtype=np.int64)
+    n = int(ep_arr.shape[0])
+    if n == 0:
+        empty = np.zeros((0,), dtype=np.int64)
+        return empty, empty, [], []
+
+    vr = max(0.0, min(0.4, float(val_ratio)))
+    unique_eps = np.unique(ep_arr)
+    if vr <= 0.0 or len(unique_eps) < 2:
+        return np.arange(n, dtype=np.int64), np.zeros((0,), dtype=np.int64), [int(x) for x in unique_eps], []
+
+    rng = np.random.default_rng(int(seed) + 7919)
+    perm_eps = rng.permutation(unique_eps)
+    n_val_eps = max(1, min(len(unique_eps) - 1, int(round(len(unique_eps) * vr))))
+    val_eps_arr = perm_eps[:n_val_eps]
+    train_eps_arr = perm_eps[n_val_eps:]
+
+    val_mask = np.isin(ep_arr, val_eps_arr)
+    val_idx = np.nonzero(val_mask)[0].astype(np.int64)
+    train_idx = np.nonzero(~val_mask)[0].astype(np.int64)
+    return train_idx, val_idx, [int(x) for x in train_eps_arr], [int(x) for x in val_eps_arr]
+
+
+def _should_skip_periodic_eval(actor_freeze_cb: Optional[Any]) -> bool:
+    """Return True if periodic policy evaluation should be skipped because the actor is currently frozen."""
+    return bool(actor_freeze_cb is not None and getattr(actor_freeze_cb, "is_frozen", False))
+
+
+def _arbitrate_final_best(
+    final_eval_50: Dict[str, Any],
+    prior_best_eval_50: Optional[Dict[str, Any]],
+) -> bool:
+    """Return True if final_eval_50 beats (or replaces missing) prior_best_eval_50 on the exact same seeds."""
+    if prior_best_eval_50 is None:
+        return True
+    fp = float(final_eval_50["avg_placement"])
+    fr = float(final_eval_50["avg_reward"])
+    bp = float(prior_best_eval_50["avg_placement"])
+    br = float(prior_best_eval_50["avg_reward"])
+    return (fp < bp) or (abs(fp - bp) < 1e-6 and fr > br)
+
+
+def inspect_teacher_privileged_step(
+    state: Any,
+    action: int,
+    config: MCGGConfig,
+    action_layout: Dict[str, Any],
+) -> List[str]:
+    """Return list of state fields not directly observed in the active obs schema that influence this teacher decision.
+
+    Purely diagnostic (P2-5): never alters teacher behavior.
+    """
+    absent: List[str] = []
+    obs_ver = config.obs_schema_version
+    cmd_skill_idx = int(action_layout["cmd_skill_idx"])
+    card_pick_1 = int(action_layout["card_pick_1_idx"])
+    card_pick_2 = int(action_layout["card_pick_2_idx"])
+    card_reroll = int(action_layout["card_reroll_idx"])
+    buy_start = int(action_layout["buy_start"])
+    buy_end = buy_start + int(action_layout["shop_slots"])
+
+    # In v2.6.3, specific Go Go Card offer IDs (score_card_offer uses exact card effects) are only coarse-encoded
+    if getattr(state, "card_phase_active", False) and action in (card_pick_1, card_pick_2, card_reroll):
+        if obs_ver == "2.6.3":
+            absent.append("current_card_offer_ids_fine_effects")
+        else:
+            # v3.0.0 encodes 2x12 offer features, but exact hero/synergy-scoped card targets are summarized
+            offers = getattr(state, "current_card_offer_ids", [])
+            if offers:
+                cat_map = {str(c.get("id", "")): c for c in config.raw.get("card_catalog", [])}
+                if any(
+                    cat_map.get(cid, {}).get("hero_modifier") or cat_map.get(cid, {}).get("synergy_modifier")
+                    for cid in offers
+                ):
+                    absent.append("card_offer_specific_hero_or_synergy_target")
+
+    # Commander internal state counters used by active commander playbooks (e.g. alice_fav_uid, brody_used_uids)
+    if action == cmd_skill_idx:
+        cs = getattr(state, "commander_state", None)
+        if isinstance(cs, dict) and any(k in cs for k in ("alice_fav_uid", "brody_used_uids", "johnson_johnny_uid")):
+            absent.append("commander_state_internal_targets")
+
+    # Match-random bonus synergies on shop heroes not yet owned (e.g. Fairy Tail/Starbelle random bonus)
+    if buy_start <= action < buy_end:
+        slot_i = action - buy_start
+        shop = getattr(state, "shop", [])
+        mbs = getattr(state, "match_bonus_synergies", {})
+        if slot_i < len(shop) and shop[slot_i] and mbs.get(shop[slot_i]):
+            absent.append("shop_unit_match_bonus_synergies")
+
+    # In v2.6.3, emblem_id is active in combat but omitted from obs_n=1712
+    if obs_ver == "2.6.3" and getattr(state, "emblem_id", ""):
+        absent.append("emblem_id")
+
+    return absent

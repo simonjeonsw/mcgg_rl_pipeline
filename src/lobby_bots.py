@@ -28,7 +28,7 @@ from src.commander_engine import (
     on_commander_post_combat,
     on_commander_round_start,
 )
-from src.config_loader import MCGGConfig, UnitDef
+from src.config_loader import MCGGConfig, get_fast_bot_combat, UnitDef
 from src.local_infer_runner import smart_reroll_merge_action
 from src.meta_comps import load_meta_comps, match_best_meta_comps, meta_comp_bot_action
 from src.state_schema import (
@@ -1544,9 +1544,15 @@ class LobbyManager:
                 + float(emb.get("lifesteal_pct", 0.0)) * 0.5
                 + (0.02 if float(emb.get("hp_regen_per_sec", 0.0)) > 0.0 else 0.0)
             )
-        buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * 0.6) * (1.0 + aspd_b * 0.5 + ls_b * 0.4) * emb_mult
+        fc = self.config.raw.get("lobby_bots", {}).get("fast_combat", {})
+        sh_w = float(fc.get("shield_weight", 0.6))
+        aspd_w = float(fc.get("aspd_weight", 0.5))
+        ls_w = float(fc.get("lifesteal_weight", 0.4))
+        noise_lo = float(fc.get("strength_noise_low", 0.9))
+        noise_hi = float(fc.get("strength_noise_high", 1.1))
+        buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * sh_w) * (1.0 + aspd_b * aspd_w + ls_b * ls_w) * emb_mult
         use_rng = rng_override if rng_override is not None else self.rng
-        return base * syn_mult * stack_mult * buff * use_rng.uniform(0.9, 1.1)
+        return base * syn_mult * stack_mult * buff * use_rng.uniform(noise_lo, noise_hi)
 
     def resolve_bot_pairs_outcome(
         self,
@@ -1559,8 +1565,13 @@ class LobbyManager:
         if round_num < 2 or round_num in self._creep_round_indices or round_num in self._box_round_indices:
             return
         base_dmg = _round_base_damage(round_num, self.config)
-        fast_mode = bool(self.config.raw.get("lobby_bots", {}).get("fast_bot_vs_bot_combat", True))
+        fast_mode = get_fast_bot_combat(self.config)
         use_spatial_bvb = (not fast_mode) and bool(self.config.feature_flags.use_spatial_combat)
+        fc = self.config.raw.get("lobby_bots", {}).get("fast_combat", {})
+        surv_min = float(fc.get("survivor_frac_min", 0.40))
+        surv_max = float(fc.get("survivor_frac_max", 0.80))
+        surv_base = float(fc.get("survivor_frac_base", 0.42))
+        surv_factor = float(fc.get("survivor_damage_factor", 0.45))
 
         def _resolve_bvb_fight(b1: BotPlayer, b2: BotPlayer) -> Tuple[bool, int, int, int, float, float, int, int]:
             """Return (b1_won, b1_dmg, b2_dmg, b1_cast_res, b1_cmd_dmg, b2_cmd_dmg, b1_kills, b2_kills)."""
@@ -1614,7 +1625,7 @@ class LobbyManager:
             winner, loser = (b1, b2) if b1_won else (b2, b1)
             win_p, lose_p = (p1, p2) if b1_won else (p2, p1)
             margin = max(0.0, min(1.0, (win_p - lose_p) / max(1.0, win_p)))
-            surv_frac = min(0.80, max(0.40, 0.42 + 0.45 * margin))
+            surv_frac = min(surv_max, max(surv_min, surv_base + surv_factor * margin))
             surv_stars = max(1, int(round(sum(u.star for u in winner.board) * surv_frac)))
             dmg_val = base_dmg + surv_stars
             w_cmd = self._commander_map.get(winner.commander_id, {}) if self.config.feature_flags.use_commanders else {}

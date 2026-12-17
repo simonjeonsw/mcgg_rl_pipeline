@@ -42,7 +42,8 @@ from src.commander_engine import (
     on_commander_round_start,
     update_commander_progress,
 )
-from src.config_loader import MCGGConfig, UnitDef, load_config
+from src.config_loader import MCGGConfig
+from src.rl_utils import resolve_commander_pool, UnitDef, load_config
 from src.lobby_bots import BotPlayer, LobbyManager
 from src.state_schema import (
     GameState,
@@ -501,15 +502,15 @@ class MCGGSimEnv(_BaseEnv):
                     # Config-driven merge reward shaping & upgrade counters
                     if new_star == 2:
                         state.star_2_upgrades += 1
-                        merge_reward += float(rewards.get("star_2_upgrade_bonus", 0.0)) * self.aux_reward_scale
-                    elif new_star == 3:
+                        merge_reward += float(rewards["star_2_upgrade_bonus"]) * self.aux_reward_scale
+                    elif new_star >= 3:
                         state.star_3_upgrades += 1
                         cost = self.unit_map[uid].cost if uid in self.unit_map else 1
-                        merge_reward += float(rewards.get("star_3_upgrade_bonus", 0.0)) + (
-                            float(rewards.get("star_3_high_cost_multiplier", 0.0)) * cost
+                        merge_reward += float(rewards["star_3_upgrade_bonus"]) + (
+                            float(rewards["star_3_high_cost_multiplier"]) * cost
                         )
                         if cost >= 5:
-                            merge_reward += float(rewards.get("star_3_five_cost_bonus", 0.0))
+                            merge_reward += float(rewards["star_3_five_cost_bonus"])
 
                     if star == 1 and self.config.feature_flags.use_commanders:
                         cmd_def = self._commander_map.get(state.commander_id, {})
@@ -1050,11 +1051,7 @@ class MCGGSimEnv(_BaseEnv):
                     valid_ids = sorted(self._commander_map.keys())
                     raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
             else:
-                if self.config.obs_schema_version == "2.6.3":
-                    leg_ids = [str(x) for x in self.config.raw.get("legacy_obs_commander_ids", []) if str(x) in self._commander_map]
-                    cmd_keys = leg_ids if leg_ids else list(self._commander_map.keys())
-                else:
-                    cmd_keys = list(self._commander_map.keys())
+                cmd_keys = resolve_commander_pool(self.config) or list(self._commander_map.keys())
                 if self.commander_sampling_weights:
                     c_weights = [max(0.05, float(self.commander_sampling_weights.get(cid, 1.0))) for cid in cmd_keys]
                     cmd_id = self._rng.choices(cmd_keys, weights=c_weights, k=1)[0]
@@ -1145,7 +1142,7 @@ class MCGGSimEnv(_BaseEnv):
             obs = self._to_obs_array(encode_observation(state, self.config))
             return (
                 obs,
-                float(rewards.get("illegal_action_penalty", -0.1)),
+                float(rewards["illegal_action_penalty"]),
                 False,
                 False,
                 {"action_mask": mask, "illegal_action": True},
@@ -1496,7 +1493,7 @@ class MCGGSimEnv(_BaseEnv):
                         state.loss_streak = 0
                     state.gold += int(self.config.economy.get("victory_gold_reward", 0))
                     state.gold += int(cmd_def.get("gold_on_win_bonus", 0))
-                    reward += float(rewards.get("win_round", 1.0))
+                    reward += float(rewards["win_round"])
                     if self.lobby is not None and paired_bot is not None and not is_ghost and not is_creep_round:
                         self.lobby.record_bot_pvp_result(paired_bot, won=False, round_num=state.round_num)
                         if opp_dmg > 0:
@@ -1510,8 +1507,8 @@ class MCGGSimEnv(_BaseEnv):
                     actual_hp_lost = apply_commander_hp_damage(
                         cmd_def, state, dmg, lambda n: self._grant_random_items(state, n)
                     )
-                    reward += float(rewards.get("lose_round", -0.5))
-                    reward -= float(rewards.get("hp_delta_weight", 0.05)) * actual_hp_lost
+                    reward += float(rewards["lose_round"])
+                    reward -= float(rewards["hp_delta_weight"]) * actual_hp_lost
                     if self.lobby is not None and paired_bot is not None and not is_ghost and not is_creep_round:
                         self.lobby.record_bot_pvp_result(paired_bot, won=True, round_num=state.round_num)
 
@@ -1525,29 +1522,33 @@ class MCGGSimEnv(_BaseEnv):
                     state.alive_bots_count = sum(1 for b in self.lobby.bots if b.alive)
 
             max_rounds = int(self.config.board["max_rounds"])
-            placement_rewards = rewards.get("placement_rewards", {})
+            placement_rewards = rewards["placement_rewards"]
 
             if state.hp <= 0:
                 rank = min(8, max(1, 1 + state.alive_bots_count)) if self.lobby is not None else 8
                 state.placement = rank
                 state.done = True
                 terminated = True
-                reward += float(placement_rewards.get(str(rank), rewards.get("lose_match", -10.0)))
+                reward += float(placement_rewards.get(str(rank), rewards["lose_match"]))
             elif self.lobby is not None and state.alive_bots_count == 0:
                 state.placement = 1
                 state.done = True
                 terminated = True
-                reward += float(placement_rewards.get("1", rewards.get("win_match", 10.0)))
+                reward += float(placement_rewards.get("1", rewards["win_match"]))
             elif state.round_num >= max_rounds:
                 if self.lobby is not None:
-                    higher_hp_bots = sum(1 for b in self.lobby.bots if b.alive and b.hp > state.hp)
-                    rank = min(8, max(1, 1 + higher_hp_bots))
+                    tie_mode = str(self.config.combat.get("max_round_tiebreak", "optimistic")).strip().lower()
+                    if tie_mode == "pessimistic":
+                        ahead_bots = sum(1 for b in self.lobby.bots if b.alive and b.hp >= state.hp)
+                    else:
+                        ahead_bots = sum(1 for b in self.lobby.bots if b.alive and b.hp > state.hp)
+                    rank = min(8, max(1, 1 + ahead_bots))
                 else:
                     rank = 1
                 state.placement = rank
                 state.done = True
                 terminated = True
-                reward += float(placement_rewards.get(str(rank), rewards.get("win_match", 10.0)))
+                reward += float(placement_rewards.get(str(rank), rewards["win_match"]))
             else:
                 interest_step = max(1, int(self.config.economy["interest_step"]))
                 interest_per_step = int(self.config.economy.get("interest_per_step", 1))
@@ -1556,7 +1557,7 @@ class MCGGSimEnv(_BaseEnv):
                     interest = 0
                 else:
                     interest = min(max_interest, (state.gold // interest_step) * interest_per_step)
-                reward += float(rewards.get("interest_earned_weight", 0.0)) * interest * self.aux_reward_scale
+                reward += float(rewards["interest_earned_weight"]) * interest * self.aux_reward_scale
                 base_income = int(self.config.economy["base_round_income"])
 
                 streak_bonus = 0
@@ -1639,7 +1640,7 @@ class MCGGSimEnv(_BaseEnv):
         )
         if new_synergy_tiers > state.max_synergy_tiers_achieved:
             reward += (
-                float(rewards.get("synergy_step_bonus", 0.25))
+                float(rewards["synergy_step_bonus"])
                 * (new_synergy_tiers - state.max_synergy_tiers_achieved)
                 * self.aux_reward_scale
             )
@@ -1654,7 +1655,7 @@ class MCGGSimEnv(_BaseEnv):
             )
             if has_ultra:
                 state.commander_state["ultra_synergy_rewarded"] = True
-                reward += float(rewards.get("ultra_synergy_bonus", 0.0))
+                reward += float(rewards["ultra_synergy_bonus"])
 
         state.active_synergies = syn_now
         obs = self._to_obs_array(encode_observation(state, self.config))

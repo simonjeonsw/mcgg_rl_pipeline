@@ -1,5 +1,6 @@
 {
   "schema_version": "2.6.3",
+  "project_version": "2.8.1b",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -5820,7 +5821,8 @@
     "default_def_by_row_position": {
       "Front Row": 36,
       "Back Row": 24
-    }
+    },
+    "max_round_tiebreak": "optimistic"
   },
   "rewards": {
     "win_round": 0.5,
@@ -7267,11 +7269,30 @@
     "self_play_max_prep_steps": 14,
     "difficulty": "hard",
     "meta_comp_bot_ratio": 0.2857,
-    "fast_bot_vs_bot_combat": false
+    "fast_bot_vs_bot_combat": false,
+    "fast_combat": {
+      "strength_noise_low": 0.9,
+      "strength_noise_high": 1.1,
+      "shield_weight": 0.6,
+      "aspd_weight": 0.5,
+      "lifesteal_weight": 0.4,
+      "survivor_frac_min": 0.4,
+      "survivor_frac_max": 0.8,
+      "survivor_frac_base": 0.42,
+      "survivor_damage_factor": 0.45,
+      "calibration": {
+        "max_agent_placement_diff": 0.15,
+        "max_avg_round_diff": 0.75,
+        "max_elim_round_ks": 0.08
+      }
+    }
   },
   "training": {
     "obs_noise_dropout_prob": 0.0,
-    "structured_obs_dropout": 0.0
+    "structured_obs_dropout": 0.0,
+    "bc_gate_margin": 0.3,
+    "self_play_gate_margin": 0.0,
+    "episode_step_margin": 4
   },
   "spatial_combat": {
     "max_ticks": 60,
@@ -9957,5 +9978,40 @@
     "valir",
     "wanwan"
   ],
-  "obs_schema_version": "2.6.3"
+  "obs_schema_version": "2.6.3",
+  "db_path_normalization": {
+    "targets": [
+      {
+        "json_path": "db/commanders_db.json",
+        "csv_path": "db/commanders_db.csv",
+        "path_keys": [
+          "source_image"
+        ],
+        "relative_prefix": "data/Commander",
+        "strip_markers": [
+          "data/Commander/",
+          "data\\Commander\\"
+        ]
+      },
+      {
+        "json_path": "db/synergies_db.json",
+        "csv_path": "db/synergies_db.csv",
+        "path_keys": [
+          "icon_path"
+        ],
+        "relative_prefix": "Screenshot_data/Templates_Captured",
+        "strip_markers": [
+          "Screenshot_data/",
+          "Screenshot_data\\"
+        ]
+      },
+      {
+        "json_path": "configs/extracted_raw_summary.json",
+        "path_keys": [
+          "input_dir"
+        ],
+        "fallback_relative": "data/raw_import"
+      }
+    ]
+  }
 }

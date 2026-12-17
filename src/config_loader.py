@@ -153,6 +153,11 @@ def resolve_project_root(explicit_root: Optional[str | Path] = None) -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def get_fast_bot_combat(config: MCGGConfig) -> bool:
+    """Safely read `lobby_bots.fast_bot_vs_bot_combat` with strict `False` default."""
+    return bool(config.raw.get("lobby_bots", {}).get("fast_bot_vs_bot_combat", False))
+
+
 def validate_config_dict(data: Dict[str, Any]) -> None:
     """Validate required sections and numeric invariants in mcgg_config.json."""
     required_keys = [
@@ -171,6 +176,29 @@ def validate_config_dict(data: Dict[str, Any]) -> None:
 
     if not data["units"]:
         raise ValueError("mcgg_config.json must define at least one unit in 'units'.")
+
+    rewards_dict = data.get("rewards")
+    if not isinstance(rewards_dict, dict):
+        raise ValueError("mcgg_config.json 'rewards' must be a JSON object.")
+    required_reward_keys = [
+        "win_round",
+        "lose_round",
+        "win_match",
+        "lose_match",
+        "hp_delta_weight",
+        "synergy_step_bonus",
+        "illegal_action_penalty",
+        "star_2_upgrade_bonus",
+        "star_3_upgrade_bonus",
+        "star_3_high_cost_multiplier",
+        "star_3_five_cost_bonus",
+        "interest_earned_weight",
+        "ultra_synergy_bonus",
+        "placement_rewards",
+    ]
+    missing_rewards = [k for k in required_reward_keys if k not in rewards_dict]
+    if missing_rewards:
+        raise ValueError(f"mcgg_config.json 'rewards' missing required keys: {missing_rewards}")
 
     for level_str, odds in data["shop_odds_by_level"].items():
         total = sum(float(v) for v in odds.values())
