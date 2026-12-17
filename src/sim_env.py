@@ -42,8 +42,8 @@ from src.commander_engine import (
     on_commander_round_start,
     update_commander_progress,
 )
-from src.config_loader import MCGGConfig
-from src.rl_utils import resolve_commander_pool, UnitDef, load_config
+from src.config_loader import MCGGConfig, UnitDef, load_config
+from src.rl_utils import resolve_commander_pool
 from src.lobby_bots import BotPlayer, LobbyManager
 from src.state_schema import (
     GameState,

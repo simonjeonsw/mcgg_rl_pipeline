@@ -1423,13 +1423,17 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     """Verify v2.6.9 SSOT greedy baseline, episode-level AdamW BC split, filtered BC, freeze-aligned cosine LR, freeze-aware eval skip, 50-ep best arbitration, occupancy-masked LayerNorm+ReLU, and post-learn ONNX export parity <= 1e-4."""
     import inspect
     from types import SimpleNamespace
-    from src.train_ppo import (
-        ActorFreezeWarmupCallback,
-        SlotSharedMCGGExtractor,
+    from src.rl_utils import (
         _arbitrate_final_best,
         _build_lr_schedule,
         _check_bc_quality_gate,
         _check_self_play_quality_gate,
+        _should_skip_periodic_eval,
+        _split_bc_train_val_indices,
+    )
+    from src.train_ppo import (
+        ActorFreezeWarmupCallback,
+        SlotSharedMCGGExtractor,
         _collect_bc_dataset,
         _compute_bc_category_accuracies,
         _export_policy_to_onnx,
@@ -1438,8 +1442,6 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         _load_existing_best_state,
         _resolve_effective_hw_params,
         _select_hw_tier_defaults,
-        _should_skip_periodic_eval,
-        _split_bc_train_val_indices,
         build_arg_parser,
     )
 
@@ -1980,7 +1982,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
 def verify_v266_replay_extractor(project_root: Path) -> Dict[str, Any]:
     """Verify offline passive src/replay_extractor.py state-diff action inference and .jsonl / .npz export without video files."""
     from src.replay_extractor import extract_trajectory_from_states
-    from src.train_ppo import _load_bc_replay_npz
+    from src.rl_utils import _load_bc_replay_npz
 
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     layout = get_action_layout(cfg)
@@ -3597,7 +3599,7 @@ def verify_v278_hotfix_invariants(project_root: Path) -> Dict[str, Any]:
     from src.card_engine import apply_card_effect, get_card_catalog, roll_card_offers
     from src.combat_sim import _build_actors
     from src.state_schema import encode_observation, get_action_layout, release_unit_to_pool
-    from src.train_ppo import _build_lr_schedule, _check_self_play_quality_gate
+    from src.rl_utils import _build_lr_schedule, _check_self_play_quality_gate
 
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
@@ -4374,6 +4376,202 @@ def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.8.1b Pre-Launch Hardening invariants (P1-1..P1-7, P2-1..P2-6 & 37-cmd v3.0.0 step-level pool 914)."""
+    import copy
+    import re
+    import tempfile
+
+    from src.config_loader import get_fast_bot_combat
+    from src.local_infer_runner import meta_hybrid_action
+    from src.rl_utils import (
+        assert_verify_ok_marker,
+        compute_baseline_cache_key,
+        get_git_commit_hash,
+        get_project_version,
+        resolve_baseline_relative_gate,
+        resolve_commander_pool,
+        resolve_max_episode_steps,
+        write_verify_ok_marker,
+    )
+    from src.train_ppo import _evaluate_baselines, _evaluate_policy, build_arg_parser
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+
+    # 1. Fast-combat default is strictly False even when key is removed from lobby_bots
+    cfg_stripped = copy.deepcopy(cfg)
+    cfg_stripped.raw.get("lobby_bots", {}).pop("fast_bot_vs_bot_combat", None)
+    _assert(
+        get_fast_bot_combat(cfg_stripped) is False,
+        "get_fast_bot_combat must default to False when key is absent",
+    )
+
+    # 2. Baseline-relative 'auto' gate resolution & float passthrough
+    bc_thr, bc_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.64, margin=0.30, mode="bc")
+    sp_thr, sp_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.48, margin=0.0, mode="self_play")
+    bc_fl, _ = resolve_baseline_relative_gate(5.2, baseline_avg_place=4.64, margin=0.30, mode="bc")
+    _assert(abs(bc_thr - 4.94) < 1e-6 and bc_meta["spec"] == "auto", f"BC auto gate mismatch: {bc_thr}, {bc_meta}")
+    _assert(abs(sp_thr - 4.48) < 1e-6 and sp_meta["spec"] == "auto", f"SP auto gate mismatch: {sp_thr}, {sp_meta}")
+    _assert(abs(bc_fl - 5.2) < 1e-6, f"Float gate passthrough mismatch: {bc_fl}")
+    pa = build_arg_parser().parse_args(["--bc-min-avg-place", "auto", "--self-play-min-avg-place", "auto", "--final-eval-episodes", "111"])
+    _assert(pa.bc_min_avg_place == "auto" and pa.self_play_min_avg_place == "auto" and pa.final_eval_episodes == 111, f"CLI auto gate parse failed: {pa}")
+    cache_k1 = compute_baseline_cache_key(cfg, base_seed=6000, episodes=37, stratify_commanders=True)
+    cfg_tr_diff = copy.deepcopy(cfg)
+    cfg_tr_diff.raw["training"]["bc_gate_margin"] = 0.99
+    cache_k2 = compute_baseline_cache_key(cfg_tr_diff, base_seed=6000, episodes=37, stratify_commanders=True)
+    _assert(cache_k1 == cache_k2, "Baseline cache key must ignore training-only block changes")
+
+    # 3. Commander-stratified eval assigns pool[i % len(pool)] identically for policy & baselines
+    class _DummyMaskedPolicy:
+        def predict(self, obs: Any, action_masks: Any = None, deterministic: bool = True) -> Tuple[int, None]:
+            if action_masks is not None:
+                for i, flag in enumerate(action_masks):
+                    if bool(flag):
+                        return i, None
+            return 0, None
+
+    cfg_v3 = copy.deepcopy(cfg)
+    cfg_v3.raw["obs_schema_version"] = "3.0.0"
+    pool_v3 = resolve_commander_pool(cfg_v3)
+    ev_pol = _evaluate_policy(_DummyMaskedPolicy(), cfg_v3, episodes=4, base_seed=8800, stratify_commanders=True)
+    ev_base = _evaluate_baselines(cfg_v3, episodes=4, base_seed=8800, stratify_commanders=True)
+    expected_cmds = sorted(pool_v3[:4])
+    _assert(
+        sorted(ev_pol["per_commander_avg_placement"].keys()) == expected_cmds,
+        f"Policy stratified eval commanders mismatch: {sorted(ev_pol['per_commander_avg_placement'].keys())} vs {expected_cmds}",
+    )
+    for bname, bstats in ev_base.items():
+        _assert(
+            sorted(bstats["per_commander_avg_placement"].keys()) == expected_cmds,
+            f"Baseline {bname} stratified eval commanders mismatch: {sorted(bstats['per_commander_avg_placement'].keys())} vs {expected_cmds}",
+        )
+        _assert(bstats["worst_commander_avg_place"] is not None and bstats["eval_cap_hits"] == 0, f"Baseline {bname} missing worst_commander or hit cap: {bstats}")
+    _assert(ev_pol["worst_commander_avg_place"] is not None and ev_pol["eval_cap_hits"] == 0, f"Policy eval cap hits or missing worst_commander: {ev_pol}")
+
+    # 4. Zero absolute OS paths in configs/*.json and db/*.json
+    abs_re = re.compile(r"^[A-Za-z]:[\\/]|^/(?:content|mnt|home|Users)\b")
+    abs_hits: List[str] = []
+    for folder in ("configs", "db"):
+        for jf in sorted((project_root / folder).glob("*.json")):
+            jdata = json.loads(jf.read_text(encoding="utf-8"))
+
+            def _scan_abs(obj: Any, path: str = "") -> None:
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        _scan_abs(v, f"{path}.{k}" if path else str(k))
+                elif isinstance(obj, list):
+                    for idx, v in enumerate(obj):
+                        _scan_abs(v, f"{path}[{idx}]")
+                elif isinstance(obj, str) and abs_re.search(obj):
+                    abs_hits.append(f"{jf.name}:{path}={obj}")
+
+            _scan_abs(jdata)
+    _assert(len(abs_hits) == 0, f"Absolute OS paths found in configs/db JSON: {abs_hits[:5]}")
+
+    # 5. project_version present and written to a metrics stub
+    pv = get_project_version(cfg)
+    git_sha = get_git_commit_hash(project_root)
+    _assert(pv == "2.8.1b", f"Expected project_version=='2.8.1b', got {pv!r}")
+    metrics_stub = {"project_version": pv, "git_commit": git_sha}
+    _assert(metrics_stub["project_version"] == "2.8.1b" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+
+    # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
+    with tempfile.TemporaryDirectory() as tmp_d:
+        tmp_ckpt = Path(tmp_d) / "checkpoints"
+        missing_raised = False
+        try:
+            assert_verify_ok_marker(tmp_ckpt, expected_git_commit="abc1234")
+        except RuntimeError:
+            missing_raised = True
+        _assert(missing_raised, "assert_verify_ok_marker must raise when .verify_ok.json is missing")
+
+        marker_p = write_verify_ok_marker(tmp_ckpt, cfg, git_commit="abc1234")
+        loaded_m = assert_verify_ok_marker(tmp_ckpt, expected_git_commit="abc1234")
+        _assert(marker_p.exists() and loaded_m["project_version"] == pv and loaded_m["git_commit"] == "abc1234", f"Bad marker payload: {loaded_m}")
+
+        stale_raised = False
+        try:
+            assert_verify_ok_marker(tmp_ckpt, expected_git_commit="deadbeef")
+        except RuntimeError:
+            stale_raised = True
+        _assert(stale_raised, "assert_verify_ok_marker must raise when git_commit is stale")
+
+    # 7. Dynamic episode step-cap helper
+    max_ep_steps = resolve_max_episode_steps(cfg)
+    expected_cap = int(cfg.board["max_rounds"]) * (int(cfg.economy["max_prep_actions_per_round"]) + int(cfg.raw["training"]["episode_step_margin"]))
+    _assert(max_ep_steps == expected_cap and max_ep_steps == 832, f"Unexpected resolve_max_episode_steps: {max_ep_steps} vs {expected_cap}")
+
+    # 8. Legacy "2.6.3" -> 21 commanders / obs_n=1712; "3.0.0" -> 37 commanders / obs_n=1759
+    cfg_263 = copy.deepcopy(cfg)
+    cfg_263.raw["obs_schema_version"] = "2.6.3"
+    pool_263 = resolve_commander_pool(cfg_263)
+    _assert(len(pool_263) == 21 and get_observation_size(cfg_263) == 1712, f"2.6.3 invariant failed: len={len(pool_263)}, obs={get_observation_size(cfg_263)}")
+    _assert(len(pool_v3) == 37 and get_observation_size(cfg_v3) == 1759, f"3.0.0 invariant failed: len={len(pool_v3)}, obs={get_observation_size(cfg_v3)}")
+
+    # 9. Round-limit tiebreak modes (optimistic vs pessimistic)
+    ranks_by_mode: Dict[str, int] = {}
+    for tb_mode in ("optimistic", "pessimistic"):
+        cfg_tb = copy.deepcopy(cfg)
+        cfg_tb.combat["max_round_tiebreak"] = tb_mode
+        tb_env = MCGGSimEnv(config=cfg_tb, seed=2820)
+        tb_env.reset(seed=2820)
+        assert tb_env.state is not None and tb_env.lobby is not None
+        tb_env.state.round_num = int(cfg_tb.board["max_rounds"])
+        tb_env.state.card_phase_active = False
+        tb_env.state.hp = 50
+        for bi, b in enumerate(tb_env.lobby.bots):
+            b.alive = (bi == 0)
+            b.hp = 50 if bi == 0 else 0
+        # Put player on a Go Go Box round or win combat so hp stays tied at 50 if creep/box; force box round index
+        tb_env._box_round_indices.add(tb_env.state.round_num)
+        _, _, term_tb, _, info_tb = tb_env.step(0)
+        _assert(term_tb, f"Tiebreak test did not terminate at max_rounds for mode={tb_mode}")
+        ranks_by_mode[tb_mode] = int(info_tb["placement"])
+    _assert(
+        ranks_by_mode["optimistic"] == 1 and ranks_by_mode["pessimistic"] == 2,
+        f"Expected optimistic=1 / pessimistic=2 on equal-HP tie, got {ranks_by_mode}",
+    )
+
+    # 10. Full 37-commander v3.0.0 step-by-step pool conservation stress (exact 914 at every step)
+    expected_pool = sum(int(cfg_v3.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg_v3.units)
+    _assert(expected_pool == 914, f"Expected 914 shared pool, got {expected_pool}")
+    stress_env = MCGGSimEnv(config=cfg_v3, seed=28200)
+    total_stress_steps = 0
+    for idx_c, cid in enumerate(pool_v3):
+        _, s_info = stress_env.reset(seed=28200 + idx_c, options={"commander_id": cid})
+        done_s = False
+        steps_s = 0
+        while not done_s and steps_s < max_ep_steps:
+            assert stress_env.state is not None
+            acct = _total_pool_copies_accounted(stress_env)
+            _assert(acct == 914, f"Pool conservation violated for cmd={cid} step={steps_s}: {acct} != 914")
+            for u in cfg_v3.units:
+                rem = int(stress_env.state.pool_remaining.get(u.id, 0))
+                cap = int(cfg_v3.pool_sizes_by_cost.get(u.cost, 10))
+                _assert(0 <= rem <= cap, f"Pool bounds violated for {u.id}: {rem} not in [0, {cap}]")
+            act_s = meta_hybrid_action(stress_env.state, s_info["action_mask"], cfg_v3)
+            _, _, term_s, trunc_s, s_info = stress_env.step(int(act_s))
+            done_s = term_s or trunc_s
+            steps_s += 1
+            total_stress_steps += 1
+        _assert(done_s, f"37-cmd pool stress ep for {cid} hit step cap {max_ep_steps}")
+        _assert(_total_pool_copies_accounted(stress_env) == 914, f"End-of-episode pool != 914 for cmd={cid}")
+
+    return {
+        "status": "passed",
+        "fast_bot_combat_default_false_verified": True,
+        "auto_baseline_gates_and_cache_verified": True,
+        "commander_stratified_eval_parity_verified": True,
+        "zero_absolute_paths_in_configs_and_db_verified": True,
+        "project_version_and_git_commit_stub_verified": pv,
+        "verify_ok_marker_gate_verified": True,
+        "resolve_max_episode_steps": max_ep_steps,
+        "dual_obs_schema_263_300_verified": True,
+        "max_round_tiebreak_modes_verified": ranks_by_mode,
+        "pool_914_step_by_step_37_commanders_v300_steps": total_stress_steps,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -4400,6 +4598,7 @@ def main() -> None:
         "v279_card_and_teacher_calibration": verify_v279_card_and_teacher_calibration(project_root),
         "v280_v30_prep_suite": verify_v280_v30_prep_suite(project_root),
         "v281_golden_freeze": verify_v281_golden_freeze(project_root),
+        "v282_prelaunch_hardening": verify_v282_prelaunch_hardening(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

@@ -417,14 +417,14 @@ def inspect_teacher_privileged_step(
     absent: List[str] = []
     obs_ver = config.obs_schema_version
     cmd_skill_idx = int(action_layout["cmd_skill_idx"])
-    card_pick_1 = int(action_layout["card_pick_1_idx"])
-    card_pick_2 = int(action_layout["card_pick_2_idx"])
-    card_reroll = int(action_layout["card_reroll_idx"])
-    buy_start = int(action_layout["buy_start"])
-    buy_end = buy_start + int(action_layout["shop_slots"])
+    card_offset = int(action_layout["card_offset"])
+    card_actions = (card_offset, card_offset + 1, card_offset + 2)
+    shop_slots = int(action_layout["shop_slots"])
+    buy_start = 1
+    buy_end = buy_start + shop_slots
 
     # In v2.6.3, specific Go Go Card offer IDs (score_card_offer uses exact card effects) are only coarse-encoded
-    if getattr(state, "card_phase_active", False) and action in (card_pick_1, card_pick_2, card_reroll):
+    if getattr(state, "card_phase_active", False) and action in card_actions:
         if obs_ver == "2.6.3":
             absent.append("current_card_offer_ids_fine_effects")
         else:
