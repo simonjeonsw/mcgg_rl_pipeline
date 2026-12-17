@@ -1,92 +1,92 @@
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.9)
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.1b)
 
-> **작성 기준:** `C:\Users\User\Documents\mcgg_rl_pipeline` 실제 구현 코드(`v2.7.9`, Pre-Fresh-Training 카드 정밀 보정 + 28종 시너지 지정 크리스탈 + 21/21 지휘관 전용·변환 카드 + 12/16 공식 패치 + BC 카드 평가기 + resume 코사인 LR 핫픽스), 마스터 DB, `verification/verify_pipeline.py` (Exit Code `0`), 및 `v2.7.5`~`v2.7.6` Ablation(630판×4) 실측 결과 기준
+> **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.1b` Pre-Launch Hardening: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 지휘관 층화 평가 + `auto` 베이스라인 상대 게이트 + Colab `.verify_ok.json` 하드게이트), 마스터 DB, 및 `verification/verify_pipeline.py` (**21/21 Suites Exit Code `0`**) 기준
 
 ---
 
 ## 1. 프로젝트 개요 및 안전 경계 (Safety & Design Principles)
 
-* **목적:** Magic Chess: Go Go(MCGG)의 실제 규칙과 데이터를 기반으로 Google Colab에서 강화학습(`MaskablePPO` + BC Warm-Start + Self-Play) 에이전트를 학습시키고, 로컬에서는 게임 프로세스 메모리/바이너리를 건드리지 않는 **읽기 전용 어드바이저(실시간 추천 HUD 오버레이)**로 활용하는 End-to-End 파이프라인 구축.
+* **목적:** Magic Chess: Go Go(MCGG)의 실제 규칙과 데이터를 기반으로 Google Colab에서 강화학습(`MaskablePPO` + BC Warm-Start + Multi-Checkpoint Self-Play) 에이전트를 학습시키고, 로컬에서는 게임 프로세스 메모리/바이너리를 건드리지 않는 **읽기 전용 어드바이저(실시간 추천 HUD 오버레이)**로 활용하는 End-to-End 파이프라인 구축.
 * **엄격한 안전 경계:**
   * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 절대 금지.
-  * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제).
-  * 모든 밸런스 수치는 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
-  * 동결 스키마/불변식: `schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
+  * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제 — `src/cv_stub_and_guard.py` 수정 금지).
+  * 모든 밸런스 수치·게이트 마진·해석 전투 파라미터·경로 정규화 규칙은 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
+  * 동결 스키마/불변식: `project_version = "2.8.1b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
 
 ---
 
-## 2. 시스템 구성 (파일별 최신 현황, v2.7.9)
+## 2. 시스템 구성 (파일별 최신 현황, v2.8.1b)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: 전체 규칙, 7+ 피처 플래그, 21명 지휘관 파라미터(12/16 패치: `Gusion` 설명 동기화, `Ruby` 낫 `1.9`/`0.45`), **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=176`, `ocr_corrupted=0`, 28종 `grant_specific_crystal_synergy` Badge/Blessing, 유한 2라운드 `temp_gold_per_round`, `commander_shield_gain`, `random_gold_choices`, 21/21 대칭 `exclusive_commander_id` + `Alice`/`Lunox`/`Ruby` `exclude_commander_id` 일반→전용 변환, `min_round=7`, 13종 `synergy_modifier`, 12종 `hero_modifier`), 보정된 성급별 영웅 스킬 계수(`Aldous` `shield_basis="atk"`, `Karina` `3.88/4.39`, `Irithel` `3.21`, 1★ 무변경), `Titan` 4/6티어 조정, 6종 아이템 아키타입 + 4대 코어 아이템 패시브, 불/물 배틀스펠, `max_prep_actions_per_round = 22`, 배치-정렬 보상 저장.
-* **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종(핵심/플렉스 유닛, 목표 시너지, 메인 캐리, 권장 배치). `MetaCompBot`과 실시간 오버레이 목표 덱 가이드가 공유.
-* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표(상점 5칸, 벤치 8칸, 보드, 라운드 필, 골드/HP/레벨, 장비 선택 팝업, 지휘관 스킬 버튼).
-* **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ 실측, 53/53 마나 실측, 공식 영문 명칭), `synergies_db.json`(20종), `commanders_db.json`(21명, Ling 포함), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`.
+* **`configs/mcgg_config.json`**: `project_version = "2.8.1b"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin, self_play_gate_margin, episode_step_margin}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`) 및 `db_path_normalization` 규칙 저장.
+* **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종 (`MetaCompBot`과 실시간 오버레이 목표 덱 가이드 공유).
+* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
+* **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ + 53/53 마나, OCR `"0/0"` 완전 제거), `synergies_db.json`(20종, 상대 `icon_path`), `commanders_db.json`(37명, 상대 `source_image`), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`. **모든 JSON/CSV에서 OS 절대경로 0건.**
 
 ### B. 시뮬레이션, 전투 & RL 엔진 (`src/`)
-* **`src/state_schema.py`**: `obs_n = 1712`, `action_n = 65` 동결 스키마, `legal_action_mask`(풀벤치 자동합체, 보드 회수/매도, 포메이션 전환, 장비/크리스탈/카드/지휘관 액티브 스킬 `action=64`, Alice `2★+` `alice_stackable` 판정), 공용 캐리 3템 몰아주기 선택기(`select_optimal_item_target`), 방진 포메이션 배치기(`apply_team_formation`, 대-암살자 미끼 `(0,6)` / 캐리 `(0,0)`).
-* **`src/sim_env.py`**: 8인 공유 풀(`914`장 보존 + 4G/5G 3★ 미러 클론 오버플로우 추적), 본인 3★ 보유 유닛 상점 개인 제외, Stage II/III/IV 초이스 매직 크리스탈(제한 5시너지 제외 + 구간 돌파 우선), Alice `1★` 합체 우선 및 `2★+` 직접 스택 규칙.
-* **`src/combat_sim.py`**: `7×6` 충돌 없는 공간 틱(`0.5s`) 전투, `DEF/(DEF+120)` 방어 공식, `>= 20.0s` 오버타임 가속 + 치유 50% 감쇠, 안정 인덱스 `locked_target_idx` 포커스 파이어, 22+ 검증 전투 메커니즘(10-FAIRY TAIL 원소비, 10-Starbelle 3빔, 6종 Titan 슈퍼메카 특성, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 양쪽 치명타 우산 1 HP 생존).
-* **`src/commander_engine.py` & `src/card_engine.py`**: 21명 전 지휘관(액티브 10 + 패시브 11) 및 212장 Go Go Card(`176`장 활성, 시너지 지정 크리스탈, 유한 Payday, 지휘관 실드, 일반→전용 카드 변환, 공용 설정 기반 카드 평가기 `score_card_offer`) 생명주기 관리.
-* **`src/lobby_bots.py` & `src/meta_comps.py`**: EconomyBot(페어 유지 + 대-암살자 스카우팅) + MetaCompBot(시즌 8 메타 덱 추구) + ONNX Self-Play 봇 혼합 로비.
-* **`src/train_ppo.py`**: `SlotSharedMCGGExtractor`(LayerNorm + 점유 마스킹 + ReLU), 분리형 Actor/Critic 추출기, 에피소드 분할 `AdamW` BC Warm-Start(`MetaHybridBaseline` 기본 티처) + Pre-PPO 품질 게이트 + Actor-Freeze 코사인 LR + 50판 동일 시드 Best 중재 + ONNX Self-Play 품질 게이트 + `opset 17` ONNX export.
-* **`src/synergy_experiment.py`**: 2-Stage CRN 병렬 지휘관×시너지(21×20 = 420셀, 14,910판) 실험기.
+* **`src/config_loader.py` & `src/rl_utils.py`**: `get_fast_bot_combat()` (`False` 기본값), 필수 `rewards` 키 엄격 검증, 그리고 torch-free 유틸리티(`resolve_commander_pool`, `resolve_max_episode_steps`, `write/assert_verify_ok_marker`, `resolve_baseline_relative_gate`, `compute_baseline_cache_key`, `_build_lr_schedule`, `_split_bc_train_val_indices`, `inspect_teacher_privileged_step`).
+* **`src/state_schema.py`**: 이중 동결 관측 스키마(`2.6.3`→`1712`, `3.0.0`→`1759`: 37지휘관 + 2×12 카드 오퍼 + 7엠블럼), `resolve_obs_schema_for_onnx`, `action_n = 65`, `legal_action_mask`, `select_optimal_item_target`, `apply_team_formation`.
+* **`src/sim_env.py`**: 8인 공유 풀(`914`장 보존 + 4G/5G 3★ 미러 클론 오버플로우 추적), 엄격한 `rewards[...]` 읽기, `combat.max_round_tiebreak` (`optimistic`/`pessimistic`), `resolve_commander_pool` 기반 스키마 안전 샘플링, 본인 3★ 상점 개인 제외.
+* **`src/combat_sim.py`**: `7×6` 충돌 없는 공간 틱(`0.5s`) 전투, **물리(`physical_atk`) vs 마법(`magic_atk`) 공격력 및 스킬 피해 타입 완전 분리**, **연속 서브틱 공격 누적기(`attack_accum`, `max_attacks_per_tick=6`)**, `DEF/(DEF+120)`, `>= 20.0s` 오버타임 가속 + 치유 50% 감쇠, 포커스 파이어, 4대 코어 아이템 패시브, `angela`/`freya`/`miya`/`odette`/`lukas`/`kagura` 포함 37지휘관 전투 훅.
+* **`src/commander_engine.py` & `src/card_engine.py`**: 37명 전 지휘관(액티브 16 + 패시브 21) 및 212장 Go Go Card(`195`장 활성, `score_card_offer`) 생명주기 관리.
+* **`src/lobby_bots.py` & `src/meta_comps.py`**: EconomyBot + MetaCompBot + ONNX Self-Play 봇 혼합 로비; `fast_combat` 해석 상수 config화 및 기본 `exact spatial` 강제.
+* **`src/train_ppo.py`**: `SlotSharedMCGGExtractor`(LayerNorm + 점유 마스킹 + ReLU), 분리형 Actor/Critic 추출기, 층화 37지휘관 BC(`--bc-episodes 1110`, `teacher_observability_report`), 베이스라인 상대 `auto` 품질 게이트(`baseline_cache.json` 캐싱), 지휘관 층화 주기 평가(`37`판) 및 최종 중재(`--final-eval-episodes 111`, `worst_commander_avg_place` 기록), 멀티 체크포인트 Self-Play 풀(`pool_size=4`), `--fast-bot-combat` 학습 전용 분리, `project_version`/`git_commit` 내장 `opset 17` ONNX export.
+* **`scripts/calibrate_fast_combat.py` & `scripts/normalize_db_paths.py`**: 오프라인 300판 정확전투 vs 빠른전투 통계 보정(95% CI + 2-표본 KS) 및 config 기반 경로 정규화기.
 
 ### C. 로컬 추론, 실시간 CV & 오버레이 (`src/`)
-* **`src/local_infer_runner.py`**: `onnxruntime` 추론 + 1-Step 결정론적 준비 단계 Lookahead(`--lookahead-k`, `--lookahead-margin`) + **v2.7.5 3중 게이트 신뢰도 시너지 프라이어**(`target_active_rate >= 0.40`, `delta_vs_free >= 0.15`, `t_stat_vs_free >= 1.50`, `conf_scale = min(1.0, t_stat/2.5)`, 매도 스래싱 가드 `-0.5 * eff_w`) + 21명 동일시드 지휘관 벤치마크 CLI.
-* **`src/cv_adapter.py` & `src/overlay_advisor.py`**: 53유닛/20시너지 템플릿 매칭, 라운드/골드/HP/레벨 OCR, 연결요소 기반 `1★/2★/3★` 성급 판별(실제 스크린샷 `24/24` 1★, `Angela 2★`, `Cici 3★` 검증), `PREP`/`COMBAT`/`GO_GO_BOX` 모드 전환, Win32 클릭스루(`F8`) HUD 오버레이(활성률 `>= 40%` Top-3 시너지 + `[+Δ]` 유의 태그, 목표 메타 덱 및 배치 가이드, 장비/지휘관 스킬 알림).
-* **`src/replay_extractor.py`**: 오프라인 `.mp4`/프레임 수동 리플레이에서 상태 차분으로 합법 행동(`0..64`)을 역추론해 BC 학습용 `.jsonl`/`.npz` 추출.
-* **`verification/verify_pipeline.py`**: 학습 코드와 완전히 분리된 통합 검증 스위트 (현재 **Exit Code `0`**).
+* **`src/local_infer_runner.py` & `src/synergy_experiment.py`**: `--obs-schema-version` 지원 + ONNX 자동감지, 1-Step Lookahead + 3중 게이트 신뢰도 시너지 프라이어, 2-Stage CRN 병렬 시너지 실험기.
+* **`src/cv_adapter.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`**: 53유닛/20시너지 매칭, 라운드 OCR, 연결요소 1★/2★/3★ 판별, Win32 클릭스루(`F8`) HUD 오버레이(`[LOW CV CONF]` 신뢰도 게이트, 37지휘관 선택기, `--obs-schema-version` 지원), 오프라인 리플레이 추출기.
+* **`verification/verify_pipeline.py`**: **21개 스위트** 통합 검증 (현재 **Exit Code `0`**, 체크포인트/학습 텔레메트리 비의존).
 
 ---
 
-## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint)
+## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint, v2.8.1b / v3.0.0)
 
 ```text
 [1. Offline Data & Rules]
-  db/ (53 Heroes, 20 Synergies, 21 Commanders, 7 Emblems, 212 Cards, 155 Items)
-  configs/ (mcgg_config.json, meta_comps.json, cv_rois.json)
+  db/ (53 Heroes, 20 Synergies, 37 Commanders, 7 Emblems, 212 Cards, 155 Items — 0 absolute paths)
+  configs/ (mcgg_config.json [v2.8.1b], meta_comps.json, cv_rois.json)
                                    │
                                    ▼
-[2. Colab GPU RL Training (colab_bootstrap.ipynb)]
-  MCGGSimEnv (obs=1712, act=65, 914 pool)
-    ──▶ Stage 1: MetaHybrid BC (600 ep) ──▶ Actor-Freeze + Cosine MaskablePPO (1M steps)
-    ──▶ Stage 2: ONNX Self-Play (+500k steps, Quality-Gated)
-    ──▶ checkpoints/best/ppo_mcgg_best.onnx (50-ep AvgPlace 2.34 / Top4 84% / Win1 52%)
+[2. Colab GPU RL Training (colab_bootstrap.ipynb — Hard-Gated by .verify_ok.json)]
+  MCGGSimEnv (obs_schema_version="3.0.0" -> obs=1759, act=65, 914 pool, 37 Commanders)
+    ──▶ Verify Cell (21/21 Exit 0 -> writes checkpoints/.verify_ok.json stamped with HEAD)
+    ──▶ Stage 1: Stratified MetaHybrid BC (1110 ep = 37×30) ──▶ auto BC Gate
+                 ──▶ 120k Actor-Freeze + Cosine MaskablePPO (1.8M steps, --fast-bot-combat train-only,
+                     --eval-episodes 37, --final-eval-episodes 111, exact spatial eval)
+    ──▶ Stage 2: Multi-Checkpoint Self-Play League (+800k steps, pool=4, --self-play-min-avg-place auto,
+                 --aux-reward-scale-end 0.25, --final-eval-episodes 111, --auto-unassign)
+    ──▶ checkpoints/best/ppo_mcgg_best.onnx (metadata_props: project_version + git_commit)
                                    │
                                    ▼
-[3. Zero-Retraining Inference Boost & Experimentation]
-  synergy_experiment.py (14,910-ep 2-Stage CRN) ──▶ checkpoints/synergy_experiment.json
-  local_infer_runner.py (ONNX + k=3 Lookahead + 3-Gate Confidence Priors)
-                                   │
-                                   ▼
-[4. Local Advisory-Only Live HUD (launch_advisor.bat)]
-  Live Game Screen ──▶ cv_adapter.py (ROI/OCR/Star Detector)
-                   ──▶ cv_stub_and_guard.py (No Memory Read / No Auto-Input)
-                   ──▶ local_infer_runner.py (onnxruntime)
-                   ──▶ overlay_advisor.py (Win32 Click-Through HUD: Top-3 Actions + Meta Comp + Top-3 Synergies)
+[3. Post-Training Experimentation & Local Advisory-Only Live HUD (launch_advisor.bat)]
+  synergy_experiment.py (CRN Commander×Synergy) ──▶ checkpoints/synergy_experiment.json
+  Live Game Screen ──▶ cv_adapter.py ──▶ cv_stub_and_guard.py (advisory_only=True)
+                   ──▶ local_infer_runner.py (ONNX auto-schema + Lookahead + Priors)
+                   ──▶ overlay_advisor.py (Win32 Click-Through HUD + [LOW CV CONF] gate)
 ```
 
 ---
 
-## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.7.9)
+## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.8.1b)
 
-| 영역 | 완성도 | 구현 완료 및 검증 사항 | 남은 근사 / 보완 과제 |
-| :--- | :---: | :--- | :--- |
-| **정적 게임 DB (`db/`, `configs/`)** | **95%** | 53유닛(52/52 1/2/3★ + 53/53 마나), 20시너지, 21지휘관, 7엠블럼, 212카드, 155아이템, 시즌 8 메타 덱 10종 구축 완료. | 일부 특수 카드 세부 수치 및 패치 변동 시 주기적 갱신 필요. |
-| **경제·풀·지휘관·카드 (`sim_env`, `commander_engine`, `card_engine`)** | **95%** | Lv.3 시작, 914 공유풀 + 4G/5G·3★ 영웅증강 미러 오버플로우, 본인 3★ 상점 제외, 21명 전 지휘관(Alice 1★ 합체 우선 포함), **전체 212장 Go Go Card 카탈로그** + `hero_card_modifiers`, 7엠블럼, 불/물 배틀스펠, 초이스 크리스탈 구현. | 212장 전체 카드를 6대 표준 `obs_archetype_id`로 매핑해 `obs_n=1712` 동결; 일부 특수 지휘관 전용 카드는 동급 골드/스탯 파라미터로 근사; 7엠블럼은 전투 반영하되 관측 벡터 제외. |
-| **전투 시뮬레이션 (`combat_sim.py`)** | **85%** | `7×6` 공간 틱, `DEF/(DEF+120)`, `>=20s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, Kagura 유닛/지휘관 피해 우산 생존, 22+ 메커니즘 검증. | 53유닛 개별 투사체/범위 기하 대신 6종 스킬 템플릿(`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) + `0.5s` 틱 근사. |
-| **상대 모델 (`lobby_bots.py`, `meta_comps.py`)** | **88%** | 8인 공유 풀, EconomyBot(페어/대-암살자 스카우팅) + MetaCompBot(시즌 8 10덱) + ONNX Self-Play 봇 패리티 구현. | 인간 상위 티어의 실시간 상대 보드 역스카우팅/후반 배치 심리전은 2종 포메이션(기본/대-암살자) 수준으로 근사. |
-| **학습·추론·실험 (`train_ppo`, `local_infer_runner`, `synergy_experiment`)** | **95%** | Colab L4 Stage 1+2 완료(`ppo_mcgg.onnx`), 14,910판 CRN 실험, 1-Step Lookahead + 3중 게이트 신뢰도 프라이어 + 3-Way Ablation 검증 완료. | 현재 체크포인트(`ppo_mcgg.onnx`)는 v2.7.1 환경 학습본 → v2.7.5 환경 재학습 및 Lookahead의 `Alice`/`Franco`/`Wanwan` 평가 가중치 보정 여지 존재. |
-| **실시간 CV & 오버레이 (`cv_adapter`, `overlay_advisor`, `replay_extractor`)** | **85%** | 53유닛/20시너지 매칭, 라운드 OCR, 1★/2★/3★ 성급 판별, 장비 팝업/Go Go Box/드래그 오클루전 방어, 클릭스루 HUD, 오프라인 리플레이 추출기 검증. | 다양한 해상도/DPI/스킨 환경에서의 장시간 실전 인게임 스트레스 테스트 및 자동 ROI 보정 고도화. |
+| 영역 | 구현 및 검증 상태 | 남은 근사 / 보완 과제 |
+| :--- | :--- | :--- |
+| **정적 게임 DB (`db/`, `configs/`)** | 53유닛(52/52 1/2/3★ + 53/53 마나, OCR `"0/0"` 제거), 20시너지, **37지휘관**, **17전용아이템**, 7엠블럼, 212카드(`195` 활성), 155아이템, 시즌 8 메타 덱 10종 구축 완료. OS 절대경로 0건. | 공식 밸런스 패치 발생 시 `scripts/sync_*.py` 재실행 필요. |
+| **경제·풀·지휘관·카드 (`sim_env`, `commander_engine`, `card_engine`)** | `235 XP` 경제 패리티, 914 공유풀 + 4G/5G 미러 오버플로우, 본인 3★ 상점 제외, **37명 전 지휘관** 훅 검증, `195/212` 활성 카드 + `score_card_offer`. | `212`장 중 `17`장 특수/비로스터 카드는 `sim_enabled=false`; `v3.0.0`은 2×12 카드 오퍼 피처·7엠블럼·37지휘관을 직접 인코딩하되 개별 영웅/시너지 타깃 세부 효과는 요약 피처 사용 (`teacher_observability_report`로 진단). |
+| **전투 시뮬레이션 (`combat_sim.py`)** | `7×6` 공간 틱, 물/마 공격력·스킬 피해 타입 분리, 연속 서브틱 ASPD 누적기, `DEF/(DEF+120)`, `>=20s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, 22+ 메커니즘 검증. | 53유닛 개별 투사체/범위 기하 대신 파라미터화 스킬 템플릿 + `0.5s` 이동 그리드 근사. |
+| **학습·평가·보정 (`train_ppo`, `rl_utils`, `calibrate_fast_combat`)** | Colab `.verify_ok.json` 하드게이트, 베이스라인 상대 `auto` 품질 게이트, 지휘관 층화 주기(37판)/최종(111판) 평가, `worst_commander_avg_place` 추적, 오프라인 300판 빠른전투 통계 보정(95% CI + KS) 완비. | `v3.0.0` 신규 Colab 풀 학습(1.8M + 800k) 실행 전 상태; 실행 후 `checkpoints/env_versions.json` 기반 `requirements-colab.txt` 버전 고정 및 실측 KPI 검증 필요. |
+| **실시간 CV & 오버레이 (`cv_adapter`, `overlay_advisor`, `replay_extractor`)** | 53유닛/20시너지 매칭, 라운드 OCR, 1★/2★/3★ 판별, `[LOW CV CONF]` 신뢰도 게이트, ONNX 스키마 자동감지, 클릭스루 HUD, 오프라인 리플레이 추출기 검증. | 다양한 해상도/DPI/스킨 환경에서의 실전 인게임 스트레스 테스트 필요. |
 
 ---
 
-## 5. v2.7.5~v2.7.6 Ablation 실측 요약 (630판/런, 동일 시드 `5000..5029`)
+## 5. 참고: 역사적 v2.7.5~v2.7.6 Ablation 실측 (구형 `v2.7.1` 21지휘관 ONNX 기준)
 
-| 설정 | AvgPlace | Top4% | Win1% | Avg2★ | Avg3★ | AvgRew | 핵심 관찰 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **v2.7.5 Run A: Base (`k=1, prior=0.0`)** | 2.662 | 84.1% | 31.9% | 9.15 | 0.078 | +26.668 | Alice `1★` 합체 수정으로 `3.533 → 2.667` (+0.866, 21위→10위) |
-| **v2.7.5 Run B: LA Only (`k=3, m=0.65`)** | 2.622 | **85.4%** | 30.5% | 9.54 | **0.143** | +27.660 | `Avg3★ +83%`, `Aamon(+0.700)`/`Kagura(+0.400)`/`Layla(+0.367)` 강세 |
-| **v2.7.5 Run C: LA+Gated (`k=3, m=0.65, p=0.55`)** | **2.618** | 84.6% | **32.1%** | **9.63** | 0.141 | **+27.751** | 미통과 10명 `B→C = 0.000` 무회귀, `Alice(+0.467)`/`Franco(+0.200)`/`Layla(1.367)` 개선 |
-| **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 | `Wanwan(+0.533)`/`Minotaur(+0.634)`/`Alice(+0.467)`/`Lancelot(+0.166)` 회복; 구형 `v2.7.1` 정책의 액티브 스킬 오발로 `Aamon`/`Dyrroth`/`Franco` 하락 → Stage 3 Colab 적응 학습 필요 |
+> *참고: 아래 표는 `v2.8.0` 37지휘관/`235 XP` 개편 이전의 레거시 `v2.7.1` ONNX (`obs_n=1712`) 실측 기록입니다. 신규 `v3.0.0` (`obs_n=1759`) Colab 학습 완료 후 37지휘관 기준으로 재측정합니다.*
+
+| 설정 (`seed=5000..5029`, 21명 × 30판 = 630판/런) | AvgPlace | Top4% | Win1% | Avg2★ | Avg3★ | AvgRew |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **v2.7.5 Run A: Base (`k=1, prior=0.0`)** | 2.662 | 84.1% | 31.9% | 9.15 | 0.078 | +26.668 |
+| **v2.7.5 Run B: LA Only (`k=3, m=0.65`)** | 2.622 | **85.4%** | 30.5% | 9.54 | **0.143** | +27.660 |
+| **v2.7.5 Run C: LA+Gated (`k=3, m=0.65, p=0.55`)** | **2.618** | 84.6% | **32.1%** | **9.63** | 0.141 | **+27.751** |
+| **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 |
