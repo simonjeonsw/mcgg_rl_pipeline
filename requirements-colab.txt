@@ -1,4 +1,4 @@
-# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.1b+)
+# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2a+)
 # Pin exact versions from checkpoints/env_versions.json after the first verified Colab run.
 gymnasium
 stable-baselines3
@@ -6,5 +6,7 @@ sb3-contrib
 torch
 onnx
 onnxruntime
+opencv-python-headless
+pillow
 pyyaml
 numpy

@@ -30,6 +30,8 @@ if str(ROOT_DIR) not in sys.path:
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.local_infer_runner import meta_hybrid_action
 from src.rl_utils import (
+    SUPPORTED_OBS_SCHEMAS,
+    compute_fast_combat_config_fingerprint,
     get_git_commit_hash,
     get_project_version,
     resolve_commander_pool,
@@ -185,10 +187,12 @@ def calibrate_fast_combat(
 ) -> Dict[str, Any]:
     config = load_config(project_root / "configs" / "mcgg_config.json")
     config.raw["obs_schema_version"] = str(obs_schema_version)
-    cal_cfg = config.raw.get("lobby_bots", {}).get("fast_combat", {}).get("calibration", {})
-    max_place_diff = float(cal_cfg.get("max_agent_placement_diff", 0.15))
-    max_round_diff = float(cal_cfg.get("max_avg_round_diff", 0.75))
-    max_elim_ks = float(cal_cfg.get("max_elim_round_ks", 0.08))
+    cal_cfg = config.raw["lobby_bots"]["fast_combat"]["calibration"]
+    max_place_diff = float(cal_cfg["max_agent_placement_diff"])
+    max_round_diff = float(cal_cfg["max_avg_round_diff"])
+    max_elim_ks = float(cal_cfg["max_elim_round_ks"])
+    min_speedup = float(cal_cfg["min_speedup"])
+    config_fingerprint = compute_fast_combat_config_fingerprint(config, config.obs_schema_version)
 
     print(
         f"[calibrate_fast_combat] Starting N={episodes} eps/mode "
@@ -218,25 +222,28 @@ def calibrate_fast_combat(
         exact_res["elim_rounds_eliminated_only"], fast_res["elim_rounds_eliminated_only"]
     )
 
+    speedup = round(fast_res["steps_per_sec"] / max(1e-6, exact_res["steps_per_sec"]), 3)
     checks = {
         "agent_placement_diff_ok": abs(place_cmp["diff_fast_minus_exact"]) <= max_place_diff,
         "avg_round_diff_ok": abs(round_cmp["diff_fast_minus_exact"]) <= max_round_diff,
         "bot_elim_round_ks_ok": ks_all["ks_stat"] <= max_elim_ks,
+        "speedup_ok": bool(speedup >= min_speedup),
     }
     passed = all(checks.values())
-    speedup = round(fast_res["steps_per_sec"] / max(1e-6, exact_res["steps_per_sec"]), 3)
 
     report: Dict[str, Any] = {
         "calibrated_at_utc": datetime.now(timezone.utc).isoformat(),
         "project_version": get_project_version(config),
         "git_commit": get_git_commit_hash(project_root),
         "obs_schema_version": config.obs_schema_version,
+        "config_fingerprint": config_fingerprint,
         "episodes_per_mode": int(episodes),
         "base_seed": int(base_seed),
         "thresholds": {
             "max_agent_placement_diff": max_place_diff,
             "max_avg_round_diff": max_round_diff,
             "max_elim_round_ks": max_elim_ks,
+            "min_speedup": min_speedup,
         },
         "throughput": {
             "exact_steps_per_sec": exact_res["steps_per_sec"],
@@ -282,7 +289,7 @@ def main() -> None:
         "--obs-schema-version",
         type=str,
         default="3.0.0",
-        choices=["2.6.3", "3.0.0"],
+        choices=list(SUPPORTED_OBS_SCHEMAS),
         help="Observation schema version (default 3.0.0 for all 37 commanders).",
     )
     parser.add_argument(

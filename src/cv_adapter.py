@@ -243,6 +243,8 @@ class MCGGCVAdapter:
         return self._ocr
 
     def _load_synergy_templates(self) -> None:
+        if cv2 is None:
+            return
         search_dirs = [
             resolve_config_path(d, self.project_root)
             for d in self.roi_cfg.get("template_search_dirs", [])

@@ -32,6 +32,7 @@ os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.rl_utils import (
+    SUPPORTED_OBS_SCHEMAS,
     _arbitrate_final_best,
     _build_lr_schedule,
     _check_bc_quality_gate,
@@ -39,7 +40,9 @@ from src.rl_utils import (
     _load_bc_replay_npz,
     _should_skip_periodic_eval,
     _split_bc_train_val_indices,
+    assert_fast_combat_calibrated,
     compute_baseline_cache_key,
+    compute_commander_uncertainty_stats,
     get_git_commit_hash,
     get_project_version,
     inspect_teacher_privileged_step,
@@ -797,6 +800,7 @@ def _evaluate_policy(
     per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
     worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
     worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
+    cmd_unc = compute_commander_uncertainty_stats(cmd_places)
 
     return {
         "episodes": episodes,
@@ -813,7 +817,10 @@ def _evaluate_policy(
         "eval_cap_hits": eval_cap_hits,
         "worst_commander_id": worst_cmd_id,
         "worst_commander_avg_place": worst_cmd_avg,
+        "worst_commander_noise_floor": cmd_unc["worst_commander_noise_floor"],
         "per_commander_avg_placement": per_cmd_avg,
+        "per_commander_n": cmd_unc["per_commander_n"],
+        "per_commander_se": cmd_unc["per_commander_se"],
     }
 
 
@@ -889,6 +896,7 @@ def _evaluate_baselines(
         per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
         worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
         worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
+        cmd_unc = compute_commander_uncertainty_stats(cmd_places)
         results[name] = {
             "episodes": episodes,
             "stratified_commanders": bool(cmd_pool),
@@ -904,7 +912,10 @@ def _evaluate_baselines(
             "eval_cap_hits": eval_cap_hits,
             "worst_commander_id": worst_cmd_id,
             "worst_commander_avg_place": worst_cmd_avg,
+            "worst_commander_noise_floor": cmd_unc["worst_commander_noise_floor"],
             "per_commander_avg_placement": per_cmd_avg,
+            "per_commander_n": cmd_unc["per_commander_n"],
+            "per_commander_se": cmd_unc["per_commander_se"],
         }
     return results
 
@@ -1806,7 +1817,10 @@ def evaluate_checkpoint(
         "best_model_path": best_model_path,
         "best_onnx_path": best_onnx_path,
         "worst_commander_avg_place": eval_stats.get("worst_commander_avg_place"),
+        "worst_commander_noise_floor": eval_stats.get("worst_commander_noise_floor"),
         "per_commander_avg_placement": eval_stats.get("per_commander_avg_placement"),
+        "per_commander_n": eval_stats.get("per_commander_n"),
+        "per_commander_se": eval_stats.get("per_commander_se"),
         "post_train_eval_50_episodes": eval_stats,
         "baseline_comparison_50_episodes": baseline_stats,
     }
@@ -1844,6 +1858,7 @@ def train_ppo(
     obs_schema_version: Optional[str] = None,
     commander_sampling: str = "uniform",
     fast_bot_combat: bool = False,
+    allow_uncalibrated_fast_combat: bool = False,
     resume: bool = False,
     resume_checkpoint: Optional[str] = None,
     self_play_model: Optional[str] = None,
@@ -1939,6 +1954,28 @@ def train_ppo(
     log_dir.mkdir(parents=True, exist_ok=True)
     if int(self_play_pool_size) > 1:
         sp_pool_dir.mkdir(parents=True, exist_ok=True)
+
+    # Code-level calibration gate for experimental --fast-bot-combat BEFORE building training envs
+    uncalibrated_fast_combat_override = False
+    if fast_bot_combat:
+        if allow_uncalibrated_fast_combat:
+            uncalibrated_fast_combat_override = True
+            print(
+                "[train_ppo] WARNING: --allow-uncalibrated-fast-combat override is ENABLED! "
+                "Bypassing fast-combat calibration gate; training rollouts may suffer train/eval distribution shift."
+            )
+        else:
+            cal_payload = assert_fast_combat_calibrated(
+                ckpt_dir=ckpt_dir,
+                config=config,
+                obs_schema_version=config.obs_schema_version,
+                project_root=project_root,
+            )
+            print(
+                f"[train_ppo] Fast-combat calibration gate PASSED "
+                f"(speedup={cal_payload.get('throughput', {}).get('speedup_ratio')}x, "
+                f"commit={str(cal_payload.get('git_commit', ''))[:10]})."
+            )
 
     sample_env_dims = MCGGSimEnv(config=config, seed=seed)
     obs_dim = sample_env_dims.obs_n
@@ -2429,6 +2466,7 @@ def train_ppo(
         "obs_schema_version": config.obs_schema_version,
         "commander_sampling": commander_sampling,
         "fast_bot_combat_train_only": bool(fast_bot_combat),
+        "uncalibrated_fast_combat_override": bool(uncalibrated_fast_combat_override),
         "smart_bot_ratio": float(config.raw.get("lobby_bots", {}).get("smart_bot_ratio", 0.4)),
         "self_play_model": effective_sp_model,
         "self_play_ratio": effective_sp_ratio,
@@ -2478,7 +2516,10 @@ def train_ppo(
         "best_eval_avg_reward": round(eval_refresh_cb.best_avg_reward, 3),
         "worst_commander_id": best_eval_50.get("worst_commander_id"),
         "worst_commander_avg_place": best_eval_50.get("worst_commander_avg_place"),
+        "worst_commander_noise_floor": best_eval_50.get("worst_commander_noise_floor"),
         "per_commander_avg_placement": best_eval_50.get("per_commander_avg_placement"),
+        "per_commander_n": best_eval_50.get("per_commander_n"),
+        "per_commander_se": best_eval_50.get("per_commander_se"),
         "eval_cap_hits": int(best_eval_50.get("eval_cap_hits", 0)),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
@@ -2516,9 +2557,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--structured-obs-dropout", type=float, default=0.0, help="Sim-to-Real structured dropout prob masking exact hidden pool & opponent scouting channels during training (0.0 in eval).")
     parser.add_argument("--aux-reward-scale-end", type=float, default=1.0, help="Stage-2 linear annealing target for non-terminal auxiliary shaping rewards (1.0 -> end_scale; terminal placement_rewards unchanged).")
-    parser.add_argument("--obs-schema-version", type=str, default=None, choices=["2.6.3", "3.0.0"], help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
+    parser.add_argument("--obs-schema-version", type=str, default=None, choices=list(SUPPORTED_OBS_SCHEMAS), help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
     parser.add_argument("--commander-sampling", type=str, default="uniform", choices=["uniform", "adaptive"], help="Commander sampling during training rollouts ('uniform' or 'adaptive' up-weighting bottom-quartile commanders; eval is always uniform).")
-    parser.add_argument("--fast-bot-combat", action=argparse.BooleanOptionalAction, default=False, help="Use calibrated fast analytic bot-vs-bot combat in TRAINING envs only (eval envs ALWAYS use exact spatial combat).")
+    parser.add_argument("--fast-bot-combat", action=argparse.BooleanOptionalAction, default=False, help="Experimental: use calibrated fast analytic bot-vs-bot combat in TRAINING envs only (guarded by checkpoints/fast_combat_calibration.json; eval envs ALWAYS use exact spatial combat).")
+    parser.add_argument("--allow-uncalibrated-fast-combat", action="store_true", default=False, help="Override fast-combat calibration gate for experimental runs only (logs loud warning + uncalibrated_fast_combat_override=True).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
@@ -2592,6 +2634,7 @@ def main() -> None:
         obs_schema_version=args.obs_schema_version,
         commander_sampling=args.commander_sampling,
         fast_bot_combat=args.fast_bot_combat,
+        allow_uncalibrated_fast_combat=args.allow_uncalibrated_fast_combat,
         resume=args.resume,
         resume_checkpoint=args.resume_checkpoint,
         self_play_model=args.self_play_model,

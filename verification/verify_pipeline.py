@@ -1424,6 +1424,7 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
     import inspect
     from types import SimpleNamespace
     from src.rl_utils import (
+        SUPPORTED_OBS_SCHEMAS,
         _arbitrate_final_best,
         _build_lr_schedule,
         _check_bc_quality_gate,
@@ -1780,181 +1781,239 @@ def verify_v264_training_and_onnx(project_root: Path) -> Dict[str, Any]:
         _bad_branch_raised = True
     _assert(_bad_branch_raised, "_extract_branch_features must raise ValueError for unsupported branch names")
 
-    # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX export numerical parity check (<= 1e-4)
+    # 6. Full PyTorch + MaskablePPO rollout & post-learn() ONNX opset 17 export numerical parity check (<= 1e-4) across ALL SUPPORTED_OBS_SCHEMAS ("2.6.3" -> 1712 & "3.0.0" -> 1759)
+    from src.state_schema import get_observation_layout
+
+    expected_dims_by_schema = {"2.6.3": 1712, "3.0.0": 1759}
+    for _sv in SUPPORTED_OBS_SCHEMAS:
+        _cfg_chk = copy.deepcopy(cfg)
+        _cfg_chk.raw["obs_schema_version"] = _sv
+        _obs_n_chk = get_observation_size(_cfg_chk)
+        _act_n_chk = get_action_space_size(_cfg_chk)
+        _assert(
+            _obs_n_chk == expected_dims_by_schema[_sv] and _act_n_chk == 65,
+            f"Schema {_sv} dim invariant failed: obs_n={_obs_n_chk}, act_n={_act_n_chk}",
+        )
+        _lay_chk = get_observation_layout(_cfg_chk)
+        _assert(
+            _lay_chk["shop_offset"] == _lay_chk["base_dim"]
+            and _lay_chk["bench_offset"] == _lay_chk["shop_offset"] + _lay_chk["shop_slots"] * _lay_chk["shop_slot_dim"]
+            and _lay_chk["board_offset"] == _lay_chk["bench_offset"] + _lay_chk["bench_size"] * _lay_chk["bench_slot_dim"]
+            and _lay_chk["tail_offset"] == _lay_chk["board_offset"] + _lay_chk["max_board_slots"] * _lay_chk["board_slot_dim"]
+            and _lay_chk["tail_offset"] + _lay_chk["tail_dim"] == _obs_n_chk
+            and _lay_chk["total"] == _obs_n_chk,
+            f"SlotSharedMCGGExtractor layout partition mismatch for schema {_sv}: {_lay_chk} vs {_obs_n_chk}",
+        )
+
     onnx_test_report: Dict[str, Any]
     try:
         import numpy as np  # type: ignore
         import onnxruntime as ort  # type: ignore
         import torch  # type: ignore
         from sb3_contrib import MaskablePPO  # type: ignore
-        from stable_baselines3.common.callbacks import BaseCallback  # type: ignore
+        from stable_baselines3.common.callbacks import BaseCallback, CallbackList  # type: ignore
         from stable_baselines3.common.vec_env import DummyVecEnv  # type: ignore
-        from src.state_schema import get_observation_layout
         from src.train_ppo import _make_masked_env, _pretrain_behavior_cloning
         import onnx as _onnx_chk  # type: ignore  # noqa: F401
     except ImportError as exc:
-        onnx_test_report = {"status": "skipped_missing_optional_rl_deps", "reason": str(exc)}
+        onnx_test_report = {
+            "status": "skipped_missing_optional_rl_deps",
+            "reason": str(exc),
+            "schemas_verified": [],
+        }
     else:
-        obs_layout = get_observation_layout(cfg)
-        with tempfile.TemporaryDirectory() as tmp:
-            td = Path(tmp)
-            rollout_onnx = td / "rollout_export.onnx"
-            post_onnx = td / "post_learn_export.onnx"
+        import warnings as _warnings
 
-            vec_env = DummyVecEnv([_make_masked_env(cfg, seed=4242)])
-            policy_kwargs: Dict[str, Any] = {
-                "features_extractor_class": SlotSharedMCGGExtractor,
-                "features_extractor_kwargs": {
-                    "features_dim": 256,
-                    "base_dim": obs_layout["base_dim"],
-                    "shop_offset": obs_layout["shop_offset"],
-                    "shop_slots": obs_layout["shop_slots"],
-                    "shop_slot_dim": obs_layout["shop_slot_dim"],
-                    "bench_offset": obs_layout["bench_offset"],
-                    "bench_size": obs_layout["bench_size"],
-                    "bench_slot_dim": obs_layout["bench_slot_dim"],
-                    "board_offset": obs_layout["board_offset"],
-                    "max_board_slots": obs_layout["max_board_slots"],
-                    "board_slot_dim": obs_layout["board_slot_dim"],
-                    "tail_offset": obs_layout["tail_offset"],
-                    "tail_dim": obs_layout["tail_dim"],
-                    "slot_hidden": 64,
-                    "use_layer_norm": True,
-                    "mask_empty_slots": True,
-                },
-                "share_features_extractor": False,
-                "net_arch": {"pi": [256, 128], "vf": [256, 128]},
-                "activation_fn": torch.nn.ReLU,
-            }
-            model = MaskablePPO(
-                policy="MlpPolicy",
-                env=vec_env,
-                n_steps=16,
-                batch_size=8,
-                n_epochs=2,
-                learning_rate=_build_lr_schedule(3e-4, "cosine"),
-                clip_range=0.15,
-                policy_kwargs=policy_kwargs,
-                device="cpu",
-                seed=4242,
-                verbose=0,
-            )
-            ln_count = sum(1 for m in model.policy.pi_features_extractor.modules() if isinstance(m, torch.nn.LayerNorm))
-            _assert(ln_count == 8, f"Expected 8 LayerNorm modules in SlotSharedMCGGExtractor, got {ln_count}")
+        schemas_report: Dict[str, Dict[str, Any]] = {}
+        for schema_ver in SUPPORTED_OBS_SCHEMAS:
+            cfg_s = copy.deepcopy(cfg)
+            cfg_s.raw["obs_schema_version"] = schema_ver
+            obs_n_s = get_observation_size(cfg_s)
+            act_n_s = get_action_space_size(cfg_s)
             _assert(
-                model.policy.pi_features_extractor is not model.policy.vf_features_extractor,
-                "share_features_extractor=False failed to decouple pi and vf feature extractors",
+                obs_n_s == expected_dims_by_schema[schema_ver] and act_n_s == 65,
+                f"Schema {schema_ver} dim mismatch: obs_n={obs_n_s}, act_n={act_n_s}",
             )
-            # Verify empty-slot invariance AND single-branch _extract_branch_features (zero UserWarning, Tensor return for pi & vf)
-            import warnings as _warnings
+            obs_layout = get_observation_layout(cfg_s)
+            _assert(
+                obs_layout["shop_offset"] == obs_layout["base_dim"]
+                and obs_layout["bench_offset"] == obs_layout["shop_offset"] + obs_layout["shop_slots"] * obs_layout["shop_slot_dim"]
+                and obs_layout["board_offset"] == obs_layout["bench_offset"] + obs_layout["bench_size"] * obs_layout["bench_slot_dim"]
+                and obs_layout["tail_offset"] == obs_layout["board_offset"] + obs_layout["max_board_slots"] * obs_layout["board_slot_dim"]
+                and obs_layout["tail_offset"] + obs_layout["tail_dim"] == obs_n_s
+                and obs_layout["total"] == obs_n_s,
+                f"SlotSharedMCGGExtractor layout slice gap/overlap for {schema_ver}: {obs_layout}",
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                td = Path(tmp)
+                rollout_onnx = td / f"rollout_export_{schema_ver}.onnx"
+                post_onnx = td / f"post_learn_export_{schema_ver}.onnx"
 
-            with torch.no_grad():
-                model.policy.set_training_mode(False)
-                z_a = torch.zeros((2, obs_n), dtype=torch.float32)
-                z_b = z_a.clone()
-                # Corrupt payload (indices 1..) of empty shop slot 0 (occ=0) & empty board slot 0 (occ=0)
-                z_b[:, obs_layout["shop_offset"] + 1 : obs_layout["shop_offset"] + 10] = 0.77
-                z_b[:, obs_layout["board_offset"] + 1 : obs_layout["board_offset"] + 10] = 0.55
-                f_a = model.policy.pi_features_extractor(z_a)
-                f_b = model.policy.pi_features_extractor(z_b)
-                _assert(float((f_a - f_b).abs().max().item()) < 1e-6, "Empty-slot occupancy masking leaked non-zero empty-slot payload!")
-
-                with _warnings.catch_warnings(record=True) as _ext_warns:
-                    _warnings.simplefilter("always")
-                    feat_pi = _extract_branch_features(model.policy, z_a, branch="pi")
-                    feat_vf = _extract_branch_features(model.policy, z_a, branch="vf")
-                _assert(isinstance(feat_pi, torch.Tensor) and tuple(feat_pi.shape) == (2, 256), f"Unexpected pi branch feature output: {type(feat_pi)}")
-                _assert(isinstance(feat_vf, torch.Tensor) and tuple(feat_vf.shape) == (2, 256), f"Unexpected vf branch feature output: {type(feat_vf)}")
-                _ext_uwarns = [str(w.message) for w in _ext_warns if issubclass(w.category, UserWarning)]
-                _assert(len(_ext_uwarns) == 0, f"_extract_branch_features emitted unexpected UserWarning(s): {_ext_uwarns}")
-
-            # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO (must emit ZERO UserWarnings)
-            with _warnings.catch_warnings(record=True) as _bc_warns:
-                _warnings.simplefilter("always")
-                bc_smoke = _pretrain_behavior_cloning(
-                    model=model,
-                    config=cfg,
-                    bc_episodes=4,
-                    bc_epochs=2,
-                    bc_critic_epochs=2,
-                    bc_lr=1e-3,
-                    bc_batch_size=64,
-                    bc_teacher="smart_reroll",
-                    bc_val_ratio=0.25,
-                    bc_weight_decay=1e-4,
+                vec_env = DummyVecEnv([_make_masked_env(cfg_s, seed=4242)])
+                policy_kwargs: Dict[str, Any] = {
+                    "features_extractor_class": SlotSharedMCGGExtractor,
+                    "features_extractor_kwargs": {
+                        "features_dim": 256,
+                        "base_dim": obs_layout["base_dim"],
+                        "shop_offset": obs_layout["shop_offset"],
+                        "shop_slots": obs_layout["shop_slots"],
+                        "shop_slot_dim": obs_layout["shop_slot_dim"],
+                        "bench_offset": obs_layout["bench_offset"],
+                        "bench_size": obs_layout["bench_size"],
+                        "bench_slot_dim": obs_layout["bench_slot_dim"],
+                        "board_offset": obs_layout["board_offset"],
+                        "max_board_slots": obs_layout["max_board_slots"],
+                        "board_slot_dim": obs_layout["board_slot_dim"],
+                        "tail_offset": obs_layout["tail_offset"],
+                        "tail_dim": obs_layout["tail_dim"],
+                        "slot_hidden": 64,
+                        "use_layer_norm": True,
+                        "mask_empty_slots": True,
+                    },
+                    "share_features_extractor": False,
+                    "net_arch": {"pi": [256, 128], "vf": [256, 128]},
+                    "activation_fn": torch.nn.ReLU,
+                }
+                model = MaskablePPO(
+                    policy="MlpPolicy",
+                    env=vec_env,
+                    n_steps=16,
+                    batch_size=8,
+                    n_epochs=2,
+                    learning_rate=_build_lr_schedule(3e-4, "cosine"),
+                    clip_range=0.15,
+                    policy_kwargs=policy_kwargs,
+                    device="cpu",
                     seed=4242,
-                    eval_episodes=1,
-                    verbose=False,
+                    verbose=0,
                 )
-            _bc_ext_uwarns = [
-                str(w.message)
-                for w in _bc_warns
-                if issubclass(w.category, UserWarning) and "features_extractor" in str(w.message)
-            ]
-            _assert(len(_bc_ext_uwarns) == 0, f"Decoupled BC emitted features_extractor UserWarning(s): {_bc_ext_uwarns}")
-            _assert(int(bc_smoke.get("samples", 0)) > 0 and int(bc_smoke.get("val_samples", 0)) > 0, f"BC val split failed: {bc_smoke}")
-            _assert(bc_smoke.get("optimizer") == "AdamW" and bc_smoke.get("best_val_epoch") in (1, 2), f"BC AdamW/best_val metadata missing: {bc_smoke}")
-            _assert(isinstance(bc_smoke.get("val_category_accuracies"), dict), f"Missing val_category_accuracies: {bc_smoke}")
-            _assert(
-                bc_smoke.get("critic_final_mse") is not None and math.isfinite(float(bc_smoke["critic_final_mse"])),
-                f"BC critic warm-up missing finite MSE: {bc_smoke}",
-            )
-            _assert(
-                all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
-                "pi_features_extractor parameters were left frozen after BC critic warm-up",
-            )
+                ln_count = sum(1 for m in model.policy.pi_features_extractor.modules() if isinstance(m, torch.nn.LayerNorm))
+                _assert(ln_count == 8, f"[{schema_ver}] Expected 8 LayerNorm modules in SlotSharedMCGGExtractor, got {ln_count}")
+                _assert(
+                    model.policy.pi_features_extractor is not model.policy.vf_features_extractor,
+                    f"[{schema_ver}] share_features_extractor=False failed to decouple pi and vf feature extractors",
+                )
 
-            rollout_exported = {"done": False}
+                # Verify empty-slot invariance AND single-branch _extract_branch_features (zero UserWarning)
+                with torch.no_grad():
+                    model.policy.set_training_mode(False)
+                    z_a = torch.zeros((2, obs_n_s), dtype=torch.float32)
+                    z_b = z_a.clone()
+                    z_b[:, obs_layout["shop_offset"] + 1 : obs_layout["shop_offset"] + 10] = 0.77
+                    z_b[:, obs_layout["board_offset"] + 1 : obs_layout["board_offset"] + 10] = 0.55
+                    f_a = model.policy.pi_features_extractor(z_a)
+                    f_b = model.policy.pi_features_extractor(z_b)
+                    _assert(
+                        float((f_a - f_b).abs().max().item()) < 1e-6,
+                        f"[{schema_ver}] Empty-slot occupancy masking leaked non-zero empty-slot payload!",
+                    )
 
-            class _RolloutExportCallback(BaseCallback):
-                def _on_step(self) -> bool:
-                    if not rollout_exported["done"] and self.num_timesteps >= 4:
-                        res_p = _export_policy_to_onnx(self.model, obs_n, rollout_onnx)
-                        _assert(res_p is not None and rollout_onnx.exists(), "Rollout ONNX export failed")
-                        rollout_exported["done"] = True
-                    return True
+                    with _warnings.catch_warnings(record=True) as _ext_warns:
+                        _warnings.simplefilter("always")
+                        feat_pi = _extract_branch_features(model.policy, z_a, branch="pi")
+                        feat_vf = _extract_branch_features(model.policy, z_a, branch="vf")
+                    _assert(isinstance(feat_pi, torch.Tensor) and tuple(feat_pi.shape) == (2, 256), f"[{schema_ver}] Unexpected pi branch feature output: {type(feat_pi)}")
+                    _assert(isinstance(feat_vf, torch.Tensor) and tuple(feat_vf.shape) == (2, 256), f"[{schema_ver}] Unexpected vf branch feature output: {type(feat_vf)}")
+                    _ext_uwarns = [str(w.message) for w in _ext_warns if issubclass(w.category, UserWarning)]
+                    _assert(len(_ext_uwarns) == 0, f"[{schema_ver}] _extract_branch_features emitted unexpected UserWarning(s): {_ext_uwarns}")
 
-            from stable_baselines3.common.callbacks import CallbackList  # type: ignore
+                # Smoke-test Episode-Split AdamW Actor + Decoupled Critic BC pretraining on 4 episodes before PPO
+                with _warnings.catch_warnings(record=True) as _bc_warns:
+                    _warnings.simplefilter("always")
+                    bc_smoke = _pretrain_behavior_cloning(
+                        model=model,
+                        config=cfg_s,
+                        bc_episodes=4,
+                        bc_epochs=2,
+                        bc_critic_epochs=2,
+                        bc_lr=1e-3,
+                        bc_batch_size=64,
+                        bc_teacher="smart_reroll",
+                        bc_val_ratio=0.25,
+                        bc_weight_decay=1e-4,
+                        seed=4242,
+                        eval_episodes=1,
+                        verbose=False,
+                    )
+                _bc_ext_uwarns = [
+                    str(w.message)
+                    for w in _bc_warns
+                    if issubclass(w.category, UserWarning) and "features_extractor" in str(w.message)
+                ]
+                _assert(len(_bc_ext_uwarns) == 0, f"[{schema_ver}] Decoupled BC emitted features_extractor UserWarning(s): {_bc_ext_uwarns}")
+                _assert(int(bc_smoke.get("samples", 0)) > 0 and int(bc_smoke.get("val_samples", 0)) > 0, f"[{schema_ver}] BC val split failed: {bc_smoke}")
+                _assert(bc_smoke.get("optimizer") == "AdamW" and bc_smoke.get("best_val_epoch") in (1, 2), f"[{schema_ver}] BC AdamW/best_val metadata missing: {bc_smoke}")
+                _assert(isinstance(bc_smoke.get("val_category_accuracies"), dict), f"[{schema_ver}] Missing val_category_accuracies: {bc_smoke}")
+                _assert(
+                    bc_smoke.get("critic_final_mse") is not None and math.isfinite(float(bc_smoke["critic_final_mse"])),
+                    f"[{schema_ver}] BC critic warm-up missing finite MSE: {bc_smoke}",
+                )
+                _assert(
+                    all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
+                    f"[{schema_ver}] pi_features_extractor parameters were left frozen after BC critic warm-up",
+                )
 
-            freeze_smoke_cb = ActorFreezeWarmupCallback(freeze_steps=8, verbose=0)
-            # Runs rollout + real MaskablePPO gradient update with actor-freeze warmup & rollout export
-            model.learn(total_timesteps=16, callback=CallbackList([_RolloutExportCallback(), freeze_smoke_cb]))
-            vec_env.close()
-            _assert(rollout_exported["done"], "Rollout ONNX export callback did not execute")
-            _assert(
-                freeze_smoke_cb.is_frozen is False
-                and freeze_smoke_cb.unfreeze_count >= 1
-                and all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
-                "ActorFreezeWarmupCallback failed to unfreeze after real MaskablePPO.learn()",
-            )
+                rollout_exported = {"done": False}
 
-            # Immediately export after model.learn() (previously crashed with RuntimeError on non-leaf tensors)
-            post_res = _export_policy_to_onnx(model, obs_n, post_onnx)
-            _assert(post_res is not None and post_onnx.exists(), "Post-learn ONNX export failed")
+                class _RolloutExportCallback(BaseCallback):
+                    def _on_step(self) -> bool:
+                        if not rollout_exported["done"] and self.num_timesteps >= 4:
+                            res_p = _export_policy_to_onnx(self.model, obs_n_s, rollout_onnx)
+                            _assert(res_p is not None and rollout_onnx.exists(), f"[{schema_ver}] Rollout ONNX export failed")
+                            rollout_exported["done"] = True
+                        return True
 
-            # Numerical parity check on BOTH real (partially empty) and completely empty slot observations within 1e-4
-            empty_obs = np.zeros((1, obs_n), dtype=np.float32)
-            sample_batch = np.concatenate([np.asarray(bc_sr["obs"][:3], dtype=np.float32), empty_obs], axis=0)
-            with torch.no_grad():
-                model.policy.set_training_mode(False)
-                obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
-                feats = _extract_branch_features(model.policy, obs_t, branch="pi")
-                lat_pi = model.policy.mlp_extractor.forward_actor(feats)
-                pt_logits = model.policy.action_net(lat_pi).cpu().numpy()
+                freeze_smoke_cb = ActorFreezeWarmupCallback(freeze_steps=8, verbose=0)
+                model.learn(total_timesteps=16, callback=CallbackList([_RolloutExportCallback(), freeze_smoke_cb]))
+                vec_env.close()
+                _assert(rollout_exported["done"], f"[{schema_ver}] Rollout ONNX export callback did not execute")
+                _assert(
+                    freeze_smoke_cb.is_frozen is False
+                    and freeze_smoke_cb.unfreeze_count >= 1
+                    and all(p.requires_grad for p in model.policy.pi_features_extractor.parameters()),
+                    f"[{schema_ver}] ActorFreezeWarmupCallback failed to unfreeze after real MaskablePPO.learn()",
+                )
 
-            sess = ort.InferenceSession(str(post_onnx), providers=["CPUExecutionProvider"])
-            ort_logits = sess.run(["action_logits"], {"obs": sample_batch})[0]
-            max_abs_diff = float(np.max(np.abs(pt_logits - ort_logits)))
-            _assert(max_abs_diff < 1e-4, f"ONNX vs PyTorch logit drift too large: {max_abs_diff}")
+                post_res = _export_policy_to_onnx(model, obs_n_s, post_onnx)
+                _assert(post_res is not None and post_onnx.exists(), f"[{schema_ver}] Post-learn ONNX export failed")
 
-            onnx_test_report = {
-                "status": "passed",
-                "zero_userwarning_decoupled_bc": True,
-                "rollout_export_ok": True,
-                "post_learn_export_ok": True,
-                "max_abs_logit_diff": round(max_abs_diff, 8),
-                "bc_smoke_accuracy": bc_smoke.get("final_accuracy"),
-            }
+                # Numerical parity check on BOTH real (partially empty) and completely empty slot observations within 1e-4
+                if schema_ver == cfg.obs_schema_version:
+                    real_obs = np.asarray(bc_sr["obs"][:3], dtype=np.float32)
+                else:
+                    bc_schema_samples = _collect_bc_dataset(cfg_s, episodes=1, teacher="smart_reroll", base_seed=11500)
+                    real_obs = np.asarray(bc_schema_samples["obs"][:3], dtype=np.float32)
+                empty_obs = np.zeros((1, obs_n_s), dtype=np.float32)
+                sample_batch = np.concatenate([real_obs, empty_obs], axis=0)
+                with torch.no_grad():
+                    model.policy.set_training_mode(False)
+                    obs_t = torch.as_tensor(sample_batch, dtype=torch.float32, device=model.device)
+                    feats = _extract_branch_features(model.policy, obs_t, branch="pi")
+                    lat_pi = model.policy.mlp_extractor.forward_actor(feats)
+                    pt_logits = model.policy.action_net(lat_pi).cpu().numpy()
+
+                sess = ort.InferenceSession(str(post_onnx), providers=["CPUExecutionProvider"])
+                ort_logits = sess.run(["action_logits"], {"obs": sample_batch})[0]
+                max_abs_diff = float(np.max(np.abs(pt_logits - ort_logits)))
+                _assert(max_abs_diff < 1e-4, f"[{schema_ver}] ONNX vs PyTorch logit drift too large: {max_abs_diff}")
+
+                schemas_report[schema_ver] = {
+                    "obs_n": int(obs_n_s),
+                    "action_n": int(act_n_s),
+                    "max_abs_diff": round(max_abs_diff, 8),
+                    "bc_smoke_accuracy": bc_smoke.get("final_accuracy"),
+                }
+
+        onnx_test_report = {
+            "status": "passed",
+            "schemas_verified": list(SUPPORTED_OBS_SCHEMAS),
+            "schemas": schemas_report,
+            "zero_userwarning_decoupled_bc": True,
+            "rollout_export_ok": True,
+            "post_learn_export_ok": True,
+            "max_abs_logit_diff": round(max(v["max_abs_diff"] for v in schemas_report.values()), 8),
+            "bc_smoke_accuracy": schemas_report[SUPPORTED_OBS_SCHEMAS[0]].get("bc_smoke_accuracy"),
+        }
 
     return {
         "status": "passed",
@@ -4384,6 +4443,7 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
 
     from src.local_infer_runner import meta_hybrid_action
     from src.rl_utils import (
+        SUPPORTED_OBS_SCHEMAS,
         assert_verify_ok_marker,
         compute_baseline_cache_key,
         get_fast_bot_combat,
@@ -4474,9 +4534,9 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     # 5. project_version present and written to a metrics stub
     pv = get_project_version(cfg)
     git_sha = get_git_commit_hash(project_root)
-    _assert(pv == "2.8.2", f"Expected project_version=='2.8.2', got {pv!r}")
+    _assert(pv == "2.8.2a", f"Expected project_version=='2.8.2a', got {pv!r}")
     metrics_stub = {"project_version": pv, "git_commit": git_sha}
-    _assert(metrics_stub["project_version"] == "2.8.2" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+    _assert(metrics_stub["project_version"] == "2.8.2a" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
 
     # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
     with tempfile.TemporaryDirectory() as tmp_d:
@@ -4488,13 +4548,19 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
             missing_raised = True
         _assert(missing_raised, "assert_verify_ok_marker must raise when .verify_ok.json is missing")
 
-        marker_p = write_verify_ok_marker(tmp_ckpt, cfg, git_commit="abc1234")
+        marker_p = write_verify_ok_marker(
+            tmp_ckpt,
+            cfg,
+            obs_schema_versions_verified=list(SUPPORTED_OBS_SCHEMAS),
+            skipped_suites=[],
+            git_commit="abc1234",
+        )
         loaded_m = assert_verify_ok_marker(tmp_ckpt, expected_git_commit="abc1234")
         _assert(
             marker_p.exists()
             and loaded_m["project_version"] == pv
             and loaded_m["git_commit"] == "abc1234"
-            and loaded_m.get("obs_schema_versions_verified") == ["2.6.3", "3.0.0"],
+            and loaded_m.get("obs_schema_versions_verified") == list(SUPPORTED_OBS_SCHEMAS),
             f"Bad marker payload: {loaded_m}",
         )
 
@@ -4801,13 +4867,293 @@ def verify_v282_live_cv_obs_integrity(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.8.2a fast-combat calibration gate, self-attesting verify report/skip enforcement, SUPPORTED_OBS_SCHEMAS SSOT, and commander uncertainty telemetry."""
+    import copy
+    import math
+    import tempfile
+
+    from src.config_loader import validate_config_dict
+    from src.rl_utils import (
+        SUPPORTED_OBS_SCHEMAS,
+        assert_fast_combat_calibrated,
+        assert_verify_ok_marker,
+        collect_skipped_suites,
+        compute_commander_uncertainty_stats,
+        compute_fast_combat_config_fingerprint,
+        evaluate_verify_enforcement,
+        get_git_commit_hash,
+        write_verify_ok_marker,
+    )
+    from src.train_ppo import build_arg_parser
+    from scripts.calibrate_fast_combat import SUPPORTED_OBS_SCHEMAS as CAL_SCHEMAS
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    cal_cfg = cfg.raw["lobby_bots"]["fast_combat"]["calibration"]
+    _assert(
+        abs(float(cal_cfg["max_agent_placement_diff"]) - 0.15) < 1e-9
+        and abs(float(cal_cfg["max_avg_round_diff"]) - 0.75) < 1e-9
+        and abs(float(cal_cfg["max_elim_round_ks"]) - 0.08) < 1e-9
+        and abs(float(cal_cfg["min_speedup"]) - 1.25) < 1e-9,
+        f"Unexpected fast_combat.calibration thresholds: {cal_cfg}",
+    )
+
+    # Reject config missing required min_speedup key
+    bad_raw = copy.deepcopy(cfg.raw)
+    bad_raw["lobby_bots"]["fast_combat"]["calibration"].pop("min_speedup", None)
+    missing_min_speedup_raised = False
+    try:
+        validate_config_dict(bad_raw)
+    except ValueError:
+        missing_min_speedup_raised = True
+    _assert(missing_min_speedup_raised, "validate_config_dict must reject missing min_speedup")
+
+    # (a) & (b) Fast-combat calibration gate & fingerprint/speedup_ok checks
+    fp_300 = compute_fast_combat_config_fingerprint(cfg, "3.0.0")
+    fp_263 = compute_fast_combat_config_fingerprint(cfg, "2.6.3")
+    _assert(len(fp_300) == 64 and fp_300 != fp_263, "Config fingerprints must be valid sha256 and schema-sensitive")
+    cfg_mut = copy.deepcopy(cfg)
+    cfg_mut.raw["lobby_bots"]["fast_combat"]["survivor_frac_base"] = 0.55
+    _assert(
+        compute_fast_combat_config_fingerprint(cfg_mut, "3.0.0") != fp_300,
+        "Config fingerprint must change when fast_combat parameters change",
+    )
+
+    valid_cal = {
+        "project_version": "2.8.2a",
+        "git_commit": "abc1234567890",
+        "obs_schema_version": "3.0.0",
+        "config_fingerprint": fp_300,
+        "thresholds": dict(cal_cfg),
+        "throughput": {"speedup_ratio": 1.42},
+        "checks": {
+            "agent_placement_diff_ok": True,
+            "avg_round_diff_ok": True,
+            "bot_elim_round_ks_ok": True,
+            "speedup_ok": True,
+        },
+        "passed": True,
+    }
+    with tempfile.TemporaryDirectory() as tmp_d:
+        td = Path(tmp_d)
+        # Missing file raises
+        missing_cal_raised = False
+        try:
+            assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="abc1234567890")
+        except RuntimeError:
+            missing_cal_raised = True
+        _assert(missing_cal_raised, "assert_fast_combat_calibrated must raise when JSON is missing")
+
+        cal_file = td / "fast_combat_calibration.json"
+        # Valid fixture passes
+        cal_file.write_text(json.dumps(valid_cal), encoding="utf-8")
+        ok_res = assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="abc1234567890")
+        _assert(ok_res["passed"] is True, "Valid calibration fixture must pass gate")
+
+        # Each failure condition must raise RuntimeError
+        bad_cases = {
+            "passed_false": {**valid_cal, "passed": False},
+            "stale_commit": {**valid_cal, "git_commit": "deadbeef00000"},
+            "stale_fingerprint": {**valid_cal, "config_fingerprint": fp_263},
+            "speedup_false": {
+                **valid_cal,
+                "checks": {**valid_cal["checks"], "speedup_ok": False},
+            },
+        }
+        for cname, cpayload in bad_cases.items():
+            cal_file.write_text(json.dumps(cpayload), encoding="utf-8")
+            raised = False
+            try:
+                assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="abc1234567890")
+            except RuntimeError:
+                raised = True
+            _assert(raised, f"assert_fast_combat_calibrated failed to reject case={cname}")
+
+    # (c) Honest marker attestation: reject missing/empty obs_schema_versions_verified, non-empty skips, missing "3.0.0"
+    with tempfile.TemporaryDirectory() as tmp_m:
+        tm = Path(tmp_m)
+        missing_arg_raised = False
+        try:
+            write_verify_ok_marker(tm, cfg, git_commit="abc1234")  # type: ignore[call-arg]
+        except TypeError:
+            missing_arg_raised = True
+        _assert(missing_arg_raised, "write_verify_ok_marker must require obs_schema_versions_verified")
+
+        empty_schemas_raised = False
+        try:
+            write_verify_ok_marker(tm, cfg, obs_schema_versions_verified=[], skipped_suites=[], git_commit="abc1234")
+        except ValueError:
+            empty_schemas_raised = True
+        _assert(empty_schemas_raised, "write_verify_ok_marker must reject empty obs_schema_versions_verified")
+
+        # Marker with skip -> rejected when require_zero_skips=True
+        write_verify_ok_marker(
+            tm,
+            cfg,
+            obs_schema_versions_verified=["2.6.3"],
+            skipped_suites=[{"suite": "v264_training_and_onnx", "path": "v264_training_and_onnx.onnx_post_learn_export_test", "status": "skipped_missing_optional_rl_deps"}],
+            git_commit="abc1234",
+        )
+        skip_rejected = False
+        try:
+            assert_verify_ok_marker(tm, expected_git_commit="abc1234", require_zero_skips=True)
+        except RuntimeError:
+            skip_rejected = True
+        _assert(skip_rejected, "assert_verify_ok_marker must reject non-empty skipped_suites when require_zero_skips=True")
+
+        schema_rejected = False
+        try:
+            assert_verify_ok_marker(tm, expected_git_commit="abc1234", required_schema="3.0.0")
+        except RuntimeError:
+            schema_rejected = True
+        _assert(schema_rejected, "assert_verify_ok_marker must reject missing '3.0.0' when required_schema='3.0.0'")
+
+        # Marker with both schemas & zero skips -> passes strict check
+        write_verify_ok_marker(
+            tm,
+            cfg,
+            obs_schema_versions_verified=list(SUPPORTED_OBS_SCHEMAS),
+            skipped_suites=[],
+            git_commit="abc1234",
+            require_all_schemas=True,
+        )
+        strict_ok = assert_verify_ok_marker(
+            tm,
+            expected_git_commit="abc1234",
+            required_schema="3.0.0",
+            require_zero_skips=True,
+            require_all_schemas=True,
+        )
+        _assert(strict_ok["skipped_suites"] == [] and strict_ok["obs_schema_versions_verified"] == ["2.6.3", "3.0.0"], "Strict marker assertion failed")
+
+    # (d) Recursive skip-collector + --strict-skips / --require-rl-deps enforcement on synthetic nested reports
+    synth_report = {
+        "project_root": ".",
+        "config": {"status": "passed"},
+        "v264_training_and_onnx": {
+            "status": "passed",
+            "onnx_post_learn_export_test": {
+                "status": "skipped_missing_optional_rl_deps",
+                "schemas_verified": [],
+            },
+        },
+        "cv_adapter_and_overlay": {"status": "skipped_missing_optional_cv_deps"},
+    }
+    found_skips = collect_skipped_suites(synth_report)
+    _assert(len(found_skips) == 2, f"Expected 2 recursive skips (nested + top-level), got {found_skips}")
+    _assert(
+        any(e["path"] == "v264_training_and_onnx.onnx_post_learn_export_test" for e in found_skips)
+        and any(e["suite"] == "cv_adapter_and_overlay" for e in found_skips),
+        f"Missing expected skip paths: {found_skips}",
+    )
+    synth_summary = {"skipped_suites": found_skips, "onnx_parity_schemas_passed": []}
+    ok_strict_none, fails_none = evaluate_verify_enforcement(synth_summary, strict_skips=True, allowed_skips=())
+    _assert(not ok_strict_none and len(fails_none) >= 1, "strict_skips must fail on disallowed nested skips")
+    ok_strict_partial, _ = evaluate_verify_enforcement(synth_summary, strict_skips=True, allowed_skips=("v264_training_and_onnx",))
+    _assert(not ok_strict_partial, "strict_skips must still fail when cv_adapter_and_overlay is not allowed")
+    ok_strict_all, _ = evaluate_verify_enforcement(
+        synth_summary,
+        strict_skips=True,
+        allowed_skips=("v264_training_and_onnx.onnx_post_learn_export_test", "cv_adapter_and_overlay"),
+    )
+    _assert(ok_strict_all, "strict_skips should pass when all nested/top-level skips are explicitly allowed")
+    ok_req_rl, _ = evaluate_verify_enforcement(synth_summary, require_rl_deps=True)
+    _assert(not ok_req_rl, "require_rl_deps must fail when RL parity was skipped")
+    ok_full_clean, _ = evaluate_verify_enforcement(
+        {"skipped_suites": [], "onnx_parity_schemas_passed": list(SUPPORTED_OBS_SCHEMAS)},
+        require_rl_deps=True,
+        strict_skips=True,
+    )
+    _assert(ok_full_clean, "Clean full verification summary must pass require_rl_deps + strict_skips")
+
+    # (e) SUPPORTED_OBS_SCHEMAS SSOT & CLI flags & colab_bootstrap retirement check
+    _assert(SUPPORTED_OBS_SCHEMAS == ("2.6.3", "3.0.0") and CAL_SCHEMAS is SUPPORTED_OBS_SCHEMAS, "SUPPORTED_OBS_SCHEMAS SSOT mismatch")
+    parsed_args = build_arg_parser().parse_args([])
+    _assert(parsed_args.fast_bot_combat is False and parsed_args.allow_uncalibrated_fast_combat is False, "Unexpected default fast-combat CLI flags")
+    parsed_override = build_arg_parser().parse_args(["--fast-bot-combat", "--allow-uncalibrated-fast-combat"])
+    _assert(parsed_override.fast_bot_combat is True and parsed_override.allow_uncalibrated_fast_combat is True, "Failed to parse --allow-uncalibrated-fast-combat")
+    nb_txt = (project_root / "colab_bootstrap.ipynb").read_text(encoding="utf-8")
+    _assert("--fast-bot-combat" not in nb_txt, "colab_bootstrap.ipynb must not contain --fast-bot-combat")
+    _assert("verify_report.json" in nb_txt and "--require-rl-deps" in nb_txt and "--strict-skips" in nb_txt, "colab_bootstrap.ipynb missing strict verify_report.json wiring")
+
+    # (f) compute_commander_uncertainty_stats deterministic verification
+    fixture = {
+        "cmd_a": [1.0, 3.0, 5.0],  # mean=3.0, sample_std=2.0, se=2/sqrt(3)=1.1547
+        "cmd_b": [2.0, 4.0, 6.0],  # mean=4.0, sample_std=2.0, se=1.1547
+        "cmd_c": [3.0, 5.0, 7.0],  # mean=5.0, sample_std=2.0, se=1.1547
+        "cmd_single": [4.0],       # n=1 -> se=None
+    }
+    unc = compute_commander_uncertainty_stats(fixture)
+    expected_se = round(2.0 / math.sqrt(3.0), 4)
+    _assert(
+        unc["per_commander_n"] == {"cmd_a": 3, "cmd_b": 3, "cmd_c": 3, "cmd_single": 1}
+        and unc["per_commander_se"]["cmd_a"] == expected_se
+        and unc["per_commander_se"]["cmd_single"] is None
+        and abs(float(unc["pooled_within_commander_std"]) - 2.0) < 1e-4
+        and float(unc["worst_commander_noise_floor"]) > 4.0,
+        f"Unexpected commander uncertainty telemetry: {unc}",
+    )
+
+    return {
+        "status": "passed",
+        "fast_combat_calibration_gate_verified": True,
+        "config_fingerprint_and_speedup_ok_verified": True,
+        "honest_marker_attestation_verified": True,
+        "recursive_skip_collector_and_enforcement_verified": True,
+        "supported_obs_schemas_ssot_verified": list(SUPPORTED_OBS_SCHEMAS),
+        "colab_fast_combat_retired_verified": True,
+        "commander_uncertainty_telemetry_verified": {
+            "sample_se": expected_se,
+            "noise_floor": unc["worst_commander_noise_floor"],
+        },
+        "git_commit_checked": get_git_commit_hash(project_root)[:10],
+    }
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
+    from datetime import datetime, timezone
+    from src.rl_utils import (
+        collect_skipped_suites,
+        evaluate_verify_enforcement,
+        get_git_commit_hash,
+        get_project_version,
+    )
+
+    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2.8.2a).")
     parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument(
+        "--report-path",
+        type=str,
+        default=None,
+        help="Path to write structured verify_report.json (default <project_root>/checkpoints/verify_report.json).",
+    )
+    parser.add_argument(
+        "--require-rl-deps",
+        action="store_true",
+        help="Fail with non-zero exit if RL/ONNX parity was skipped or did not verify all SUPPORTED_OBS_SCHEMAS.",
+    )
+    parser.add_argument(
+        "--strict-skips",
+        action="store_true",
+        help="Fail with non-zero exit if ANY suite or nested check reports a skipped_* status not listed in --allowed-skips.",
+    )
+    parser.add_argument(
+        "--allowed-skips",
+        action="append",
+        default=[],
+        help="Comma-separated or repeated suite/check names permitted when --strict-skips is enabled.",
+    )
     args = parser.parse_args()
 
+    allowed_skips: List[str] = []
+    for raw_item in args.allowed_skips or []:
+        for tok in str(raw_item).split(","):
+            t = tok.strip()
+            if t:
+                allowed_skips.append(t)
+
     project_root = resolve_project_root(args.project_root)
-    report = {
+    report: Dict[str, Any] = {
         "project_root": str(project_root),
         "extractor": verify_safe_extractor(project_root),
         "config": verify_config_and_feature_flags(project_root),
@@ -4829,10 +5175,59 @@ def main() -> None:
         "v281_golden_freeze": verify_v281_golden_freeze(project_root),
         "v282_prelaunch_hardening": verify_v282_prelaunch_hardening(project_root),
         "v282_live_cv_obs_integrity": verify_v282_live_cv_obs_integrity(project_root),
+        "v282a_attestation_and_calibration_gate": verify_v282a_attestation_and_calibration_gate(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    suite_keys = [k for k in report.keys() if k != "project_root"]
+    suite_statuses = {
+        k: str(report[k].get("status", "unknown")) if isinstance(report[k], dict) else "unknown"
+        for k in suite_keys
+    }
+    skipped_suites = collect_skipped_suites(report)
+    onnx_sub = report.get("v264_training_and_onnx", {}).get("onnx_post_learn_export_test", {})
+    onnx_parity_schemas_passed = (
+        list(onnx_sub.get("schemas_verified", []))
+        if isinstance(onnx_sub, dict) and onnx_sub.get("status") == "passed"
+        else []
+    )
+
+    summary_payload: Dict[str, Any] = {
+        "project_version": get_project_version(cfg),
+        "git_commit": get_git_commit_hash(project_root),
+        "utc_time": datetime.now(timezone.utc).isoformat(),
+        "total_suites": len(suite_keys),
+        "suite_statuses": suite_statuses,
+        "skipped_suites": skipped_suites,
+        "onnx_parity_schemas_passed": onnx_parity_schemas_passed,
+    }
+    enforced_ok, enforce_failures = evaluate_verify_enforcement(
+        summary_payload,
+        require_rl_deps=bool(args.require_rl_deps),
+        strict_skips=bool(args.strict_skips),
+        allowed_skips=allowed_skips,
+    )
+    summary_payload["enforcement_flags"] = {
+        "require_rl_deps": bool(args.require_rl_deps),
+        "strict_skips": bool(args.strict_skips),
+        "allowed_skips": allowed_skips,
+    }
+    summary_payload["enforcement_failures"] = enforce_failures
+    summary_payload["passed"] = bool(enforced_ok)
+
+    report_path = Path(args.report_path) if args.report_path else (project_root / "checkpoints" / "verify_report.json")
+    if not report_path.is_absolute():
+        report_path = (project_root / report_path).resolve()
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(summary_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if not enforced_ok:
+        for msg in enforce_failures:
+            print(f"[verify_pipeline] ERROR: {msg}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

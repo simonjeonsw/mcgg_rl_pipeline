@@ -212,6 +212,27 @@ def validate_config_dict(data: Dict[str, Any]) -> None:
     if int(data["board"].get("bench_size", 0)) <= 0:
         raise ValueError("board.bench_size must be positive.")
 
+    lobby_bots_dict = data.get("lobby_bots")
+    if not isinstance(lobby_bots_dict, dict):
+        raise ValueError("mcgg_config.json missing required 'lobby_bots' object.")
+    fast_combat_dict = lobby_bots_dict.get("fast_combat")
+    if not isinstance(fast_combat_dict, dict):
+        raise ValueError("mcgg_config.json 'lobby_bots' missing required 'fast_combat' object.")
+    cal_dict = fast_combat_dict.get("calibration")
+    if not isinstance(cal_dict, dict):
+        raise ValueError("mcgg_config.json 'lobby_bots.fast_combat' missing required 'calibration' object.")
+    required_cal_keys = [
+        "max_agent_placement_diff",
+        "max_avg_round_diff",
+        "max_elim_round_ks",
+        "min_speedup",
+    ]
+    missing_cal = [k for k in required_cal_keys if k not in cal_dict]
+    if missing_cal:
+        raise ValueError(
+            f"mcgg_config.json 'lobby_bots.fast_combat.calibration' missing required keys: {missing_cal}"
+        )
+
 
 def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
     """Load and validate MCGGConfig from JSON file."""

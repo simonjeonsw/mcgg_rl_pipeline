@@ -1,9 +1,9 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2 Pre-Launch Hardening & Live CV v3.0 Integrity)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2a Exact-Spatial Launch + Strict Attestation)
 
 > **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`
-> **현재 버전:** **`v2.8.2` (v3.0-READY Pre-Launch Hardening + Live CV v3.0 Observation Integrity)** (`project_version = "2.8.2"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·지휘관 층화 평가·엄격 Auto 품질 게이트(`0.0`/`0.45`)·Colab `.verify_ok.json` 하드게이트·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
-> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (22/22 Suites All Passed)**
+> **현재 버전:** **`v2.8.2a` (v3.0-READY Exact-Spatial Training + Strict Verification Attestation)** (`project_version = "2.8.2a"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·100% 정확 공간 전투 학습·빠른 전투 코드 레벨 보정 게이트·자체 증명 `verify_report.json` + 무스킵/이중 ONNX 패리티(`1712`+`1759`) 강제·지휘관 불확실성 텔레메트리·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
+> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4에서 `--require-rl-deps --strict-skips`로 PyTorch/ONNX `1712`+`1759` 패리티 필수 검증)**
 
 ---
 
@@ -25,8 +25,8 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
    - `torch`, `stable-baselines3`, `sb3-contrib`, `gymnasium`은 미설치 상태이므로 실제 `MaskablePPO` 학습 및 `.onnx` export는 `colab_bootstrap.ipynb` (`requirements-colab.txt`)로 Colab GPU(L4/A100)에서 실행합니다.
 
 ### 절대 동결 불변식 (NON-NEGOTIABLE)
-- `schema_version == "2.6.3"` / `project_version == "2.8.2"`
-- 관측 스키마(이중 동결):
+- `schema_version == "2.6.3"` / `project_version == "2.8.2a"`
+- 관측 스키마(이중 동결, `SUPPORTED_OBS_SCHEMAS = ("2.6.3", "3.0.0")`):
   - `obs_schema_version == "2.6.3"` → `obs_n == 1712` (레거시 21명 지휘관 풀 유지)
   - `obs_schema_version == "3.0.0"` → `obs_n == 1759` (전체 37명 지휘관 + 2×12 Go Go Card 오퍼 + 7엠블럼)
 - `action_n == 65` (통합 지휘관 액티브 스킬 `action == 64`)
@@ -34,17 +34,17 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 
 ---
 
-## 3. 현재 디렉토리 및 파일 구성 (v2.8.2)
+## 3. 현재 디렉토리 및 파일 구성 (v2.8.2a)
 
 ```text
 <project_root>/
-├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 하드게이트 Verify(.verify_ok.json), Stage 1(1.8M), Stage 2(800k)
-├── requirements-colab.txt             # Colab 의존성 목록 (첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
+├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
+├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
-├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용)
-├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
+├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 43개 파일)
+├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
 ├── configs/
-│   ├── mcgg_config.json               # 마스터 규칙(project_version=2.8.1b, 37지휘관, 17전용템, 212카드/195활성, 235-XP, 물/마 분리, fast_combat/training/tiebreak 설정)
+│   ├── mcgg_config.json               # 마스터 규칙(project_version=2.8.2a, 37지휘관, 17전용템, 212카드/195활성, 235-XP, 물/마 분리, fast_combat.calibration.min_speedup=1.25, training/tiebreak 설정)
 │   ├── meta_comps.json                # 시즌 8 메타 덱 10종 (MetaCompBot & Overlay 목표 덱 가이드 공유)
 │   ├── cv_rois.json                   # 실시간 게임 창 ROI 좌표 및 창 타이틀 키워드
 │   └── synergy_guide.md, image_extracted_notes.md, extracted_raw_summary.json, rename_unit_stats.ps1
@@ -61,15 +61,15 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── sync_units_skills.py           # 영웅 스킬/물마분리/scale_by_star/아이템 분리 동기화기
 │   ├── sync_cards_catalog.py          # 212장 카드 카탈로그·단조성·듀얼변형 동기화기
 │   ├── normalize_db_paths.py          # config 기반 DB/config 절대경로→상대 POSIX 정규화기
-│   └── calibrate_fast_combat.py       # 오프라인 300판 정확전투 vs 빠른전투 통계 보정(95% CI + KS) 스크립트
+│   └── calibrate_fast_combat.py       # 오프라인 300판 정확전투 vs 빠른전투 통계 보정(95% CI + KS + speedup_ok + config_fingerprint) 스크립트
 ├── docs/
-│   ├── HANDOFF.md                     # (본 문서) 최신 v2.8.1b 인수인계서
+│   ├── HANDOFF.md                     # (본 문서) 최신 v2.8.2a 인수인계서
 │   ├── ARCHITECTURE_AND_EVALUATION.md # 시스템 아키텍처, 완성도 평가, Sim-to-Real 분석 보고서
-│   └── REALISM_AUDIT_AND_ROADMAP.md   # v2.7.1~v2.8.1b 세부 감사 기록, 벤치마크 및 학습/운용 절차
+│   └── REALISM_AUDIT_AND_ROADMAP.md   # v2.7.1~v2.8.2a 세부 감사 기록, 벤치마크 및 학습/운용 절차
 ├── src/
 │   ├── __init__.py
-│   ├── config_loader.py               # mcgg_config.json 로더, get_fast_bot_combat(기본 False), 필수 reward 키 엄격 검증
-│   ├── rl_utils.py                    # [torch-free] 지휘관 풀, 스텝 상한, LR 스케줄, BC 분할, Auto 게이트, .verify_ok.json, 특권 관측 진단
+│   ├── config_loader.py               # mcgg_config.json 로더, get_fast_bot_combat(기본 False), 필수 reward 및 fast_combat.calibration 키 엄격 검증
+│   ├── rl_utils.py                    # [torch-free] SUPPORTED_OBS_SCHEMAS, fast-combat 보정 게이트, 재귀 스킵 수집기, 엄격 .verify_ok.json 증명, 지휘관 불확실성 통계, Auto 게이트, 특권 관측 진단
 │   ├── safe_data_extractor.py         # 평문(.json/.csv/.xml/.ini/.yaml) 전용 안전 추출기
 │   ├── state_schema.py                # GameState, obs_n=1712/1759, action_n=65, resolve_obs_schema_for_onnx, legal_action_mask
 │   ├── sim_env.py                     # MCGGSimEnv (8인 공유풀 914 불변식, 엄격한 reward 읽기, max_round_tiebreak, 235-XP)
@@ -78,54 +78,58 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── card_engine.py                 # 212장 Go Go Card 엔진 (195장 활성, 28종 지정 크리스탈, 유한 Payday, score_card_offer)
 │   ├── lobby_bots.py                  # 8인 공유풀 7개 봇 (config 기반 fast_combat 파라미터, 기본값 exact spatial)
 │   ├── meta_comps.py                  # 시즌 8 메타 덱 매처 & MetaCompBot 정책 (max_prep=22)
-│   ├── train_ppo.py                   # SlotSharedMCGGExtractor + Decoupled Actor/Critic + 층화 평가 + Auto 게이트 + 111판 최종 중재 + ONNX 메타데이터
+│   ├── train_ppo.py                   # SlotSharedMCGGExtractor + Decoupled Actor/Critic + 빠른전투 보정 게이트 + 층화 평가/불확실성 텔레메트리 + Auto 게이트 + 111판 최종 중재 + ONNX 메타데이터
 │   ├── synergy_experiment.py          # 2-Stage CRN 병렬 시너지 실험기 (--obs-schema-version 지원)
 │   ├── local_infer_runner.py          # ONNX 추론 + 1-Step Lookahead + 3중 게이트 시너지 프라이어 + 지휘관 벤치마크 (--obs-schema-version 지원)
 │   ├── cv_stub_and_guard.py           # [수정 금지] SafetyPolicy(advisory_only=True) 가드 & 스냅샷 파서
 │   ├── live_advisory.py               # [torch-free] enrich_cv_game_state + recommend_action_for_state (실제 카드 ID 주입 & LOW CARD OCR 가드)
-│   ├── cv_adapter.py                  # 실시간 ROI 캡처, 희소 8슬롯 벤치 보존, card_catalog ID 모호성 방어 매칭, 1★/2★/3★ 판별기
+│   ├── cv_adapter.py                  # 실시간 ROI 캡처, 희소 8슬롯 벤치 보존, card_catalog ID 모호성 방어 매칭, 헤드리스 안전 가드, 1★/2★/3★ 판별기
 │   ├── overlay_advisor.py             # Win32 클릭스루(F8) 실시간 HUD 오버레이 ([LOW CV CONF] & [LOW CARD OCR] 게이트, --obs-schema-version 지원)
 │   └── replay_extractor.py            # 오프라인 .mp4/프레임 리플레이 → enrich_cv_game_state 통합 → BC .npz 생성기 (--obs-schema-version 지원)
 └── verification/
-    └── verify_pipeline.py             # 통합 검증 스위트 (22개 스위트 전체 Exit Code 0)
+    └── verify_pipeline.py             # 통합 검증 스위트 (23개 스위트, verify_report.json, --require-rl-deps, --strict-skips, 이중 1712/1759 ONNX 패리티)
 ```
 
 ---
 
-## 4. 핵심 시뮬레이터, Pre-Launch Hardening & Live CV v3.0 무결성 요약 (v2.8.2)
+## 4. 핵심 시뮬레이터, v2.8.2a 엄격 검증 증명 & Live CV v3.0 무결성 요약
 
-* **경제 & 로비 패리티**: `Lv.3(xp=4)` 시작, `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, `max_prep_actions_per_round = 22`, `combat.max_round_tiebreak` (`optimistic` 기본 / `pessimistic` 선택 가능), `lobby_bots.fast_bot_vs_bot_combat = false` 안전 기본값(`get_fast_bot_combat()` 기본 `False`, 모든 해석 전투 상수 `lobby_bots.fast_combat` 설정화).
+* **경제 & 로비 패리티**: `Lv.3(xp=4)` 시작, `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, `max_prep_actions_per_round = 22`, `combat.max_round_tiebreak` (`optimistic` 기본 / `pessimistic` 선택 가능), `lobby_bots.fast_bot_vs_bot_combat = false` 안전 기본값.
+* **빠른 봇전(`--fast-bot-combat`) 런치 경로 퇴역 & 코드 레벨 보정 게이트**:
+  * 독립 300판 보정(`seed=9000`, `3.0.0`, CPU 경합 0건)에서 속도(`1.434x >= 1.25`)와 에이전트 순위(`+0.0633 <= 0.15`)는 통과했으나, 평균 라운드(`+0.9267 > 0.75`) 및 봇 탈락 라운드 분포(`KS=0.1581 > 0.08`, 탈락 봇 기준 `+1.7494 / KS=0.2465`)가 불합격(`passed=false`)하여 `colab_bootstrap.ipynb` Stage 1·2에서 `--fast-bot-combat`을 전면 제거했습니다(**100% 정확 공간 전투 학습**).
+  * 실험용 CLI 플래그로 `--fast-bot-combat`을 지정하면 학습 환경 생성 전 `assert_fast_combat_calibrated()`가 `fast_combat_calibration.json`의 `passed=True`, `git_commit == HEAD`, `config_fingerprint` 일치, `checks.speedup_ok=True`를 강제 검증합니다(실험용 우회 시 `--allow-uncalibrated-fast-combat` 명시 필요).
 * **전투 & 37명 지휘관·195/212 카드**:
   * 물리/마법 공격력(`physical_atk` / `magic_atk`) 및 아이템 완전 분리, 연속 서브틱 공격 누적기(`attack_accum`), `DEF/(DEF+120)`, `>= 20.0s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, 7종 엠블럼, 불/물 배틀스펠.
   * 37명 지휘관 전수 감사 완료(`brody` 노옵 루프 제거, `angela`/`freya`/`miya`/`odette`/`lukas` 전투 훅 수정, `yu_zhong` R14 동기화, 17종 전용 아이템 연동), 212장 고유 ID 중 `195`장 활성(`purest_power_ii` `0.15` 큐레이션 교정 완료).
-* **v2.8.2 Pre-Launch Hardening & Live CV v3.0 무결성 (`rl_utils.py`, `live_advisory.py`, `cv_adapter.py`, `train_ppo.py`, `colab_bootstrap.ipynb`)**:
-  * **Colab 검증 하드 게이트**: 셀 4가 `verify_pipeline.py` 실패 시 예외를 발생시켜 "Run all"을 즉시 중단하고, 성공 시 `checkpoints/.verify_ok.json`(`project_version`, `git_commit`, `utc_time`, `obs_schema_versions_verified`)을 기록합니다. Stage 1/2는 해당 마커의 `git_commit == HEAD`를 강제 검증합니다.
+* **v2.8.2a 엄격 검증 증명(`verify_report.json` / `.verify_ok.json`) & 불확실성 텔레메트리**:
+  * **Colab 자체 증명 검증 게이트**: 셀 4가 `verify_pipeline.py --require-rl-deps --strict-skips --report-path checkpoints/verify_report.json`을 실행하여 `"2.6.3"` (`1712`) 및 `"3.0.0"` (`1759`) 양쪽 스키마의 PyTorch/ONNX `opset 17` 패리티(`< 1e-4`)와 재귀적 무스킵(`skipped_suites == []`)을 강제합니다. `write_verify_ok_marker`는 하드코딩 기본값을 제거하고 `verify_report.json`에서 읽은 실제 검증 스키마와 스킵 목록을 기록하며, Stage 1/2는 `git_commit == HEAD`, `skipped_suites == []`, `OBS_SCHEMA_VERSION` 및 전체 `SUPPORTED_OBS_SCHEMAS` 검증 여부를 강제 확인합니다.
   * **엄격 베이스라인 상대 `auto` 품질 게이트**: `--bc-min-avg-place auto` (`GreedyEconomy + bc_gate_margin(0.0)`) 및 `--self-play-min-avg-place auto` (`SmartReroll - self_play_gate_margin(0.45)`) 지원, `checkpoints/baseline_cache.json` 캐싱 및 `cache_hit` 기록.
-  * **지휘관 층화 평가 & 스키마 연동 최종 중재**: `_evaluate_policy` / `_evaluate_baselines`가 `resolve_commander_pool(config)`로 에피소드 `i -> pool[i % len(pool)]`을 정책과 베이스라인에 동일하게 배정하고 `per_commander_avg_placement`, `worst_commander_avg_place`, `eval_cap_hits`를 `train_metrics.json`에 기록합니다. `--final-eval-episodes` 기본값은 스키마 자동 연동(`v3.0.0` → `111` [3×37], `v2.6.3` → `63` [3×21]).
+  * **지휘관 층화 평가 & 통계적 불확실성 주의**: `train_metrics.json`에 `per_commander_n`, `per_commander_se`, `worst_commander_noise_floor`를 기록합니다. **중요:** 111판 층화 평가(지휘관당 `3`판)는 개별 지휘관 표준오차가 `SE ~ 1.2`로 높아 최악 지휘관 노이즈 하한이 평균 대비 약 `+2.5`순위 이상 부풀려집니다. 따라서 `worst_commander <= 3.80` KPI 최종 검증은 반드시 **지휘관당 20~30판** 오프라인 지휘관 벤치마크 CLI(`python -m src.local_infer_runner --obs-schema-version 3.0.0 --benchmark-commanders --episodes-per-commander 30`)로 수행해야 합니다.
   * **Live CV & Replay v3.0 관측 무결성 (Group B)**: `LiveGameTracker.to_raw_obs()`가 물리적 8슬롯 희소 벤치(`None` 포함)를 보존하고, `MCGGCVAdapter.match_card_offer()`가 `card_catalog` 기반 실제 카드 ID를 모호성 방어(`card_title_match_threshold=0.68`, `card_ambiguous_margin=0.05`)로 매칭합니다. `src/live_advisory.py`의 `enrich_cv_game_state()`가 보호된 `parse_cv_observation_stub()`을 거친 뒤 검증된 실제 카드 ID·`current_card_rarity`·`emblem_id`를 주입해 시뮬레이터 대비 **`v3.0.0` (`1759`차원) 최대 절대 오차 `0.0`**을 달성했고, 불확실 시 `[LOW CARD OCR]` 표시 및 1-Step Lookahead 우회를 수행합니다.
 
 ---
 
-## 5. 검증 명령 & 기준선 벤치마크 (v2.8.2, `fast_bot_vs_bot_combat=false`, 37지휘관)
+## 5. 검증 명령 & 기준선 벤치마크 (v2.8.2a, `fast_bot_vs_bot_combat=false`, 37지휘관)
 
-* **통합 검증 명령 (항상 작업 전후 실행 — 22/22 스위트 Exit Code `0`)**:
+* **로컬 Windows 통합 검증 명령 (torch 미설치 환경 — 23/23 스위트 Exit Code `0`)**:
   ```powershell
-  python verification/verify_pipeline.py --project-root "."
+  python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx
   ```
-* **오프라인 빠른 전투 보정 (300판/모드, 95% CI + KS 통계량)**:
+  *(주의: 로컬 Windows 실행은 PyTorch/ONNX `1712`/`1759` 패리티를 수행하지 않으며 `checkpoints/verify_report.json`에 `onnx_parity_schemas_passed: []`로 정직하게 기록됩니다. Colab Cell 4의 `--require-rl-deps --strict-skips` 통과가 Stage 1 진입 필수 조건입니다.)*
+* **오프라인 실험용 빠른 전투 보정 (300판/모드, 95% CI + KS + speedup_ok)**:
   ```powershell
-  python scripts/calibrate_fast_combat.py --project-root "." --episodes 300
+  python scripts/calibrate_fast_combat.py --project-root "." --episodes 300 --obs-schema-version 3.0.0
   ```
 * **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
   * `MetaHybridBaseline`: **`AvgPlace 3.838 | Top4 62.2% | 1st 12.6% | AvgRew +14.715 | worst=guinevere(6.667)`**
   * `SmartRerollMergeBaseline`: `AvgPlace 4.658 | Top4 45.1% | 1st 9.0% | AvgRew +5.591 | worst=paquito(7.000)`
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
-* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.1a`의 `purest_power_ii` 0.28→0.15 교정 제외 시 `3.740 / 4.480 / 4.640` 리팩터링 드리프트 `0.000`).
+* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
 
 ---
 
 ## 6. 다음 세션 실행 과제 (Next Execution Steps)
-1. **Colab L4/A100 Clean Fresh `v3.0.0` Training (`Stage 1 → Stage 2`, `v2.8.2`)**:
-   - `colab_bootstrap.ipynb`에서 `git_sync_cell_01` → 패키지 설치(`requirements-colab.txt` + `env_versions.json`) → 하드게이트 검증(`.verify_ok.json`) → **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, `1.8M` steps, `--bc-episodes 1110`, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`, `--fast-bot-combat` 학습 전용) → **Stage 2** (`+800k` steps, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`) 실행.
-2. **Colab 산출물 회수 및 패키지 버전 고정**: 첫 성공 런의 `checkpoints/env_versions.json`으로 `requirements-colab.txt` 버전을 고정하고, `train_metrics.json`의 BC 범주별 정확도·`worst_commander_avg_place`·ONNX 패리티(`<= 1e-4`) 점검.
+1. **Colab L4/A100 Clean Fresh `v3.0.0` Training (`Stage 1 → Stage 2`, `v2.8.2a` — 100% 정확 공간 전투)**:
+   - `colab_bootstrap.ipynb`에서 `git_sync_cell_01` → 패키지 설치(`requirements-colab.txt` + `env_versions.json`) → 엄격 무스킵 검증(`--require-rl-deps --strict-skips` → `verify_report.json` + `.verify_ok.json`) → **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, 정확 공간 전투, `1.8M` steps, `--bc-episodes 1110`, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`) → **Stage 2** (`+800k` steps, 정확 공간 전투, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`) 실행.
+2. **Colab 산출물 회수, 패키지 버전 고정 및 20~30판/지휘관 오프라인 KPI 검증**: 첫 성공 런의 `checkpoints/env_versions.json`으로 `requirements-colab.txt` 버전을 고정하고, `train_metrics.json` 점검 후 `local_infer_runner --benchmark-commanders --episodes-per-commander 30`으로 최종 `worst_commander <= 3.80` KPI를 검증.
 3. **신규 `v3.0.0` ONNX 기반 `synergy_experiment.py` 갱신 및 실전 CV/오버레이 검증**: 새 `v3.0.0` ONNX(`obs_n=1759`)로 37×20 시너지 실험 갱신 후 `launch_advisor.bat` 실전 확인.

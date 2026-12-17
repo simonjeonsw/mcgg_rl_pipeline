@@ -13,12 +13,15 @@ import copy
 import hashlib
 import json
 import math
+import statistics
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from src.config_loader import MCGGConfig, get_fast_bot_combat
+
+SUPPORTED_OBS_SCHEMAS: Tuple[str, ...] = ("2.6.3", "3.0.0")
 
 
 def resolve_commander_pool(config: MCGGConfig) -> List[str]:
@@ -73,21 +76,254 @@ def get_git_commit_hash(project_root: Optional[Path] = None) -> str:
     return "unknown"
 
 
+def compute_fast_combat_config_fingerprint(
+    config: MCGGConfig | Dict[str, Any],
+    obs_schema_version: str,
+) -> str:
+    """Compute canonical sha256 fingerprint of fast-combat + combat config and obs schema version."""
+    raw = config.raw if hasattr(config, "raw") else config
+    payload = {
+        "fast_combat": raw.get("lobby_bots", {}).get("fast_combat", {}),
+        "combat": raw.get("combat", {}),
+        "obs_schema_version": str(obs_schema_version),
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def assert_fast_combat_calibrated(
+    ckpt_dir: Path,
+    config: MCGGConfig,
+    obs_schema_version: str,
+    project_root: Optional[Path] = None,
+    expected_git_commit: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Enforce code-level calibration gate before allowing `--fast-bot-combat` during training."""
+    cal_path = ckpt_dir / "fast_combat_calibration.json"
+    if not cal_path.exists():
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: missing {cal_path}. "
+            "Run `python scripts/calibrate_fast_combat.py --project-root . --episodes 300 "
+            f"--obs-schema-version {obs_schema_version}` or disable `--fast-bot-combat`."
+        )
+    try:
+        payload = json.loads(cal_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Fast-combat calibration gate failed: unable to parse {cal_path}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Fast-combat calibration gate failed: {cal_path} is not a JSON object.")
+
+    if payload.get("passed") is not True:
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: {cal_path} has passed={payload.get('passed')!r} "
+            f"(checks={payload.get('checks')}). Do not train with uncalibrated fast combat."
+        )
+
+    cur_sha = expected_git_commit if expected_git_commit is not None else get_git_commit_hash(project_root)
+    cal_sha = str(payload.get("git_commit", "")).strip()
+    if not cal_sha or (cur_sha != "unknown" and cal_sha != cur_sha):
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: stale git_commit={cal_sha!r} != HEAD {cur_sha!r} in {cal_path}. "
+            "Re-run scripts/calibrate_fast_combat.py on the current commit."
+        )
+
+    expected_fp = compute_fast_combat_config_fingerprint(config, obs_schema_version)
+    actual_fp = str(payload.get("config_fingerprint", "")).strip()
+    if actual_fp != expected_fp:
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: config_fingerprint mismatch ({actual_fp!r} != {expected_fp!r}) "
+            f"for obs_schema_version={obs_schema_version!r}. Re-run scripts/calibrate_fast_combat.py."
+        )
+
+    checks = payload.get("checks")
+    if not isinstance(checks, dict) or checks.get("speedup_ok") is not True:
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: checks.speedup_ok is not True "
+            f"(checks={checks}, throughput={payload.get('throughput')})."
+        )
+
+    return payload
+
+
+def collect_skipped_suites(
+    report: Dict[str, Any],
+    exclude_keys: Sequence[str] = ("project_root",),
+) -> List[Dict[str, str]]:
+    """Recursively scan verification suite result dicts (including nested dicts) for `status` starting with `'skipped'`."""
+    skipped: List[Dict[str, str]] = []
+    excluded = set(exclude_keys)
+
+    def _walk(suite_name: str, obj: Any, path: str) -> None:
+        if isinstance(obj, dict):
+            status = obj.get("status")
+            if isinstance(status, str) and status.startswith("skipped"):
+                skipped.append({"suite": suite_name, "path": path, "status": status})
+            for k, v in obj.items():
+                if isinstance(v, (dict, list)):
+                    _walk(suite_name, v, f"{path}.{k}")
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                if isinstance(item, (dict, list)):
+                    _walk(suite_name, item, f"{path}[{idx}]")
+
+    for suite_key, val in report.items():
+        if suite_key in excluded:
+            continue
+        _walk(str(suite_key), val, str(suite_key))
+    return skipped
+
+
+def evaluate_verify_enforcement(
+    report_summary: Dict[str, Any],
+    require_rl_deps: bool = False,
+    strict_skips: bool = False,
+    allowed_skips: Sequence[str] = (),
+) -> Tuple[bool, List[str]]:
+    """Evaluate `--require-rl-deps` and `--strict-skips` / `--allowed-skips` enforcement on a verify_report summary."""
+    failures: List[str] = []
+    skipped_entries = list(report_summary.get("skipped_suites") or [])
+    onnx_passed = list(report_summary.get("onnx_parity_schemas_passed") or [])
+    allowed_set = {str(s).strip() for s in allowed_skips if str(s).strip()}
+
+    if require_rl_deps:
+        missing_schemas = [s for s in SUPPORTED_OBS_SCHEMAS if s not in onnx_passed]
+        if missing_schemas:
+            failures.append(
+                f"--require-rl-deps failed: missing PyTorch/ONNX parity for schemas {missing_schemas} "
+                f"(verified={onnx_passed})"
+            )
+        rl_skips = [
+            e for e in skipped_entries
+            if e.get("suite") == "v264_training_and_onnx" or "rl_deps" in str(e.get("status", ""))
+        ]
+        if rl_skips:
+            failures.append(f"--require-rl-deps failed: RL/ONNX suite reported skips: {rl_skips}")
+
+    if strict_skips:
+        disallowed = [
+            e for e in skipped_entries
+            if str(e.get("suite", "")) not in allowed_set and str(e.get("path", "")) not in allowed_set
+        ]
+        if disallowed:
+            failures.append(
+                f"--strict-skips failed: disallowed skipped check(s) {disallowed} (allowed={sorted(allowed_set)})"
+            )
+
+    return len(failures) == 0, failures
+
+
+def compute_commander_uncertainty_stats(
+    per_commander_placements: Dict[str, Sequence[float]],
+) -> Dict[str, Any]:
+    """Compute per-commander sample counts, SEs, pooled within-commander std, and worst-commander noise floor.
+
+    Uses Blom's (1958) order-statistic normal approximation for the expected maximum of K i.i.d.
+    standard normals: `E[max(Z_1..Z_K)] ~= Phi^{-1}((K - 0.375) / (K + 0.25))` via stdlib
+    `statistics.NormalDist().inv_cdf(...)` (zero scipy dependency).
+    """
+    per_cmd_n: Dict[str, int] = {}
+    per_cmd_se: Dict[str, Optional[float]] = {}
+    all_vals: List[float] = []
+    ss_within = 0.0
+    df_within = 0
+    inv_n_sum = 0.0
+    k_nonempty = 0
+
+    for cid, raw_ps in sorted(per_commander_placements.items()):
+        ps = [float(x) for x in raw_ps]
+        n = len(ps)
+        per_cmd_n[str(cid)] = n
+        if n == 0:
+            per_cmd_se[str(cid)] = None
+            continue
+        k_nonempty += 1
+        inv_n_sum += 1.0 / n
+        all_vals.extend(ps)
+        if n >= 2:
+            mean_c = sum(ps) / n
+            ss_c = sum((x - mean_c) ** 2 for x in ps)
+            var_c = ss_c / (n - 1)
+            per_cmd_se[str(cid)] = round(math.sqrt(var_c / n), 4)
+            ss_within += ss_c
+            df_within += n - 1
+        else:
+            per_cmd_se[str(cid)] = None
+
+    if k_nonempty == 0 or not all_vals or df_within <= 0:
+        return {
+            "per_commander_n": per_cmd_n,
+            "per_commander_se": per_cmd_se,
+            "pooled_within_commander_std": None,
+            "pooled_commander_se": None,
+            "expected_max_z": None,
+            "worst_commander_noise_floor": None,
+        }
+
+    overall_mean = sum(all_vals) / len(all_vals)
+    pooled_std = math.sqrt(ss_within / df_within)
+    n_eff = k_nonempty / max(1e-12, inv_n_sum)
+    pooled_se = pooled_std / math.sqrt(n_eff)
+    if k_nonempty <= 1:
+        z_max = 0.0
+    else:
+        p = (k_nonempty - 0.375) / (k_nonempty + 0.25)
+        z_max = statistics.NormalDist().inv_cdf(p)
+    noise_floor = overall_mean + z_max * pooled_se
+    return {
+        "per_commander_n": per_cmd_n,
+        "per_commander_se": per_cmd_se,
+        "pooled_within_commander_std": round(pooled_std, 4),
+        "pooled_commander_se": round(pooled_se, 4),
+        "expected_max_z": round(z_max, 4),
+        "worst_commander_noise_floor": round(noise_floor, 3),
+    }
+
+
 def write_verify_ok_marker(
     ckpt_dir: Path,
     config: MCGGConfig,
+    obs_schema_versions_verified: Sequence[str],
+    skipped_suites: Sequence[Any],
     project_root: Optional[Path] = None,
     git_commit: Optional[str] = None,
-    obs_schema_versions_verified: Optional[Sequence[str]] = None,
+    require_all_schemas: bool = False,
 ) -> Path:
-    """Write `checkpoints/.verify_ok.json` after standalone verification succeeds."""
+    """Write `checkpoints/.verify_ok.json` with explicit attested schemas and skipped_suites (zero hardcoded defaults)."""
+    if (
+        obs_schema_versions_verified is None
+        or isinstance(obs_schema_versions_verified, (str, bytes))
+        or not isinstance(obs_schema_versions_verified, Sequence)
+    ):
+        raise ValueError(
+            "obs_schema_versions_verified must be a non-empty sequence of schema version strings."
+        )
+    verified_list = [str(s).strip() for s in obs_schema_versions_verified if str(s).strip()]
+    if not verified_list:
+        raise ValueError("obs_schema_versions_verified cannot be empty.")
+    if require_all_schemas:
+        missing = [s for s in SUPPORTED_OBS_SCHEMAS if s not in verified_list]
+        if missing:
+            raise ValueError(
+                f"obs_schema_versions_verified is missing required schemas {missing} "
+                f"(got {verified_list}, expected all of {list(SUPPORTED_OBS_SCHEMAS)})."
+            )
+
+    if (
+        skipped_suites is None
+        or isinstance(skipped_suites, (str, bytes))
+        or not isinstance(skipped_suites, Sequence)
+    ):
+        raise ValueError("skipped_suites must be a sequence (e.g. list of skipped suite dicts).")
+    skipped_list = list(skipped_suites)
+
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     marker_path = ckpt_dir / ".verify_ok.json"
     payload = {
         "project_version": get_project_version(config),
         "git_commit": git_commit if git_commit is not None else get_git_commit_hash(project_root),
         "utc_time": datetime.now(timezone.utc).isoformat(),
-        "obs_schema_versions_verified": list(obs_schema_versions_verified or ["2.6.3", "3.0.0"]),
+        "obs_schema_versions_verified": verified_list,
+        "skipped_suites": skipped_list,
     }
     marker_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return marker_path
@@ -97,8 +333,11 @@ def assert_verify_ok_marker(
     ckpt_dir: Path,
     project_root: Optional[Path] = None,
     expected_git_commit: Optional[str] = None,
+    required_schema: Optional[str] = None,
+    require_zero_skips: bool = False,
+    require_all_schemas: bool = False,
 ) -> Dict[str, Any]:
-    """Validate `checkpoints/.verify_ok.json` exists and matches current `git rev-parse HEAD`."""
+    """Validate `checkpoints/.verify_ok.json` exists, matches HEAD, and satisfies optional schema/skip attestation."""
     marker_path = ckpt_dir / ".verify_ok.json"
     if not marker_path.exists():
         raise RuntimeError(
@@ -119,6 +358,30 @@ def assert_verify_ok_marker(
         )
     if not marker_sha:
         raise RuntimeError(f"Verification gate marker {marker_path} is missing git_commit.")
+
+    if require_zero_skips:
+        skips = payload.get("skipped_suites")
+        if not isinstance(skips, list) or len(skips) > 0:
+            raise RuntimeError(
+                f"Verification gate marker {marker_path} failed zero-skip check: skipped_suites={skips!r}. "
+                "Re-run verify_pipeline.py with --require-rl-deps --strict-skips."
+            )
+
+    verified = payload.get("obs_schema_versions_verified")
+    if required_schema is not None:
+        if not isinstance(verified, list) or str(required_schema) not in verified:
+            raise RuntimeError(
+                f"Verification gate marker {marker_path} does not attest required schema {required_schema!r} "
+                f"(verified={verified!r}). Re-run verify_pipeline.py with --require-rl-deps."
+            )
+
+    if require_all_schemas:
+        if not isinstance(verified, list) or any(s not in verified for s in SUPPORTED_OBS_SCHEMAS):
+            raise RuntimeError(
+                f"Verification gate marker {marker_path} does not attest all supported schemas "
+                f"{list(SUPPORTED_OBS_SCHEMAS)} (verified={verified!r})."
+            )
+
     return payload
 
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "2.6.3",
-  "project_version": "2.8.2",
+  "project_version": "2.8.2a",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -7283,7 +7283,8 @@
       "calibration": {
         "max_agent_placement_diff": 0.15,
         "max_avg_round_diff": 0.75,
-        "max_elim_round_ks": 0.08
+        "max_elim_round_ks": 0.08,
+        "min_speedup": 1.25
       }
     }
   },
