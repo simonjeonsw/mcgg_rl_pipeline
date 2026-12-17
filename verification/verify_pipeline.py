@@ -16,7 +16,7 @@ import random
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 # Ensure project root is importable when run as `python verification/verify_pipeline.py`
 _THIS_DIR = Path(__file__).resolve().parent
@@ -4950,6 +4950,28 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
         ok_res = assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="abc1234567890")
         _assert(ok_res["passed"] is True, "Valid calibration fixture must pass gate")
 
+        # Fail-closed unknown-HEAD guard: default False must raise; explicit True must allow
+        _assert(
+            cfg.raw.get("training", {}).get("allow_unknown_git_commit_for_calibration") is False,
+            "training.allow_unknown_git_commit_for_calibration must default to False",
+        )
+        unknown_head_rejected = False
+        try:
+            assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="unknown")
+        except RuntimeError:
+            unknown_head_rejected = True
+        _assert(
+            unknown_head_rejected,
+            "assert_fast_combat_calibrated must fail closed when expected_git_commit=='unknown' and config is False",
+        )
+        cfg_allow_unknown = copy.deepcopy(cfg)
+        cfg_allow_unknown.raw.setdefault("training", {})["allow_unknown_git_commit_for_calibration"] = True
+        ok_unknown = assert_fast_combat_calibrated(td, cfg_allow_unknown, "3.0.0", expected_git_commit="unknown")
+        _assert(
+            ok_unknown["passed"] is True,
+            "assert_fast_combat_calibrated must allow unknown HEAD when allow_unknown_git_commit_for_calibration=True",
+        )
+
         # Each failure condition must raise RuntimeError
         bad_cases = {
             "passed_false": {**valid_cal, "passed": False},
@@ -5094,9 +5116,37 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
         f"Unexpected commander uncertainty telemetry: {unc}",
     )
 
+    env_meta_probe = _collect_verify_env_metadata(project_root, get_git_commit_hash(project_root))
+    for req_k in ("python", "numpy", "onnxruntime", "cv2", "platform", "git_commit"):
+        _assert(req_k in env_meta_probe, f"verify_report env_metadata missing key: {req_k}")
+    _assert(bool(env_meta_probe["python"]) and bool(env_meta_probe["platform"]), f"Invalid env_metadata: {env_meta_probe}")
+
+    # (g) Standalone bundle pre-write check (all required files present; missing file raises FileNotFoundError)
+    from scripts.build_bundle import REQUIRED_BUNDLE_FILES, validate_bundle_files
+
+    resolved_bundle_files = validate_bundle_files(project_root, REQUIRED_BUNDLE_FILES)
+    _assert(len(resolved_bundle_files) == len(REQUIRED_BUNDLE_FILES), "Bundle file count mismatch")
+    for req_extra in (
+        "db/unmapped_stat_tables.json",
+        "db/db_manifest.xml",
+        "db/db_status.ini",
+        "configs/extracted_raw_summary.json",
+    ):
+        _assert(req_extra in REQUIRED_BUNDLE_FILES, f"Bundle missing standalone verification file: {req_extra}")
+    with tempfile.TemporaryDirectory() as tmp_b:
+        missing_bundle_raised = False
+        try:
+            validate_bundle_files(Path(tmp_b), REQUIRED_BUNDLE_FILES)
+        except FileNotFoundError:
+            missing_bundle_raised = True
+        _assert(missing_bundle_raised, "validate_bundle_files must fail fast when required files are missing")
+
     return {
         "status": "passed",
         "fast_combat_calibration_gate_verified": True,
+        "unknown_git_commit_fail_closed_verified": True,
+        "env_metadata_keys_verified": sorted(env_meta_probe.keys()),
+        "standalone_bundle_files_verified": len(REQUIRED_BUNDLE_FILES),
         "config_fingerprint_and_speedup_ok_verified": True,
         "honest_marker_attestation_verified": True,
         "recursive_skip_collector_and_enforcement_verified": True,
@@ -5107,6 +5157,29 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
             "noise_floor": unc["worst_commander_noise_floor"],
         },
         "git_commit_checked": get_git_commit_hash(project_root)[:10],
+    }
+
+
+def _collect_verify_env_metadata(project_root: Path, git_commit: str) -> Dict[str, Any]:
+    """Collect runtime environment versions for cross-environment verification traceability."""
+    import importlib
+    import platform
+
+    def _mod_version(mod_name: str) -> Optional[str]:
+        try:
+            mod = importlib.import_module(mod_name)
+            ver = getattr(mod, "__version__", None)
+            return str(ver) if ver is not None else "installed"
+        except Exception:
+            return None
+
+    return {
+        "python": sys.version.split()[0],
+        "numpy": _mod_version("numpy"),
+        "onnxruntime": _mod_version("onnxruntime"),
+        "cv2": _mod_version("cv2"),
+        "platform": platform.platform(),
+        "git_commit": str(git_commit),
     }
 
 
@@ -5194,10 +5267,12 @@ def main() -> None:
         else []
     )
 
+    git_sha_now = get_git_commit_hash(project_root)
     summary_payload: Dict[str, Any] = {
         "project_version": get_project_version(cfg),
-        "git_commit": get_git_commit_hash(project_root),
+        "git_commit": git_sha_now,
         "utc_time": datetime.now(timezone.utc).isoformat(),
+        "env_metadata": _collect_verify_env_metadata(project_root, git_sha_now),
         "total_suites": len(suite_keys),
         "suite_statuses": suite_statuses,
         "skipped_suites": skipped_suites,

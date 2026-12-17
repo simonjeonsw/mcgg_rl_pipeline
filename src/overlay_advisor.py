@@ -170,7 +170,7 @@ def run_headless_image(
             }
             for sl in tracker.last_shop_slots
         ],
-        "bench_count": len(raw_obs["bench"]),
+        "bench_count": sum(1 for b in raw_obs["bench"] if b is not None),
         "board_count": len(raw_obs["board"]),
         "cards": {
             "active": tracker.card_phase_active,

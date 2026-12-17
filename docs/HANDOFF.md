@@ -41,7 +41,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 ├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
 ├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
-├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 43개 파일)
+├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 48개 파일, standalone 실행 가능)
 ├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
 ├── configs/
 │   ├── mcgg_config.json               # 마스터 규칙(project_version=2.8.2a, 37지휘관, 17전용템, 212카드/195활성, 235-XP, 물/마 분리, fast_combat.calibration.min_speedup=1.25, training/tiebreak 설정)
@@ -57,6 +57,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── items_db.json                  # 155건 아이템/배틀스펠/매직크리스탈
 │   └── encyclopedia_rules.yaml, shop_odds.csv, db_manifest.xml, db_status.ini, unmapped_stat_tables.json
 ├── scripts/
+│   ├── build_bundle.py                # 48개 필수 파일 사전 존재 검증 후 standalone 번들 생성기
 │   ├── sync_commanders_and_items.py   # 37지휘관·17전용아이템·상대 source_image 동기화기
 │   ├── sync_units_skills.py           # 영웅 스킬/물마분리/scale_by_star/아이템 분리 동기화기
 │   ├── sync_cards_catalog.py          # 212장 카드 카탈로그·단조성·듀얼변형 동기화기
@@ -120,11 +121,13 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   ```powershell
   python scripts/calibrate_fast_combat.py --project-root "." --episodes 300 --obs-schema-version 3.0.0
   ```
-* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
+* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전, 기준 환경: Windows 11 / Python `3.12.10` / NumPy `2.5.5`)**:
   * `MetaHybridBaseline`: **`AvgPlace 3.838 | Top4 62.2% | 1st 12.6% | AvgRew +14.715 | worst=guinevere(6.667)`**
   * `SmartRerollMergeBaseline`: `AvgPlace 4.658 | Top4 45.1% | 1st 9.0% | AvgRew +5.591 | worst=paquito(7.000)`
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
-* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
+* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`, 동일 Windows 11 / Python `3.12.10` / NumPy `2.5.5` 환경)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
+* **크로스 플랫폼 결정론 범위 (Cross-Platform Determinism Scope, `v2.8.2b`)**: 위 `0.000` 드리프트는 **동일 OS/Python/NumPy 환경**(Windows 11 / Python `3.12.10` / NumPy `2.5.5`) 내에서 성립합니다. Linux / NumPy `2.5.4`(예: Google Colab) 등 이기종 환경에서는 부동소수점 반올림·수치 커널 차이로 인한 정상적인 궤적 편차가 발생할 수 있으며, 이 경우에도 정책 순위(`MetaHybrid < SmartReroll < GreedyEconomy`)와 `auto` 품질 게이트의 자가 보정은 동일하게 보존됩니다. 모든 환경 추적은 `checkpoints/verify_report.json`의 `env_metadata`(`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`)로 기록됩니다.
+* **v2.8.2b Post-Colab-Verify Hygiene**: `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 추가.
 
 ---
 

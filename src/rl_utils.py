@@ -97,6 +97,7 @@ def assert_fast_combat_calibrated(
     obs_schema_version: str,
     project_root: Optional[Path] = None,
     expected_git_commit: Optional[str] = None,
+    allow_unknown_git_commit_for_calibration: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Enforce code-level calibration gate before allowing `--fast-bot-combat` during training."""
     cal_path = ckpt_dir / "fast_combat_calibration.json"
@@ -119,8 +120,20 @@ def assert_fast_combat_calibrated(
             f"(checks={payload.get('checks')}). Do not train with uncalibrated fast combat."
         )
 
+    allow_unknown = (
+        bool(allow_unknown_git_commit_for_calibration)
+        if allow_unknown_git_commit_for_calibration is not None
+        else bool(config.raw.get("training", {}).get("allow_unknown_git_commit_for_calibration", False))
+    )
     cur_sha = expected_git_commit if expected_git_commit is not None else get_git_commit_hash(project_root)
     cal_sha = str(payload.get("git_commit", "")).strip()
+    if cur_sha == "unknown" and not allow_unknown:
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: current git commit is 'unknown' and "
+            f"training.allow_unknown_git_commit_for_calibration is False (path={cal_path}). "
+            "Run inside a valid git checkout or explicitly set "
+            "training.allow_unknown_git_commit_for_calibration=true."
+        )
     if not cal_sha or (cur_sha != "unknown" and cal_sha != cur_sha):
         raise RuntimeError(
             f"Fast-combat calibration gate failed: stale git_commit={cal_sha!r} != HEAD {cur_sha!r} in {cal_path}. "

@@ -7293,7 +7293,8 @@
     "structured_obs_dropout": 0.0,
     "bc_gate_margin": 0.0,
     "self_play_gate_margin": 0.45,
-    "episode_step_margin": 4
+    "episode_step_margin": 4,
+    "allow_unknown_git_commit_for_calibration": false
   },
   "spatial_combat": {
     "max_ticks": 60,

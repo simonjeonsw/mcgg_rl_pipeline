@@ -1,8 +1,8 @@
 ================================================================================
-MCGG RL PIPELINE v2.8.2a (EXACT-SPATIAL LAUNCH + STRICT ATTESTATION & v3.0.0 1759 PARITY) FULL CODE & DB BUNDLE
-Generated UTC: 2026-12-17 09:42:07 UTC
+MCGG RL PIPELINE v2.8.2a (v2.8.2b POST-COLAB-VERIFY HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE
+Generated UTC: 2026-12-17 12:02:52 UTC
 Frozen Invariants: project_version=2.8.2a | schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212 | verify_suites=23/23
-Files Included: 43
+Files Included: 48
 ================================================================================
 
 
@@ -56,32 +56,77 @@ Files Included: 43
       "source": [
         "# 0. GitHub 최신 코드/DB 즉시 동기화 (세션 연결 중 로컬에서 커밋·푸시 후 이 셀만 다시 실행하면 됨)\n",
         "# - checkpoints/, checkpoints_*/ 등 학습 산출물(.gitignore)은 절대 건드리지 않습니다.\n",
-        "import os, subprocess\n",
+        "import os, shutil, subprocess\n",
         "from pathlib import Path\n",
         "\n",
         "REPO_URL = 'https://github.com/simonjeonsw/mcgg_rl_pipeline.git'\n",
         "BRANCH = 'main'\n",
         "DRIVE_ROOT = os.environ.get('DRIVE_ROOT', '/content/drive/MyDrive/mcgg_rl_pipeline')\n",
         "root_path = Path(DRIVE_ROOT)\n",
+        "env = os.environ.copy()\n",
+        "env['GIT_TERMINAL_PROMPT'] = '0'\n",
         "\n",
-        "def _run(cmd, check=True):\n",
+        "def _run(cmd, check=True, cwd=None):\n",
         "    print('>', ' '.join(cmd))\n",
-        "    return subprocess.run(cmd, cwd=str(root_path), check=check, text=True)\n",
+        "    res = subprocess.run(\n",
+        "        cmd,\n",
+        "        cwd=str(cwd or root_path),\n",
+        "        env=env,\n",
+        "        stdout=subprocess.PIPE,\n",
+        "        stderr=subprocess.STDOUT,\n",
+        "        text=True,\n",
+        "    )\n",
+        "    if res.stdout:\n",
+        "        print(res.stdout.rstrip())\n",
+        "    if check and res.returncode != 0:\n",
+        "        raise subprocess.CalledProcessError(res.returncode, cmd, output=res.stdout)\n",
+        "    return res\n",
         "\n",
         "_run(['git', 'config', '--global', '--add', 'safe.directory', str(root_path)], check=False)\n",
         "\n",
-        "if not (root_path / '.git').exists():\n",
+        "# Google Drive FUSE 잔여 .lock 파일 정리\n",
+        "git_dir = root_path / '.git'\n",
+        "if git_dir.exists():\n",
+        "    for lock_f in git_dir.rglob('*.lock'):\n",
+        "        try:\n",
+        "            lock_f.unlink()\n",
+        "            print(f'[git-sync] stale lock 제거: {lock_f.relative_to(root_path)}')\n",
+        "        except OSError:\n",
+        "            pass\n",
+        "\n",
+        "if not git_dir.exists():\n",
         "    print('[git-sync] .git 폴더가 없어 원격 저장소를 연결합니다 (기존 checkpoints 유지)...')\n",
         "    _run(['git', 'init'])\n",
         "    _run(['git', 'remote', 'add', 'origin', REPO_URL])\n",
         "else:\n",
-        "    _run(['git', 'remote', 'set-url', 'origin', REPO_URL])\n",
-        "    # 로컬(Colab)에서 추적 파일이 수정된 경우 충돌 방지용 자동 백업 stash (checkpoints 미포함)\n",
+        "    _run(['git', 'remote', 'set-url', 'origin', REPO_URL], check=False)\n",
+        "    _run(['git', 'config', 'core.filemode', 'false'], check=False)\n",
         "    _run(['git', 'stash', 'push', '-m', 'colab-auto-stash-before-pull'], check=False)\n",
         "\n",
-        "_run(['git', 'fetch', 'origin', BRANCH])\n",
-        "_run(['git', 'checkout', '-B', BRANCH, f'origin/{BRANCH}'])\n",
-        "_run(['git', 'reset', '--hard', f'origin/{BRANCH}'])\n",
+        "fetch_res = _run(['git', 'fetch', 'origin', BRANCH], check=False)\n",
+        "if fetch_res.returncode != 0:\n",
+        "    print('[git-sync] 기존 .git fetch 실패 -> /tmp 클린 클론으로 안전 복구 (checkpoints/data 유지)...')\n",
+        "    tmp_repo = Path('/tmp/_mcgg_git_sync')\n",
+        "    if tmp_repo.exists():\n",
+        "        shutil.rmtree(tmp_repo)\n",
+        "    _run(['git', 'clone', '--depth', '1', '--branch', BRANCH, REPO_URL, str(tmp_repo)], cwd='/tmp')\n",
+        "    # 추적 파일만 덮어쓰기 (checkpoints*, data/ 등 비추적 학습 산출물은 보존)\n",
+        "    ls_res = _run(['git', 'ls-files'], cwd=tmp_repo)\n",
+        "    for rel in ls_res.stdout.splitlines():\n",
+        "        src_f = tmp_repo / rel\n",
+        "        dst_f = root_path / rel\n",
+        "        if src_f.is_file():\n",
+        "            dst_f.parent.mkdir(parents=True, exist_ok=True)\n",
+        "            shutil.copy2(src_f, dst_f)\n",
+        "    if git_dir.exists():\n",
+        "        shutil.rmtree(git_dir, ignore_errors=True)\n",
+        "    shutil.copytree(tmp_repo / '.git', git_dir, dirs_exist_ok=True)\n",
+        "    _run(['git', 'config', 'core.filemode', 'false'], check=False)\n",
+        "    print('[git-sync] /tmp 클린 클론 동기화 완료!')\n",
+        "else:\n",
+        "    _run(['git', 'checkout', '-B', BRANCH, f'origin/{BRANCH}'])\n",
+        "    _run(['git', 'reset', '--hard', f'origin/{BRANCH}'])\n",
+        "\n",
         "print('\\n=== 동기화 완료 (최근 커밋 3개) ===')\n",
         "_run(['git', 'log', '-n', '3', '--oneline', '--decorate'])\n",
         "_run(['git', 'status', '-sb'])"
@@ -424,6 +469,27 @@ Files Included: 43
   "nbformat_minor": 5
 }
 
+==================== FILE: launch_advisor.bat ====================
+@echo off
+cd /d "%~dp0"
+echo Starting MCGG Advisory-Only Live HUD Overlay...
+echo Hotkeys: F7=Reset Match  F8=Click-Through Lock  F9=Pause  F10=Debug Snapshot
+python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
+pause
+
+==================== FILE: requirements-colab.txt ====================
+# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2a+)
+# Pin exact versions from checkpoints/env_versions.json after the first verified Colab run.
+gymnasium
+stable-baselines3
+sb3-contrib
+torch
+onnx
+onnxruntime
+opencv-python-headless
+pillow
+pyyaml
+numpy
 
 ==================== FILE: configs/cv_rois.json ====================
 {
@@ -786,6 +852,586 @@ Files Included: 43
   }
 }
 
+==================== FILE: configs/extracted_raw_summary.json ====================
+{
+  "scanned_at_utc": "2026-12-12T07:40:51.455113+00:00",
+  "input_dir": "data/raw_import",
+  "allowed_extensions": [
+    ".csv",
+    ".ini",
+    ".json",
+    ".xml",
+    ".yaml",
+    ".yml"
+  ],
+  "ingested_count": 31,
+  "skipped_by_extension": {
+    ".dll": 56,
+    ".lib": 3,
+    ".log": 6,
+    ".txt": 4,
+    ".bat": 1,
+    ".exe": 11,
+    ".exp": 1,
+    ".so": 1,
+    ".dat": 8,
+    ".z": 1,
+    ".ico": 1,
+    ".otf": 1,
+    ".ttf": 20,
+    ".png": 91,
+    ".frag": 1,
+    "<no_ext>": 46,
+    ".crc": 3,
+    ".crt": 1,
+    ".pdb": 6,
+    ".tgrp_0": 1,
+    ".json": 1,
+    ".info": 1,
+    ".config": 7,
+    ".assets": 5,
+    ".ress": 2,
+    ".activitynew_view_signin2021_png": 1,
+    ".uishoppagecommendmc": 14,
+    ".2083actcdn_png": 6,
+    ".avatar": 56,
+    ".go2nodereward_png": 8,
+    ".50263actcdn_png": 1,
+    ".jpg": 1,
+    ".50216actcdn_png": 7,
+    ".activitynew_view_adpushmc_png": 10,
+    ".11172actcdn_png": 4,
+    ".2772actcdn_png": 6,
+    ".hotactmergetabpage": 1,
+    ".50420actcdn_png": 2,
+    ".50698actcdn_png": 2,
+    ".11593actcdn_png": 2,
+    ".50686actcdn": 1,
+    ".m2activitytaskview": 1,
+    ".sign21daytabpage": 1,
+    ".2689actcdn_png": 1,
+    ".bytes": 22,
+    ".unity3d": 41800,
+    ".bin": 4,
+    ".aspx": 3,
+    ".map": 3,
+    ".browser": 3,
+    ".vuplex": 1,
+    ".pak": 58,
+    ".mp4": 9,
+    ".bnk": 3019,
+    ".pem": 1
+  },
+  "parse_errors": [
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\dragon2017\\assets\\version\\windows\\checkversion.xml",
+      "error": "syntax error: line 1, column 0"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\il2cpp_data\\etc\\mono\\browscap.ini",
+      "error": "'utf-8' codec can't decode byte 0xe2 in position 81885: invalid continuation byte"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Art\\windows\\Unity5Resource.ini",
+      "error": "File contains no section headers.\nfile: '<string>', line: 1\n'War_Pbs_Hero_C_Optimize.shader\\n'"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-aliyun.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-indev.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\MPass_Config-production.json",
+      "error": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\ResCheckConf.xml",
+      "error": "junk after document element: line 2649, column 0"
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\UI\\windows\\uiatlas.ini",
+      "error": "File contains no section headers.\nfile: '<string>', line: 1\n'<?xml version=\"1.0\" encoding=\"utf-8\"?>\\n'"
+    }
+  ],
+  "ingested_files": [
+    {
+      "relative_path": "com_mobilechess_gp_moonton_moonton_launcherVersion.json",
+      "format": "json",
+      "size_bytes": 20,
+      "top_keys": [
+        "version"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "global.ini",
+      "format": "ini",
+      "size_bytes": 45,
+      "top_keys": [
+        "global_config"
+      ],
+      "sample_data": {
+        "global_config": {
+          "channel": "moonton",
+          "language": "-1"
+        }
+      }
+    },
+    {
+      "relative_path": "manifest.json",
+      "format": "json",
+      "size_bytes": 22758,
+      "top_keys": [
+        "version",
+        "channel",
+        "files"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\AssetManifest.json",
+      "format": "json",
+      "size_bytes": 3157,
+      "top_keys": [
+        "assets/app_icon.ico",
+        "assets/lang_config.json",
+        "packages/cupertino_icons/assets/CupertinoIcons.ttf",
+        "packages/file_icon/fonts/seti.ttf",
+        "packages/flutter_icons/fonts/AntDesign.ttf",
+        "packages/flutter_icons/fonts/Entypo.ttf",
+        "packages/flutter_icons/fonts/EvilIcons.ttf",
+        "packages/flutter_icons/fonts/Feather.ttf",
+        "packages/flutter_icons/fonts/FontAwesome.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Brands.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Regular.ttf",
+        "packages/flutter_icons/fonts/FontAwesome5_Solid.ttf",
+        "packages/flutter_icons/fonts/Foundation.ttf",
+        "packages/flutter_icons/fonts/Ionicons.ttf",
+        "packages/flutter_icons/fonts/MaterialCommunityIcons.ttf",
+        "packages/flutter_icons/fonts/MaterialIcons.ttf",
+        "packages/flutter_icons/fonts/Octicons.ttf",
+        "packages/flutter_icons/fonts/SimpleLineIcons.ttf",
+        "packages/flutter_icons/fonts/Zocial.ttf",
+        "packages/flutter_icons/fonts/weathericons.ttf"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\FontManifest.json",
+      "format": "json",
+      "size_bytes": 2167,
+      "top_keys": [
+        "list[19]"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\assets\\lang_config.json",
+      "format": "json",
+      "size_bytes": 410,
+      "top_keys": [
+        "global",
+        "asia_pacific",
+        "china",
+        "win_*"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang\\en_US.json",
+      "format": "json",
+      "size_bytes": 199,
+      "top_keys": [
+        "home-title",
+        "welcome",
+        "login-label",
+        "password-label",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang\\pt_BR.json",
+      "format": "json",
+      "size_bytes": 197,
+      "top_keys": [
+        "home-title",
+        "welcome",
+        "login-label",
+        "password-label",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang2\\en_US.json",
+      "format": "json",
+      "size_bytes": 73,
+      "top_keys": [
+        "test",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "data\\flutter_assets\\packages\\localization\\test\\assets\\lang2\\pt_BR.json",
+      "format": "json",
+      "size_bytes": 69,
+      "top_keys": [
+        "test",
+        "change-value"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\il2cpp_data\\etc\\mono\\mconfig\\config.xml",
+      "format": "xml",
+      "size_bytes": 25817,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\Plugins\\Muf\\Runtime\\Msdk\\MSDKApp-Config.json",
+      "format": "json",
+      "size_bytes": 3579,
+      "top_keys": [
+        "data_compliance",
+        "domain_ip",
+        "event",
+        "login",
+        "report",
+        "report_strategy",
+        "version"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\Plugins\\Muf\\Runtime\\Msdk\\MSDKApp-Info.json",
+      "format": "json",
+      "size_bytes": 280,
+      "top_keys": [
+        "app_id",
+        "app_name",
+        "store",
+        "package_name",
+        "region_id",
+        "region_en",
+        "store_id",
+        "store_en",
+        "environment",
+        "msdk_key",
+        "payment_sign_key"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mode_versions_build.xml",
+      "format": "xml",
+      "size_bytes": 51,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_en.json",
+      "format": "json",
+      "size_bytes": 15438,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_id.json",
+      "format": "json",
+      "size_bytes": 15748,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_zh-CN.json",
+      "format": "json",
+      "size_bytes": 13499,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\Document\\windows\\mpass_lan_zh-TW.json",
+      "format": "json",
+      "size_bytes": 13513,
+      "top_keys": [
+        "mlpass_mpass",
+        "mlpass_already_registered",
+        "mlpass_goto_login",
+        "mlpass_no_mlpass",
+        "mlpass_goto_register",
+        "mlpass_back",
+        "mlpass_input_email",
+        "mlpass_input_email_explain",
+        "mlpass_input_pwd",
+        "mlpass_login_email",
+        "mlpass_forget_pwd",
+        "mlpass_login_pwd",
+        "mlpass_input_verifycode",
+        "mlpass_login_sendverifycode",
+        "mlpass_login_pwd_explain",
+        "mlpass_already_login",
+        "mlpass_change_pwd",
+        "mlpass_change_mlpass",
+        "mlpass_goto_logout",
+        "mlpass_change_pwd_title"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\iplist.xml",
+      "format": "xml",
+      "size_bytes": 200,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\realversion.xml",
+      "format": "xml",
+      "size_bytes": 88,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\usrinfo.xml",
+      "format": "xml",
+      "size_bytes": 60,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "MagicChessGoGo\\MagicChessGoGo_Data\\StreamingAssets\\version\\windows\\version.xml",
+      "format": "xml",
+      "size_bytes": 366,
+      "top_keys": [
+        "root_tag",
+        "child_count"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\confirm.json",
+      "format": "json",
+      "size_bytes": 2609,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\confirm_update.json",
+      "format": "json",
+      "size_bytes": 4980,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "margin",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\download_font.json",
+      "format": "json",
+      "size_bytes": 2192,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\fonts.json",
+      "format": "json",
+      "size_bytes": 3,
+      "top_keys": [],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\launcher_update.json",
+      "format": "json",
+      "size_bytes": 2221,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "padding",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\main_ui.json",
+      "format": "json",
+      "size_bytes": 48996,
+      "top_keys": [
+        "name",
+        "type",
+        "child",
+        "backgroundImageName",
+        "alignment",
+        "height"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\select_path.json",
+      "format": "json",
+      "size_bytes": 5138,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\setting.json",
+      "format": "json",
+      "size_bytes": 67629,
+      "top_keys": [
+        "type",
+        "child",
+        "backgroundImageName",
+        "width",
+        "height",
+        "alignment"
+      ],
+      "sample_data": null
+    },
+    {
+      "relative_path": "res\\tr.json",
+      "format": "json",
+      "size_bytes": 317140,
+      "top_keys": [
+        "sa",
+        "bn",
+        "zh",
+        "CNSimplified",
+        "zh_Hant",
+        "cz",
+        "nl",
+        "en",
+        "fr",
+        "de",
+        "in",
+        "hu",
+        "id",
+        "it",
+        "kr",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "es"
+      ],
+      "sample_data": null
+    }
+  ]
+}
 
 ==================== FILE: configs/mcgg_config.json ====================
 {
@@ -8083,7 +8729,8 @@ Files Included: 43
     "structured_obs_dropout": 0.0,
     "bc_gate_margin": 0.0,
     "self_play_gate_margin": 0.45,
-    "episode_step_margin": 4
+    "episode_step_margin": 4,
+    "allow_unknown_git_commit_for_calibration": false
   },
   "spatial_combat": {
     "max_ticks": 60,
@@ -10807,7 +11454,6 @@ Files Included: 43
   }
 }
 
-
 ==================== FILE: configs/meta_comps.json ====================
 {
   "schema_version": "2.6.3",
@@ -10985,7 +11631,6 @@ Files Included: 43
     }
   ]
 }
-
 
 ==================== FILE: configs/synergy_guide.md ====================
 # MCGG Synergy & Unit Reference Guide (Verified)
@@ -11198,7 +11843,6 @@ Files Included: 43
   - **2:** +10% DMG Increase, 30% HP Restored
   - **3:** +15% DMG Increase, 50% HP Restored
 - **Heroes (3):** Harley (2G), Kadita (3G), Popol (5G)
-
 
 ==================== FILE: db/cards_db.json ====================
 [
@@ -13324,7 +13968,6 @@ Files Included: 43
   }
 ]
 
-
 ==================== FILE: db/commanders_db.json ====================
 [
   {
@@ -13988,6 +14631,38 @@ Files Included: 43
   }
 ]
 
+==================== FILE: db/db_manifest.xml ====================
+<?xml version='1.0' encoding='utf-8'?>
+<db_manifest generated_at_utc="2026-12-14T13:52:26.127136+00:00">
+  <dataset file="units_db.json" format="json" record_count="53" source_folder="Unit_stats + Hero_DB.py + Hero_Images + unit_stats_by_name/*_details.png" needs_manual_check_count="1" />
+  <dataset file="units_db.csv" format="csv" record_count="53" source_folder="Unit_stats + Hero_DB.py + Hero_Images + unit_stats_by_name/*_details.png" needs_manual_check_count="1" />
+  <dataset file="synergies_db.json" format="json" record_count="20" source_folder="Synergy + Templates_Captured" needs_manual_check_count="0" />
+  <dataset file="synergies_db.csv" format="csv" record_count="20" source_folder="Synergy + Templates_Captured" needs_manual_check_count="0" />
+  <dataset file="cards_db.json" format="json" record_count="212" source_folder="GoGoCards" needs_manual_check_count="0" />
+  <dataset file="cards_db.csv" format="csv" record_count="212" source_folder="GoGoCards" needs_manual_check_count="0" />
+  <dataset file="items_db.json" format="json" record_count="120" source_folder="Items + Unit_stats/K-014..K-047" needs_manual_check_count="0" />
+  <dataset file="items_db.csv" format="csv" record_count="120" source_folder="Items + Unit_stats/K-014..K-047" needs_manual_check_count="0" />
+  <dataset file="commanders_db.json" format="json" record_count="20" source_folder="Commander" needs_manual_check_count="0" />
+  <dataset file="commanders_db.csv" format="csv" record_count="20" source_folder="Commander" needs_manual_check_count="0" />
+  <dataset file="encyclopedia_rules.yaml" format="yaml" record_count="1" source_folder="Encyclopedia" needs_manual_check_count="0" />
+  <dataset file="shop_odds.csv" format="csv" record_count="10" source_folder="Encyclopedia/K-004.png" needs_manual_check_count="2" />
+  <dataset file="unmapped_stat_tables.json" format="json" record_count="35" source_folder="Items/K-089..K-123 (reclassified hero stat tables)" needs_manual_check_count="35" />
+</db_manifest>
+
+==================== FILE: db/db_status.ini ====================
+[summary]
+db_output_dir = C:\Users\User\Documents\mcgg_rl_pipeline\db
+units_records = 53
+units_needs_manual_check = 1
+synergies_records = 20
+cards_records = 212
+cards_needs_manual_check = 0
+items_records = 120
+items_needs_manual_check = 0
+commanders_records = 20
+commanders_needs_manual_check = 0
+
+unmapped_stat_tables_records = 35
 
 ==================== FILE: db/emblems_db.json ====================
 [
@@ -14041,7 +14716,6 @@ Files Included: 43
     "source_image": "data/Commander/Emblem (7).png"
   }
 ]
-
 
 ==================== FILE: db/encyclopedia_rules.yaml ====================
 schema_version: 1.0.0
@@ -14108,7 +14782,6 @@ board:
   player_half_rows: 3
   opponent_half_cols: 7
   opponent_half_rows: 3
-
 
 ==================== FILE: db/items_db.json ====================
 [
@@ -15436,7 +16109,6 @@ board:
   }
 ]
 
-
 ==================== FILE: db/shop_odds.csv ====================
 ﻿level,cost_1_pct,cost_2_pct,cost_3_pct,cost_4_pct,cost_5_pct,source,needs_manual_check
 1,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
@@ -15449,7 +16121,6 @@ board:
 8,16,26,35,18,5,Encyclopedia/K-004.png,False
 9,13,22,25,26,14,Encyclopedia/K-004.png,False
 10,6,12,22,35,25,Encyclopedia/K-004.png,False
-
 
 ==================== FILE: db/synergies_db.json ====================
 [
@@ -16080,7 +16751,6 @@ board:
     "needs_manual_check": false
   }
 ]
-
 
 ==================== FILE: db/units_db.json ====================
 [
@@ -20300,6 +20970,324 @@ board:
   }
 ]
 
+==================== FILE: db/unmapped_stat_tables.json ====================
+[
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus )ircle Strikes Lifesteal 4075 240 240 0.75 60 165% 25% AGO/_ 7335 345 345 0.75 40 60 170% 7tÄ0/_ 50535 775 775 0.75 1 40 60 1465% 3 45% DAGO/_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-089.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n)ircle Strikes\nLifesteal\n4075\n240\n240\n0.75\n60\n165%\n25%\nAGO/_\n7335\n345\n345\n0.75\n40\n60\n170%\n7tÄ0/_\n50535\n775\n775\n0.75\n1\n40\n60\n1465%\n3\n45%\nDAGO/_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1840 110 110 0.75 380% 300 3310 165 165 0.75 40 380% 500 5520 220 0.75 40 60 485% 850",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-090.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1840\n110\n110\n0.75\n380%\n300\n3310\n165\n165\n0.75\n40\n380%\n500\n5520\n220\n0.75\n40\n60\n485%\n850",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 2575 145 145 0.75 60 525% 4635 215 215 0.75 40 60 535% 8760 0.75 1 40 60 870%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-091.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n2575\n145\n145\n0.75\n60\n525%\n4635\n215\n215\n0.75\n40\n60\n535%\n8760\n0.75\n1\n40\n60\n870%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2025 120 120 0.75 70 395% 3645 180 180 0.75 70 400% 6550 240 240 0.75 70 550%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-092.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2025\n120\n120\n0.75\n70\n395%\n3645\n180\n180\n0.75\n70\n400%\n6550\n240\n240\n0.75\n70\n550%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus us II Bonus 2575 145 145 0.75 30 30 130% 100% 170% 4635 215 215 0.75 30 30 150% 100% 180% 8760 0.75 1 30 30 2000/0 150% 295%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-093.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nus\nII Bonus\n2575\n145\n145\n0.75\n30\n30\n130%\n100%\n170%\n4635\n215\n215\n0.75\n30\n30\n150%\n100%\n180%\n8760\n0.75\n1\n30\n30\n2000/0\n150%\n295%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus ed DMG 3760 180 180 0.75 60 80 240% 320% 6765 275 275 0.75 60 80 300% 420% 16715 395 395 0.75 1 60 80 1050% 1300%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-094.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\ned DMG\n3760\n180\n180\n0.75\n60\n80\n240%\n320%\n6765\n275\n275\n0.75\n60\n80\n300%\n420%\n16715\n395\n395\n0.75\n1\n60\n80\n1050%\n1300%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes us 2235 115 115 0.65 360 475% 4020 175 175 0.65 475% 7225 230 230 0.65 60 80 1380 640%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-095.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nus\n2235\n115\n115\n0.65\n360\n475%\n4020\n175\n175\n0.65\n475%\n7225\n230\n230\n0.65\n60\n80\n1380\n640%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus ybrid DEF 2030 105 105 0.65 60 325% 6 3655 160 160 0.65 40 60 325% 12 210 210 0.65 1 40 60 4400/0 15% 24",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-096.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nybrid DEF\n2030\n105\n105\n0.65\n60\n325%\n6\n3655\n160\n160\n0.65\n40\n60\n325%\n12\n210\n210\n0.65\n1\n40\n60\n4400/0\n15%\n24",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes }onus 3770 175 175 0.65 700% 6785 260 260 0.65 1000% 16775 390 390 0.65 40 60 2700%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-097.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n}onus\n3770\n175\n175\n0.65\n700%\n6785\n260\n260\n0.65\n1000%\n16775\n390\n390\n0.65\n40\n60\n2700%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2840 135 135 0.65 495% 5115 205 205 0.65 495% 9665 315 315 0.65 60 80 750%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-098.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2840\n135\n135\n0.65\n495%\n5115\n205\n205\n0.65\n495%\n9665\n315\n315\n0.65\n60\n80\n750%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 2615 135 135 0.65 60 80 500% 8% 4705 205 205 0.65 60 80 500% 8% 8890 315 315 0.65 1 60 80 890%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-099.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n2615\n135\n135\n0.65\n60\n80\n500%\n8%\n4705\n205\n205\n0.65\n60\n80\n500%\n8%\n8890\n315\n315\n0.65\n1\n60\n80\n890%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus age Shield DMG Per Hit 4335 245 245 0.65 50 70 85% 700/0 ono,•_ 7805 365 365 0.65 50 70 15% ono,'_ 53760 785 785 0.65 1 50 70 660% 500% qno,'_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-100.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nage Shield\nDMG Per Hit\n4335\n245\n245\n0.65\n50\n70\n85%\n700/0\nono,•_\n7805\n365\n365\n0.65\n50\n70\n15%\nono,'_\n53760\n785\n785\n0.65\n1\n50\n70\n660%\n500%\nqno,'_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus Hit AG per Second 4335 230 230 0.65 50 70 370% 5% 900/0 7805 345 345 0.65 50 70 370% 5% 53760 740 740 0.65 1 20 170 1200% 7% 165%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-101.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\nHit\nAG per Second\n4335\n230\n230\n0.65\n50\n70\n370%\n5%\n900/0\n7805\n345\n345\n0.65\n50\n70\n370%\n5%\n53760\n740\n740\n0.65\n1\n20\n170\n1200%\n7%\n165%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus 2840 135 135 0.65 50 70 405% 15% 5115 205 205 0.65 50 70 405% 15% 9665 315 315 0.65 1 50 70 615%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-102.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\n2840\n135\n135\n0.65\n50\n70\n405%\n15%\n5115\n205\n205\n0.65\n50\n70\n405%\n15%\n9665\n315\n315\n0.65\n1\n50\n70\n615%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 3295 135 135 0.65 30 50 285% 5935 205 205 0.65 30 50 285% 11210 315 315 0.65 1 30 50 350% 12%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-103.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n3295\n135\n135\n0.65\n30\n50\n285%\n5935\n205\n205\n0.65\n30\n50\n285%\n11210\n315\n315\n0.65\n1\n30\n50\n350%\n12%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes Iration II Bonus 4070 175 175 0.65 60 80 1 15% 435% GOL 7330 260 260 0.65 60 80 1 15% 435% 18115 390 390 0.65 1 40 60 2 25% 1950%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-104.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nIration\nII Bonus\n4070\n175\n175\n0.65\n60\n80\n1\n15%\n435%\nGOL\n7330\n260\n260\n0.65\n60\n80\n1\n15%\n435%\n18115\n390\n390\n0.65\n1\n40\n60\n2\n25%\n1950%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes 2030 105 105 0.65 400 3655 160 160 0.65 650 6575 210 210 0.65 30 30 1500",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-105.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n2030\n105\n105\n0.65\n400\n3655\n160\n160\n0.65\n650\n6575\n210\n210\n0.65\n30\n30\n1500",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2025 120 120 0.75 145% 3645 180 180 0.75 40 145% 6550 240 240 0.75 40 60 2000/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-106.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2025\n120\n120\n0.75\n145%\n3645\n180\n180\n0.75\n40\n145%\n6550\n240\n240\n0.75\n40\n60\n2000/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Boost II Bonus nmunity Duration 3545 180 180 0.75 50 70 400/0 135% 1 6380 270 270 0.75 50 70 200% 1.2 15770 0.75 1 50 70 1400/0 700% 1.5",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-107.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Boost\nII Bonus\nnmunity Duration\n3545\n180\n180\n0.75\n50\n70\n400/0\n135%\n1\n6380\n270\n270\n0.75\n50\n70\n200%\n1.2\n15770\n0.75\n1\n50\n70\n1400/0\n700%\n1.5",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes Bonus ed DMG 240 240 0.75 30 50 110% 55% AGO/_ 8435 365 365 0.75 30 50 110% 7KO/_ 58115 775 775 0.75 1 20 70 1650% 200% 235% =nno,'_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-108.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nBonus\ned DMG\n240\n240\n0.75\n30\n50\n110%\n55%\nAGO/_\n8435\n365\n365\n0.75\n30\n50\n110%\n7KO/_\n58115\n775\n775\n0.75\n1\n20\n70\n1650%\n200%\n235%\n=nno,'_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes nus DMG 2575 145 145 0.75 30 30 375 35% ono,•_ 4850 230 230 0.75 30 30 200/0 1050 35% ono,'_ 8760 0.75 1 30 30 2400",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-109.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nnus\nDMG\n2575\n145\n145\n0.75\n30\n30\n375\n35%\nono,•_\n4850\n230\n230\n0.75\n30\n30\n200/0\n1050\n35%\nono,'_\n8760\n0.75\n1\n30\n30\n2400",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 3545 200 200 0.75 50 70 275% 9% 6380 275 275 0.75 50 70 275% 9% 15770 410 410 0.75 1 50 70 710% 15%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-110.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n3545\n200\n200\n0.75\n50\n70\n275%\n9%\n6380\n275\n275\n0.75\n50\n70\n275%\n9%\n15770\n410\n410\n0.75\n1\n50\n70\n710%\n15%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1985 110 110 0.75 235% 3575 165 165 0.75 235% 6435 220 0.75 30 325%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-111.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1985\n110\n110\n0.75\n235%\n3575\n165\n165\n0.75\n235%\n6435\n220\n0.75\n30\n325%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes ns per Cast II Bonus eed Bonus 220 220 0.80 12 20 1 160% 200/0 ono,•_ 6415 330 330 0.80 12 20 2 160% ono,'_ 44205 705 705 0.80 12 20 40 3 320% 200% ORO/_",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-112.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nns per Cast\nII Bonus\need Bonus\n220\n220\n0.80\n12\n20\n1\n160%\n200/0\nono,•_\n6415\n330\n330\n0.80\n12\n20\n2\n160%\nono,'_\n44205\n705\n705\n0.80\n12\n20\n40\n3\n320%\n200%\nORO/_",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 2170 130 130 0.80 530% 3905 195 195 0.80 20 530% 7380 0.80 20 40 10000/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-113.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n2170\n130\n130\n0.80\n530%\n3905\n195\n195\n0.80\n20\n530%\n7380\n0.80\n20\n40\n10000/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes II Bonus 1550 100 100 0.80 365% 2790 150 150 0.80 365% 4650 200 0.80 30 580%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-114.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\nII Bonus\n1550\n100\n100\n0.80\n365%\n2790\n150\n150\n0.80\n365%\n4650\n200\n0.80\n30\n580%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes II Bonus 1705 110 110 0.80 4 60 375% 3070 165 165 0.80 4 40 60 375% 5520 220 0.80 4 40 60 4900/0",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-115.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nII Bonus\n1705\n110\n110\n0.80\n4\n60\n375%\n3070\n165\n165\n0.80\n4\n40\n60\n375%\n5520\n220\n0.80\n4\n40\n60\n4900/0",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Bonus 1705 110 110 0.80 4 30 30 35% 3070 165 165 0.80 4 30 30 40% 5520 220 0.80 4 30 30 45%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-116.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Bonus\n1705\n110\n110\n0.80\n4\n30\n30\n35%\n3070\n165\n165\n0.80\n4\n30\n30\n40%\n5520\n220\n0.80\n4\n30\n30\n45%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us 3100 165 165 2.50 4 195 270 5750/0 245% 5580 250 250 2.50 4 195 270 575% 245% 13795 370 370 2.50 4 195 270 2450% 1050%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-117.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n3100\n165\n165\n2.50\n4\n195\n270\n5750/0\n245%\n5580\n250\n250\n2.50\n4\n195\n270\n575%\n245%\n13795\n370\n370\n2.50\n4\n195\n270\n2450%\n1050%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes }onus 1705 0.75 800% 3069 130 130 0.75 20 800% 5524 175 175 0.75 20 40 950%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-118.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n}onus\n1705\n0.75\n800%\n3069\n130\n130\n0.75\n20\n800%\n5524\n175\n175\n0.75\n20\n40\n950%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK Ige ina Cap Attributes 1705 0.75 715% 3070 130 130 0.75 20 760% 5520 175 175 0.75 20 40 985%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-119.png",
+    "raw_ocr": "butes\nATK\nIge\nina Cap\nAttributes\n1705\n0.75\n715%\n3070\n130\n130\n0.75\n20\n760%\n5520\n175\n175\n0.75\n20\n40\n985%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes eed Boost us 2170 105 105 0.75 4 50 70 310% 3905 145 145 0.75 4 50 70 310% 7380 225 225 0.75 4 50 70 40% 410%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-120.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\need Boost\nus\n2170\n105\n105\n0.75\n4\n50\n70\n310%\n3905\n145\n145\n0.75\n4\n50\n70\n310%\n7380\n225\n225\n0.75\n4\n50\n70\n40%\n410%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes ion DMG ed DMG 2170 105 105 0.75 4 60 145% 100% 290% 3905 140 140 0.75 4 40 60 150% 105% 300% 7380 200 0.75 4 40 60 2000/0 140% 395%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-121.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\nion DMG\ned DMG\n2170\n105\n105\n0.75\n4\n60\n145%\n100%\n290%\n3905\n140\n140\n0.75\n4\n40\n60\n150%\n105%\n300%\n7380\n200\n0.75\n4\n40\n60\n2000/0\n140%\n395%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us }onus 185 185 0.75 4 20 300% 280% 600% 6415 285 285 0.75 4 20 300% 280% 600% 44205 605 605 0.75 4 20 40 20000/0 1100% 600%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-122.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n}onus\n185\n185\n0.75\n4\n20\n300%\n280%\n600%\n6415\n285\n285\n0.75\n4\n20\n300%\n280%\n600%\n44205\n605\n605\n0.75\n4\n20\n40\n20000/0\n1100%\n600%",
+    "needs_manual_check": false
+  },
+  {
+    "category": "item",
+    "item_name": "butes",
+    "stat_or_effect_text": "ATK 2ed Ige ina Cap Attributes }onus us 3100 130 130 0.75 4 30 30 245% 130% 5580 200 200 0.75 4 30 30 295% 160% 13795 295 295 0.75 4 30 30 8000/0 400%",
+    "parsed_modifiers": [],
+    "source_image": "Items\\K-123.png",
+    "raw_ocr": "butes\nATK\n2ed\nIge\nina Cap\nAttributes\n}onus\nus\n3100\n130\n130\n0.75\n4\n30\n30\n245%\n130%\n5580\n200\n200\n0.75\n4\n30\n30\n295%\n160%\n13795\n295\n295\n0.75\n4\n30\n30\n8000/0\n400%",
+    "needs_manual_check": false
+  }
+]
 
 ==================== FILE: docs/ARCHITECTURE_AND_EVALUATION.md ====================
 # Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.2a)
@@ -20399,7 +21387,6 @@ board:
 | **v2.7.5 Run C: LA+Gated (`k=3, m=0.65, p=0.55`)** | **2.618** | 84.6% | **32.1%** | **9.63** | 0.141 | **+27.751** |
 | **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 |
 
-
 ==================== FILE: docs/HANDOFF.md ====================
 # MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2a Exact-Spatial Launch + Strict Attestation)
 
@@ -20444,7 +21431,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 ├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
 ├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
-├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 43개 파일)
+├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 48개 파일, standalone 실행 가능)
 ├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
 ├── configs/
 │   ├── mcgg_config.json               # 마스터 규칙(project_version=2.8.2a, 37지휘관, 17전용템, 212카드/195활성, 235-XP, 물/마 분리, fast_combat.calibration.min_speedup=1.25, training/tiebreak 설정)
@@ -20460,6 +21447,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── items_db.json                  # 155건 아이템/배틀스펠/매직크리스탈
 │   └── encyclopedia_rules.yaml, shop_odds.csv, db_manifest.xml, db_status.ini, unmapped_stat_tables.json
 ├── scripts/
+│   ├── build_bundle.py                # 48개 필수 파일 사전 존재 검증 후 standalone 번들 생성기
 │   ├── sync_commanders_and_items.py   # 37지휘관·17전용아이템·상대 source_image 동기화기
 │   ├── sync_units_skills.py           # 영웅 스킬/물마분리/scale_by_star/아이템 분리 동기화기
 │   ├── sync_cards_catalog.py          # 212장 카드 카탈로그·단조성·듀얼변형 동기화기
@@ -20523,11 +21511,13 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   ```powershell
   python scripts/calibrate_fast_combat.py --project-root "." --episodes 300 --obs-schema-version 3.0.0
   ```
-* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
+* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전, 기준 환경: Windows 11 / Python `3.12.10` / NumPy `2.5.5`)**:
   * `MetaHybridBaseline`: **`AvgPlace 3.838 | Top4 62.2% | 1st 12.6% | AvgRew +14.715 | worst=guinevere(6.667)`**
   * `SmartRerollMergeBaseline`: `AvgPlace 4.658 | Top4 45.1% | 1st 9.0% | AvgRew +5.591 | worst=paquito(7.000)`
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
-* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
+* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`, 동일 Windows 11 / Python `3.12.10` / NumPy `2.5.5` 환경)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
+* **크로스 플랫폼 결정론 범위 (Cross-Platform Determinism Scope, `v2.8.2b`)**: 위 `0.000` 드리프트는 **동일 OS/Python/NumPy 환경**(Windows 11 / Python `3.12.10` / NumPy `2.5.5`) 내에서 성립합니다. Linux / NumPy `2.5.4`(예: Google Colab) 등 이기종 환경에서는 부동소수점 반올림·수치 커널 차이로 인한 정상적인 궤적 편차가 발생할 수 있으며, 이 경우에도 정책 순위(`MetaHybrid < SmartReroll < GreedyEconomy`)와 `auto` 품질 게이트의 자가 보정은 동일하게 보존됩니다. 모든 환경 추적은 `checkpoints/verify_report.json`의 `env_metadata`(`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`)로 기록됩니다.
+* **v2.8.2b Post-Colab-Verify Hygiene**: `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 추가.
 
 ---
 
@@ -20536,7 +21526,6 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
    - `colab_bootstrap.ipynb`에서 `git_sync_cell_01` → 패키지 설치(`requirements-colab.txt` + `env_versions.json`) → 엄격 무스킵 검증(`--require-rl-deps --strict-skips` → `verify_report.json` + `.verify_ok.json`) → **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, 정확 공간 전투, `1.8M` steps, `--bc-episodes 1110`, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`) → **Stage 2** (`+800k` steps, 정확 공간 전투, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`) 실행.
 2. **Colab 산출물 회수, 패키지 버전 고정 및 20~30판/지휘관 오프라인 KPI 검증**: 첫 성공 런의 `checkpoints/env_versions.json`으로 `requirements-colab.txt` 버전을 고정하고, `train_metrics.json` 점검 후 `local_infer_runner --benchmark-commanders --episodes-per-commander 30`으로 최종 `worst_commander <= 3.80` KPI를 검증.
 3. **신규 `v3.0.0` ONNX 기반 `synergy_experiment.py` 갱신 및 실전 CV/오버레이 검증**: 새 `v3.0.0` ONNX(`obs_n=1759`)로 37×20 시너지 실험 갱신 후 `launch_advisor.bat` 실전 확인.
-
 
 ==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
 # MCGG RL Pipeline v2.8.2a (v3.0-READY Exact-Spatial Training + Strict Verification Attestation: 37 Commanders + 17 Exclusive Items, 235-XP Parity, Complete Phys/Mag Split, Sub-Tick ASPD, 195/212 Calibrated Cards, Fast-Combat Calibration Gate, Self-Attesting Verify Report & Dual 1712/1759 ONNX Parity, Strict Auto Gates, 111-Ep Stratified Eval & Sim-to-CV 1759 Parity) — System Audit & Training Readiness
@@ -20580,7 +21569,8 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 | `GreedyEconomyMergeBaseline` | 4.793 | 38.7% | 9.9% | 0.040 | 6.040 | 19.29 | +2.464 | `aamon (7.000)` |
 
 - **Strict Reward-Placement Monotonicity Verified:** `AvgPlace (3.838 < 4.658 < 4.793)` strictly matches `AvgReward (+14.715 > +5.591 > +2.464)`.
-- **Unstratified 50-Seed Equivalence (`seed=5000..5049`):** `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`0.000` refactor drift proven vs `v2.8.1`'s `3.740 / 4.480 / 4.640` when accounting for `v2.8.1a`'s `purest_power_ii` `0.28 -> 0.15` nerf).
+- **Unstratified 50-Seed Equivalence (`seed=5000..5049`, Reference Environment: Windows 11 / Python `3.12.10` / NumPy `2.5.5`):** `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`0.000` refactor drift proven vs `v2.8.1`'s `3.740 / 4.480 / 4.640` when accounting for `v2.8.1a`'s `purest_power_ii` `0.28 -> 0.15` nerf).
+- **Cross-Platform Determinism Scope (`v2.8.2b`):** Both the `3.838 / 4.658 / 4.793` (111-ep stratified) and `3.800 / 4.460 / 4.680` (50-seed unstratified) reference baselines were measured on **Windows 11 / Python `3.12.10` / NumPy `2.5.5`**. Exact `0.000` numeric drift applies within identical OS/Python/NumPy environments; cross-platform runs (e.g., Colab Linux / NumPy `2.5.4`) exhibit expected floating-point trajectory divergence while preserving policy rank order (`MetaHybrid < SmartReroll < GreedyEconomy`) and `auto` baseline-relative gate self-calibration. Every run logs `env_metadata` (`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`) into `checkpoints/verify_report.json` for traceability.
 
 ---
 
@@ -20662,31 +21652,159 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
     - **Fast-Combat Launch Retirement & Code-Level Calibration Gate (`colab_bootstrap.ipynb`, `configs/mcgg_config.json`, `src/config_loader.py`, `src/rl_utils.py`, `scripts/calibrate_fast_combat.py`, `src/train_ppo.py`):** Removed `--fast-bot-combat` from BOTH Stage 1 and Stage 2 in `colab_bootstrap.ipynb` (100% exact spatial combat; zero train/eval shift); added `lobby_bots.fast_combat.calibration.min_speedup = 1.25` (strictly validated in `config_loader.py`), `compute_fast_combat_config_fingerprint`, and `assert_fast_combat_calibrated` enforcing `passed=True`, matching `git_commit`, matching `config_fingerprint`, and `checks.speedup_ok=True` before building training envs (experimental override `--allow-uncalibrated-fast-combat` logs loud warning + `uncalibrated_fast_combat_override=True`).
     - **Self-Attesting Verification Report, Strict Skips & Multi-Schema (`1712` + `1759`) PyTorch/ONNX Parity (`src/rl_utils.py`, `verification/verify_pipeline.py`, `colab_bootstrap.ipynb`, `requirements-colab.txt`, `src/cv_adapter.py`):** Centralized `SUPPORTED_OBS_SCHEMAS = ("2.6.3", "3.0.0")`; refactored `verify_v264_training_and_onnx` into a full loop verifying `SlotSharedMCGGExtractor` slice partitioning and PyTorch vs ONNX `opset 17` logit parity (`< 1e-4`) for BOTH `"2.6.3"` (`1712`) and `"3.0.0"` (`1759`); added recursive `collect_skipped_suites`, `--report-path` (`checkpoints/verify_report.json`), `--require-rl-deps`, `--strict-skips`, `--allowed-skips`; removed hardcoded schema defaults from `write_verify_ok_marker` and enforced zero skips + required schema attestation in `assert_verify_ok_marker` and Colab Cells 4/6/7; added `opencv-python-headless` & `pillow` to `requirements-colab.txt` and `cv2 is None` guard in `cv_adapter.py` for zero-skip headless Colab runs.
     - **Per-Commander Statistical Uncertainty Telemetry (`src/rl_utils.py`, `src/train_ppo.py`):** Added `compute_commander_uncertainty_stats` emitting `per_commander_n`, `per_commander_se`, and `worst_commander_noise_floor` (Blom order-statistic approximation `overall_mean + Phi^{-1}((K-0.375)/(K+0.25)) * pooled_se`). Note: 111-ep stratified eval (`3` eps/commander) has `SE ~ 1.2` and a noise floor `~2.5+` ranks above mean, so **20–30 eps/commander** offline commander benchmarking (`--benchmark-commanders`) is required for final `worst_commander <= 3.80` KPI sign-off. Verified via 23rd suite `verify_v282a_attestation_and_calibration_gate` (`23/23` suites Exit Code `0`, `0.000` benchmark drift).
+18. **v2.8.2b (Post-Colab-Verify Hygiene — `verify_pipeline.py` 23/23 Suites Exit Code `0`):**
+    - **Fail-Closed Unknown-HEAD Guard (`configs/mcgg_config.json`, `src/rl_utils.py`, `verification/verify_pipeline.py`):** Added `training.allow_unknown_git_commit_for_calibration: false`; `assert_fast_combat_calibrated(...)` now fails closed (`RuntimeError`) when `current_git_commit == "unknown"` unless explicitly overridden to `True` (both `False` and `True` paths unit-tested in `verify_v282a_attestation_and_calibration_gate`).
+    - **Verification Environment Traceability (`verification/verify_pipeline.py`):** Added `env_metadata` (`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`) to `checkpoints/verify_report.json`.
+    - **Standalone Bundle Completeness (`scripts/build_bundle.py`):** Added deterministic bundle builder covering all **48** required files (including `db/unmapped_stat_tables.json`, `db/db_manifest.xml`, `db/db_status.ini`, `configs/extracted_raw_summary.json`, and `scripts/build_bundle.py`) with a fail-fast pre-write existence check.
+    - **Cross-Platform Determinism Documentation (`docs/HANDOFF.md`, `docs/REALISM_AUDIT_AND_ROADMAP.md`):** Documented reference Windows 11 / Python `3.12.10` / NumPy `2.5.5` baseline environment and cross-platform Linux / NumPy `2.5.4` floating-point scope.
+
+==================== FILE: scripts/build_bundle.py ====================
+"""Build a standalone, verifiable `MCGG_FULL_CODE_AND_DB_BUNDLE.txt` archive.
+
+Includes every source module, verification suite, script, doc, config, and DB file
+referenced by `verification/verify_pipeline.py` so the unpacked bundle can run
+standalone without dummy files. Fails fast BEFORE writing if any required file is
+missing on disk.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Sequence
+
+REQUIRED_BUNDLE_FILES: Sequence[str] = (
+    "colab_bootstrap.ipynb",
+    "launch_advisor.bat",
+    "requirements-colab.txt",
+    "configs/cv_rois.json",
+    "configs/extracted_raw_summary.json",
+    "configs/mcgg_config.json",
+    "configs/meta_comps.json",
+    "configs/synergy_guide.md",
+    "db/cards_db.json",
+    "db/commanders_db.json",
+    "db/db_manifest.xml",
+    "db/db_status.ini",
+    "db/emblems_db.json",
+    "db/encyclopedia_rules.yaml",
+    "db/items_db.json",
+    "db/shop_odds.csv",
+    "db/synergies_db.json",
+    "db/units_db.json",
+    "db/unmapped_stat_tables.json",
+    "docs/ARCHITECTURE_AND_EVALUATION.md",
+    "docs/HANDOFF.md",
+    "docs/REALISM_AUDIT_AND_ROADMAP.md",
+    "scripts/build_bundle.py",
+    "scripts/calibrate_fast_combat.py",
+    "scripts/normalize_db_paths.py",
+    "scripts/sync_cards_catalog.py",
+    "scripts/sync_commanders_and_items.py",
+    "scripts/sync_units_skills.py",
+    "src/__init__.py",
+    "src/card_engine.py",
+    "src/combat_sim.py",
+    "src/commander_engine.py",
+    "src/config_loader.py",
+    "src/cv_adapter.py",
+    "src/cv_stub_and_guard.py",
+    "src/live_advisory.py",
+    "src/lobby_bots.py",
+    "src/local_infer_runner.py",
+    "src/meta_comps.py",
+    "src/overlay_advisor.py",
+    "src/replay_extractor.py",
+    "src/rl_utils.py",
+    "src/safe_data_extractor.py",
+    "src/sim_env.py",
+    "src/state_schema.py",
+    "src/synergy_experiment.py",
+    "src/train_ppo.py",
+    "verification/verify_pipeline.py",
+)
 
 
-==================== FILE: launch_advisor.bat ====================
-@echo off
-cd /d "%~dp0"
-echo Starting MCGG Advisory-Only Live HUD Overlay...
-echo Hotkeys: F7=Reset Match  F8=Click-Through Lock  F9=Pause  F10=Debug Snapshot
-python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
-pause
+def validate_bundle_files(project_root: Path, files: Sequence[str] = REQUIRED_BUNDLE_FILES) -> List[Path]:
+    """Fail fast before writing if any required bundle file is missing on disk."""
+    missing: List[str] = []
+    resolved: List[Path] = []
+    for rel in files:
+        p = project_root / rel
+        if not p.is_file():
+            missing.append(rel)
+        else:
+            resolved.append(p)
+    if missing:
+        raise FileNotFoundError(
+            f"Bundle pre-write check failed: {len(missing)} required file(s) missing under {project_root}: {missing}"
+        )
+    return resolved
 
 
-==================== FILE: requirements-colab.txt ====================
-# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2a+)
-# Pin exact versions from checkpoints/env_versions.json after the first verified Colab run.
-gymnasium
-stable-baselines3
-sb3-contrib
-torch
-onnx
-onnxruntime
-opencv-python-headless
-pillow
-pyyaml
-numpy
+def build_bundle(
+    project_root: Path,
+    output_path: Path | None = None,
+    files: Sequence[str] = REQUIRED_BUNDLE_FILES,
+) -> Path:
+    """Validate all required files exist and write `MCGG_FULL_CODE_AND_DB_BUNDLE.txt`."""
+    resolved_paths = validate_bundle_files(project_root, files)
 
+    cfg = json.loads((project_root / "configs" / "mcgg_config.json").read_text(encoding="utf-8"))
+    project_ver = str(cfg.get("project_version", "unknown"))
+    schema_ver = str(cfg.get("schema_version", "2.6.3"))
+    n_cmds = len(cfg.get("commander_archetypes", []))
+    cards = cfg.get("card_catalog", [])
+    n_cards_total = len(cards)
+    n_cards_sim = sum(1 for c in cards if isinstance(c, dict) and bool(c.get("sim_enabled", True)))
+
+    header = [
+        "================================================================================\n",
+        f"MCGG RL PIPELINE v{project_ver} (v2.8.2b POST-COLAB-VERIFY HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE\n",
+        f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n",
+        (
+            f"Frozen Invariants: project_version={project_ver} | schema_version={schema_ver} | "
+            f"obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | "
+            f"commanders={n_cmds} | sim_cards={n_cards_sim}/{n_cards_total} | verify_suites=23/23\n"
+        ),
+        f"Files Included: {len(files)}\n",
+        "================================================================================\n\n",
+    ]
+
+    parts: List[str] = list(header)
+    for rel, path in zip(files, resolved_paths):
+        txt = path.read_text(encoding="utf-8")
+        parts.append(f"\n==================== FILE: {rel} ====================\n")
+        parts.append(txt)
+        if not txt.endswith("\n"):
+            parts.append("\n")
+
+    out = output_path if output_path is not None else (project_root / "MCGG_FULL_CODE_AND_DB_BUNDLE.txt")
+    out.write_text("".join(parts), encoding="utf-8", newline="\n")
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build standalone MCGG_FULL_CODE_AND_DB_BUNDLE.txt.")
+    parser.add_argument("--project-root", type=str, default=None)
+    parser.add_argument("--output", type=str, default=None)
+    args = parser.parse_args()
+
+    root = Path(args.project_root).expanduser().resolve() if args.project_root else Path(__file__).resolve().parent.parent
+    out_p = Path(args.output).expanduser().resolve() if args.output else None
+    written = build_bundle(root, output_path=out_p)
+    print(f"Built {written} ({len(REQUIRED_BUNDLE_FILES)} files, {written.stat().st_size:,} bytes)")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except FileNotFoundError as exc:
+        print(f"[build_bundle] ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 ==================== FILE: scripts/calibrate_fast_combat.py ====================
 """Offline statistical calibration for fast analytic bot-vs-bot combat vs exact spatial combat.
@@ -21006,7 +22124,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: scripts/normalize_db_paths.py ====================
 """Config-driven project-relative POSIX path normalizer for DB & config JSON/CSV files.
 
@@ -21148,7 +22265,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 
 ==================== FILE: scripts/sync_cards_catalog.py ====================
 """Idempotent sync script syncing `db/cards_db.csv` -> `db/cards_db.json` -> `configs/mcgg_config.json["card_catalog"]`.
@@ -23136,7 +24252,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: scripts/sync_commanders_and_items.py ====================
 """Sync the 16 new Commanders from data/Commander/*.png + exclusive items from db/items_db.json
 into db/commanders_db.json, db/commanders_db.csv, and configs/mcgg_config.json.
@@ -23921,7 +25036,6 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
     print(json.dumps(sync_commanders_and_items(root), indent=2))
 
-
 ==================== FILE: scripts/sync_units_skills.py ====================
 """Idempotent unit skill, Physical/Magic ATK, economy XP parity & config hygiene sync script (v2.8.0).
 
@@ -24367,10 +25481,8 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
     print(json.dumps(sync_units_skills_and_hygiene(root), indent=2))
 
-
 ==================== FILE: src/__init__.py ====================
 """MCGG RL Pipeline package."""
-
 
 ==================== FILE: src/card_engine.py ====================
 """Modular config-driven Go Go Card engine shared by MCGGSimEnv and LobbyManager (v2.7.0).
@@ -25178,7 +26290,6 @@ def apply_card_effect(
         entity.team_shield_bonus_pct = float(getattr(entity, "team_shield_bonus_pct", 0.0)) + sh_bonus
 
     return reward_delta
-
 
 ==================== FILE: src/combat_sim.py ====================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
@@ -27098,7 +28209,6 @@ def resolve_spatial_combat(
     )
     return bool(res["player_won"]), int(res["player_damage"])
 
-
 ==================== FILE: src/commander_engine.py ====================
 """Config-driven 20-Commander lifecycle & active-skill engine shared by MCGGSimEnv and LobbyManager.
 
@@ -28050,7 +29160,6 @@ def execute_commander_active_skill(
     update_commander_progress(cmd_def, entity)
     return shop, extra_reward
 
-
 ==================== FILE: src/config_loader.py ====================
 """Configuration loader and validator for MCGG RL pipeline.
 
@@ -28326,7 +29435,6 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
         manual_notes_metadata=dict(data.get("manual_notes_metadata", {})),
         raw=data,
     )
-
 
 ==================== FILE: src/cv_adapter.py ====================
 """Passive screen-capture CV/OCR adapter & temporal game tracker for Magic Chess: Go Go.
@@ -30063,7 +31171,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: src/cv_stub_and_guard.py ====================
 """Non-invasive CV observation parser and advisory-only safety guard (v2).
 
@@ -30199,7 +31306,6 @@ def parse_cv_observation_stub(
     )
     state.active_synergies = compute_active_synergies(state.board, config, state.match_bonus_synergies)
     return state
-
 
 ==================== FILE: src/live_advisory.py ====================
 """Torch-free live CV enrichment and state-based advisory inference adapter.
@@ -30467,7 +31573,6 @@ def recommend_action_enriched(
     )
     rec["enrichment"] = meta
     return rec
-
 
 ==================== FILE: src/lobby_bots.py ====================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
@@ -32249,7 +33354,6 @@ class LobbyManager:
         if alive_bots:
             return list(self.rng.choice(alive_bots).board)
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
-
 
 ==================== FILE: src/local_infer_runner.py ====================
 """Advisory-only local inference runner for MCGG RL pipeline (v2)."""
@@ -34114,7 +35218,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: src/meta_comps.py ====================
 """Config-driven Season 8 Meta Composition loader, matcher, and MetaCompBot policy (v2.7.2).
 
@@ -34517,7 +35620,6 @@ def meta_comp_bot_action(
 
     return 0
 
-
 ==================== FILE: src/overlay_advisor.py ====================
 """Advisory-only real-time HUD overlay for Magic Chess: Go Go (v2).
 
@@ -34691,7 +35793,7 @@ def run_headless_image(
             }
             for sl in tracker.last_shop_slots
         ],
-        "bench_count": len(raw_obs["bench"]),
+        "bench_count": sum(1 for b in raw_obs["bench"] if b is not None),
         "board_count": len(raw_obs["board"]),
         "cards": {
             "active": tracker.card_phase_active,
@@ -35417,7 +36519,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: src/replay_extractor.py ====================
 """Offline passive Replay Video & Frame-Sequence Trajectory Extractor for MCGG RL (v2.6.6).
 
@@ -36023,7 +37124,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: src/rl_utils.py ====================
 """Pure, torch-free RL utility helpers for MCGG RL pipeline.
 
@@ -36124,6 +37224,7 @@ def assert_fast_combat_calibrated(
     obs_schema_version: str,
     project_root: Optional[Path] = None,
     expected_git_commit: Optional[str] = None,
+    allow_unknown_git_commit_for_calibration: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Enforce code-level calibration gate before allowing `--fast-bot-combat` during training."""
     cal_path = ckpt_dir / "fast_combat_calibration.json"
@@ -36146,8 +37247,20 @@ def assert_fast_combat_calibrated(
             f"(checks={payload.get('checks')}). Do not train with uncalibrated fast combat."
         )
 
+    allow_unknown = (
+        bool(allow_unknown_git_commit_for_calibration)
+        if allow_unknown_git_commit_for_calibration is not None
+        else bool(config.raw.get("training", {}).get("allow_unknown_git_commit_for_calibration", False))
+    )
     cur_sha = expected_git_commit if expected_git_commit is not None else get_git_commit_hash(project_root)
     cal_sha = str(payload.get("git_commit", "")).strip()
+    if cur_sha == "unknown" and not allow_unknown:
+        raise RuntimeError(
+            f"Fast-combat calibration gate failed: current git commit is 'unknown' and "
+            f"training.allow_unknown_git_commit_for_calibration is False (path={cal_path}). "
+            "Run inside a valid git checkout or explicitly set "
+            "training.allow_unknown_git_commit_for_calibration=true."
+        )
     if not cal_sha or (cur_sha != "unknown" and cal_sha != cur_sha):
         raise RuntimeError(
             f"Fast-combat calibration gate failed: stale git_commit={cal_sha!r} != HEAD {cur_sha!r} in {cal_path}. "
@@ -36750,7 +37863,6 @@ def inspect_teacher_privileged_step(
 
     return absent
 
-
 ==================== FILE: src/safe_data_extractor.py ====================
 """Safe plain-text/structured data extractor for MCGG RL pipeline.
 
@@ -37061,7 +38173,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 
 ==================== FILE: src/sim_env.py ====================
 """Config-driven MCGG simulation environment v2 (Gymnasium-compatible).
@@ -38741,7 +39852,6 @@ class MCGGSimEnv(_BaseEnv):
         }
         return obs, reward, terminated, truncated, info
 
-
 ==================== FILE: src/state_schema.py ====================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
 
@@ -39763,7 +40873,6 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
 
     return mask
 
-
 ==================== FILE: src/synergy_experiment.py ====================
 """2-Stage CRN + Tapering Soft-Logit-Bias Parallel Commander x Synergy Experiment Runner.
 
@@ -40730,7 +41839,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
 
 ==================== FILE: src/train_ppo.py ====================
 """MaskablePPO training script (v2.7.1) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
@@ -43402,7 +44510,6 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
-
 ==================== FILE: verification/verify_pipeline.py ====================
 """Standalone verification suite (v2) for MCGG RL pipeline.
 
@@ -43422,7 +44529,7 @@ import random
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 # Ensure project root is importable when run as `python verification/verify_pipeline.py`
 _THIS_DIR = Path(__file__).resolve().parent
@@ -48356,6 +49463,28 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
         ok_res = assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="abc1234567890")
         _assert(ok_res["passed"] is True, "Valid calibration fixture must pass gate")
 
+        # Fail-closed unknown-HEAD guard: default False must raise; explicit True must allow
+        _assert(
+            cfg.raw.get("training", {}).get("allow_unknown_git_commit_for_calibration") is False,
+            "training.allow_unknown_git_commit_for_calibration must default to False",
+        )
+        unknown_head_rejected = False
+        try:
+            assert_fast_combat_calibrated(td, cfg, "3.0.0", expected_git_commit="unknown")
+        except RuntimeError:
+            unknown_head_rejected = True
+        _assert(
+            unknown_head_rejected,
+            "assert_fast_combat_calibrated must fail closed when expected_git_commit=='unknown' and config is False",
+        )
+        cfg_allow_unknown = copy.deepcopy(cfg)
+        cfg_allow_unknown.raw.setdefault("training", {})["allow_unknown_git_commit_for_calibration"] = True
+        ok_unknown = assert_fast_combat_calibrated(td, cfg_allow_unknown, "3.0.0", expected_git_commit="unknown")
+        _assert(
+            ok_unknown["passed"] is True,
+            "assert_fast_combat_calibrated must allow unknown HEAD when allow_unknown_git_commit_for_calibration=True",
+        )
+
         # Each failure condition must raise RuntimeError
         bad_cases = {
             "passed_false": {**valid_cal, "passed": False},
@@ -48500,9 +49629,37 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
         f"Unexpected commander uncertainty telemetry: {unc}",
     )
 
+    env_meta_probe = _collect_verify_env_metadata(project_root, get_git_commit_hash(project_root))
+    for req_k in ("python", "numpy", "onnxruntime", "cv2", "platform", "git_commit"):
+        _assert(req_k in env_meta_probe, f"verify_report env_metadata missing key: {req_k}")
+    _assert(bool(env_meta_probe["python"]) and bool(env_meta_probe["platform"]), f"Invalid env_metadata: {env_meta_probe}")
+
+    # (g) Standalone bundle pre-write check (all required files present; missing file raises FileNotFoundError)
+    from scripts.build_bundle import REQUIRED_BUNDLE_FILES, validate_bundle_files
+
+    resolved_bundle_files = validate_bundle_files(project_root, REQUIRED_BUNDLE_FILES)
+    _assert(len(resolved_bundle_files) == len(REQUIRED_BUNDLE_FILES), "Bundle file count mismatch")
+    for req_extra in (
+        "db/unmapped_stat_tables.json",
+        "db/db_manifest.xml",
+        "db/db_status.ini",
+        "configs/extracted_raw_summary.json",
+    ):
+        _assert(req_extra in REQUIRED_BUNDLE_FILES, f"Bundle missing standalone verification file: {req_extra}")
+    with tempfile.TemporaryDirectory() as tmp_b:
+        missing_bundle_raised = False
+        try:
+            validate_bundle_files(Path(tmp_b), REQUIRED_BUNDLE_FILES)
+        except FileNotFoundError:
+            missing_bundle_raised = True
+        _assert(missing_bundle_raised, "validate_bundle_files must fail fast when required files are missing")
+
     return {
         "status": "passed",
         "fast_combat_calibration_gate_verified": True,
+        "unknown_git_commit_fail_closed_verified": True,
+        "env_metadata_keys_verified": sorted(env_meta_probe.keys()),
+        "standalone_bundle_files_verified": len(REQUIRED_BUNDLE_FILES),
         "config_fingerprint_and_speedup_ok_verified": True,
         "honest_marker_attestation_verified": True,
         "recursive_skip_collector_and_enforcement_verified": True,
@@ -48513,6 +49670,29 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
             "noise_floor": unc["worst_commander_noise_floor"],
         },
         "git_commit_checked": get_git_commit_hash(project_root)[:10],
+    }
+
+
+def _collect_verify_env_metadata(project_root: Path, git_commit: str) -> Dict[str, Any]:
+    """Collect runtime environment versions for cross-environment verification traceability."""
+    import importlib
+    import platform
+
+    def _mod_version(mod_name: str) -> Optional[str]:
+        try:
+            mod = importlib.import_module(mod_name)
+            ver = getattr(mod, "__version__", None)
+            return str(ver) if ver is not None else "installed"
+        except Exception:
+            return None
+
+    return {
+        "python": sys.version.split()[0],
+        "numpy": _mod_version("numpy"),
+        "onnxruntime": _mod_version("onnxruntime"),
+        "cv2": _mod_version("cv2"),
+        "platform": platform.platform(),
+        "git_commit": str(git_commit),
     }
 
 
@@ -48600,10 +49780,12 @@ def main() -> None:
         else []
     )
 
+    git_sha_now = get_git_commit_hash(project_root)
     summary_payload: Dict[str, Any] = {
         "project_version": get_project_version(cfg),
-        "git_commit": get_git_commit_hash(project_root),
+        "git_commit": git_sha_now,
         "utc_time": datetime.now(timezone.utc).isoformat(),
+        "env_metadata": _collect_verify_env_metadata(project_root, git_sha_now),
         "total_suites": len(suite_keys),
         "suite_statuses": suite_statuses,
         "skipped_suites": skipped_suites,
