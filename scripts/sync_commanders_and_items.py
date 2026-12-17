@@ -669,6 +669,19 @@ def sync_commanders_and_items(project_root: Path) -> Dict[str, Any]:
             added_db += 1
         else:
             existing_by_id[cid].update(entry)
+
+    # Normalize source_image across ALL 37 commander rows (legacy + new) to project-relative POSIX path
+    for rec in cmd_list:
+        if isinstance(rec, dict) and isinstance(rec.get("source_image"), str) and rec["source_image"].strip():
+            raw_img = rec["source_image"].strip().replace("\\", "/")
+            idx = raw_img.lower().find("data/commander/")
+            if idx >= 0:
+                rec["source_image"] = "data/Commander/" + raw_img[idx + len("data/commander/"):]
+            elif "/" in raw_img:
+                rec["source_image"] = "data/Commander/" + raw_img.rsplit("/", 1)[-1]
+            else:
+                rec["source_image"] = "data/Commander/" + raw_img
+
     cmd_json_path.write_text(json.dumps(cmd_db, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     # 2. Sync db/commanders_db.csv

@@ -1,6 +1,6 @@
 {
   "scanned_at_utc": "2026-12-12T07:40:51.455113+00:00",
-  "input_dir": "C:\\Program Files (x86)\\MagicChessGoGo",
+  "input_dir": "data/raw_import",
   "allowed_extensions": [
     ".csv",
     ".ini",

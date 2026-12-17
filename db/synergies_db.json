@@ -18,7 +18,7 @@
       "Kadita",
       "Mel"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Shade.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Shade.png",
     "source_images": [
       "Synergy/Faction (1).png"
     ],
@@ -51,7 +51,7 @@
       "Pharsa",
       "Balmond"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mecha.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Mecha.png",
     "source_images": [
       "Synergy/Faction (2).png"
     ],
@@ -84,7 +84,7 @@
       "Sora",
       "Thamuz"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Echo.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Echo.png",
     "source_images": [
       "Synergy/Faction (3).png",
       "Encyclopedia/K-011.png"
@@ -118,7 +118,7 @@
       "Luci",
       "Natsu"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Fairy.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Fairy.png",
     "source_images": [
       "Synergy/Faction (4).png",
       "Synergy/Faction (5).png"
@@ -153,7 +153,7 @@
       "Valen",
       "Alpha"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Spec.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Spec.png",
     "source_images": [
       "Synergy/Faction (6).png",
       "Synergy/Faction (7).png"
@@ -185,7 +185,7 @@
       "Leomord",
       "Popol"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Frost.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Frost.png",
     "source_images": [
       "Synergy/Faction (8).png"
     ],
@@ -218,7 +218,7 @@
       "Lita",
       "Fanny"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Star.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Star.png",
     "source_images": [
       "Synergy/Faction (9).png",
       "Synergy/Faction (10).png"
@@ -258,7 +258,7 @@
       "Thamuz",
       "Valen"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dragon.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Dragon.png",
     "source_images": [
       "Synergy/Faction (11).png"
     ],
@@ -284,7 +284,7 @@
       "Aldous",
       "Nana"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mist.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Mist.png",
     "source_images": [
       "Synergy/Faction (12).png"
     ],
@@ -317,7 +317,7 @@
       "Jhong",
       "Terizla"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Dawn.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Dawn.png",
     "source_images": [
       "Synergy/Faction (13).png",
       "Synergy/Faction (14).png"
@@ -344,7 +344,7 @@
       "Helcurt",
       "Sora"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Scav.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Scav.png",
     "source_images": [
       "Synergy/Role (1).png"
     ],
@@ -375,7 +375,7 @@
       "Jhong",
       "Natsu"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Bruser.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Bruser.png",
     "source_images": [
       "Synergy/Role (2).png"
     ],
@@ -406,7 +406,7 @@
       "Atlas",
       "Terizla"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Defend.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Defend.png",
     "source_images": [
       "Synergy/Role (3).png"
     ],
@@ -437,7 +437,7 @@
       "Lita",
       "Balmond"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Daunt.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Daunt.png",
     "source_images": [
       "Synergy/Role (4).png"
     ],
@@ -468,7 +468,7 @@
       "Leomord",
       "Thamuz"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Weapon.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Weapon.png",
     "source_images": [
       "Synergy/Role (5).png"
     ],
@@ -499,7 +499,7 @@
       "Kimmy",
       "Mel"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\MM.png",
+    "icon_path": "Screenshot_data/Templates_Captured/MM.png",
     "source_images": [
       "Synergy/Role (6).png"
     ],
@@ -530,7 +530,7 @@
       "Eudora",
       "Nana"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Gazer.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Gazer.png",
     "source_images": [
       "Synergy/Role (7).png"
     ],
@@ -561,7 +561,7 @@
       "Ling",
       "Fanny"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Swift.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Swift.png",
     "source_images": [
       "Synergy/Role (8).png"
     ],
@@ -592,7 +592,7 @@
       "Pharsa",
       "Valen"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Mage.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Mage.png",
     "source_images": [
       "Synergy/Role (9).png"
     ],
@@ -618,7 +618,7 @@
       "Kadita",
       "Popol"
     ],
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured\\Phase.png",
+    "icon_path": "Screenshot_data/Templates_Captured/Phase.png",
     "source_images": [
       "Synergy/Role (10).png"
     ],
