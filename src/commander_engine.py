@@ -33,6 +33,30 @@ def stage_for_round(round_num: int) -> int:
     return 5
 
 
+def build_commander_combat_cfg(cmd_def: Dict[str, Any], entity: Any) -> Dict[str, Any]:
+    """Build a per-combat commander config dict enriched with entity runtime state."""
+    if not cmd_def:
+        return {}
+    cfg = dict(cmd_def)
+    cs = getattr(entity, "commander_state", None)
+    if isinstance(cs, dict):
+        if "zilong_traits" in cs:
+            cfg["_runtime_zilong_traits"] = int(cs.get("zilong_traits", 0))
+        if "odette_synergy" in cs:
+            cfg["_runtime_odette_synergy"] = str(cs.get("odette_synergy", ""))
+        if "freya_synergy" in cs:
+            cfg["_runtime_freya_synergy"] = str(cs.get("freya_synergy", ""))
+        if "johnny_recruited" in cs:
+            cfg["_runtime_johnny_recruited"] = bool(cs.get("johnny_recruited", False))
+        if float(cs.get("diggie_chest_hp", 0.0)) > 0.0:
+            cfg["_runtime_diggie_chest_hp"] = float(cs["diggie_chest_hp"])
+        if float(cs.get("lukas_beast_hp", 0.0)) > 0.0:
+            cfg["_runtime_lukas_beast_hp"] = float(cs["lukas_beast_hp"])
+        if float(cs.get("lukas_beast_atk", 0.0)) > 0.0:
+            cfg["_runtime_lukas_beast_atk"] = float(cs["lukas_beast_atk"])
+    return cfg
+
+
 def init_commander_runtime(
     cmd_def: Dict[str, Any],
     entity: Any,
@@ -54,9 +78,41 @@ def init_commander_runtime(
         grant_random_items_fn(start_items)
 
     bag_cap = int(config.board.get("item_bag_size", 6))
-    for ex_id in cmd_def.get("starting_exclusive_items", []):
-        if len(entity.item_bag) < bag_cap:
+    excl_to_grant = list(cmd_def.get("starting_exclusive_items", [])) + list(cmd_def.get("grant_exclusive_items", []))
+    for ex_id in excl_to_grant:
+        if len(entity.item_bag) < bag_cap and str(ex_id) not in entity.item_bag:
             entity.item_bag.append(str(ex_id))
+
+    stype = str(cmd_def.get("skill_type", ""))
+    cs = entity.commander_state
+    if stype == "active_abyss_pair_upgrade":
+        cs["brody_used_uids"] = []
+    elif stype == "passive_alarm_chest":
+        cs["diggie_points"] = 0
+        cs["diggie_opens"] = 0
+        cs["diggie_chest_hp"] = float(cmd_def.get("chest_base_hp", 1200.0))
+    elif stype == "passive_einherjar_synergy":
+        cs["freya_claimed_tiers"] = []
+        cs["freya_synergy"] = ""
+    elif stype == "active_treasure_trove":
+        cs["kalea_points"] = 0
+        cs["kalea_activations"] = 0
+    elif stype == "active_sacred_beast_altar":
+        cs["lukas_beast_exp"] = 0
+        cs["lukas_beast_bonus_atk"] = 0.0
+    elif stype == "active_tharz_witch_shop":
+        cs["lylia_active"] = False
+        cs["lylia_coins"] = 0
+    elif stype == "passive_odette_blessing":
+        elig_f = list(cmd_def.get("eligible_factions", ["titan", "echomancer", "fairy_tail", "spectre", "starbelle", "dawnbringer"]))
+        if elig_f:
+            # Pick best-matching faction from 2 options based on starting board
+            syn_counts = compute_active_synergies(entity.board, config)
+            best_f = max(elig_f, key=lambda s: syn_counts.get(s, 0))
+            cs["odette_synergy"] = best_f
+    elif stype == "exclusive_great_dragon_spear":
+        cs["zilong_traits"] = 0
+        entity.commander_skill_charges = int(cmd_def.get("max_traits", 3))
     update_commander_progress(cmd_def, entity)
 
 
@@ -91,6 +147,16 @@ def update_commander_progress(cmd_def: Dict[str, Any], entity: Any) -> None:
         max_st = max(1, int(cmd_def.get("max_win_stacks", 11)))
         top_duel = max((int(u.ling_duel_stacks) for u in entity.board), default=int(cs.get("ling_duel_wins", 0)))
         val = float(top_duel) / max_st
+    elif stype == "passive_alarm_chest":
+        val = float(cs.get("diggie_points", 0)) / max(1.0, float(cmd_def.get("points_threshold", 100)))
+    elif stype == "active_treasure_trove":
+        val = float(cs.get("kalea_points", 0)) / max(1.0, float(cmd_def.get("bust_threshold", 8)))
+    elif stype == "active_sacred_beast_altar":
+        val = float(cs.get("lukas_beast_exp", 0)) / max(1.0, float(cmd_def.get("star3_exp", 10)))
+    elif stype == "active_tharz_witch_shop":
+        val = float(cs.get("lylia_coins", 0)) / 30.0
+    elif stype == "exclusive_great_dragon_spear":
+        val = float(cs.get("zilong_traits", 0)) / max(1.0, float(cmd_def.get("max_traits", 3)))
     entity.commander_special_progress = max(0.0, min(1.0, val))
 
 
@@ -238,6 +304,103 @@ def on_commander_round_start(
                     extra_reward += _give_unit_from_pool(rng.choice(cands), entity, pool_remaining, config, merge_fn)
             cs["layla_pending_heroes"] = 0
 
+    # Brody: every 3 rounds gain +1 Abyss Domain charge & +4 Gold
+    elif stype == "active_abyss_pair_upgrade":
+        interval = max(1, int(cmd_def.get("domain_interval_rounds", 3)))
+        if round_num > 1 and (round_num - 1) % interval == 0:
+            entity.commander_skill_charges = min(3, entity.commander_skill_charges + 1)
+            entity.gold += int(cmd_def.get("gold_per_interval", 4))
+
+    # Diggie: Alarm Chest +15 Time Points/round; auto-opens at 100 pts (max 3: Blue crystal, Purple item+5G, Gold 2 items)
+    elif stype == "passive_alarm_chest":
+        max_opens = int(cmd_def.get("max_opens", 3))
+        opens = int(cs.get("diggie_opens", 0))
+        if opens < max_opens:
+            pts = int(cs.get("diggie_points", 0)) + int(cmd_def.get("points_per_round", 15))
+            thresh = max(1, int(cmd_def.get("points_threshold", 100)))
+            while pts >= thresh and opens < max_opens:
+                pts -= thresh
+                opens += 1
+                if opens == 1:
+                    cap_c = int(config.board.get("crystal_bag_size", 3))
+                    if hasattr(entity, "crystal_bag"):
+                        entity.crystal_bag = min(cap_c, int(entity.crystal_bag) + 1)
+                elif opens == 2:
+                    entity.gold += 5
+                    item_ids = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
+                    bag_cap = int(config.board.get("item_bag_size", 6))
+                    if item_ids and len(entity.item_bag) < bag_cap:
+                        entity.item_bag.append(rng.choice(item_ids))
+                else:
+                    item_ids = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
+                    bag_cap = int(config.board.get("item_bag_size", 6))
+                    for _ in range(2):
+                        if item_ids and len(entity.item_bag) < bag_cap:
+                            entity.item_bag.append(rng.choice(item_ids))
+            cs["diggie_points"] = pts
+            cs["diggie_opens"] = opens
+
+    # Freya: Power of Einherjar aligns to highest active role synergy & claims 2/4/6 hero milestones (pool-conserved)
+    elif stype == "passive_einherjar_synergy":
+        elig_roles = list(cmd_def.get("eligible_role_synergies", []))
+        if elig_roles and entity.board:
+            syn_counts = compute_active_synergies(entity.board, config, match_bonus_synergies)
+            top_role = max(elig_roles, key=lambda s: syn_counts.get(s, 0))
+            cs["freya_synergy"] = top_role
+            cur_cnt = syn_counts.get(top_role, 0)
+            claimed = cs.setdefault("freya_claimed_tiers", [])
+            budgets = cmd_def.get("reward_gold_budget_by_count", {"2": 4, "4": 6, "6": 8})
+            for tier_str, budget in sorted(budgets.items(), key=lambda kv: int(kv[0])):
+                t_val = int(tier_str)
+                if cur_cnt >= t_val and t_val not in claimed:
+                    claimed.append(t_val)
+                    target_cost = max(1, min(5, int(budget) // 2))
+                    for _ in range(2):
+                        cands = [
+                            u.id for u in config.units
+                            if u.shop_rollable and top_role in u.synergies and u.cost <= target_cost and pool_remaining.get(u.id, 0) > 0
+                        ]
+                        if not cands:
+                            cands = [
+                                u.id for u in config.units
+                                if u.shop_rollable and top_role in u.synergies and pool_remaining.get(u.id, 0) > 0
+                            ]
+                        if cands:
+                            extra_reward += _give_unit_from_pool(rng.choice(cands), entity, pool_remaining, config, merge_fn)
+
+    # Kalea: Lucky Dice rolls 1-4 points/round from Round 4; >8 resets to 0; active skill cashes out (max 3)
+    elif stype == "active_treasure_trove":
+        unlock = int(cmd_def.get("unlock_round", 4))
+        max_act = int(cmd_def.get("max_activations", 3))
+        if round_num >= unlock and int(cs.get("kalea_activations", 0)) < max_act:
+            roll = rng.randint(int(cmd_def.get("dice_min", 1)), int(cmd_def.get("dice_max", 4)))
+            new_pts = int(cs.get("kalea_points", 0)) + roll
+            if new_pts > int(cmd_def.get("bust_threshold", 8)):
+                new_pts = 0
+            cs["kalea_points"] = new_pts
+            entity.commander_skill_charges = 1 if new_pts > 0 else 0
+
+    # Lukas: every 3 rounds gain 1 Sacred Beast altar charge until 3★ (10 EXP)
+    elif stype == "active_sacred_beast_altar":
+        interval = max(1, int(cmd_def.get("altar_interval_rounds", 3)))
+        if round_num > 1 and (round_num - 1) % interval == 0 and int(cs.get("lukas_beast_exp", 0)) < int(cmd_def.get("star3_exp", 10)):
+            entity.commander_skill_charges = min(2, entity.commander_skill_charges + 1)
+
+    # Lylia: Tharz Witch Shop unlocks at Capacity >= 8; generates Witch Coins each round
+    elif stype == "active_tharz_witch_shop":
+        cap_now = int(getattr(entity, "level", 3)) + int(getattr(entity, "bonus_capacity", 0))
+        if bool(cs.get("lylia_active", False)):
+            cs["lylia_coins"] = int(cs.get("lylia_coins", 0)) + int(cmd_def.get("coins_per_round", 7))
+            entity.commander_skill_charges = 1 if cs["lylia_coins"] >= 2 else 0
+        elif cap_now >= int(cmd_def.get("min_capacity", 8)):
+            entity.commander_skill_charges = 1
+
+    # Zilong: allow buying up to 3 Great Dragon Spear traits
+    elif stype == "exclusive_great_dragon_spear":
+        max_t = int(cmd_def.get("max_traits", 3))
+        cur_t = int(cs.get("zilong_traits", 0))
+        entity.commander_skill_charges = max(0, max_t - cur_t)
+
     update_commander_progress(cmd_def, entity)
     return extra_reward
 
@@ -355,6 +518,26 @@ def on_commander_post_combat(
         )
         duelist.ling_duel_stacks = min(max_w, int(duelist.ling_duel_stacks) + 1)
         cs["ling_duel_wins"] = max((int(u.ling_duel_stacks) for u in entity.board), default=0)
+    elif stype == "passive_alarm_chest" and not is_creep_round:
+        if won:
+            cs["diggie_points"] = int(cs.get("diggie_points", 0)) + int(cmd_def.get("win_bonus_points", 10))
+        else:
+            cs["diggie_chest_hp"] = float(cs.get("diggie_chest_hp", 1200.0)) + float(cmd_def.get("loss_chest_hp_bonus", 300.0))
+    elif stype == "active_tharz_witch_shop" and won and not is_creep_round and bool(cs.get("lylia_active", False)):
+        cs["lylia_coins"] = int(cs.get("lylia_coins", 0)) + int(cmd_def.get("win_bonus_coins", 5))
+    elif stype == "exclusive_great_dragon_spear" and not is_creep_round and int(cs.get("zilong_traits", 0)) >= 2:
+        # Gold Bandit trait: 5% chance 1G per Basic ATK -> approximated cleanly as 1-2G per PvP round
+        entity.gold += rng.randint(1, 2)
+    elif stype == "passive_copy_trap" and not is_creep_round:
+        # Hunter's Mark always grants +1 Gold per round; Copy Trap copies 1 enemy hero on PvP if pool/bench allows
+        entity.gold += int(cmd_def.get("gold_per_round", 1))
+        if opp_board and hasattr(entity, "pool_remaining"):
+            pool_rem = entity.pool_remaining
+            cands = [u.unit_id for u in opp_board if u.unit_id in unit_map and unit_map[u.unit_id].shop_rollable and pool_rem.get(u.unit_id, 0) > 0]
+            if cands and any(b is None for b in entity.bench):
+                picked_trap = rng.choice(cands)
+                pool_rem[picked_trap] -= 1
+                entity.bench[entity.bench.index(None)] = UnitInstance(unit_id=picked_trap, star=1)
 
     update_commander_progress(cmd_def, entity)
 
@@ -645,6 +828,120 @@ def execute_commander_active_skill(
         shop = new_shop
         entity.free_shop_buys_left += int(cmd_def.get("free_buys_granted", 1))
         entity.commander_skill_charges -= 1
+
+    # 11. Brody: Abyss Domain upgrades an owned 1★ pair (2 identical 1★) to 2★ (each hero ID once)
+    elif stype == "active_abyss_pair_upgrade":
+        used_uids = set(cs.get("brody_used_uids", []))
+        cnt_1s: Dict[str, int] = {}
+        for u in list(entity.board) + [b for b in entity.bench if b is not None]:
+            if u.star == 1 and u.unit_id not in used_uids:
+                cnt_1s[u.unit_id] = cnt_1s.get(u.unit_id, 0) + 1
+        pair_uids = [
+            uid for uid, cnt in cnt_1s.items()
+            if cnt >= 2 and (pool_remaining.get(uid, 0) > 0 or allow_overflow)
+        ]
+        if pair_uids:
+            target_uid = max(pair_uids, key=lambda uid: unit_map[uid].cost if uid in unit_map else 1)
+            extra_reward += _give_unit_from_pool(
+                target_uid, entity, pool_remaining, config, merge_fn, allow_clone_overflow=True
+            )
+            used_uids.add(target_uid)
+            cs["brody_used_uids"] = sorted(used_uids)
+            entity.commander_skill_charges -= 1
+
+    # 12. Johnson: Johnny, Go! Recruit free 3G tank from pool with 2 bonus high-cap synergies
+    elif stype == "active_johnny_recruit":
+        has_bench_sp = any(b is None for b in entity.bench)
+        c3_cands = [u.id for u in config.units if u.shop_rollable and u.cost == 3 and pool_remaining.get(u.id, 0) > 0]
+        if not c3_cands:
+            c3_cands = [u.id for u in config.units if u.shop_rollable and pool_remaining.get(u.id, 0) > 0]
+        if has_bench_sp and c3_cands:
+            picked_j = rng.choice(c3_cands)
+            pool_remaining[picked_j] -= 1
+            j_inst = UnitInstance(unit_id=picked_j, star=1)
+            min_cap = int(cmd_def.get("eligible_synergy_min_max_tier", 6))
+            high_syns = [
+                s.id for s in config.synergies
+                if s.thresholds and max(s.thresholds) >= min_cap and s.id not in unit_map[picked_j].synergies
+            ]
+            if len(high_syns) >= 2:
+                syn_counts = compute_active_synergies(entity.board, config)
+                high_syns.sort(key=lambda s: syn_counts.get(s, 0), reverse=True)
+                j_inst.bonus_synergies = high_syns[:2]
+            entity.bench[entity.bench.index(None)] = j_inst
+            extra_reward += float(merge_fn(None))
+            cs["johnny_recruited"] = True
+            entity.commander_skill_charges -= 1
+
+    # 13. Kalea: Treasure Trove cashout based on current points (max 3 activations)
+    elif stype == "active_treasure_trove":
+        pts = int(cs.get("kalea_points", 0))
+        acts = int(cs.get("kalea_activations", 0))
+        max_act = int(cmd_def.get("max_activations", 3))
+        if pts > 0 and acts < max_act:
+            rew_map = cmd_def.get("reward_gold_by_points", {"1": 6, "2": 6, "3": 8, "4": 8, "5": 9, "6": 12, "7": 14, "8": 17})
+            entity.gold += int(rew_map.get(str(pts), 8))
+            cs["kalea_points"] = 0
+            cs["kalea_activations"] = acts + 1
+            entity.commander_skill_charges = 0
+
+    # 14. Lukas: Sacred Beast Altar consumes 1★ hero -> Beast ATK & EXP + 2x-3x Gold
+    elif stype == "active_sacred_beast_altar":
+        victim_l: Optional[UnitInstance] = None
+        bench_1s = [(i, b) for i, b in enumerate(entity.bench) if b is not None and b.star == 1]
+        if bench_1s:
+            b_idx, victim_l = min(bench_1s, key=lambda pair: unit_map[pair[1].unit_id].cost)
+            entity.bench[b_idx] = None
+        else:
+            board_1s = [(i, u) for i, u in enumerate(entity.board) if u.star == 1]
+            if len(entity.board) >= 2 and board_1s:
+                k_idx, victim_l = min(board_1s, key=lambda pair: unit_map[pair[1].unit_id].cost)
+                entity.board.pop(k_idx)
+        if victim_l is not None:
+            v_udef = unit_map[victim_l.unit_id]
+            release_unit_to_pool(victim_l, entity, pool_remaining, config)
+            if victim_l.items:
+                return_items_fn(victim_l.items)
+            cs["lukas_beast_exp"] = int(cs.get("lukas_beast_exp", 0)) + v_udef.cost
+            cs["lukas_beast_bonus_atk"] = float(cs.get("lukas_beast_bonus_atk", 0.0)) + v_udef.base_atk * float(cmd_def.get("atk_inherit_pct", 0.12))
+            entity.gold += v_udef.cost * rng.randint(int(cmd_def.get("gold_mult_min", 2)), int(cmd_def.get("gold_mult_max", 3)))
+            entity.commander_skill_charges -= 1
+
+    # 15. Lylia: Go, Tharz! Activate Witch Shop (+15 coins) or spend Witch Coins to buy deployed carry from pool
+    elif stype == "active_tharz_witch_shop":
+        if not bool(cs.get("lylia_active", False)):
+            cs["lylia_active"] = True
+            cs["lylia_coins"] = int(cs.get("lylia_coins", 0)) + int(cmd_def.get("initial_coins", 15))
+            entity.commander_skill_charges = 1
+        else:
+            coins = int(cs.get("lylia_coins", 0))
+            cost_tbl = cmd_def.get("coin_cost_by_gold", {"1": 2, "2": 4, "3": 6, "4": 10, "5": 15, "7": 15})
+            has_bench_sp = any(b is None for b in entity.bench)
+            buyable = [
+                u for u in entity.board
+                if u.unit_id in unit_map
+                and pool_remaining.get(u.unit_id, 0) > 0
+                and coins >= int(cost_tbl.get(str(unit_map[u.unit_id].cost), 15))
+                and (has_bench_sp or can_buy_and_merge(entity, u.unit_id, config))
+            ]
+            if buyable:
+                tgt = max(buyable, key=lambda u: (unit_map[u.unit_id].cost, u.star))
+                c_price = int(cost_tbl.get(str(unit_map[tgt.unit_id].cost), 15))
+                cs["lylia_coins"] = coins - c_price
+                extra_reward += _give_unit_from_pool(tgt.unit_id, entity, pool_remaining, config, merge_fn, allow_clone_overflow=False)
+                entity.commander_skill_charges = 1 if cs["lylia_coins"] >= 2 else 0
+            else:
+                entity.commander_skill_charges = 0
+
+    # 16. Zilong: Purchase Great Dragon Spear trait (up to 3 traits, 4G each)
+    elif stype == "exclusive_great_dragon_spear":
+        max_t = int(cmd_def.get("max_traits", 3))
+        cur_t = int(cs.get("zilong_traits", 0))
+        t_cost = int(cmd_def.get("trait_gold_cost", 4))
+        if cur_t < max_t and entity.gold >= t_cost:
+            entity.gold -= t_cost
+            cs["zilong_traits"] = cur_t + 1
+            entity.commander_skill_charges = max(0, max_t - (cur_t + 1))
 
     update_commander_progress(cmd_def, entity)
     return shop, extra_reward

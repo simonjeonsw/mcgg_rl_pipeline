@@ -25,16 +25,16 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Love Waves",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Angela.png",
+    "icon_path": "data/Hero_Images/Angela.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Angela.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Angela.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Angela.png"
+      "data/Hero_Images/Angela.png",
+      "data/Hero_Images/S4/Angela.png",
+      "data/Hero_Images/S7/Angela.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Angela.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Angela_details.png"
+      "data/unit_stats_by_name/1G_Angela.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Angela_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -108,17 +108,17 @@
     "mana_max": 50,
     "row_position": "Front Row",
     "skill_summary": "Yo-Yo Blitz",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Cici.png",
+    "icon_path": "data/Hero_Images/Cici.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Cici.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Cici.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Cici.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Cici.png"
+      "data/Hero_Images/Cici.png",
+      "data/Hero_Images/S3/Cici.png",
+      "data/Hero_Images/S4/Cici.png",
+      "data/Hero_Images/S7/Cici.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Cici.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Cici_details.png"
+      "data/unit_stats_by_name/1G_Cici.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Cici_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -188,14 +188,14 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Bastion of Stone",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Grock.png",
+    "icon_path": "data/Hero_Images/Grock.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Grock.png"
+      "data/Hero_Images/Grock.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Grock.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Grock_details.png"
+      "data/unit_stats_by_name/1G_Grock.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Grock_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -239,7 +239,7 @@
       "6",
       "325%",
       "12",
-      "4400/0",
+      "440%",
       "15%",
       "24"
     ],
@@ -271,14 +271,14 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Ejector",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jaw.png",
+    "icon_path": "data/Hero_Images/Jaw.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jaw.png"
+      "data/Hero_Images/Jaw.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Jaw.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Jaw_details.png"
+      "data/unit_stats_by_name/1G_Jaw.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Jaw_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -351,14 +351,14 @@
     "mana_max": 50,
     "row_position": "Front Row",
     "skill_summary": "Fang Fortress",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leo.png",
+    "icon_path": "data/Hero_Images/Leo.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leo.png"
+      "data/Hero_Images/Leo.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Leo.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Leo_details.png"
+      "data/unit_stats_by_name/1G_Leo.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Leo_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -370,7 +370,7 @@
       "Shield",
       "465%",
       "12%",
-      "4650/0",
+      "465%",
       "12%",
       "625%",
       "15%"
@@ -431,17 +431,17 @@
     "mana_max": 30,
     "row_position": "Front Row",
     "skill_summary": "Energy Awakening",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Uranus.png",
+    "icon_path": "data/Hero_Images/Uranus.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Uranus.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Uranus.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Uranus.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Uranus.png"
+      "data/Hero_Images/S3/Uranus.png",
+      "data/Hero_Images/S4/Uranus.png",
+      "data/Hero_Images/S7/Uranus.png",
+      "data/Hero_Images/Uranus.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Uranus.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Uranus_details.png"
+      "data/unit_stats_by_name/1G_Uranus.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Uranus_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -511,15 +511,15 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Wind Blade",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Vale.png",
+    "icon_path": "data/Hero_Images/Vale.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Vale.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Vale.png"
+      "data/Hero_Images/S7/Vale.png",
+      "data/Hero_Images/Vale.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Vale.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Vale_details.png"
+      "data/unit_stats_by_name/1G_Vale.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Vale_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -528,8 +528,8 @@
     "skill_description": "Vale unleashes two wind blades towards the left and right of a target area, dealing (+155% Total Magic ATK) Magic DMG to enemies hit. Passive: When battle starts, Vale grants 10 Mana to himself and adiacent allies",
     "skill_attributes_raw": [
       "Magic Bonus",
-      "1550/0",
-      "1550/0",
+      "155%",
+      "155%",
       "205%"
     ],
     "initial_mana": 20,
@@ -588,14 +588,14 @@
     "mana_max": 50,
     "row_position": "Back Row",
     "skill_summary": "Sky Dragon's Roar",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Wendy.png",
+    "icon_path": "data/Hero_Images/Wendy.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Wendy.png"
+      "data/Hero_Images/Wendy.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Wendy.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\1G_Wendy_details.png"
+      "data/unit_stats_by_name/1G_Wendy.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/1G_Wendy_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -664,16 +664,16 @@
     "mana_max": 50,
     "row_position": "Back Row",
     "skill_summary": "Poker Trick",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Harley.png",
+    "icon_path": "data/Hero_Images/Harley.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Harley.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Harley.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Harley.png"
+      "data/Hero_Images/Harley.png",
+      "data/Hero_Images/S3/Harley.png",
+      "data/Hero_Images/S7/Harley.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Harley.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Harley_details.png"
+      "data/unit_stats_by_name/2G_Harley.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Harley_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -740,16 +740,16 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Deadly Stinger",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Helcurt.png",
+    "icon_path": "data/Hero_Images/Helcurt.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Helcurt.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Helcurt.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Helcurt.png"
+      "data/Hero_Images/Helcurt.png",
+      "data/Hero_Images/S3/Helcurt.png",
+      "data/Hero_Images/S4/Helcurt.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Helcurt.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Helcurt_details.png"
+      "data/unit_stats_by_name/2G_Helcurt.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Helcurt_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -817,15 +817,15 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Law and Order",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hylos.png",
+    "icon_path": "data/Hero_Images/Hylos.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hylos.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Hylos.png"
+      "data/Hero_Images/Hylos.png",
+      "data/Hero_Images/S7/Hylos.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Hylos.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Hylos_details.png"
+      "data/unit_stats_by_name/2G_Hylos.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Hylos_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -898,14 +898,14 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Water Magic",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Juvia.png",
+    "icon_path": "data/Hero_Images/Juvia.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Juvia.png"
+      "data/Hero_Images/Juvia.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Juvia.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Juvia_details.png"
+      "data/unit_stats_by_name/2G_Juvia.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Juvia_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -974,16 +974,16 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Thunderclap",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Masha.png",
+    "icon_path": "data/Hero_Images/Masha.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Masha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Masha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Masha.png"
+      "data/Hero_Images/Masha.png",
+      "data/Hero_Images/S3/Masha.png",
+      "data/Hero_Images/S4/Masha.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Masha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Masha_details.png"
+      "data/unit_stats_by_name/2G_Masha.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Masha_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1052,16 +1052,16 @@
     "mana_max": 30,
     "row_position": "Back Row",
     "skill_summary": "Moon Blessing",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Miya.png",
+    "icon_path": "data/Hero_Images/Miya.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Miya.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Miya.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Miya.png"
+      "data/Hero_Images/Miya.png",
+      "data/Hero_Images/S4/Miya.png",
+      "data/Hero_Images/S7/Miya.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Miya.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Miya_details.png"
+      "data/unit_stats_by_name/2G_Miya.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Miya_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1132,14 +1132,14 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Justice Blades",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Rapu.png",
+    "icon_path": "data/Hero_Images/Rapu.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Rapu.png"
+      "data/Hero_Images/Rapu.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Rapu.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Rapu_details.png"
+      "data/unit_stats_by_name/2G_Rapu.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Rapu_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1179,7 +1179,7 @@
       "Physical Bonus",
       "145%",
       "145%",
-      "2000/0"
+      "200%"
     ],
     "initial_mana": 40
   },
@@ -1208,15 +1208,15 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Abyssal Trap",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Selena.png",
+    "icon_path": "data/Hero_Images/Selena.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Selena.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Selena.png"
+      "data/Hero_Images/S4/Selena.png",
+      "data/Hero_Images/Selena.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Selena.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Selena_details.png"
+      "data/unit_stats_by_name/2G_Selena.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Selena_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1285,14 +1285,14 @@
     "mana_max": 30,
     "row_position": "Front Row",
     "skill_summary": "Blood Floods",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Shin.png",
+    "icon_path": "data/Hero_Images/Shin.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Shin.png"
+      "data/Hero_Images/Shin.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Shin.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Shin_details.png"
+      "data/unit_stats_by_name/2G_Shin.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Shin_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1361,16 +1361,16 @@
     "mana_max": 50,
     "row_position": "Back Row",
     "skill_summary": "Lantern Flare",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Zhuxin.png",
+    "icon_path": "data/Hero_Images/Zhuxin.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Zhuxin.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Zhuxin.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Zhuxin.png"
+      "data/Hero_Images/S3/Zhuxin.png",
+      "data/Hero_Images/S7/Zhuxin.png",
+      "data/Hero_Images/Zhuxin.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Zhuxin.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_Zhuxin_details.png"
+      "data/unit_stats_by_name/2G_Zhuxin.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_Zhuxin_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1439,14 +1439,14 @@
     "mana_max": 60,
     "row_position": "Back Row",
     "skill_summary": "Heavy Crossbow",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\rithe.png",
+    "icon_path": "data/Hero_Images/rithe.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\rithe.png"
+      "data/Hero_Images/rithe.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_rithe.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\2G_rithe_details.png"
+      "data/unit_stats_by_name/2G_rithe.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/2G_rithe_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1515,17 +1515,17 @@
     "mana_max": 30,
     "row_position": "Front Row",
     "skill_summary": "Contract: Soul Steal",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Aldous.png",
+    "icon_path": "data/Hero_Images/Aldous.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Aldous.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Aldous.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Aldous.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Aldous.png"
+      "data/Hero_Images/Aldous.png",
+      "data/Hero_Images/S3/Aldous.png",
+      "data/Hero_Images/S4/Aldous.png",
+      "data/Hero_Images/S7/Aldous.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Aldous.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Aldous_details.png"
+      "data/unit_stats_by_name/3G_Aldous.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Aldous_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1602,14 +1602,14 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Quaking Stomp",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Barbi.png",
+    "icon_path": "data/Hero_Images/Barbi.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Barbi.png"
+      "data/Hero_Images/Barbi.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Barbi.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Barbi_details.png"
+      "data/unit_stats_by_name/3G_Barbi.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Barbi_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1678,14 +1678,14 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Volley Shot",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Bruno.png",
+    "icon_path": "data/Hero_Images/Bruno.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Bruno.png"
+      "data/Hero_Images/Bruno.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Bruno.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Bruno_details.png"
+      "data/unit_stats_by_name/3G_Bruno.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Bruno_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1754,17 +1754,17 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Onward",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Edith.png",
+    "icon_path": "data/Hero_Images/Edith.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Edith.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Edith.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Edith.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Edith.png"
+      "data/Hero_Images/Edith.png",
+      "data/Hero_Images/S3/Edith.png",
+      "data/Hero_Images/S4/Edith.png",
+      "data/Hero_Images/S7/Edith.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Edith.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Edith_details.png"
+      "data/unit_stats_by_name/3G_Edith.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Edith_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1836,14 +1836,14 @@
     "mana_max": 30,
     "row_position": "Front Row",
     "skill_summary": "Armor",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Elza.png",
+    "icon_path": "data/Hero_Images/Elza.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Elza.png"
+      "data/Hero_Images/Elza.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Elza.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Elza_details.png"
+      "data/unit_stats_by_name/3G_Elza.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Elza_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1885,7 +1885,7 @@
       "splash DMG",
       "ATK speed Bonus",
       "375",
-      "300/0",
+      "30%",
       "1050",
       "2400"
     ],
@@ -1916,16 +1916,16 @@
     "mana_max": 50,
     "row_position": "Front Row",
     "skill_summary": "Power of Wildness",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hilda.png",
+    "icon_path": "data/Hero_Images/Hilda.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Hilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Hilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Hilda.png"
+      "data/Hero_Images/Hilda.png",
+      "data/Hero_Images/S4/Hilda.png",
+      "data/Hero_Images/S7/Hilda.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Hilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Hilda_details.png"
+      "data/unit_stats_by_name/3G_Hilda.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Hilda_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -1995,14 +1995,14 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Impact Wrench",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\John.png",
+    "icon_path": "data/Hero_Images/John.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\John.png"
+      "data/Hero_Images/John.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_John.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_John_details.png"
+      "data/unit_stats_by_name/3G_John.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_John_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2076,16 +2076,16 @@
     "mana_max": 60,
     "row_position": "Back Row",
     "skill_summary": "Ocean Ode",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kadita.png",
+    "icon_path": "data/Hero_Images/Kadita.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kadita.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Kadita.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Kadita.png"
+      "data/Hero_Images/Kadita.png",
+      "data/Hero_Images/S3/Kadita.png",
+      "data/Hero_Images/S7/Kadita.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kadita.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kadita_details.png"
+      "data/unit_stats_by_name/3G_Kadita.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Kadita_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2154,16 +2154,16 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Dance of Death",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Karina.png",
+    "icon_path": "data/Hero_Images/Karina.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Karina.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Karina.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Karina.png"
+      "data/Hero_Images/Karina.png",
+      "data/Hero_Images/S4/Karina.png",
+      "data/Hero_Images/S7/Karina.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Karina.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Karina_details.png"
+      "data/unit_stats_by_name/3G_Karina.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Karina_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2232,14 +2232,14 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Rending Bite",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kupa.png",
+    "icon_path": "data/Hero_Images/Kupa.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kupa.png"
+      "data/Hero_Images/Kupa.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kupa.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Kupa_details.png"
+      "data/unit_stats_by_name/3G_Kupa.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Kupa_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2308,16 +2308,16 @@
     "mana_max": 70,
     "row_position": "Back Row",
     "skill_summary": "Guiding Wind",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mathilda.png",
+    "icon_path": "data/Hero_Images/Mathilda.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mathilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Mathilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Mathilda.png"
+      "data/Hero_Images/Mathilda.png",
+      "data/Hero_Images/S3/Mathilda.png",
+      "data/Hero_Images/S7/Mathilda.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Mathilda.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Mathilda_details.png"
+      "data/unit_stats_by_name/3G_Mathilda.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Mathilda_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2387,14 +2387,14 @@
     "mana_max": 60,
     "row_position": "Back Row",
     "skill_summary": "Burst Fireball",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valir.png",
+    "icon_path": "data/Hero_Images/Valir.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valir.png"
+      "data/Hero_Images/Valir.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Valir.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\3G_Valir_details.png"
+      "data/unit_stats_by_name/3G_Valir.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/3G_Valir_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2440,8 +2440,8 @@
       "150%",
       "105%",
       "300%",
-      "2000/0",
-      "1400/0",
+      "200%",
+      "140%",
       "395%"
     ],
     "initial_mana": 40
@@ -2471,14 +2471,14 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Warmonger",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Argus.png",
+    "icon_path": "data/Hero_Images/Argus.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Argus.png"
+      "data/Hero_Images/Argus.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Argus.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Argus_details.png"
+      "data/unit_stats_by_name/4G_Argus.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Argus_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2518,12 +2518,12 @@
       "ATK speed Boost",
       "Physical Bonus",
       "Death Immunity Duration",
-      "400/0",
+      "40%",
       "135%",
       "1",
       "200%",
       "1.2",
-      "1400/0",
+      "140%",
       "700%",
       "1.5"
     ],
@@ -2554,16 +2554,16 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Annihilate",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Atlas.png",
+    "icon_path": "data/Hero_Images/Atlas.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Atlas.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Atlas.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Atlas.png"
+      "data/Hero_Images/Atlas.png",
+      "data/Hero_Images/S3/Atlas.png",
+      "data/Hero_Images/S7/Atlas.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Atlas.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Atlas_details.png"
+      "data/unit_stats_by_name/4G_Atlas.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Atlas_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2601,8 +2601,8 @@
     "skill_description": "Atlas leaps and smashes down, dealing (+700% Total Magic ATK) Magic DMG to enemies in a large area (DMG decreases with the number of enemies hit) and stunning them for 0.8s. He also gains 20 Hybrid DEF for IOS.",
     "skill_attributes_raw": [
       "Magic Bonus",
-      "7000/0",
-      "10000/0",
+      "700%",
+      "1000%",
       "2700%"
     ],
     "initial_mana": 60
@@ -2632,16 +2632,16 @@
     "mana_max": 30,
     "row_position": "Back Row",
     "skill_summary": "Thunder's Wrath",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Eudora.png",
+    "icon_path": "data/Hero_Images/Eudora.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Eudora.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Eudora.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Eudora.png"
+      "data/Hero_Images/Eudora.png",
+      "data/Hero_Images/S4/Eudora.png",
+      "data/Hero_Images/S7/Eudora.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Eudora.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Eudora_details.png"
+      "data/unit_stats_by_name/4G_Eudora.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Eudora_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2714,14 +2714,14 @@
     "mana_max": 100,
     "row_position": "Back Row",
     "skill_summary": "Ice-Make: Sword",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Gray.png",
+    "icon_path": "data/Hero_Images/Gray.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Gray.png"
+      "data/Hero_Images/Gray.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Gray.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Gray_details.png"
+      "data/unit_stats_by_name/4G_Gray.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Gray_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2790,14 +2790,14 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Soul Grip",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jhong.png",
+    "icon_path": "data/Hero_Images/Jhong.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Jhong.png"
+      "data/Hero_Images/Jhong.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Jhong.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Jhong_details.png"
+      "data/unit_stats_by_name/4G_Jhong.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Jhong_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2870,14 +2870,14 @@
     "mana_max": 270,
     "row_position": "Back Row",
     "skill_summary": "Traction Pulse",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kimmy.png",
+    "icon_path": "data/Hero_Images/Kimmy.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Kimmy.png"
+      "data/Hero_Images/Kimmy.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Kimmy.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Kimmy_details.png"
+      "data/unit_stats_by_name/4G_Kimmy.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Kimmy_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -2918,7 +2918,7 @@
       "Magic Bonus",
       "575%",
       "245%",
-      "5750/0",
+      "575%",
       "245%",
       "2450%",
       "1050%"
@@ -2950,15 +2950,15 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Momentum",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leomord.png",
+    "icon_path": "data/Hero_Images/Leomord.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Leomord.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Leomord.png"
+      "data/Hero_Images/Leomord.png",
+      "data/Hero_Images/S4/Leomord.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Leomord.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Leomord_details.png"
+      "data/unit_stats_by_name/4G_Leomord.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Leomord_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3031,15 +3031,15 @@
     "mana_max": 110,
     "row_position": "Front Row",
     "skill_summary": "Tempest of Blades",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Ling.png",
+    "icon_path": "data/Hero_Images/Ling.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Ling.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Ling.png"
+      "data/Hero_Images/Ling.png",
+      "data/Hero_Images/S4/Ling.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Ling.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Ling_details.png"
+      "data/unit_stats_by_name/4G_Ling.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Ling_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3048,7 +3048,7 @@
     "skill_description": "Ling leaps up and unleashes his superb sword skills, during which he becomes invincible. He then lands and deals (+490% Total Physical ATK) DMG to enemies within the area (DMG decreases with the number of enemies hit).",
     "skill_attributes_raw": [
       "Physical Bonus",
-      "4900/0",
+      "490%",
       "490%",
       "1180%"
     ],
@@ -3108,14 +3108,14 @@
     "mana_max": 80,
     "row_position": "Front Row",
     "skill_summary": "Noumenon Blast",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Lita.png",
+    "icon_path": "data/Hero_Images/Lita.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Lita.png"
+      "data/Hero_Images/Lita.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Lita.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Lita_details.png"
+      "data/unit_stats_by_name/4G_Lita.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Lita_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3150,7 +3150,7 @@
       }
     },
     "skill_title": "Noumenon Blast",
-    "skill_description": "Lolita begins charging. Upon completion, she slams the ground, dealing Physical DMG equal to (+435% Total Physical ATK) of her Physical ATK and (+5% Total HP) of her HP to enemies in range (DMG decreases with the number of enemies hit) and stunning them for Is. At the start of the charge, she gains a Shield tn IRO/n nf her May HP for and 400/0 DMG Redi letinn for",
+    "skill_description": "Lolita begins charging. Upon completion, she slams the ground, dealing Physical DMG equal to (+435% Total Physical ATK) of her Physical ATK and (+5% Total HP) of her HP to enemies in range (DMG decreases with the number of enemies hit) and stunning them for Is. At the start of the charge, she gains a Shield tn IRO/n nf her May HP for and 40% DMG Redi letinn for",
     "skill_attributes_raw": [
       "Stun Duration",
       "Shield",
@@ -3159,11 +3159,11 @@
       "1",
       "15%",
       "435%",
-      "50/0",
+      "5%",
       "1",
       "15%",
       "435%",
-      "50/0",
+      "5%",
       "2",
       "25%",
       "1950%"
@@ -3195,14 +3195,14 @@
     "mana_max": 70,
     "row_position": "Back Row",
     "skill_summary": "Taurus Impact",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Luci.png",
+    "icon_path": "data/Hero_Images/Luci.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Luci.png"
+      "data/Hero_Images/Luci.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Luci.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Luci_details.png"
+      "data/unit_stats_by_name/4G_Luci.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Luci_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3275,15 +3275,15 @@
     "mana_max": 70,
     "row_position": "Back Row",
     "skill_summary": "Feathered Air Strike",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Pharsa.png",
+    "icon_path": "data/Hero_Images/Pharsa.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Pharsa.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Pharsa.png"
+      "data/Hero_Images/Pharsa.png",
+      "data/Hero_Images/S4/Pharsa.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Pharsa.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Pharsa_details.png"
+      "data/unit_stats_by_name/4G_Pharsa.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Pharsa_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3292,7 +3292,7 @@
     "skill_description": "Pharsa floats into mid-air. Over the next 4s, she launches up to 4 bombardments prioritizing the location with the most enemies, each dealing (+440% Total Magic ATK) Magic DMG to enemies in range. (DMG decreases with the number of enemies hit.) Titan Trait Effect: Every 6s, Pharsa sends a crow to deal 200% DMG tn the taraet This DMG is r.alr.l llated based nn the hiaher",
     "skill_attributes_raw": [
       "Magic Bonus",
-      "4400/0",
+      "440%",
       "505%",
       "1035%"
     ],
@@ -3352,15 +3352,15 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Sundering Strike",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Sora.png",
+    "icon_path": "data/Hero_Images/Sora.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Sora.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Sora.png"
+      "data/Hero_Images/S7/Sora.png",
+      "data/Hero_Images/Sora.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Sora.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\4G_Sora_details.png"
+      "data/unit_stats_by_name/4G_Sora.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/4G_Sora_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3430,16 +3430,16 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Lethal Counter",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Balmond.png",
+    "icon_path": "data/Hero_Images/Balmond.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Balmond.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Balmond.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Balmond.png"
+      "data/Hero_Images/Balmond.png",
+      "data/Hero_Images/S4/Balmond.png",
+      "data/Hero_Images/S7/Balmond.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Balmond.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Balmond_details.png"
+      "data/unit_stats_by_name/5G_Balmond.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Balmond_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3514,17 +3514,17 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Steel Cable",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Fanny.png",
+    "icon_path": "data/Hero_Images/Fanny.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Fanny.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S3\\Fanny.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Fanny.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Fanny.png"
+      "data/Hero_Images/Fanny.png",
+      "data/Hero_Images/S3/Fanny.png",
+      "data/Hero_Images/S4/Fanny.png",
+      "data/Hero_Images/S7/Fanny.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Fanny.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Fanny_details.png"
+      "data/unit_stats_by_name/5G_Fanny.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Fanny_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3540,7 +3540,7 @@
       "100%",
       "280%",
       "160%",
-      "4000/0",
+      "400%",
       "670%"
     ],
     "stats_by_star": {
@@ -3599,15 +3599,15 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Eyes on You!",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mel.png",
+    "icon_path": "data/Hero_Images/Mel.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Mel.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Mel.png"
+      "data/Hero_Images/Mel.png",
+      "data/Hero_Images/S7/Mel.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Mel.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Mel_details.png"
+      "data/unit_stats_by_name/5G_Mel.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Mel_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3650,7 +3650,7 @@
       "Coordinated ATK DMG",
       "1",
       "160%",
-      "300/0",
+      "30%",
       "2",
       "160%",
       "3",
@@ -3685,15 +3685,15 @@
     "mana_max": 40,
     "row_position": "Back Row",
     "skill_summary": "Magic Boomerang",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Nana.png",
+    "icon_path": "data/Hero_Images/Nana.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Nana.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Nana.png"
+      "data/Hero_Images/Nana.png",
+      "data/Hero_Images/S7/Nana.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Nana.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Nana_details.png"
+      "data/unit_stats_by_name/5G_Nana.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Nana_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3770,14 +3770,14 @@
     "mana_max": 60,
     "row_position": "Front Row",
     "skill_summary": "Fire Dragon's Roar",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Natsu.png",
+    "icon_path": "data/Hero_Images/Natsu.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Natsu.png"
+      "data/Hero_Images/Natsu.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Natsu.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Natsu_details.png"
+      "data/unit_stats_by_name/5G_Natsu.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Natsu_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3811,7 +3811,7 @@
         "mana_cap": 60
       }
     },
-    "skill_title": "4)",
+    "skill_title": "Fire Dragon's Roar",
     "skill_description": "Fire Dragon's Roar Natsu unleashes \"Fire Dragon's Roar\" forward, dealing (+165% Total Physical ATK) plus 20% of the target's Lost HP as Physical DMG (DMG decreases with the number of enemies hit) to enemy targets, and enters the Enhanced state: reduces the Basic ATKs required to trigger Circle Strike by 1. Nat.<ll Hvhrid I After",
     "skill_attributes_raw": [
       "Physical Bonus",
@@ -3824,7 +3824,7 @@
       "30%",
       "1465%",
       "3",
-      "450/0",
+      "45%",
       "1265%"
     ],
     "initial_mana": 40
@@ -3855,14 +3855,14 @@
     "mana_max": 60,
     "row_position": "Back Row",
     "skill_summary": "Icefield Strike",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Popol.png",
+    "icon_path": "data/Hero_Images/Popol.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Popol.png"
+      "data/Hero_Images/Popol.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Popol.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Popol_details.png"
+      "data/unit_stats_by_name/5G_Popol.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Popol_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3936,15 +3936,15 @@
     "mana_max": 70,
     "row_position": "Front Row",
     "skill_summary": "Penalty Zone",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Terizla.png",
+    "icon_path": "data/Hero_Images/Terizla.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Terizla.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Terizla.png"
+      "data/Hero_Images/S4/Terizla.png",
+      "data/Hero_Images/Terizla.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Terizla.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Terizla_details.png"
+      "data/unit_stats_by_name/5G_Terizla.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Terizla_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -3986,7 +3986,7 @@
       "Scaffold DMG Per Hit",
       "Basic ATK AoE DMG",
       "85%",
-      "300/0",
+      "30%",
       "15%",
       "660%",
       "50%",
@@ -4020,15 +4020,15 @@
     "mana_max": 50,
     "row_position": "Front Row",
     "skill_summary": "' ' Cauterant Inferno",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Thamuz.png",
+    "icon_path": "data/Hero_Images/Thamuz.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Thamuz.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Thamuz.png"
+      "data/Hero_Images/S7/Thamuz.png",
+      "data/Hero_Images/Thamuz.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Thamuz.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Thamuz_details.png"
+      "data/unit_stats_by_name/5G_Thamuz.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Thamuz_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -4069,11 +4069,11 @@
       "ATK Speed Bonus",
       "Sustained DMG",
       "Passive DMG",
-      "500/0",
+      "50%",
       "110%",
       "65%",
       "110%",
-      "750/0",
+      "75%",
       "1650%",
       "200%",
       "235%",
@@ -4107,14 +4107,14 @@
     "mana_max": 70,
     "row_position": "Back Row",
     "skill_summary": "Arcane Shade",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valen.png",
+    "icon_path": "data/Hero_Images/Valen.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Valen.png"
+      "data/Hero_Images/Valen.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Valen.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py",
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\5G_Valen_details.png"
+      "data/unit_stats_by_name/5G_Valen.png",
+      "data/Hero_DB.py",
+      "data/unit_stats_by_name/5G_Valen_details.png"
     ],
     "needs_manual_check": false,
     "star_stats_captured": true,
@@ -4182,15 +4182,15 @@
     "mana_max": 40,
     "row_position": "Front Row",
     "skill_summary": "Alpha, Charge!",
-    "icon_path": "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Alpha.png",
+    "icon_path": "data/Hero_Images/Alpha.png",
     "all_icon_variants": [
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\Alpha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S4\\Alpha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_Images\\S7\\Alpha.png"
+      "data/Hero_Images/Alpha.png",
+      "data/Hero_Images/S4/Alpha.png",
+      "data/Hero_Images/S7/Alpha.png"
     ],
     "source_files": [
-      "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\unit_stats_by_name\\7G_Alpha.png",
-      "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Hero_DB.py"
+      "data/unit_stats_by_name/7G_Alpha.png",
+      "data/Hero_DB.py"
     ],
     "needs_manual_check": true,
     "star_stats_captured": [

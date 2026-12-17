@@ -258,6 +258,113 @@ class ActorFreezeWarmupCallback(_SB3BaseCallback):
         self.unfreeze()
 
 
+class AuxRewardAnnealCallback(_SB3BaseCallback):
+    """Linearly anneal non-terminal auxiliary shaping weight (`aux_reward_scale`) across training steps."""
+
+    def __init__(
+        self,
+        total_timesteps: int,
+        start_scale: float = 1.0,
+        end_scale: float = 1.0,
+        update_every_steps: int = 4096,
+        verbose: int = 1,
+    ) -> None:
+        super().__init__(verbose=verbose)
+        self.total_timesteps = max(1, int(total_timesteps))
+        self.start_scale = max(0.0, min(1.0, float(start_scale)))
+        self.end_scale = max(0.0, min(1.0, float(end_scale)))
+        self.update_every_steps = max(1, int(update_every_steps))
+        self._start_timesteps = 0
+        self._last_update_step = 0
+        self.current_scale = self.start_scale
+
+    def compute_scale(self, steps_elapsed: int) -> float:
+        frac = max(0.0, min(1.0, float(steps_elapsed) / float(self.total_timesteps)))
+        return self.start_scale + (self.end_scale - self.start_scale) * frac
+
+    def _apply_scale(self, scale: float) -> None:
+        self.current_scale = max(0.0, min(1.0, float(scale)))
+        if self.training_env is not None and hasattr(self.training_env, "env_method"):
+            try:
+                self.training_env.env_method("set_aux_reward_scale", self.current_scale)
+            except Exception:
+                pass
+
+    def _on_training_start(self) -> None:
+        self._start_timesteps = int(self.num_timesteps)
+        self._last_update_step = int(self.num_timesteps)
+        self._apply_scale(self.start_scale)
+
+    def _on_step(self) -> bool:
+        if abs(self.end_scale - self.start_scale) < 1e-6:
+            return True
+        if (int(self.num_timesteps) - self._last_update_step) >= self.update_every_steps:
+            self._last_update_step = int(self.num_timesteps)
+            self._apply_scale(self.compute_scale(int(self.num_timesteps) - self._start_timesteps))
+        return True
+
+
+class AdaptiveCommanderCurriculumCallback(_SB3BaseCallback):
+    """Up-weight bottom-quartile Commanders during training rollouts while keeping evaluation strictly uniform."""
+
+    def __init__(
+        self,
+        commander_ids: Sequence[str],
+        update_every_episodes: int = 60,
+        max_weight: float = 2.0,
+        verbose: int = 1,
+    ) -> None:
+        super().__init__(verbose=verbose)
+        self.commander_ids = [str(c) for c in commander_ids]
+        self.update_every_episodes = max(10, int(update_every_episodes))
+        self.max_weight = max(1.0, float(max_weight))
+        self.placement_sums: Dict[str, float] = {cid: 0.0 for cid in self.commander_ids}
+        self.episode_counts: Dict[str, int] = {cid: 0 for cid in self.commander_ids}
+        self.total_episodes = 0
+        self.last_weights: Dict[str, float] = {cid: 1.0 for cid in self.commander_ids}
+
+    def record_episode(self, commander_id: str, placement: int) -> None:
+        if commander_id not in self.placement_sums:
+            return
+        self.placement_sums[commander_id] += float(max(1, min(8, int(placement))))
+        self.episode_counts[commander_id] += 1
+        self.total_episodes += 1
+
+    def compute_weights(self) -> Dict[str, float]:
+        observed = [
+            (cid, self.placement_sums[cid] / self.episode_counts[cid])
+            for cid in self.commander_ids
+            if self.episode_counts.get(cid, 0) > 0
+        ]
+        if len(observed) < 4:
+            return {cid: 1.0 for cid in self.commander_ids}
+        observed.sort(key=lambda pair: pair[1], reverse=True)
+        bottom_q = max(1, len(observed) // 4)
+        worst_set = {cid for cid, _ in observed[:bottom_q]}
+        weights = {cid: (self.max_weight if cid in worst_set else 1.0) for cid in self.commander_ids}
+        self.last_weights = weights
+        return weights
+
+    def _on_step(self) -> bool:
+        infos = self.locals.get("infos", []) if isinstance(self.locals, dict) else []
+        dones = self.locals.get("dones", []) if isinstance(self.locals, dict) else []
+        for idx, info in enumerate(infos):
+            is_done = bool(dones[idx]) if idx < len(dones) else False
+            if is_done and isinstance(info, dict):
+                cid = str(info.get("commander_id", ""))
+                pl = int(info.get("placement", 0))
+                if cid and pl > 0:
+                    self.record_episode(cid, pl)
+        if self.total_episodes > 0 and (self.total_episodes % self.update_every_episodes) == 0:
+            weights = self.compute_weights()
+            if self.training_env is not None and hasattr(self.training_env, "env_method"):
+                try:
+                    self.training_env.env_method("set_commander_sampling_weights", weights)
+                except Exception:
+                    pass
+        return True
+
+
 def _extract_branch_features(policy: Any, obs_t: Any, branch: str = "pi") -> Any:
     """Extract features for a single policy branch ('pi' or 'vf') without tuple-return or UserWarning.
 
@@ -491,6 +598,10 @@ def _make_masked_env(
     self_play_model_path: Optional[str] = None,
     self_play_ratio: float = 0.5,
     obs_noise_dropout_prob: float = 0.0,
+    structured_obs_dropout: float = 0.0,
+    aux_reward_scale: float = 1.0,
+    self_play_pool_dir: Optional[str] = None,
+    self_play_pool_size: int = 4,
 ) -> Callable[[], Any]:
     def _init() -> Any:
         import numpy as np  # type: ignore
@@ -500,12 +611,20 @@ def _make_masked_env(
         def mask_fn(env: Any) -> "np.ndarray":
             return np.asarray(env.unwrapped.current_action_mask(), dtype=bool)
 
-        base_env = MCGGSimEnv(config=config, seed=seed, obs_noise_dropout_prob=obs_noise_dropout_prob)
+        base_env = MCGGSimEnv(
+            config=config,
+            seed=seed,
+            obs_noise_dropout_prob=obs_noise_dropout_prob,
+            structured_obs_dropout=structured_obs_dropout,
+            aux_reward_scale=aux_reward_scale,
+        )
         reload_hook: Optional[Callable[[], None]] = None
         if self_play_model_path and base_env.lobby is not None:
             base_env.lobby.self_play_bot_ratio = max(0.0, min(1.0, float(self_play_ratio)))
             sp_path = Path(self_play_model_path)
             onnx_cand = sp_path if sp_path.suffix.lower() == ".onnx" else sp_path.with_suffix(".onnx")
+            pool_dir_p = Path(self_play_pool_dir) if self_play_pool_dir else None
+            pool_cap = max(1, int(self_play_pool_size))
             used_onnx = False
             if onnx_cand.exists():
                 try:
@@ -525,16 +644,33 @@ def _make_masked_env(
                         sp_state: Dict[str, Any] = {
                             "sess": sess,
                             "mtime": float(onnx_cand.stat().st_mtime),
+                            "pool_cache": {str(onnx_cand): (float(onnx_cand.stat().st_mtime), sess)},
                         }
 
                         def _maybe_reload_onnx() -> None:
                             try:
+                                candidates: List[Path] = []
                                 if onnx_cand.exists():
-                                    cur_mt = float(onnx_cand.stat().st_mtime)
-                                    if cur_mt > sp_state["mtime"]:
-                                        new_sess = _load_ort_session(onnx_cand)
-                                        sp_state["sess"] = new_sess
-                                        sp_state["mtime"] = cur_mt
+                                    candidates.append(onnx_cand)
+                                if pool_dir_p is not None and pool_dir_p.exists() and pool_cap > 1:
+                                    snaps = sorted(
+                                        pool_dir_p.glob("self_play_snap_*.onnx"),
+                                        key=lambda fp: fp.stat().st_mtime,
+                                        reverse=True,
+                                    )[: max(0, pool_cap - 1)]
+                                    candidates.extend(snaps)
+                                valid_sessions: List[Any] = []
+                                for cand_p in candidates:
+                                    c_key = str(cand_p)
+                                    cur_mt = float(cand_p.stat().st_mtime)
+                                    cached = sp_state["pool_cache"].get(c_key)
+                                    if cached is None or cur_mt > cached[0]:
+                                        new_s = _load_ort_session(cand_p)
+                                        sp_state["pool_cache"][c_key] = (cur_mt, new_s)
+                                    valid_sessions.append(sp_state["pool_cache"][c_key][1])
+                                if valid_sessions:
+                                    chosen_i = int(sp_rng.integers(0, len(valid_sessions)))
+                                    sp_state["sess"] = valid_sessions[chosen_i]
                             except Exception:
                                 pass
 
@@ -597,8 +733,8 @@ def _evaluate_policy(
 ) -> Dict[str, Any]:
     import numpy as np  # type: ignore
 
-    # Always evaluate cleanly (obs_noise=0.0) against the mixed competitive lobby
-    env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
+    # Always evaluate cleanly (obs_noise=0.0, structured_obs_dropout=0.0) against the mixed competitive lobby
+    env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
     tot_rew = 0.0
     tot_round = 0
     tot_wins = 0
@@ -1710,11 +1846,16 @@ def train_ppo(
     device: str = "auto",
     vec_env_type: str = "auto",
     obs_noise: float = 0.0,
+    structured_obs_dropout: float = 0.0,
+    aux_reward_scale_end: float = 1.0,
+    obs_schema_version: Optional[str] = None,
+    commander_sampling: str = "uniform",
     resume: bool = False,
     resume_checkpoint: Optional[str] = None,
     self_play_model: Optional[str] = None,
     self_play_ratio: float = 0.5,
     self_play_refresh_freq: int = 100_000,
+    self_play_pool_size: int = 4,
     self_play_min_avg_place: float = 4.8,
     eval_freq: int = 100_000,
     eval_episodes: int = 20,
@@ -1785,15 +1926,20 @@ def train_ppo(
 
     config_path = project_root / "configs" / "mcgg_config.json"
     config = load_config(config_path)
+    if obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(obs_schema_version)
     obs_layout = get_observation_layout(config)
 
     ckpt_dir = project_root / "checkpoints"
     periodic_dir = ckpt_dir / "periodic"
     best_dir = ckpt_dir / "best"
     log_dir = ckpt_dir / "logs"
+    sp_pool_dir = ckpt_dir / "self_play_pool"
     periodic_dir.mkdir(parents=True, exist_ok=True)
     best_dir.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
+    if int(self_play_pool_size) > 1:
+        sp_pool_dir.mkdir(parents=True, exist_ok=True)
 
     sample_env_dims = MCGGSimEnv(config=config, seed=seed)
     obs_dim = sample_env_dims.obs_n
@@ -1840,6 +1986,10 @@ def train_ppo(
             self_play_model_path=effective_sp_model,
             self_play_ratio=effective_sp_ratio,
             obs_noise_dropout_prob=obs_noise,
+            structured_obs_dropout=structured_obs_dropout,
+            aux_reward_scale=1.0,
+            self_play_pool_dir=(str(sp_pool_dir) if int(self_play_pool_size) > 1 else None),
+            self_play_pool_size=int(self_play_pool_size),
         )
         for i in range(max(1, n_envs))
     ]
@@ -1923,10 +2073,20 @@ def train_ppo(
             ):
                 self._last_refresh_step = int(self.num_timesteps)
                 _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path)
+                if int(self_play_pool_size) > 1:
+                    snap_p = sp_pool_dir / f"self_play_snap_{int(self.num_timesteps)}.onnx"
+                    shutil.copy2(str(sp_opponent_path), str(snap_p))
+                    all_snaps = sorted(
+                        sp_pool_dir.glob("self_play_snap_*.onnx"),
+                        key=lambda fp: fp.stat().st_mtime,
+                        reverse=True,
+                    )
+                    for stale in all_snaps[max(1, int(self_play_pool_size) - 1) :]:
+                        stale.unlink(missing_ok=True)
                 self.refresh_count += 1
                 print(
                     f"[train_ppo] Iterative Self-Play opponent refreshed (#{self.refresh_count}) "
-                    f"@ {self.num_timesteps:,} steps -> {sp_opponent_path}"
+                    f"@ {self.num_timesteps:,} steps -> {sp_opponent_path} (pool_size={int(self_play_pool_size)})"
                 )
             return True
 
@@ -2004,6 +2164,17 @@ def train_ppo(
     cb_list: List[Any] = [checkpoint_callback]
     if actor_freeze_cb.freeze_steps > 0:
         cb_list.append(actor_freeze_cb)
+    if abs(float(aux_reward_scale_end) - 1.0) > 1e-6:
+        cb_list.append(
+            AuxRewardAnnealCallback(
+                total_timesteps=total_timesteps,
+                start_scale=1.0,
+                end_scale=float(aux_reward_scale_end),
+            )
+        )
+    if commander_sampling == "adaptive" and config.feature_flags.use_commanders:
+        cmd_ids_all = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+        cb_list.append(AdaptiveCommanderCurriculumCallback(commander_ids=cmd_ids_all))
     cb_list.append(eval_refresh_cb)
     combined_callbacks = CallbackList(cb_list)
 
@@ -2195,10 +2366,15 @@ def train_ppo(
         "feature_extractor": "SlotSharedMCGGExtractor",
         "action_masking_enabled": True,
         "obs_noise_dropout_prob": obs_noise,
+        "structured_obs_dropout": structured_obs_dropout,
+        "aux_reward_scale_end": aux_reward_scale_end,
+        "obs_schema_version": config.obs_schema_version,
+        "commander_sampling": commander_sampling,
         "smart_bot_ratio": float(config.raw.get("lobby_bots", {}).get("smart_bot_ratio", 0.4)),
         "self_play_model": effective_sp_model,
         "self_play_ratio": effective_sp_ratio,
         "self_play_refresh_freq": self_play_refresh_freq,
+        "self_play_pool_size": int(self_play_pool_size),
         "self_play_min_avg_place": self_play_min_avg_place,
         "self_play_quality_gate": sp_gate_info,
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
@@ -2267,6 +2443,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"])
     parser.add_argument("--vec-env", type=str, default="auto", choices=["auto", "subproc", "dummy"])
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
+    parser.add_argument("--structured-obs-dropout", type=float, default=0.0, help="Sim-to-Real structured dropout prob masking exact hidden pool & opponent scouting channels during training (0.0 in eval).")
+    parser.add_argument("--aux-reward-scale-end", type=float, default=1.0, help="Stage-2 linear annealing target for non-terminal auxiliary shaping rewards (1.0 -> end_scale; terminal placement_rewards unchanged).")
+    parser.add_argument("--obs-schema-version", type=str, default=None, choices=["2.6.3", "3.0.0"], help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
+    parser.add_argument("--commander-sampling", type=str, default="uniform", choices=["uniform", "adaptive"], help="Commander sampling during training rollouts ('uniform' or 'adaptive' up-weighting bottom-quartile commanders; eval is always uniform).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
@@ -2278,6 +2458,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-play-model", type=str, default=None, help="Optional .onnx or .zip checkpoint for Self-Play bots (auto-prefers fast .onnx if present).")
     parser.add_argument("--self-play-ratio", type=float, default=0.5, help="Fraction of 7 lobby bots driven by Self-Play policy (default 0.5 for ~3x faster Stage 2 & opponent diversity).")
     parser.add_argument("--self-play-refresh-freq", type=int, default=100_000, help="Refresh checkpoints/self_play_opponent.onnx every N steps (0 to disable).")
+    parser.add_argument("--self-play-pool-size", type=int, default=4, help="Multi-checkpoint Self-Play opponent pool size (best + rolling snapshots; default 4).")
     parser.add_argument("--self-play-min-avg-place", type=float, default=4.8, help="Self-Play Quality Gate: fall back to standard bots (ratio=0.0) if prior best avg placement exceeds this threshold.")
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
@@ -2332,11 +2513,16 @@ def main() -> None:
         device=args.device,
         vec_env_type=args.vec_env,
         obs_noise=args.obs_noise,
+        structured_obs_dropout=args.structured_obs_dropout,
+        aux_reward_scale_end=args.aux_reward_scale_end,
+        obs_schema_version=args.obs_schema_version,
+        commander_sampling=args.commander_sampling,
         resume=args.resume,
         resume_checkpoint=args.resume_checkpoint,
         self_play_model=args.self_play_model,
         self_play_ratio=args.self_play_ratio,
         self_play_refresh_freq=args.self_play_refresh_freq,
+        self_play_pool_size=args.self_play_pool_size,
         self_play_min_avg_place=args.self_play_min_avg_place,
         eval_freq=args.eval_freq,
         eval_episodes=args.eval_episodes,

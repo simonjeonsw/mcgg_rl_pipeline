@@ -16,9 +16,10 @@ from src.card_engine import (
     roll_card_offers,
     score_card_offer,
 )
-from src.combat_sim import _round_base_damage
+from src.combat_sim import _round_base_damage, resolve_spatial_combat_detailed
 from src.commander_engine import (
     apply_commander_hp_damage,
+    build_commander_combat_cfg,
     compute_commander_round_end_bonuses,
     execute_commander_active_skill,
     init_commander_runtime,
@@ -39,6 +40,7 @@ from src.state_schema import (
     compute_active_synergies,
     encode_observation,
     get_action_layout,
+    get_commander_extra_synergies,
     get_merge_count_for_unit,
     legal_action_mask,
     release_unit_to_pool,
@@ -575,7 +577,12 @@ class LobbyManager:
         """Apply config-driven post-combat synergy economies (cast resource & echo milestones) to a bot."""
         if not bot.alive or not self.config.feature_flags.use_synergies:
             return
-        syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
+        syn_counts = compute_active_synergies(
+            bot.board,
+            self.config,
+            self.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(bot.commander_state),
+        )
         use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         for sdef in self.config.synergies:
             cnt = syn_counts.get(sdef.id, 0)
@@ -999,7 +1006,12 @@ class LobbyManager:
         eligible = [u for u in bot.board if len(u.bonus_synergies) == 0]
         if bot.crystal_bag <= 0 or not eligible:
             return False
-        syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
+        syn_counts = compute_active_synergies(
+            bot.board,
+            self.config,
+            self.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(bot.commander_state),
+        )
         elig_syns = [s.id for s in self.config.synergies if s.id not in self._crystal_excluded]
         if not elig_syns:
             return False
@@ -1277,7 +1289,12 @@ class LobbyManager:
                     raw_offers = self._roll_bot_shop(bot, pool_remaining)
                     bot.shop_free_slots = [False] * int(self.config.economy["shop_slots"])
                 indexed_offers = [(idx_s, u) for idx_s, u in enumerate(raw_offers) if u is not None]
-                syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
+                syn_counts = compute_active_synergies(
+            bot.board,
+            self.config,
+            self.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(bot.commander_state),
+        )
                 scored = sorted(
                     indexed_offers,
                     key=lambda pair: self._score_candidate(pair[1], bot, syn_counts),
@@ -1467,7 +1484,7 @@ class LobbyManager:
             "ghost_bot": ghost_bot,
         }
 
-    def _bot_strength(self, bot: BotPlayer, round_num: int) -> float:
+    def _bot_strength(self, bot: BotPlayer, round_num: int, rng_override: Optional[random.Random] = None) -> float:
         base = 0.0
         for u in bot.board:
             udef = self.unit_map[u.unit_id]
@@ -1496,7 +1513,12 @@ class LobbyManager:
                             + 0.35 * float(sm.get("shield_pct", 0.0))
                         )
             base += (u.star ** 1.95) * (1.0 + 0.5 * udef.cost) * (1.0 + 0.15 * len(u.items)) * max(0.25, u_mod)
-        syn_counts = compute_active_synergies(bot.board, self.config, self.match_bonus_synergies)
+        syn_counts = compute_active_synergies(
+            bot.board,
+            self.config,
+            self.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(bot.commander_state),
+        )
         active_synergy_tiers = sum(
             sum(1 for t in s.thresholds if syn_counts.get(s.id, 0) >= t)
             for s in self.config.synergies
@@ -1523,7 +1545,8 @@ class LobbyManager:
                 + (0.02 if float(emb.get("hp_regen_per_sec", 0.0)) > 0.0 else 0.0)
             )
         buff = (1.0 + atk_b) * (1.0 + hp_b + sh_b * 0.6) * (1.0 + aspd_b * 0.5 + ls_b * 0.4) * emb_mult
-        return base * syn_mult * stack_mult * buff * self.rng.uniform(0.9, 1.1)
+        use_rng = rng_override if rng_override is not None else self.rng
+        return base * syn_mult * stack_mult * buff * use_rng.uniform(0.9, 1.1)
 
     def resolve_bot_pairs_outcome(
         self,
@@ -1536,52 +1559,113 @@ class LobbyManager:
         if round_num < 2 or round_num in self._creep_round_indices or round_num in self._box_round_indices:
             return
         base_dmg = _round_base_damage(round_num, self.config)
+        fast_mode = bool(self.config.raw.get("lobby_bots", {}).get("fast_bot_vs_bot_combat", True))
+        use_spatial_bvb = (not fast_mode) and bool(self.config.feature_flags.use_spatial_combat)
+
+        def _resolve_bvb_fight(b1: BotPlayer, b2: BotPlayer) -> Tuple[bool, int, int, int, float, float, int, int]:
+            """Return (b1_won, b1_dmg, b2_dmg, b1_cast_res, b1_cmd_dmg, b2_cmd_dmg, b1_kills, b2_kills)."""
+            local_rng = random.Random(self.rng.randint(0, 10**9))
+            if use_spatial_bvb:
+                hp1, atk1, aspd1 = self.get_bot_combat_buffs(b1, round_num)
+                hp2, atk2, aspd2 = self.get_bot_combat_buffs(b2, round_num)
+                c1 = build_commander_combat_cfg(self._commander_map.get(b1.commander_id, {}), b1) if self.config.feature_flags.use_commanders else {}
+                c2 = build_commander_combat_cfg(self._commander_map.get(b2.commander_id, {}), b2) if self.config.feature_flags.use_commanders else {}
+                res = resolve_spatial_combat_detailed(
+                    player_board=b1.board,
+                    opponent_board=b2.board,
+                    round_num=round_num,
+                    config=self.config,
+                    rng=local_rng,
+                    match_bonus_synergies=self.match_bonus_synergies,
+                    player_hp_buff=hp1,
+                    player_atk_buff=atk1,
+                    player_aspd_buff=aspd1,
+                    opponent_hp_buff=hp2,
+                    opponent_atk_buff=atk2,
+                    opponent_aspd_buff=aspd2,
+                    player_echo_energy=b1.echo_energy,
+                    opponent_echo_energy=b2.echo_energy,
+                    player_cmd_cfg=c1,
+                    opponent_cmd_cfg=c2,
+                    player_emblem_cfg=self.get_bot_emblem_cfg(b1),
+                    opponent_emblem_cfg=self.get_bot_emblem_cfg(b2),
+                    player_lifesteal_buff=float(getattr(b1, "team_lifesteal_bonus_pct", 0.0)),
+                    player_shield_buff=float(getattr(b1, "team_shield_bonus_pct", 0.0)),
+                    opponent_lifesteal_buff=float(getattr(b2, "team_lifesteal_bonus_pct", 0.0)),
+                    opponent_shield_buff=float(getattr(b2, "team_shield_bonus_pct", 0.0)),
+                    player_hero_card_mods=b1.hero_card_modifiers,
+                    opponent_hero_card_mods=b2.hero_card_modifiers,
+                    player_synergy_card_mods=b1.synergy_card_modifiers,
+                    opponent_synergy_card_mods=b2.synergy_card_modifiers,
+                )
+                return (
+                    bool(res["player_won"]),
+                    int(res["player_damage"]),
+                    int(res["opponent_damage"]),
+                    int(res.get("player_cast_resource", 0)),
+                    float(res.get("player_commander_dmg", 0.0)),
+                    float(res.get("opponent_commander_dmg", 0.0)),
+                    int(res.get("player_enemy_kills", 0)),
+                    int(res.get("opponent_enemy_kills", 0)),
+                )
+            p1 = self._bot_strength(b1, round_num, rng_override=local_rng)
+            p2 = self._bot_strength(b2, round_num, rng_override=local_rng)
+            b1_won = p1 >= p2
+            winner, loser = (b1, b2) if b1_won else (b2, b1)
+            win_p, lose_p = (p1, p2) if b1_won else (p2, p1)
+            margin = max(0.0, min(1.0, (win_p - lose_p) / max(1.0, win_p)))
+            surv_frac = min(0.80, max(0.40, 0.42 + 0.45 * margin))
+            surv_stars = max(1, int(round(sum(u.star for u in winner.board) * surv_frac)))
+            dmg_val = base_dmg + surv_stars
+            w_cmd = self._commander_map.get(winner.commander_id, {}) if self.config.feature_flags.use_commanders else {}
+            l_cmd = self._commander_map.get(loser.commander_id, {}) if self.config.feature_flags.use_commanders else {}
+            w_cdmg = 420.0 * round_num if str(w_cmd.get("skill_type", "")) == "combat_hologram_laser" else 0.0
+            l_cdmg = 280.0 * round_num if str(l_cmd.get("skill_type", "")) == "combat_hologram_laser" else 0.0
+            if b1_won:
+                return True, 0, dmg_val, max(2, len(b1.board) * 2), w_cdmg, l_cdmg, len(b2.board), max(0, len(b1.board) // 2)
+            return False, dmg_val, 0, max(1, len(b1.board)), l_cdmg, w_cdmg, max(0, len(b2.board) // 2), len(b1.board)
 
         for b1, b2 in bot_pairs:
             if not b1.alive or not b2.alive:
                 continue
-            p1 = self._bot_strength(b1, round_num)
-            p2 = self._bot_strength(b2, round_num)
-            winner, loser = (b1, b2) if p1 >= p2 else (b2, b1)
+            b1_won, b1_dmg, b2_dmg, b1_cr, b1_cdmg, b2_cdmg, b1_k, b2_k = _resolve_bvb_fight(b1, b2)
+            winner, loser = (b1, b2) if b1_won else (b2, b1)
+            w_cdmg, l_cdmg = (b1_cdmg, b2_cdmg) if b1_won else (b2_cdmg, b1_cdmg)
+            w_k, l_k = (b1_k, b2_k) if b1_won else (b2_k, b1_k)
+            loser_dmg = b2_dmg if b1_won else b1_dmg
             self.record_bot_pvp_result(winner, won=True, round_num=round_num)
             self.record_bot_pvp_result(loser, won=False, round_num=round_num)
             # Bot-vs-bot post-combat commander & synergy economy parity
-            self.apply_bot_post_combat_synergies(winner, cast_resource=max(2, len(winner.board) * 2))
+            self.apply_bot_post_combat_synergies(winner, cast_resource=b1_cr if b1_won else max(2, len(winner.board) * 2))
             self.apply_bot_post_combat_synergies(loser, cast_resource=max(1, len(loser.board)))
             if self.config.feature_flags.use_commanders:
                 w_cmd = self._commander_map.get(winner.commander_id, {})
                 l_cmd = self._commander_map.get(loser.commander_id, {})
-                w_dmg = 420.0 * round_num if str(w_cmd.get("skill_type", "")) == "combat_hologram_laser" else 0.0
-                l_dmg = 280.0 * round_num if str(l_cmd.get("skill_type", "")) == "combat_hologram_laser" else 0.0
                 on_commander_post_combat(
-                    w_cmd, winner, round_num, loser.board, w_dmg, len(loser.board), self.config, self.rng,
+                    w_cmd, winner, round_num, loser.board, w_cdmg, w_k, self.config, self.rng,
                     won=True, is_creep_round=False,
                 )
                 on_commander_post_combat(
-                    l_cmd, loser, round_num, winner.board, l_dmg, max(0, len(winner.board) // 2), self.config, self.rng,
+                    l_cmd, loser, round_num, winner.board, l_cdmg, l_k, self.config, self.rng,
                     won=False, is_creep_round=False,
                 )
-            surv_stars = max(1, int(round(sum(u.star for u in winner.board) * 0.6)))
-            self.damage_bot(loser, base_dmg + surv_stars, pool_remaining)
+            self.damage_bot(loser, loser_dmg, pool_remaining)
 
         if ghost_bot is not None and ghost_bot.alive:
             other_alive = [b for b in self.bots if b.alive and b is not ghost_bot]
             if other_alive:
                 ghost_ref = self.rng.choice(other_alive)
-                ghost_won = self._bot_strength(ghost_bot, round_num) >= self._bot_strength(ghost_ref, round_num)
+                ghost_won, g_dmg, _, g_cr, g_cdmg, _, g_k, _ = _resolve_bvb_fight(ghost_bot, ghost_ref)
                 self.record_bot_pvp_result(ghost_bot, won=ghost_won, round_num=round_num)
-                self.apply_bot_post_combat_synergies(ghost_bot, cast_resource=max(1, len(ghost_bot.board) * (2 if ghost_won else 1)))
+                self.apply_bot_post_combat_synergies(ghost_bot, cast_resource=g_cr)
                 if self.config.feature_flags.use_commanders:
                     g_cmd = self._commander_map.get(ghost_bot.commander_id, {})
-                    g_dmg = (380.0 if ghost_won else 240.0) * round_num if str(g_cmd.get("skill_type", "")) == "combat_hologram_laser" else 0.0
-                    g_kills = len(ghost_ref.board) if ghost_won else max(0, len(ghost_ref.board) // 2)
                     on_commander_post_combat(
-                        g_cmd, ghost_bot, round_num, ghost_ref.board, g_dmg, g_kills, self.config, self.rng,
+                        g_cmd, ghost_bot, round_num, ghost_ref.board, g_cdmg, g_k, self.config, self.rng,
                         won=ghost_won, is_creep_round=False,
                     )
-                if not ghost_won:
-                    surv_stars = max(1, int(round(sum(u.star for u in ghost_ref.board) * 0.6)))
-                    self.damage_bot(ghost_bot, base_dmg + surv_stars, pool_remaining)
+                if not ghost_won and g_dmg > 0:
+                    self.damage_bot(ghost_bot, g_dmg, pool_remaining)
 
     def apply_bot_round_outcome(self, round_num: int, pool_remaining: Dict[str, int]) -> None:
         """Legacy helper: pair remaining alive bots and resolve bot-vs-bot attrition."""

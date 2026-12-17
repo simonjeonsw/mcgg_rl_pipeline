@@ -18,7 +18,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import cv2
+try:
+    import cv2  # type: ignore
+except ImportError:  # pragma: no cover
+    cv2 = None  # type: ignore
 import numpy as np
 
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
@@ -37,6 +40,34 @@ _VK_F7 = 0x76
 _VK_F8 = 0x77
 _VK_F9 = 0x78
 _VK_F10 = 0x79
+
+
+def compute_frame_cv_confidence(parsed: Any) -> float:
+    """Compute normalized [0.0, 1.0] CV recognition confidence from a parsed frame.
+
+    Combines HUD signal completeness (gold, round, level, hp) with mean detection
+    confidences across recognized shop/board/bench slots so low-confidence frames
+    can safely bypass 1-step lookahead and display `[LOW CV CONF]`.
+    """
+    hud_fields = (
+        getattr(parsed, "gold", None),
+        getattr(parsed, "round_num", None),
+        getattr(parsed, "level", None),
+        getattr(parsed, "self_hp", None),
+    )
+    hud_score = sum(1.0 for v in hud_fields if v is not None) / 4.0
+    det_confs: List[float] = []
+    for sl in getattr(parsed, "shop_slots", []) or []:
+        if getattr(sl, "unit_id", None) is not None:
+            det_confs.append(float(getattr(sl, "confidence", 0.0)))
+    for u in getattr(parsed, "board_units", []) or []:
+        det_confs.append(float(getattr(u, "confidence", 0.0)))
+    for u in getattr(parsed, "bench_units", []) or []:
+        det_confs.append(float(getattr(u, "confidence", 0.0)))
+    if not det_confs:
+        return round(0.5 * hud_score, 4)
+    det_mean = sum(max(0.0, min(1.0, c)) for c in det_confs) / len(det_confs)
+    return round(max(0.0, min(1.0, 0.4 * hud_score + 0.6 * det_mean)), 4)
 
 
 def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Optional[Any], str]:
@@ -64,6 +95,7 @@ def run_headless_image(
     project_root: Path,
     image_path: Path,
     onnx_path: Optional[Path] = None,
+    cv_confidence_threshold: float = 0.55,
 ) -> Dict[str, Any]:
     """Run full CV -> Tracker -> Inference pipeline on an offline image without opening a GUI."""
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
@@ -79,7 +111,9 @@ def run_headless_image(
 
     parsed = adapter.parse_frame(bgr)
     raw_obs = tracker.update(parsed)
-    rec = recommend_action(raw_obs, config, onnx_session=sess)
+    cv_conf = compute_frame_cv_confidence(parsed)
+    low_cv_conf = cv_conf < float(cv_confidence_threshold)
+    rec = recommend_action(raw_obs, config, onnx_session=sess, lookahead_k=(1 if low_cv_conf else 3))
     eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
     state_now = tracker.to_game_state()
     meta_comps = load_meta_comps(config, project_root=project_root)
@@ -98,6 +132,8 @@ def run_headless_image(
         "backend_status": backend_label,
         "screen_mode": parsed.screen_mode,
         "latency_ms": parsed.latency_ms,
+        "cv_confidence": cv_conf,
+        "low_cv_conf": low_cv_conf,
         "hud": {
             "stage_round": tracker.stage_round_label,
             "round_num": tracker.round_num,
@@ -143,6 +179,7 @@ class MCGGOverlayApp:
         pos_x: int = 16,
         pos_y: int = 60,
         preview_image: Optional[Path] = None,
+        cv_confidence_threshold: Optional[float] = None,
     ) -> None:
         assert_advisory_only(DEFAULT_SAFETY_POLICY)
         import tkinter as tk
@@ -153,6 +190,10 @@ class MCGGOverlayApp:
         self.adapter = MCGGCVAdapter(project_root=project_root, config=self.config)
         self.tracker = LiveGameTracker(self.config, roi_cfg=self.adapter.roi_cfg)
         self.capturer = MCGGScreenCapturer(self.adapter.roi_cfg.get("window_title_keywords"))
+        cfg_cv_thresh = float(self.adapter.roi_cfg.get("matching", {}).get("cv_confidence_threshold", 0.55))
+        self.cv_confidence_threshold = (
+            float(cv_confidence_threshold) if cv_confidence_threshold is not None else cfg_cv_thresh
+        )
 
         resolved_onnx = onnx_path or (project_root / "checkpoints" / "ppo_mcgg.onnx")
         self.onnx_session, self.backend_label = load_validated_onnx_session(resolved_onnx, self.config)
@@ -560,7 +601,14 @@ class MCGGOverlayApp:
             try:
                 parsed = self.adapter.parse_frame(bgr)
                 raw_obs = self.tracker.update(parsed)
-                rec = recommend_action(raw_obs, self.config, onnx_session=self.onnx_session)
+                cv_conf = compute_frame_cv_confidence(parsed)
+                low_cv_conf = cv_conf < self.cv_confidence_threshold
+                rec = recommend_action(
+                    raw_obs,
+                    self.config,
+                    onnx_session=self.onnx_session,
+                    lookahead_k=(1 if low_cv_conf else 3),
+                )
                 with self._last_frame_lock:
                     self._last_bgr = bgr
                     self._last_parsed = parsed
@@ -586,6 +634,8 @@ class MCGGOverlayApp:
                     "waiting": False,
                     "mode": parsed.screen_mode,
                     "latency_ms": parsed.latency_ms,
+                    "cv_confidence": cv_conf,
+                    "low_cv_conf": low_cv_conf,
                     "stage_round": self.tracker.stage_round_label,
                     "round_num": self.tracker.round_num,
                     "hp": self.tracker.hp,
@@ -652,13 +702,14 @@ class MCGGOverlayApp:
             else:
                 mode = latest["mode"]
                 cmd_tag = " | [CMD READY]" if latest.get("commander_skill_ready") else ""
+                conf_tag = " | [LOW CV CONF]" if latest.get("low_cv_conf") else ""
                 self.status_lbl.config(
                     text=(
                         f"{mode} | {latest['stage_round']}(R{latest['round_num']}) "
                         f"| HP:{latest['hp']} | {latest['gold']}G | Lv.{latest['level']} "
-                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}"
+                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}{conf_tag}"
                     ),
-                    fg="#E2E8F0",
+                    fg="#F59E0B" if latest.get("low_cv_conf") else "#E2E8F0",
                 )
                 top3 = latest.get("top_3", [])
                 eq_rec = latest.get("equipment_rec")
@@ -771,13 +822,19 @@ def main() -> None:
     parser.add_argument("--y", type=int, default=60, help="Initial overlay Y position.")
     parser.add_argument("--image", type=str, default=None, help="Open HUD previewing a static screenshot.")
     parser.add_argument("--headless-image", type=str, default=None, help="Run headless CV+Advisor on image and print JSON.")
+    parser.add_argument("--cv-confidence-threshold", type=float, default=0.55, help="Minimum CV confidence before bypassing 1-step lookahead and showing [LOW CV CONF].")
     args = parser.parse_args()
 
     root = resolve_project_root(args.project_root)
     onnx_path = Path(args.onnx) if args.onnx else None
 
     if args.headless_image:
-        res = run_headless_image(root, Path(args.headless_image), onnx_path=onnx_path)
+        res = run_headless_image(
+            root,
+            Path(args.headless_image),
+            onnx_path=onnx_path,
+            cv_confidence_threshold=args.cv_confidence_threshold,
+        )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return
 
@@ -788,6 +845,7 @@ def main() -> None:
         pos_x=args.x,
         pos_y=args.y,
         preview_image=Path(args.image) if args.image else None,
+        cv_confidence_threshold=args.cv_confidence_threshold,
     )
     app.run()
 

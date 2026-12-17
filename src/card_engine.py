@@ -582,7 +582,13 @@ def score_card_offer(
     fh_cnt = int(eff.get("free_heroes_count", 0))
     if fh_cnt > 0:
         fh_tier = int(eff.get("free_heroes_cost_tier", 2))
-        score += fh_cnt * (1.8 + 1.45 * fh_tier)
+        fh_star = int(eff.get("free_heroes_star", 1))
+        if fh_star >= 3:
+            score += fh_cnt * (18.0 + 4.5 * fh_tier)
+        elif fh_star == 2:
+            score += fh_cnt * (10.5 + 3.8 * fh_tier)
+        else:
+            score += fh_cnt * (1.8 + 1.45 * fh_tier)
 
     # 5. Team-wide combat buffs (handles negative tradeoff modifiers like Forbidden Power cleanly)
     score += float(eff.get("team_atk_bonus_pct", eff.get("team_atk_pct", 0.0))) * 88.0
@@ -676,15 +682,36 @@ def apply_card_effect(
     free_heroes_count = int(eff.get("free_heroes_count", 0))
     if free_heroes_count > 0:
         cost_tier = int(eff.get("free_heroes_cost_tier", 2))
-        reward_delta += _grant_pool_conserved_heroes(
-            entity=entity,
-            count=free_heroes_count,
-            cost_tier=cost_tier,
-            pool_remaining=pool_remaining,
-            config=config,
-            rng=rng,
-            merge_fn=merge_fn,
-        )
+        free_heroes_star = int(eff.get("free_heroes_star", 1))
+        if free_heroes_star >= 2:
+            for _ in range(free_heroes_count):
+                cands_s = [
+                    u.id
+                    for u in config.units
+                    if u.shop_rollable and u.cost == cost_tier and pool_remaining.get(u.id, 0) > 0
+                ]
+                if not cands_s:
+                    cands_s = [u.id for u in config.units if u.shop_rollable and u.cost == cost_tier]
+                if cands_s:
+                    picked_s = rng.choice(cands_s)
+                    reward_delta += _grant_specific_star_unit(
+                        entity=entity,
+                        unit_id=picked_s,
+                        star=free_heroes_star,
+                        pool_remaining=pool_remaining,
+                        config=config,
+                        merge_fn=merge_fn,
+                    )
+        else:
+            reward_delta += _grant_pool_conserved_heroes(
+                entity=entity,
+                count=free_heroes_count,
+                cost_tier=cost_tier,
+                pool_remaining=pool_remaining,
+                config=config,
+                rng=rng,
+                merge_fn=merge_fn,
+            )
 
     mirror_clone_count = int(eff.get("mirror_clone_count", 0))
     if mirror_clone_count > 0:

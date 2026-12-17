@@ -96,8 +96,9 @@ class GameState:
 
 
 def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
+    obs_ver = str(config.raw.get("obs_schema_version", "2.6.3"))
     meta = getattr(config, "_schema_meta_cache", None)
-    if meta is not None:
+    if meta is not None and meta.get("obs_schema_version") == obs_ver:
         return meta
 
     shop_slots = int(config.economy["shop_slots"])
@@ -172,9 +173,19 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
     num_synergies = len(config.synergies) if config.feature_flags.use_synergies else 0
     extra_items = (3 + item_bag_size * (1 + len(item_keys))) if config.feature_flags.use_items else 0
     extra_cards = (4 + 2 * len(card_keys)) if config.feature_flags.use_cards else 0
-    extra_cmd = (len(config.raw.get("commander_archetypes", [])) + 4) if config.feature_flags.use_commanders else 0
+    all_cmd_ids = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+    if obs_ver == "2.6.3":
+        legacy_ids = [str(x) for x in config.raw.get("legacy_obs_commander_ids", [])]
+        obs_cmd_ids = legacy_ids if legacy_ids else all_cmd_ids[:21]
+    else:
+        obs_cmd_ids = all_cmd_ids
+    extra_cmd = (len(obs_cmd_ids) + 4) if config.feature_flags.use_commanders else 0
     extra_lobby = 5 if config.feature_flags.use_lobby_bots else 0
-    tail_dim = num_synergies + extra_items + extra_cards + extra_cmd + extra_lobby
+    card_v3_dim = (2 * 12) if (obs_ver != "2.6.3" and config.feature_flags.use_cards) else 0
+    emblem_ids = [str(e["id"]) for e in config.raw.get("emblem_archetypes", [])]
+    emblem_dim = len(emblem_ids) if (obs_ver != "2.6.3" and config.feature_flags.use_emblems) else 0
+    lobby_offset = tail_offset + num_synergies + extra_items + extra_cards + extra_cmd
+    tail_dim = num_synergies + extra_items + extra_cards + extra_cmd + extra_lobby + card_v3_dim + emblem_dim
     obs_total = tail_offset + tail_dim
 
     obs_layout = {
@@ -190,12 +201,29 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
         "board_slot_dim": board_slot_dim,
         "tail_offset": tail_offset,
         "tail_dim": tail_dim,
+        "lobby_offset": lobby_offset,
+        "lobby_dim": extra_lobby,
+        "card_v3_dim": card_v3_dim,
+        "emblem_dim": emblem_dim,
         "total": obs_total,
     }
 
+    card_catalog_by_id = {
+        str(c["id"]): c
+        for c in config.raw.get("card_catalog", [])
+        if isinstance(c, dict) and c.get("id")
+    }
+    thresholds = config.economy.get("level_xp_thresholds", {})
+    max_xp_val = float(max([int(v) for v in thresholds.values()] or [235]))
+
     meta = {
+        "obs_schema_version": obs_ver,
         "layout": layout,
         "obs_layout": obs_layout,
+        "obs_cmd_ids": obs_cmd_ids,
+        "emblem_ids": emblem_ids,
+        "card_catalog_by_id": card_catalog_by_id,
+        "max_xp": max(1.0, max_xp_val),
         "unit_index": {u.id: idx for idx, u in enumerate(config.units)},
         "raw_units_by_id": {str(u["id"]): u for u in config.raw.get("units", [])},
         "commander_map": {str(c["id"]): c for c in config.raw.get("commander_archetypes", [])},
@@ -270,6 +298,29 @@ def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
             for u in all_u
             if u.unit_id in unit_map
         )
+    if stype == "active_abyss_pair_upgrade":
+        all_u = list(state.board) + [b for b in state.bench if b is not None]
+        pair_counts: Dict[tuple[str, int], int] = {}
+        for u in all_u:
+            if u.star < 3:
+                k = (u.unit_id, u.star)
+                pair_counts[k] = pair_counts.get(k, 0) + 1
+        return any(cnt >= 2 for cnt in pair_counts.values())
+    if stype == "active_johnny_recruit":
+        return (
+            not bool(state.commander_state.get("johnny_recruited", False))
+            and state.gold >= int(cmd_def.get("recruit_cost", 4))
+        )
+    if stype == "active_treasure_trove":
+        return True
+    if stype == "active_sacred_beast_altar":
+        return state.gold >= int(cmd_def.get("feed_gold_cost", 3))
+    if stype == "active_tharz_witch_shop":
+        return bool(state.board) and state.gold >= int(cmd_def.get("witch_shop_cost", 2))
+    if stype == "exclusive_great_dragon_spear":
+        max_tr = int(cmd_def.get("max_traits", 3))
+        cur_tr = int(state.commander_state.get("zilong_traits", 0))
+        return cur_tr < max_tr and state.gold >= int(cmd_def.get("trait_upgrade_cost", 4))
     return True
 
 
@@ -305,6 +356,9 @@ def select_optimal_item_target(
     is_defensive = (
         (float(it_def.get("def_flat", 0.0)) > 0.0 or float(it_def.get("hp_flat", 0.0)) > 0.0 or float(it_def.get("shield_pct", 0.0)) > 0.0)
         and float(it_def.get("atk_pct", 0.0)) <= 0.0
+        and float(it_def.get("phys_atk_pct", 0.0)) <= 0.0
+        and float(it_def.get("mag_atk_pct", 0.0)) <= 0.0
+        and float(it_def.get("hybrid_atk_pct", 0.0)) <= 0.0
         and float(it_def.get("aspd_pct", 0.0)) <= 0.0
         and float(it_def.get("crit_chance", 0.0)) <= 0.0
         and float(it_def.get("mana_per_atk_bonus", 0.0)) <= 0.0
@@ -320,8 +374,8 @@ def select_optimal_item_target(
         if special_tag == "ruby_cloak":
             role_match = 1.0 if (udef.role == "melee" or bool(unit_syns & tank_syns)) else 0.0
             stack_w = w_stack_tank
-        elif special_tag == "ruby_scythe":
-            role_match = 1.0 if (udef.role == "ranged" or not is_tank) else 0.0
+        elif special_tag in ("ruby_scythe", "karina_twinblades", "great_dragon_spear", "luo_yi_essence_core", "lunar_longbow"):
+            role_match = 1.0 if ((pref_role and udef.role == pref_role) or not is_tank) else 0.0
             stack_w = w_stack_carry
         elif is_defensive:
             role_match = 1.0 if (udef.role == "melee" or bool(unit_syns & tank_syns)) else 0.0
@@ -410,6 +464,9 @@ def get_observation_layout(config: MCGGConfig) -> Dict[str, int]:
     return dict(_get_cached_meta(config)["obs_layout"])
 
 
+get_obs_layout = get_observation_layout
+
+
 def get_action_space_size(config: MCGGConfig) -> int:
     """Compute discrete action space size from config dimensions."""
     return get_action_layout(config)["total"]
@@ -420,12 +477,23 @@ def get_observation_size(config: MCGGConfig) -> int:
     return get_observation_layout(config)["total"]
 
 
+def get_commander_extra_synergies(commander_state: Optional[Dict[str, Any]]) -> Optional[Dict[str, int]]:
+    """Return bonus synergy counts granted by Commander passives (e.g., Odette chosen faction +1)."""
+    if not commander_state:
+        return None
+    od_syn = commander_state.get("odette_synergy")
+    if isinstance(od_syn, str) and od_syn:
+        return {od_syn: 1}
+    return None
+
+
 def compute_active_synergies(
     board: List[UnitInstance],
     config: MCGGConfig,
     match_bonus_synergies: Optional[Dict[str, List[str]]] = None,
+    extra_synergy_counts: Optional[Dict[str, int]] = None,
 ) -> Dict[str, int]:
-    """Count unique unit types per synergy on the board (plus crystal & match bonuses)."""
+    """Count unique unit types per synergy on the board (plus crystal, match & commander bonuses)."""
     if not config.feature_flags.use_synergies:
         return {}
     unit_map = config.unit_by_id
@@ -450,6 +518,10 @@ def compute_active_synergies(
                 counts[syn] += 1
         if inst.blessed_synergy and inst.blessed_synergy in counts:
             counts[inst.blessed_synergy] += 1
+    if extra_synergy_counts:
+        for sid, delta in extra_synergy_counts.items():
+            if sid in counts:
+                counts[sid] += int(delta)
     return counts
 
 
@@ -573,12 +645,13 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
             copies_owned_map[inst.unit_id] = copies_owned_map.get(inst.unit_id, 0) + (mc ** (inst.star - 1))
 
     board_cap = state.level + state.bonus_capacity
+    max_xp = float(meta.get("max_xp", 235.0))
     obs: List[float] = [
         _clamp01(state.round_num / max_rounds),
         _clamp01(state.hp / max_hp),
         _clamp01(state.gold / 100.0),
         _clamp01(state.level / max_level),
-        _clamp01(state.xp / 116.0),
+        _clamp01(state.xp / max_xp),
         _clamp01(len(state.board) / max(1, max_board_slots)),
         _clamp01(board_cap / max(1, max_board_slots)),
     ]
@@ -649,7 +722,12 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
         obs.extend(slot_vec)
 
     if config.feature_flags.use_synergies:
-        syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+        syn_counts = compute_active_synergies(
+            state.board,
+            config,
+            state.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(state.commander_state),
+        )
         for syn in config.synergies:
             obs.append(_clamp01(syn_counts.get(syn.id, 0) / 6.0))
 
@@ -698,8 +776,8 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
             obs.extend(offer_vec)
 
     if config.feature_flags.use_commanders:
-        cmd_list = config.raw.get("commander_archetypes", [])
-        cmd_vec = [1.0 if c.get("id") == state.commander_id else 0.0 for c in cmd_list]
+        obs_cmd_ids = meta["obs_cmd_ids"]
+        cmd_vec = [1.0 if cid == state.commander_id else 0.0 for cid in obs_cmd_ids]
         obs.extend(cmd_vec)
         obs.extend([
             1.0 if can_use_commander_skill(state, config) else 0.0,
@@ -728,6 +806,46 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
             else 0.5
         )
         obs.extend([alive_norm, threat_ratio, opp_assn_norm, opp_star_norm, opp_size_norm])
+
+    # v3.0.0 optional enriched tail: 2x12 Go Go Card offer feature block + 7-dim Emblem one-hot (zero future leakage)
+    if meta["obs_schema_version"] != "2.6.3":
+        if config.feature_flags.use_cards:
+            cat_map = meta["card_catalog_by_id"]
+            for offer_pos in range(2):
+                cfeat = [0.0] * 12
+                if state.card_phase_active and offer_pos < len(state.card_offers):
+                    cid = state.card_offers[offer_pos]
+                    cdef = cat_map.get(cid, {})
+                    rar = str(cdef.get("rarity", state.current_card_rarity)).lower()
+                    cfeat[0] = 1.0 if rar == "blue" else 0.0
+                    cfeat[1] = 1.0 if rar == "purple" else 0.0
+                    cfeat[2] = 1.0 if rar == "orange" else 0.0
+                    cfeat[3] = _clamp01(float(cdef.get("gold_gain", 0.0)) / 30.0)
+                    cfeat[4] = _clamp01(float(cdef.get("exp_gain", 0.0)) / 40.0)
+                    cfeat[5] = _clamp01(float(cdef.get("extra_capacity", 0.0)) / 2.0)
+                    cfeat[6] = _clamp01(float(cdef.get("free_items", 0.0)) / 3.0)
+                    cfeat[7] = _clamp01(float(cdef.get("free_crystals", 0.0)) / 2.0)
+                    cfeat[8] = _clamp01(float(cdef.get("free_heroes_count", 0.0)) / 3.0)
+                    cfeat[9] = _clamp01(
+                        (
+                            float(cdef.get("instant_free_rerolls", 0.0))
+                            + 3.0 * float(cdef.get("free_rerolls_per_round", 0.0))
+                            + 4.0 * float(cdef.get("reroll_cost_discount", 0.0))
+                        ) / 16.0
+                    )
+                    combat_sum = (
+                        float(cdef.get("team_atk_bonus_pct", 0.0))
+                        + float(cdef.get("team_hp_bonus_pct", 0.0))
+                        + float(cdef.get("team_aspd_bonus_pct", 0.0))
+                        + float(cdef.get("team_lifesteal_bonus_pct", 0.0))
+                        + float(cdef.get("team_shield_bonus_pct", 0.0))
+                    )
+                    cfeat[10] = _clamp01(combat_sum / 0.50)
+                    cfeat[11] = 1.0 if (cdef.get("target_synergy") or cdef.get("hero_modifiers")) else 0.0
+                obs.extend(cfeat)
+        if config.feature_flags.use_emblems:
+            emblem_ids = meta["emblem_ids"]
+            obs.extend([1.0 if eid == state.emblem_id else 0.0 for eid in emblem_ids])
 
     return obs
 

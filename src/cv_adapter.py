@@ -17,10 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import cv2
+try:
+    import cv2  # type: ignore
+except ImportError:  # pragma: no cover
+    cv2 = None  # type: ignore
 import numpy as np
 
-from src.config_loader import MCGGConfig, load_config, resolve_project_root
+from src.config_loader import MCGGConfig, load_config, resolve_config_path, resolve_project_root
 from src.cv_stub_and_guard import (
     DEFAULT_SAFETY_POLICY,
     assert_advisory_only,
@@ -238,7 +241,10 @@ class MCGGCVAdapter:
         return self._ocr
 
     def _load_synergy_templates(self) -> None:
-        search_dirs = [Path(d) for d in self.roi_cfg.get("template_search_dirs", [])]
+        search_dirs = [
+            resolve_config_path(d, self.project_root)
+            for d in self.roi_cfg.get("template_search_dirs", [])
+        ]
         tpl_dir = next((d for d in search_dirs if d.exists()), None)
         if tpl_dir is None:
             return

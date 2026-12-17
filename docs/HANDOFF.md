@@ -1,9 +1,9 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.7.9)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.0 / v3.0-PREP)
 
-> **프로젝트 루트:** `C:\Users\User\Documents\mcgg_rl_pipeline`  
+> **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용)  
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`  
-> **현재 버전:** **`v2.7.9`** (`schema_version = "2.6.3"`, `obs_n = 1712`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **Pre-Fresh-Training 시뮬레이션 품질·카드 정밀 보정 완료**)  
-> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "C:\Users\User\Documents\mcgg_rl_pipeline"` → **Exit Code `0` (All Passed)**
+> **현재 버전:** **`v2.8.0 / v3.0-PREP`** (`schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` 시 `obs_n = 1712` 동결 / `"3.0.0"` 시 `obs_n = 1759`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·경제/물리·마법 분리/서브틱 공속/v3.0 학습 인프라 완성**)  
+> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (18/18 Suites All Passed)**
 
 ---
 
@@ -98,6 +98,10 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
     * **Kagura 지휘관 피해 우산 보호**: `_apply_commander_damage`에서 Layla 레이저 등 치명적 지휘관 피해에도 우산 실드(`hp=1.0` 생존)가 정상 발동.
   * **v2.7.7~v2.7.9 공식 12/16 밸런스 패치, 212장 카드 정밀 보정 & Pre-Fresh-Training 마감**:
     * **학습 핫픽스 (`train_ppo.py`, `colab_bootstrap.ipynb`)**: `--resume` + `--lr-schedule cosine` 시 `resume_start_frac` 기반 스테이지 로컬 진행률 리매핑 + `stage_freeze_frac` 전달(조기 LR 감쇠 차단), Self-Play 품질 게이트 폴백 경로 탐색(`fallback_metrics_paths`), Colab 원클릭 GitHub `git pull` 셀(`git_sync_cell_01`) + Stage 1/2 `--eval-freq 50000 --eval-episodes 30` 동기화.
+  * **v2.8.0 / v3.0-PREP (37명 지휘관·전용 아이템 연동 + P0 시뮬레이터 완성 + P1 v3.0 학습 인프라)**:
+    * **37명 지휘관 & 17종 전용 아이템 (`scripts/sync_commanders_and_items.py`, `commander_engine.py`, `combat_sim.py`, `state_schema.py`)**: `data/Commander/`의 신규 16명(`angela`, `brody`, `diggie`, `freya`, `johnson`, `kalea`, `karina`, `lukas`, `luo_yi`, `lylia`, `miya`, `odette`, `popol_and_kupa`, `vexana`, `yu_zhong`, `zilong`) DB/엔진/전투 훅 추가 및 `db/items_db.json` 전용 아이템 6종(`item_karina_twinblades`, `item_great_dragon_spear`, `item_essence_core`, `item_lunar_longbow`, `item_chous_sash`, `item_plunderers_claw`) 매칭·연동. 신규 지휘관 전용 Go Go Card 10장 자동 해금(`sim_enabled_cards = 186/212`, `31`장 지휘관 전용 카드 활성).
+    * **Phase 1 P0 시뮬레이터 정밀화 (`scripts/sync_units_skills.py`, `combat_sim.py`, `card_engine.py`, `mcgg_config.json`, `cv_rois.json`)**: `level_xp_thresholds`(`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치; `CombatActor` 물리(`physical_atk`)/마법(`magic_atk`) 공격력 및 `damage_type`/`scaling_stat` 완전 분리(`weapon_master`→물리, `mage`→마법); `db/units_db.json` OCR `"0/0"` 제거 + 8개 오분류 스킬(`juvia`, `masha`, `natsu`, `ling`, `bruno`, `lita`, `uranus`, `popol`) 교정 + `scale_by_star`/3★ 마나/`start_adjacent_buff`(`grock`/`jaw`/`vale`/`miya`) 반영; 연속 서브틱 공격 누적기(`attack_accum`, `max_attacks_per_tick=6`, Kimmy `3.067`/초 검증); Go Go Card 역전 수정(`reinforcement_plus` 2★ 4G, `premium_client_ii`/`golden_era` 상향, Purple `Purest Power II` 명칭 교정); 중복 `commander_emblems`/HSV 키 제거 및 모든 절대경로 상대경로화.
+    * **Phase 2 P1 v3.0-PREP 학습·오버레이 인프라 (`state_schema.py`, `sim_env.py`, `lobby_bots.py`, `train_ppo.py`, `overlay_advisor.py`)**: `--obs-schema-version` (`"2.6.3"` `obs_n=1712` 동결 / `"3.0.0"` `obs_n=1759`: 37지휘관 + 2×12 카드 오퍼 + 7엠블럼), `--structured-obs-dropout`, `--aux-reward-scale-end` (`AuxRewardAnnealCallback`), `--self-play-pool-size` (멀티 체크포인트 스냅샷 풀), `--commander-sampling adaptive` (`AdaptiveCommanderCurriculumCallback`), 보정된 `fast_bot_vs_bot_combat` (`50판 드리프트 0.140 <= 0.15`, `+35.8%` 속도 향상), 라이브 오버레이 CV 신뢰도 게이트(`[LOW CV CONF]` 시 1-Step Lookahead 우회).
     * **지휘관/시너지/영웅 보정 & 전투 안전 클램프**: `Gusion` 설명 동기화, `Ruby` 낫(`190%` / 부활 공증 `+45%`), `Titan` 4/6티어 하향, `Aldous` `shield_basis="atk"`(`3★` 실드 `594.0 HP`, Max HP의 `6.8%`), `Karina`(`2★/3★: 3.88/4.39`)·`Irithel`(`3★: 3.21`) 정규화 보정(1★ 무변경), `combat_sim._build_actors` HP/ATK/ASPD 하한 클램프(`>= 0.25x`).
     * **212장 Go Go Card 정밀 보정 (`scripts/sync_cards_catalog.py`, `card_engine.py`, `local_infer_runner.py`, `meta_comps.py`, `lobby_bots.py`)**: 수동 검수 완료 `db/cards_db.csv` → `db/cards_db.json` → `card_catalog=212` (`sim_enabled=176`, `ocr_corrupted=0`, `blue 25/25`, `purple 74/78`, `orange 77/109`). `victorys_blessing`(`commander_shield_gain=8`, 크리스탈 0), `rising_fury_i/ii/iii`(`0.08/0.13/0.22`), 유한 2라운드 `payday`/`payday_iii`(`temp_gold_per_round`), 지휘관 실드 카드 4종, **28종 Badge/Blessing 시너지 지정 크리스탈**(`grant_specific_crystal_synergy`, Orange 14종 모두 `free_items=1`), `exclusive_fan`(`starbelle` 한정), `jump_the_gun(8)`/`+(11)`, `uncertain_fortune([7, 15])`, **21/21 전 지휘관 대칭 `exclusive_commander_id` + `Alice`/`Lunox`/`Ruby` 일반→전용 변환(`exclude_commander_id` ↔ `exclusive_commander_id`)**, 그리고 공용 설정 기반 카드 평가기 `score_card_offer(...)`로 BC 티처 및 봇 카드 선택 고도화.
 * **무재학습 추론 부스트 (`local_infer_runner.py` v2.7.5~v2.7.6)**:

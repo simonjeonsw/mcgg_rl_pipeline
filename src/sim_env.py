@@ -32,6 +32,7 @@ from src.card_engine import (
 from src.combat_sim import _round_base_damage, resolve_spatial_combat_detailed
 from src.commander_engine import (
     apply_commander_hp_damage,
+    build_commander_combat_cfg,
     compute_commander_round_end_bonuses,
     execute_commander_active_skill,
     init_commander_runtime,
@@ -52,6 +53,7 @@ from src.state_schema import (
     encode_observation,
     get_action_layout,
     get_action_space_size,
+    get_commander_extra_synergies,
     get_merge_count_for_unit,
     get_observation_layout,
     get_observation_size,
@@ -75,6 +77,9 @@ class MCGGSimEnv(_BaseEnv):
         config_path: Optional[str] = None,
         seed: Optional[int] = None,
         obs_noise_dropout_prob: Optional[float] = None,
+        structured_obs_dropout: Optional[float] = None,
+        aux_reward_scale: float = 1.0,
+        commander_sampling_weights: Optional[Dict[str, float]] = None,
     ) -> None:
         if gym is not None:
             super().__init__()
@@ -83,11 +88,22 @@ class MCGGSimEnv(_BaseEnv):
         self.unit_map: Dict[str, UnitDef] = self.config.unit_by_id
         self.action_n = get_action_space_size(self.config)
         self.obs_n = get_observation_size(self.config)
-        cfg_noise = float(self.config.raw.get("training", {}).get("obs_noise_dropout_prob", 0.0))
+        tr_cfg = self.config.raw.get("training", {})
+        cfg_noise = float(tr_cfg.get("obs_noise_dropout_prob", 0.0))
         self.obs_noise_dropout_prob: float = (
             max(0.0, min(0.5, float(obs_noise_dropout_prob)))
             if obs_noise_dropout_prob is not None
             else max(0.0, min(0.5, cfg_noise))
+        )
+        cfg_struct_drop = float(tr_cfg.get("structured_obs_dropout", 0.0))
+        self.structured_obs_dropout: float = (
+            max(0.0, min(1.0, float(structured_obs_dropout)))
+            if structured_obs_dropout is not None
+            else max(0.0, min(1.0, cfg_struct_drop))
+        )
+        self.aux_reward_scale: float = max(0.0, min(1.0, float(aux_reward_scale)))
+        self.commander_sampling_weights: Optional[Dict[str, float]] = (
+            dict(commander_sampling_weights) if commander_sampling_weights else None
         )
 
         if spaces is not None and np is not None:
@@ -153,28 +169,57 @@ class MCGGSimEnv(_BaseEnv):
             return [1] + [0] * (self.action_n - 1)
         return legal_action_mask(self.state, self.config)
 
+    def set_aux_reward_scale(self, scale: float) -> None:
+        """Dynamically adjust non-terminal auxiliary shaping weight (for Stage-2 reward annealing)."""
+        self.aux_reward_scale = max(0.0, min(1.0, float(scale)))
+
+    def set_commander_sampling_weights(self, weights: Optional[Dict[str, float]]) -> None:
+        """Dynamically update adaptive commander sampling weights across vectorized environments."""
+        self.commander_sampling_weights = dict(weights) if weights else None
+
     def _apply_obs_noise(self, vec: List[float]) -> List[float]:
-        """Optionally drop/perturb minor slot & continuous features to improve live CV/OCR robustness."""
+        """Optionally drop/perturb minor slot & structured CV-occluded channels for Sim-to-Real robustness."""
         p = self.obs_noise_dropout_prob
-        if p <= 0.0:
+        s_drop = self.structured_obs_dropout
+        if p <= 0.0 and s_drop <= 0.0:
             return vec
         noisy = list(vec)
         obs_layout = get_observation_layout(self.config)
-        # Lightly perturb base continuous HUD scalars (gold/hp/xp) with small probability
-        for idx in (1, 2, 4):
-            if self._rng.random() < p:
-                noisy[idx] = max(0.0, min(1.0, noisy[idx] + self._rng.uniform(-0.02, 0.02)))
-        # Randomly drop minor slot auxiliary features (pool_remaining_norm / coords) or single occluded slot
-        for off, n_slots, s_dim in (
-            (obs_layout["shop_offset"], obs_layout["shop_slots"], obs_layout["shop_slot_dim"]),
-            (obs_layout["bench_offset"], obs_layout["bench_size"], obs_layout["bench_slot_dim"]),
-            (obs_layout["board_offset"], obs_layout["max_board_slots"], obs_layout["board_slot_dim"]),
-        ):
-            for s in range(n_slots):
-                base = off + s * s_dim
-                if noisy[base] > 0.5 and self._rng.random() < p:
-                    # Perturb pool_remaining_norm (index 4 in shop/bench/board) simulating occasional OCR jitter
-                    noisy[base + 4] = max(0.0, min(1.0, noisy[base + 4] + self._rng.uniform(-0.08, 0.08)))
+        if p > 0.0:
+            # Lightly perturb base continuous HUD scalars (gold/hp/xp) with small probability
+            for idx in (1, 2, 4):
+                if self._rng.random() < p:
+                    noisy[idx] = max(0.0, min(1.0, noisy[idx] + self._rng.uniform(-0.02, 0.02)))
+            # Randomly perturb minor slot auxiliary features (pool_remaining_norm) simulating OCR jitter
+            for off, n_slots, s_dim in (
+                (obs_layout["shop_offset"], obs_layout["shop_slots"], obs_layout["shop_slot_dim"]),
+                (obs_layout["bench_offset"], obs_layout["bench_size"], obs_layout["bench_slot_dim"]),
+                (obs_layout["board_offset"], obs_layout["max_board_slots"], obs_layout["board_slot_dim"]),
+            ):
+                for s in range(n_slots):
+                    base = off + s * s_dim
+                    if noisy[base] > 0.5 and self._rng.random() < p:
+                        noisy[base + 4] = max(0.0, min(1.0, noisy[base + 4] + self._rng.uniform(-0.08, 0.08)))
+        if s_drop > 0.0:
+            # Structured Sim-to-Real CV dropout: mask exact hidden pool counts and opponent scouting channels
+            if self._rng.random() < s_drop:
+                for off, n_slots, s_dim in (
+                    (obs_layout["shop_offset"], obs_layout["shop_slots"], obs_layout["shop_slot_dim"]),
+                    (obs_layout["bench_offset"], obs_layout["bench_size"], obs_layout["bench_slot_dim"]),
+                    (obs_layout["board_offset"], obs_layout["max_board_slots"], obs_layout["board_slot_dim"]),
+                ):
+                    for s in range(n_slots):
+                        base = off + s * s_dim
+                        if noisy[base] > 0.5:
+                            noisy[base + 4] = 0.5
+            lobby_off = int(obs_layout.get("lobby_offset", -1))
+            lobby_dim = int(obs_layout.get("lobby_dim", 0))
+            if lobby_off >= 0 and lobby_dim >= 5 and self._rng.random() < s_drop:
+                # Keep alive_norm (lobby_off + 0); neutralize scouting channels (threat/assn/star/size)
+                noisy[lobby_off + 1] = 0.0
+                noisy[lobby_off + 2] = 0.0
+                noisy[lobby_off + 3] = 0.5
+                noisy[lobby_off + 4] = 0.5
         return noisy
 
     def _to_obs_array(self, vec: List[float]) -> Any:
@@ -456,7 +501,7 @@ class MCGGSimEnv(_BaseEnv):
                     # Config-driven merge reward shaping & upgrade counters
                     if new_star == 2:
                         state.star_2_upgrades += 1
-                        merge_reward += float(rewards.get("star_2_upgrade_bonus", 0.0))
+                        merge_reward += float(rewards.get("star_2_upgrade_bonus", 0.0)) * self.aux_reward_scale
                     elif new_star == 3:
                         state.star_3_upgrades += 1
                         cost = self.unit_map[uid].cost if uid in self.unit_map else 1
@@ -609,7 +654,12 @@ class MCGGSimEnv(_BaseEnv):
                         if mult > 1.0:
                             enh_left -= 1
                         hp += float(it_def.get("hp_flat", 0.0)) * mult
-                        atk *= 1.0 + float(it_def.get("atk_pct", 0.0)) * mult
+                        it_atk_pct = (
+                            float(it_def.get("atk_pct", 0.0))
+                            + float(it_def.get("hybrid_atk_pct", 0.0))
+                            + max(float(it_def.get("phys_atk_pct", 0.0)), float(it_def.get("mag_atk_pct", 0.0)))
+                        )
+                        atk *= 1.0 + it_atk_pct * mult
                         aspd *= 1.0 + float(it_def.get("aspd_pct", 0.0)) * mult
                         base_def += float(it_def.get("def_flat", 0.0)) * mult
 
@@ -770,6 +820,17 @@ class MCGGSimEnv(_BaseEnv):
             card_cfg = self.config.board.get("gogo_card_rounds", {})
             state.card_phase_active = True
             state.current_card_rarity = self._card_round_rarities.get(state.round_num, "blue")
+            if self.config.feature_flags.use_commanders:
+                cmd_def = self._commander_map.get(state.commander_id, {})
+                if str(cmd_def.get("skill_type", "")) == "passive_card_tier_upgrade":
+                    if state.current_card_rarity == "blue":
+                        state.current_card_rarity = "purple"
+                    elif state.current_card_rarity == "purple":
+                        state.current_card_rarity = "orange"
+                    else:
+                        # Already Orange -> Black Dragon Treasure bonus
+                        state.gold += int(cmd_def.get("orange_treasure_gold", 6))
+                        self._grant_random_items(state, 1)
             state.card_offers = self._roll_card_offers(
                 int(card_cfg.get("offers_per_player", 2)),
                 rarity=state.current_card_rarity,
@@ -831,7 +892,11 @@ class MCGGSimEnv(_BaseEnv):
         is_creep_round: bool = False,
     ) -> Tuple[bool, int, int, int, int, float, float, int, int, List[UnitInstance]]:
         if self.config.feature_flags.use_spatial_combat:
-            p_cmd_cfg = dict(self._commander_map.get(state.commander_id, {})) if self.config.feature_flags.use_commanders else {}
+            p_cmd_cfg = (
+                build_commander_combat_cfg(self._commander_map.get(state.commander_id, {}), state)
+                if self.config.feature_flags.use_commanders
+                else {}
+            )
             p_emblem_cfg = (
                 dict(self._emblem_map.get(state.emblem_id, {}))
                 if (self.config.feature_flags.use_emblems and state.emblem_id in self._emblem_map)
@@ -856,7 +921,7 @@ class MCGGSimEnv(_BaseEnv):
                 opp_sh_buff = float(getattr(paired_bot, "team_shield_bonus_pct", 0.0))
                 opp_echo = paired_bot.echo_energy
                 if self.config.feature_flags.use_commanders:
-                    o_cmd_cfg = dict(self._commander_map.get(paired_bot.commander_id, {}))
+                    o_cmd_cfg = build_commander_combat_cfg(self._commander_map.get(paired_bot.commander_id, {}), paired_bot)
                 if self.config.feature_flags.use_emblems and self.lobby is not None:
                     o_emblem_cfg = self.lobby.get_bot_emblem_cfg(paired_bot)
             elif self.lobby is not None:
@@ -982,7 +1047,12 @@ class MCGGSimEnv(_BaseEnv):
                     valid_ids = sorted(self._commander_map.keys())
                     raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
             else:
-                cmd_id = self._rng.choice(list(self._commander_map.keys()))
+                cmd_keys = list(self._commander_map.keys())
+                if self.commander_sampling_weights:
+                    c_weights = [max(0.05, float(self.commander_sampling_weights.get(cid, 1.0))) for cid in cmd_keys]
+                    cmd_id = self._rng.choices(cmd_keys, weights=c_weights, k=1)[0]
+                else:
+                    cmd_id = self._rng.choice(cmd_keys)
             start_gold += int(self._commander_map[cmd_id].get("starting_gold_bonus", 0))
 
         emblem_id = ""
@@ -1039,6 +1109,7 @@ class MCGGSimEnv(_BaseEnv):
             "wins": self.state.wins,
             "losses": self.state.losses,
             "placement": self.state.placement,
+            "commander_id": self.state.commander_id,
             "star_2_upgrades": self.state.star_2_upgrades,
             "star_3_upgrades": self.state.star_3_upgrades,
             "alive_bots": self.state.alive_bots_count,
@@ -1478,7 +1549,7 @@ class MCGGSimEnv(_BaseEnv):
                     interest = 0
                 else:
                     interest = min(max_interest, (state.gold // interest_step) * interest_per_step)
-                reward += float(rewards.get("interest_earned_weight", 0.0)) * interest
+                reward += float(rewards.get("interest_earned_weight", 0.0)) * interest * self.aux_reward_scale
                 base_income = int(self.config.economy["base_round_income"])
 
                 streak_bonus = 0
@@ -1513,6 +1584,18 @@ class MCGGSimEnv(_BaseEnv):
                                 reward += self._try_merge_units(state, extra_unit=UnitInstance(unit_id=uid, star=1))
                             else:
                                 state.pool_remaining[uid] = state.pool_remaining.get(uid, 0) + 1
+                        # Vexana passive: first 3 Go Go Boxes grant +2 Gold and an extra reward pick
+                        if (
+                            self.config.feature_flags.use_commanders
+                            and str(cmd_def.get("skill_type", "")) == "passive_gogo_box_double"
+                            and int(state.commander_state.get("vexana_boxes_doubled", 0))
+                            < int(cmd_def.get("max_doubled_boxes", 3))
+                        ):
+                            state.commander_state["vexana_boxes_doubled"] = (
+                                int(state.commander_state.get("vexana_boxes_doubled", 0)) + 1
+                            )
+                            state.gold += int(cmd_def.get("box_bonus_gold", 2))
+                            self._grant_random_items(state, 1)
                     state.alive_bots_count = sum(1 for b in self.lobby.bots if b.alive)
 
                 state.gold += base_income + interest + streak_bonus + cmd_gold + int(state.gold_per_round_bonus)
@@ -1537,14 +1620,21 @@ class MCGGSimEnv(_BaseEnv):
         if action != 0 and not is_card_act and not state.done:
             state.prep_actions_this_round += 1
 
-        syn_now = compute_active_synergies(state.board, self.config, state.match_bonus_synergies)
+        syn_now = compute_active_synergies(
+            state.board,
+            self.config,
+            state.match_bonus_synergies,
+            extra_synergy_counts=get_commander_extra_synergies(state.commander_state),
+        )
         new_synergy_tiers = sum(
             sum(1 for t in s.thresholds if syn_now.get(s.id, 0) >= t)
             for s in self.config.synergies
         )
         if new_synergy_tiers > state.max_synergy_tiers_achieved:
-            reward += float(rewards.get("synergy_step_bonus", 0.25)) * (
-                new_synergy_tiers - state.max_synergy_tiers_achieved
+            reward += (
+                float(rewards.get("synergy_step_bonus", 0.25))
+                * (new_synergy_tiers - state.max_synergy_tiers_achieved)
+                * self.aux_reward_scale
             )
             state.max_synergy_tiers_achieved = new_synergy_tiers
 
@@ -1570,6 +1660,7 @@ class MCGGSimEnv(_BaseEnv):
             "wins": state.wins,
             "losses": state.losses,
             "placement": state.placement,
+            "commander_id": state.commander_id,
             "star_2_upgrades": state.star_2_upgrades,
             "star_3_upgrades": state.star_3_upgrades,
             "alive_bots": state.alive_bots_count,

@@ -1,41 +1,193 @@
 {
   "schema_version": "1.0.0",
-  "reference_client_size": [1280, 720],
-  "window_title_keywords": ["MagicChessGoGo", "Magic Chess"],
+  "reference_client_size": [
+    1280,
+    720
+  ],
+  "window_title_keywords": [
+    "MagicChessGoGo",
+    "Magic Chess"
+  ],
   "template_search_dirs": [
-    "C:\\Users\\User\\Documents\\mcgg_rl_pipeline\\data\\Templates_Captured",
-    "C:\\Users\\User\\Documents\\data\\Templates_Captured",
-    "C:\\Program Files (x86)\\MagicChessGoGo\\mcgg_rl_pipeline\\Screenshot_data\\Templates_Captured"
+    "data/Templates_Captured"
   ],
   "rois": {
-    "round_pill": [0.310, 0.005, 0.375, 0.048],
-    "timer_digits": [0.478, 0.004, 0.525, 0.044],
-    "prep_capacity_counter": [0.360, 0.220, 0.640, 0.380],
-    "combat_hp_bar_region": [0.180, 0.240, 0.820, 0.680],
-    "gold_circle": [0.900, 0.820, 0.985, 0.930],
-    "gold_digits": [0.928, 0.835, 0.982, 0.902],
-    "level_circle": [0.008, 0.855, 0.082, 0.960],
-    "level_text": [0.018, 0.870, 0.070, 0.916],
-    "xp_cost_text": [0.038, 0.910, 0.074, 0.950],
-    "right_sidebar": [0.800, 0.060, 0.992, 0.760],
-    "shop_icon_strip": [0.140, 0.500, 0.860, 0.568],
-    "shop_pool_strip": [0.150, 0.440, 0.850, 0.495],
-    "shop_slot_centers_x": [0.200, 0.349, 0.498, 0.646, 0.795],
+    "round_pill": [
+      0.31,
+      0.005,
+      0.375,
+      0.048
+    ],
+    "timer_digits": [
+      0.478,
+      0.004,
+      0.525,
+      0.044
+    ],
+    "prep_capacity_counter": [
+      0.36,
+      0.22,
+      0.64,
+      0.38
+    ],
+    "combat_hp_bar_region": [
+      0.18,
+      0.24,
+      0.82,
+      0.68
+    ],
+    "gold_circle": [
+      0.9,
+      0.82,
+      0.985,
+      0.93
+    ],
+    "gold_digits": [
+      0.928,
+      0.835,
+      0.982,
+      0.902
+    ],
+    "level_circle": [
+      0.008,
+      0.855,
+      0.082,
+      0.96
+    ],
+    "level_text": [
+      0.018,
+      0.87,
+      0.07,
+      0.916
+    ],
+    "xp_cost_text": [
+      0.038,
+      0.91,
+      0.074,
+      0.95
+    ],
+    "right_sidebar": [
+      0.8,
+      0.06,
+      0.992,
+      0.76
+    ],
+    "shop_icon_strip": [
+      0.14,
+      0.5,
+      0.86,
+      0.568
+    ],
+    "shop_pool_strip": [
+      0.15,
+      0.44,
+      0.85,
+      0.495
+    ],
+    "shop_slot_centers_x": [
+      0.2,
+      0.349,
+      0.498,
+      0.646,
+      0.795
+    ],
     "shop_slot_half_width": 0.068,
-    "bench_icon_strip": [0.145, 0.870, 0.880, 0.962],
-    "bench_slot_centers_x": [0.196, 0.283, 0.371, 0.459, 0.546, 0.634, 0.722, 0.810],
-    "board_icon_region": [0.150, 0.440, 0.850, 0.820],
-    "board_grid_bounds": [0.180, 0.440, 0.820, 0.760],
-    "card_header": [0.310, 0.105, 0.690, 0.175],
-    "card_left_text": [0.255, 0.495, 0.465, 0.680],
-    "card_right_text": [0.525, 0.495, 0.735, 0.680],
-    "card_reroll_left": [0.355, 0.742, 0.405, 0.790],
-    "card_reroll_right": [0.630, 0.742, 0.680, 0.790],
-    "scout_return_button": [0.275, 0.740, 0.455, 0.835],
-    "gogo_box_header": [0.430, 0.030, 0.650, 0.115],
-    "commander_skill_button": [0.012, 0.715, 0.076, 0.825],
-    "equipment_choice_region": [0.102, 0.072, 0.275, 0.388],
-    "equipment_choice_slots_y": [[0.072, 0.175], [0.178, 0.282], [0.285, 0.388]]
+    "bench_icon_strip": [
+      0.145,
+      0.87,
+      0.88,
+      0.962
+    ],
+    "bench_slot_centers_x": [
+      0.196,
+      0.283,
+      0.371,
+      0.459,
+      0.546,
+      0.634,
+      0.722,
+      0.81
+    ],
+    "board_icon_region": [
+      0.15,
+      0.44,
+      0.85,
+      0.82
+    ],
+    "board_grid_bounds": [
+      0.18,
+      0.44,
+      0.82,
+      0.76
+    ],
+    "card_header": [
+      0.31,
+      0.105,
+      0.69,
+      0.175
+    ],
+    "card_left_text": [
+      0.255,
+      0.495,
+      0.465,
+      0.68
+    ],
+    "card_right_text": [
+      0.525,
+      0.495,
+      0.735,
+      0.68
+    ],
+    "card_reroll_left": [
+      0.355,
+      0.742,
+      0.405,
+      0.79
+    ],
+    "card_reroll_right": [
+      0.63,
+      0.742,
+      0.68,
+      0.79
+    ],
+    "scout_return_button": [
+      0.275,
+      0.74,
+      0.455,
+      0.835
+    ],
+    "gogo_box_header": [
+      0.43,
+      0.03,
+      0.65,
+      0.115
+    ],
+    "commander_skill_button": [
+      0.012,
+      0.715,
+      0.076,
+      0.825
+    ],
+    "equipment_choice_region": [
+      0.102,
+      0.072,
+      0.275,
+      0.388
+    ],
+    "equipment_choice_slots_y": [
+      [
+        0.072,
+        0.175
+      ],
+      [
+        0.178,
+        0.282
+      ],
+      [
+        0.285,
+        0.388
+      ]
+    ]
   },
   "matching": {
     "shop_icon_ref_px": 28,
@@ -51,19 +203,43 @@
   },
   "color_detectors": {
     "drag_red_ratio_threshold": 0.35,
-    "normal_gold_yellow_ratio_threshold": 0.40,
+    "normal_gold_yellow_ratio_threshold": 0.4,
     "scout_button_yellow_ratio_threshold": 0.45,
     "prep_cyan_counter_min_ratio": 0.03,
     "combat_hp_bar_min_ratio": 0.0004,
     "equipment_popup_white_min_ratio": 0.028,
     "equipment_popup_dark_v_max": 90,
-    "equipment_popup_dark_min_ratio": 0.20,
-    "combat_hp_green_hsv_low": [48, 180, 180],
-    "combat_hp_green_hsv_high": [70, 255, 255],
-    "combat_hp_red_hsv_low1": [0, 180, 180],
-    "combat_hp_red_hsv_high1": [6, 255, 255],
-    "combat_hp_red_hsv_low2": [174, 180, 180],
-    "combat_hp_red_hsv_high2": [180, 255, 255],
+    "equipment_popup_dark_min_ratio": 0.2,
+    "combat_hp_green_hsv_low": [
+      48,
+      180,
+      180
+    ],
+    "combat_hp_green_hsv_high": [
+      70,
+      255,
+      255
+    ],
+    "combat_hp_red_hsv_low1": [
+      0,
+      180,
+      180
+    ],
+    "combat_hp_red_hsv_high1": [
+      6,
+      255,
+      255
+    ],
+    "combat_hp_red_hsv_low2": [
+      174,
+      180,
+      180
+    ],
+    "combat_hp_red_hsv_high2": [
+      180,
+      255,
+      255
+    ],
     "commander_skill_ready_sat_min": 110,
     "commander_skill_ready_val_min": 155,
     "commander_skill_ready_min_ratio": 0.25
@@ -72,29 +248,110 @@
     "dx_half_norm": 0.025,
     "dy_top_norm": 0.052,
     "dy_bottom_norm": 0.015,
-    "star_gold_hsv_low": [15, 150, 185],
-    "star_gold_hsv_high": [34, 255, 255],
-    "star_red_hsv_low1": [0, 120, 160],
-    "star_red_hsv_high1": [10, 255, 255],
-    "star_red_hsv_low2": [155, 100, 150],
-    "star_red_hsv_high2": [180, 255, 255],
+    "star_gold_hsv_low": [
+      15,
+      150,
+      185
+    ],
+    "star_gold_hsv_high": [
+      34,
+      255,
+      255
+    ],
+    "star_red_hsv_low1": [
+      0,
+      120,
+      160
+    ],
+    "star_red_hsv_high1": [
+      10,
+      255,
+      255
+    ],
+    "star_red_hsv_low2": [
+      155,
+      100,
+      150
+    ],
+    "star_red_hsv_high2": [
+      180,
+      255,
+      255
+    ],
     "star2_min_ratio": 0.115,
     "star3_red_min_ratio": 0.11,
     "star_pip_min_area_px": 45,
     "star_pip_max_area_px": 320,
-    "star_pip_min_side_px": 9,
-    "star3_hsv_low": [155, 100, 150],
-    "star3_hsv_high": [180, 255, 255],
-    "star3_min_ratio": 0.11,
-    "star2_hsv_low": [15, 150, 185],
-    "star2_hsv_high": [34, 255, 255]
+    "star_pip_min_side_px": 9
   },
   "item_archetype_keywords": {
-    "item_mana_cast": ["mana", "talisman", "enchanted", "cast", "cooldown", "skill", "book"],
-    "item_lifesteal_crit": ["lifesteal", "crit", "claw", "haas", "fury", "berserker", "scarlet"],
-    "item_defense": ["max hp", "hp", "def", "armor", "taunt", "shield", "immortal", "dominance", "antique", "cuirass", "guardian", "wrath", "blade armor", "oracle", "bruteforce"],
-    "item_hybrid_aspd": ["atk speed", "attack speed", "hybrid atk", "golden staff", "feather", "windtalker", "corrosion", "demon hunter", "winter crown", "spear"],
-    "item_mag_atk": ["magic atk", "magic dmg", "glowing wand", "holy crystal", "lightning", "ice queen", "divine glaive", "concentrated"],
-    "item_phys_atk": ["physical atk", "physical dmg", "despair", "malefic", "endless", "war axe", "hunter strike", "extra dmg", "sea halberd"]
+    "item_mana_cast": [
+      "mana",
+      "talisman",
+      "enchanted",
+      "cast",
+      "cooldown",
+      "skill",
+      "book"
+    ],
+    "item_lifesteal_crit": [
+      "lifesteal",
+      "crit",
+      "claw",
+      "haas",
+      "fury",
+      "berserker",
+      "scarlet"
+    ],
+    "item_defense": [
+      "max hp",
+      "hp",
+      "def",
+      "armor",
+      "taunt",
+      "shield",
+      "immortal",
+      "dominance",
+      "antique",
+      "cuirass",
+      "guardian",
+      "wrath",
+      "blade armor",
+      "oracle",
+      "bruteforce"
+    ],
+    "item_hybrid_aspd": [
+      "atk speed",
+      "attack speed",
+      "hybrid atk",
+      "golden staff",
+      "feather",
+      "windtalker",
+      "corrosion",
+      "demon hunter",
+      "winter crown",
+      "spear"
+    ],
+    "item_mag_atk": [
+      "magic atk",
+      "magic dmg",
+      "glowing wand",
+      "holy crystal",
+      "lightning",
+      "ice queen",
+      "divine glaive",
+      "concentrated"
+    ],
+    "item_phys_atk": [
+      "physical atk",
+      "physical dmg",
+      "despair",
+      "malefic",
+      "endless",
+      "war axe",
+      "hunter strike",
+      "extra dmg",
+      "sea halberd"
+    ]
   }
 }

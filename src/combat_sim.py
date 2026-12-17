@@ -31,6 +31,8 @@ class CombatActor:
     mana_cap: float
     backline_access: bool
     skill_effect: Dict[str, Any]
+    physical_atk: float = 0.0
+    magic_atk: float = 0.0
     synergies: Set[str] = field(default_factory=set)
     bonus_synergies: Set[str] = field(default_factory=set)
     lifesteal_pct: float = 0.0
@@ -38,6 +40,8 @@ class CombatActor:
     stun_ticks_left: int = 0
     invuln_ticks_left: int = 0
     attack_cooldown: float = 0.0
+    attack_accum: float = 0.0
+    attacks_made: int = 0
     last_pos: Optional[Tuple[int, int]] = None
     # Parameterized combat modifiers (v2.5)
     crit_chance: float = 0.0
@@ -96,6 +100,19 @@ class CombatActor:
     armor_shred_ticks_left: int = 0
     # v2.7.3 Target-lock focus fire
     locked_target_idx: int = -1
+    # v2.8.0 Skill debuffs, adjacent start buffs, new Commander/item hooks & summons
+    aspd_debuff_pct: float = 0.0
+    aspd_debuff_ticks_left: int = 0
+    start_adjacent_buff: Optional[Dict[str, Any]] = None
+    has_karina_twinblades: bool = False
+    karina_true_dmg_pct: float = 0.0
+    has_great_dragon_spear: bool = False
+    spear_skill_dmg_pct: float = 0.0
+    has_essence_core: bool = False
+    has_lunar_longbow: bool = False
+    lunar_longbow_volley_pct: float = 0.0
+    is_summon: bool = False
+    summon_death_aoe_dmg: float = 0.0
 
 
 def _assign_default_coords(
@@ -206,7 +223,10 @@ def _build_actors(
     star_mults = {int(k): float(v) for k, v in config.combat.get("star_multipliers", {"1": 1.0}).items()}
     hp_mults = config.combat.get("star_hp_multipliers_by_cost", {})
     atk_mults = config.combat.get("star_atk_multipliers_by_cost", {})
-    syn_counts = compute_active_synergies(board, config, match_bonus_synergies)
+    extra_syns_cmd = None
+    if team_cmd_cfg and str(team_cmd_cfg.get("_runtime_odette_synergy", "")):
+        extra_syns_cmd = {str(team_cmd_cfg["_runtime_odette_synergy"]): 1}
+    syn_counts = compute_active_synergies(board, config, match_bonus_synergies, extra_synergy_counts=extra_syns_cmd)
     syn_map = config.synergy_by_id
     active_tier_mods, active_special_mechs = _resolve_active_synergy_configs(syn_counts, config)
     backline_roles = set(config.raw.get("spatial_combat", {}).get("backline_access_roles", ["swiftblade", "phasewarper"]))
@@ -217,6 +237,8 @@ def _build_actors(
     aura_shield_pct = 0.0
     aura_lifesteal_pct = 0.0
     aura_atk_pct = 0.0
+    aura_phys_atk_pct = 0.0
+    aura_mag_atk_pct = 0.0
     aura_mana_per_sec = 0.0
     aura_crit_chance = 0.0
     aura_pen_flat = 0.0
@@ -226,7 +248,9 @@ def _build_actors(
         aura_def += float(tm.get("team_bonus_def", 0.0))
         aura_shield_pct += float(tm.get("team_shield_pct", 0.0))
         aura_lifesteal_pct += float(tm.get("team_lifesteal_pct", 0.0))
-        aura_atk_pct += float(tm.get("team_atk_pct", 0.0))
+        aura_atk_pct += float(tm.get("team_atk_pct", 0.0)) + float(tm.get("team_hybrid_atk_pct", 0.0))
+        aura_phys_atk_pct += float(tm.get("team_phys_atk_pct", 0.0))
+        aura_mag_atk_pct += float(tm.get("team_mag_atk_pct", 0.0))
         aura_mana_per_sec += float(tm.get("team_mana_per_sec", 0.0))
         aura_crit_chance += float(tm.get("team_crit_chance", 0.0))
         aura_pen_flat += float(tm.get("team_pen_flat", 0.0))
@@ -269,21 +293,29 @@ def _build_actors(
         raw_u = raw_units_by_id.get(inst.unit_id, {})
         star_stats = raw_u.get("stats_by_star", {}).get(f"{inst.star}_star")
 
-        if star_stats and star_stats.get("hp") and star_stats.get("physical_atk"):
+        if star_stats and star_stats.get("hp") and (
+            star_stats.get("physical_atk") is not None or star_stats.get("magic_atk") is not None
+        ):
             hp = float(star_stats["hp"])
-            atk = float(max(star_stats["physical_atk"], star_stats.get("magic_atk") or 0))
+            phys_atk = float(star_stats.get("physical_atk") if star_stats.get("physical_atk") is not None else udef.base_atk)
+            mag_atk = float(star_stats.get("magic_atk") if star_stats.get("magic_atk") is not None else phys_atk)
             aspd = float(star_stats.get("atk_speed") or udef.attack_speed)
-            mana_cap = float(star_stats.get("mana_cap") or raw_u.get("mana_max") or 60)
-            init_mana = float(star_stats.get("initial_mana") or 0)
+            mana_cap = float(star_stats.get("mana_cap") or star_stats.get("mana_max") or raw_u.get("mana_max") or 60)
+            init_mana = float(
+                star_stats.get("initial_mana")
+                if star_stats.get("initial_mana") is not None
+                else (raw_u.get("initial_mana") or 0)
+            )
         else:
             ck = str(udef.cost)
             hm = float(hp_mults.get(ck, {}).get(str(inst.star), star_mults.get(inst.star, 1.0)))
             am = float(atk_mults.get(ck, {}).get(str(inst.star), star_mults.get(inst.star, 1.0)))
             hp = udef.base_hp * hm
-            atk = udef.base_atk * am
+            phys_atk = udef.base_atk * am
+            mag_atk = phys_atk
             aspd = udef.attack_speed
             mana_cap = float(raw_u.get("mana_max") or 60)
-            init_mana = 0.0
+            init_mana = float(raw_u.get("initial_mana") or 0.0)
 
         row_pos = str(raw_u.get("row_position", "Front Row"))
         def_by_row = config.combat.get("default_def_by_row_position", {})
@@ -308,6 +340,8 @@ def _build_actors(
         syn_shield_pct = aura_shield_pct
         hp_pct_bonus = aura_hp_pct
         atk_pct_bonus = aura_atk_pct
+        phys_atk_pct_bonus = aura_phys_atk_pct
+        mag_atk_pct_bonus = aura_mag_atk_pct
         mana_per_sec = aura_mana_per_sec
         mana_per_atk_bonus = 0.0
         crit_chance = aura_crit_chance
@@ -342,7 +376,9 @@ def _build_actors(
                             early_def_bonus += u_def * (ed_mult - 1.0)
                             early_def_sec = max(early_def_sec, float(tm.get("early_def_seconds", 0.0)))
                     hp_pct_bonus += float(tm.get("hp_pct", 0.0))
-                    atk_pct_bonus += float(tm.get("atk_pct", 0.0))
+                    atk_pct_bonus += float(tm.get("atk_pct", 0.0)) + float(tm.get("hybrid_atk_pct", 0.0))
+                    phys_atk_pct_bonus += float(tm.get("phys_atk_pct", 0.0))
+                    mag_atk_pct_bonus += float(tm.get("mag_atk_pct", 0.0))
                     syn_aspd_pct += float(tm.get("bonus_aspd_pct", 0.0))
                     syn_shield_pct += float(tm.get("shield_pct", 0.0))
                     lifesteal_pct += float(tm.get("lifesteal_pct", 0.0))
@@ -370,7 +406,8 @@ def _build_actors(
                 else:
                     # Legacy fallback for synergies without tier_modifiers
                     hp += sdef.bonus_hp * tiers
-                    atk += sdef.bonus_atk * tiers
+                    phys_atk += sdef.bonus_atk * tiers
+                    mag_atk += sdef.bonus_atk * tiers
                     base_def += sdef.bonus_def * tiers
                     syn_aspd_pct += sdef.bonus_aspd_pct * tiers
                     lifesteal_pct += sdef.lifesteal_pct * tiers
@@ -427,6 +464,13 @@ def _build_actors(
         item_armor_shred_ticks = 0
         item_max_hp_burn_pct = 0.0
         item_revive_hp_pct = 0.0
+        has_karina_twinblades = False
+        karina_true_dmg_pct = 0.0
+        has_great_dragon_spear = False
+        spear_skill_dmg_pct = 0.0
+        has_essence_core = False
+        has_lunar_longbow = False
+        lunar_longbow_volley_pct = 0.0
         enh_left = max(0, int(inst.enhanced_items))
         if config.feature_flags.use_items:
             for item_id in inst.items:
@@ -437,14 +481,18 @@ def _build_actors(
                         enh_left -= 1
                         mechanics_triggered.add("cmd_minotaur_enhance")
                     hp += float(it.get("hp_flat", 0.0)) * mult
-                    atk_pct_bonus += float(it.get("atk_pct", 0.0)) * mult
+                    atk_pct_bonus += (float(it.get("atk_pct", 0.0)) + float(it.get("hybrid_atk_pct", 0.0))) * mult
+                    phys_atk_pct_bonus += float(it.get("phys_atk_pct", 0.0)) * mult
+                    mag_atk_pct_bonus += float(it.get("mag_atk_pct", 0.0)) * mult
                     syn_aspd_pct += float(it.get("aspd_pct", 0.0)) * mult
                     base_def += float(it.get("def_flat", 0.0)) * mult
                     syn_shield_pct += float(it.get("shield_pct", 0.0)) * mult
                     init_mana += mana_cap_eff * float(it.get("start_mana_pct", 0.0)) * mult
                     mana_per_atk_bonus += float(it.get("mana_per_atk_bonus", 0.0)) * mult
                     crit_chance += float(it.get("crit_chance", 0.0)) * mult
+                    crit_dmg_mult += float(it.get("crit_dmg_mult", 0.0)) * mult
                     lifesteal_pct += float(it.get("lifesteal_pct", 0.0)) * mult
+                    dmg_inc_pct += float(it.get("dmg_inc_pct", 0.0)) * mult
                     if float(it.get("anti_heal_pct", 0.0)) > 0.0:
                         item_anti_heal_pct = min(0.75, max(item_anti_heal_pct, float(it["anti_heal_pct"]) * min(1.25, mult)))
                         item_anti_heal_ticks = max(item_anti_heal_ticks, int(it.get("anti_heal_ticks", 6)))
@@ -465,6 +513,27 @@ def _build_actors(
                         ruby_scythe_int = float(it.get("mark_proc_interval_s", 2.0))
                         ruby_scythe_scale = float(it.get("mark_proc_scale", 1.90))
                         ruby_scythe_rev_atk = float(it.get("on_cloak_revive_atk_pct", 0.45))
+                    elif stag == "karina_twinblades":
+                        has_karina_twinblades = True
+                        karina_true_dmg_pct = max(karina_true_dmg_pct, float(it.get("true_dmg_max_hp_pct", 0.045)))
+                        mechanics_triggered.add("cmd_karina_twinblades")
+                    elif stag == "great_dragon_spear":
+                        has_great_dragon_spear = True
+                        spear_skill_dmg_pct += float(it.get("skill_dmg_pct", 0.20))
+                        z_traits = int((team_cmd_cfg or {}).get("_runtime_zilong_traits", 0))
+                        if z_traits > 0:
+                            syn_aspd_pct += 0.10 * z_traits
+                            dmg_inc_pct += 0.08 * z_traits
+                            lifesteal_pct += 0.05 * z_traits
+                        mechanics_triggered.add("cmd_zilong_spear")
+                    elif stag == "luo_yi_essence_core":
+                        has_essence_core = True
+                        mana_per_atk_bonus += float(it.get("bonus_mana_per_atk", 4.0))
+                        mechanics_triggered.add("cmd_luo_yi_core")
+                    elif stag == "lunar_longbow":
+                        has_lunar_longbow = True
+                        lunar_longbow_volley_pct = max(lunar_longbow_volley_pct, float(it.get("volley_dmg_pct", 0.65)))
+                        mechanics_triggered.add("cmd_miya_longbow")
                     elif stag == "battle_spell":
                         mechanics_triggered.add("battle_spell_active")
                         sp_aspd = 0.0
@@ -529,7 +598,9 @@ def _build_actors(
                     mechanics_triggered.add(f"card_syn_mod_{sid}")
 
         hp *= max(0.25, 1.0 + team_hp_buff + hp_pct_bonus)
-        atk *= max(0.25, 1.0 + team_atk_buff + atk_pct_bonus)
+        physical_atk = phys_atk * max(0.25, 1.0 + team_atk_buff + atk_pct_bonus + phys_atk_pct_bonus)
+        magic_atk = mag_atk * max(0.25, 1.0 + team_atk_buff + atk_pct_bonus + mag_atk_pct_bonus)
+        atk = max(physical_atk, magic_atk)
         aspd *= max(0.25, 1.0 + aspd_bonus + syn_aspd_pct)
         lifesteal_pct += team_lifesteal_buff
         syn_shield_pct += team_shield_buff
@@ -537,6 +608,7 @@ def _build_actors(
 
         has_backline = any(s in backline_roles for s in unit_syns)
         skill_eff = dict(raw_u.get("skill_effect", {"kind": "single_burst", "scale": 1.65}))
+        adj_buff = raw_u.get("start_adjacent_buff")
         actors.append(
             CombatActor(
                 team=team,
@@ -547,6 +619,8 @@ def _build_actors(
                 hp=hp,
                 max_hp=hp,
                 atk=atk,
+                physical_atk=physical_atk,
+                magic_atk=magic_atk,
                 aspd=min(5.0, max(0.2, aspd)),
                 arange=max(1, udef.attack_range),
                 defense=max(0.0, base_def),
@@ -590,6 +664,14 @@ def _build_actors(
                 item_armor_shred_ticks=item_armor_shred_ticks,
                 item_max_hp_burn_pct=item_max_hp_burn_pct,
                 item_revive_hp_pct=item_revive_hp_pct,
+                start_adjacent_buff=dict(adj_buff) if isinstance(adj_buff, dict) else None,
+                has_karina_twinblades=has_karina_twinblades,
+                karina_true_dmg_pct=karina_true_dmg_pct,
+                has_great_dragon_spear=has_great_dragon_spear,
+                spear_skill_dmg_pct=spear_skill_dmg_pct,
+                has_essence_core=has_essence_core,
+                has_lunar_longbow=has_lunar_longbow,
+                lunar_longbow_volley_pct=lunar_longbow_volley_pct,
             )
         )
 
@@ -634,7 +716,9 @@ def _build_actors(
                     bonus_atk = mount.atk * atk_inh
                     rider.max_hp += bonus_hp
                     rider.hp += bonus_hp
-                    rider.atk += bonus_atk
+                    rider.physical_atk += bonus_atk
+                    rider.magic_atk += bonus_atk
+                    rider.atk = max(rider.physical_atk, rider.magic_atk)
                 mechanics_triggered.add("mount_pair_inheritance")
 
         # 2. Super Mecha promotion & trait inheritance (e.g., Titan)
@@ -686,7 +770,9 @@ def _build_actors(
                     targets.append(fan)
                     fan.defense += float(tm.get("bonus_def", 0.0))
                 for a in targets:
-                    a.atk += bonus_atk
+                    a.physical_atk += bonus_atk
+                    a.magic_atk += bonus_atk
+                    a.atk = max(a.physical_atk, a.magic_atk)
                 mechanics_triggered.add("fan_aura")
 
     # 4. Tier-11 Alpha +1 Star combat boost (config-driven via special_mechanics.tier_11_alpha_star_bonus)
@@ -699,10 +785,12 @@ def _build_actors(
                 top_a = max(alphas, key=lambda a: (a.star, a.max_hp))
                 top_a.max_hp *= 1.5
                 top_a.hp = top_a.max_hp
-                top_a.atk *= 1.5
+                top_a.physical_atk *= 1.5
+                top_a.magic_atk *= 1.5
+                top_a.atk = max(top_a.physical_atk, top_a.magic_atk)
                 mechanics_triggered.add("spectre_tier11_alpha_boost")
 
-    # 5. Kagura Shield Umbrella & Ling Dueling Ring (config-driven via team_cmd_cfg.skill_type)
+    # 5. Commander combat-start builds & summons (config-driven via team_cmd_cfg.skill_type)
     if team_cmd_cfg and actors:
         cmd_st = str(team_cmd_cfg.get("skill_type", ""))
         if cmd_st == "umbrella_low_hp_shield":
@@ -713,6 +801,89 @@ def _build_actors(
             duelist = max(actors, key=lambda a: (a.star, a.atk))
             duelist.aspd = min(5.0, duelist.aspd * (1.0 + float(team_cmd_cfg.get("duel_aspd_bonus_pct", 1.0))))
             mechanics_triggered.add("cmd_ling_duel_ring")
+        elif cmd_st == "passive_faction_emblem_buff":
+            chosen_syn = str(team_cmd_cfg.get("_runtime_odette_synergy", ""))
+            atk_b = float(team_cmd_cfg.get("ally_atk_pct", 0.12))
+            hp_b = float(team_cmd_cfg.get("ally_hp_pct", 0.10))
+            buffed = False
+            for a in actors:
+                if not chosen_syn or chosen_syn in a.synergies:
+                    a.physical_atk *= (1.0 + atk_b)
+                    a.magic_atk *= (1.0 + atk_b)
+                    a.atk = max(a.physical_atk, a.magic_atk)
+                    a.max_hp *= (1.0 + hp_b)
+                    a.hp = a.max_hp
+                    buffed = True
+            if buffed:
+                mechanics_triggered.add("cmd_odette_blessing")
+        elif cmd_st == "passive_role_synergy_buff":
+            ein_aspd = float(team_cmd_cfg.get("einherjar_aspd_pct", 0.16))
+            ein_sh = float(team_cmd_cfg.get("einherjar_shield_pct", 0.12))
+            for a in actors:
+                a.aspd = min(5.0, a.aspd * (1.0 + ein_aspd))
+                a.shield_hp += a.max_hp * ein_sh
+            mechanics_triggered.add("cmd_freya_einherjar")
+        elif cmd_st == "passive_alarm_chest":
+            chest_hp = float(team_cmd_cfg.get("_runtime_diggie_chest_hp", 950.0 + stage_idx * 450.0))
+            chest_aoe = float(team_cmd_cfg.get("chest_death_aoe_dmg", 260.0 + stage_idx * 120.0))
+            used_pos = {(a.row, a.col) for a in actors}
+            front_r = 3 if team == 1 else 2
+            spawn_pos = next(((front_r, cc) for cc in (3, 2, 4, 1, 5, 0, 6) if (front_r, cc) not in used_pos), None)
+            if spawn_pos is not None:
+                actors.append(
+                    CombatActor(
+                        team=team,
+                        unit_id="diggie_alarm_chest",
+                        star=1,
+                        row=spawn_pos[0],
+                        col=spawn_pos[1],
+                        hp=chest_hp,
+                        max_hp=chest_hp,
+                        atk=80.0,
+                        physical_atk=80.0,
+                        magic_atk=80.0,
+                        aspd=0.5,
+                        arange=1,
+                        defense=35.0,
+                        mana=0.0,
+                        mana_cap=100.0,
+                        backline_access=False,
+                        skill_effect={"kind": "shield", "scale": 0.0, "shield_pct": 0.15},
+                        is_summon=True,
+                        summon_death_aoe_dmg=chest_aoe,
+                    )
+                )
+                mechanics_triggered.add("cmd_diggie_chest")
+        elif cmd_st == "active_sacred_beast_altar":
+            beast_hp = float(team_cmd_cfg.get("_runtime_lukas_beast_hp", 1100.0 + stage_idx * 550.0))
+            beast_atk = float(team_cmd_cfg.get("_runtime_lukas_beast_atk", 130.0 + stage_idx * 65.0))
+            used_pos = {(a.row, a.col) for a in actors}
+            front_r = 3 if team == 1 else 2
+            spawn_pos = next(((front_r, cc) for cc in (3, 2, 4, 1, 5, 0, 6) if (front_r, cc) not in used_pos), None)
+            if spawn_pos is not None:
+                actors.append(
+                    CombatActor(
+                        team=team,
+                        unit_id="lukas_sacred_beast",
+                        star=1,
+                        row=spawn_pos[0],
+                        col=spawn_pos[1],
+                        hp=beast_hp,
+                        max_hp=beast_hp,
+                        atk=beast_atk,
+                        physical_atk=beast_atk,
+                        magic_atk=beast_atk,
+                        aspd=0.9,
+                        arange=1,
+                        defense=40.0,
+                        mana=0.0,
+                        mana_cap=80.0,
+                        backline_access=False,
+                        skill_effect={"kind": "aoe_dmg", "scale": 1.6, "max_targets": 3, "damage_type": "physical", "scaling_stat": "physical_atk"},
+                        is_summon=True,
+                    )
+                )
+                mechanics_triggered.add("cmd_lukas_beast")
 
     return actors, active_tier_mods
 
@@ -862,7 +1033,10 @@ def _apply_start_of_combat_mechanics(
             atk_red = float(beam.get("enemy_atk_red_pct", 0.45))
             true_pct = float(beam.get("true_dmg_max_hp_pct", 0.60))
             for e in enemy_actors:
-                e.atk *= max(0.15, 1.0 - atk_red)
+                mult_red = max(0.15, 1.0 - atk_red)
+                e.physical_atk *= mult_red
+                e.magic_atk *= mult_red
+                e.atk = max(e.physical_atk, e.magic_atk)
                 e.hp -= e.max_hp * true_pct
             mechanics_triggered.add("ultra_starbelle_beams")
 
@@ -876,6 +1050,43 @@ def _apply_start_of_combat_mechanics(
                     hit_any = True
             if hit_any:
                 mechanics_triggered.add("mecha_nearby_stun")
+
+        # Unit start-of-combat adjacent ally buffs (e.g., Grock, Jaw, Vale, Miya)
+        adj_cfg = act.start_adjacent_buff
+        if isinstance(adj_cfg, dict):
+            pattern = str(adj_cfg.get("pattern", "adjacent")).lower()
+            sh_pct = float(adj_cfg.get("shield_pct", 0.0))
+            atk_p = float(adj_cfg.get("atk_pct", 0.0))
+            aspd_p = float(adj_cfg.get("aspd_pct", 0.0))
+            def_f = float(adj_cfg.get("def_flat", 0.0))
+            mana_b = float(adj_cfg.get("mana_bonus", 0.0))
+            include_self = bool(adj_cfg.get("include_self", False))
+            buffed_any = False
+            for ally in team_actors:
+                if ally is act and not include_self:
+                    continue
+                if ally is not act:
+                    if pattern == "same_row":
+                        if ally.row != act.row or abs(ally.col - act.col) != 1:
+                            continue
+                    else:
+                        if max(abs(ally.row - act.row), abs(ally.col - act.col)) > 1:
+                            continue
+                if sh_pct > 0.0:
+                    ally.shield_hp += ally.max_hp * sh_pct
+                if atk_p > 0.0:
+                    ally.physical_atk *= (1.0 + atk_p)
+                    ally.magic_atk *= (1.0 + atk_p)
+                    ally.atk = max(ally.physical_atk, ally.magic_atk)
+                if aspd_p > 0.0:
+                    ally.aspd = min(5.0, ally.aspd * (1.0 + aspd_p))
+                if def_f > 0.0:
+                    ally.defense += def_f
+                if mana_b > 0.0:
+                    ally.mana = min(ally.mana_cap, ally.mana + mana_b)
+                buffed_any = True
+            if buffed_any:
+                mechanics_triggered.add("start_adjacent_buff")
 
 
 def resolve_spatial_combat_detailed(
@@ -960,6 +1171,7 @@ def resolve_spatial_combat_detailed(
     sc_cfg = config.raw.get("spatial_combat", {})
     max_ticks = int(sc_cfg.get("max_ticks", 60))
     dt = float(sc_cfg.get("tick_seconds", 0.5))
+    max_attacks_per_tick = max(1, int(sc_cfg.get("max_attacks_per_tick", 6)))
     mana_per_atk = float(sc_cfg.get("mana_per_attack", 10.0))
     mana_per_hit_taken = float(sc_cfg.get("mana_per_hit_taken", 2.0))
     skill_mult = float(sc_cfg.get("skill_damage_multiplier", 1.65))
@@ -993,6 +1205,7 @@ def resolve_spatial_combat_detailed(
         team_synergy_card_mods=opponent_synergy_card_mods,
     )
     all_actors = p_actors + e_actors
+    actor_idx_map = {id(a): idx for idx, a in enumerate(all_actors)}
 
     occupied: Set[Tuple[int, int]] = {(a.row, a.col) for a in all_actors if a.hp > 0}
     collision_detected = _has_collision(all_actors)
@@ -1018,6 +1231,8 @@ def resolve_spatial_combat_detailed(
     team_enemy_kills = [0, 0]
     cmd_cfgs = [player_cmd_cfg or {}, opponent_cmd_cfg or {}]
     layla_timers = [0.0, 0.0]
+    angela_timers = [0.0, 0.0]
+    miya_attack_counters = [0, 0]
     rain_timers = [0.0, 0.0]
     team_rain_cfgs = [
         next((tm["tier10_elemental_rain"] for tm in p_tier_mods.values() if isinstance(tm.get("tier10_elemental_rain"), dict)), None),
@@ -1025,6 +1240,21 @@ def resolve_spatial_combat_detailed(
     ]
     wanwan_triggered = [False, False]
     stage_idx = 1 if round_num <= 4 else (2 if round_num <= 11 else (3 if round_num <= 18 else (4 if round_num <= 25 else 5)))
+
+    # Johnson start-of-combat charge stun & damage (config-driven via active_johnny_recruit)
+    for t_idx in (0, 1):
+        t_cmd = cmd_cfgs[t_idx]
+        if str(t_cmd.get("skill_type", "")) == "active_johnny_recruit" and bool(t_cmd.get("_runtime_johnny_recruited", False)):
+            opp_front = [a for a in (e_actors if t_idx == 0 else p_actors) if a.hp > 0]
+            if opp_front:
+                opp_front.sort(key=lambda e: e.row if t_idx == 0 else -e.row)
+                for target_j in opp_front[:2]:
+                    target_j.stun_ticks_left = max(target_j.stun_ticks_left, int(t_cmd.get("charge_stun_ticks", 3)))
+                    target_j.hp -= float(t_cmd.get("charge_base_dmg", 250.0)) * (1.0 + 0.25 * stage_idx)
+                    if target_j.hp <= 0:
+                        occupied.discard((target_j.row, target_j.col))
+                        team_enemy_kills[t_idx] += 1
+                mechanics_triggered.add("cmd_johnson_charge")
 
     in_overtime: bool = False
 
@@ -1075,7 +1305,10 @@ def resolve_spatial_combat_detailed(
                 allies = p_actors if defender.team == 0 else e_actors
                 for ally in allies:
                     if ally.hp > 0 and ally.has_ruby_scythe:
-                        ally.atk *= (1.0 + ally.ruby_scythe_revive_atk_pct)
+                        mult_r = 1.0 + ally.ruby_scythe_revive_atk_pct
+                        ally.physical_atk *= mult_r
+                        ally.magic_atk *= mult_r
+                        ally.atk = max(ally.physical_atk, ally.magic_atk)
                 return dealt
             if defender.item_revive_hp_pct > 0.0 and not defender.item_revived:
                 defender.item_revived = True
@@ -1093,6 +1326,7 @@ def resolve_spatial_combat_detailed(
         raw_dmg: float,
         elapsed_s: float,
         allow_followup: bool = True,
+        damage_type: str = "physical",
     ) -> None:
         if defender.hp <= 0:
             return
@@ -1125,8 +1359,11 @@ def resolve_spatial_combat_detailed(
             total_raw += defender.max_hp * attacker.item_max_hp_burn_pct
             mechanics_triggered.add("item_max_hp_burn")
 
-        scaled_raw = total_raw * (1.0 + attacker.dmg_inc_pct) * max(0.15, 1.0 - defender.dmg_red_pct)
-        dmg = scaled_raw * (def_const / (def_const + eff_def))
+        scaled_raw = total_raw * (1.0 + attacker.dmg_inc_pct)
+        if damage_type == "true":
+            dmg = scaled_raw
+        else:
+            dmg = scaled_raw * max(0.15, 1.0 - defender.dmg_red_pct) * (def_const / (def_const + eff_def))
         dealt = dmg
         if defender.shield_hp > 0:
             absorbed = min(defender.shield_hp, dmg)
@@ -1156,7 +1393,10 @@ def resolve_spatial_combat_detailed(
         # Super Mecha Helcurt trait: reduce attacker ATK when taking DMG
         atk_debuff = float(defender.mecha_traits.get("attacker_atk_debuff_pct", 0.0))
         if atk_debuff > 0.0 and not attacker.debuffed_by_mecha and dealt > 0.0:
-            attacker.atk *= max(0.25, 1.0 - atk_debuff)
+            mult_deb = max(0.25, 1.0 - atk_debuff)
+            attacker.physical_atk *= mult_deb
+            attacker.magic_atk *= mult_deb
+            attacker.atk = max(attacker.physical_atk, attacker.magic_atk)
             attacker.debuffed_by_mecha = True
             mechanics_triggered.add("mecha_atk_debuff")
 
@@ -1176,7 +1416,10 @@ def resolve_spatial_combat_detailed(
             allies = p_actors if defender.team == 0 else e_actors
             for ally in allies:
                 if ally.hp > 0 and ally.has_ruby_scythe:
-                    ally.atk *= (1.0 + ally.ruby_scythe_revive_atk_pct)
+                    mult_r = 1.0 + ally.ruby_scythe_revive_atk_pct
+                    ally.physical_atk *= mult_r
+                    ally.magic_atk *= mult_r
+                    ally.atk = max(ally.physical_atk, ally.magic_atk)
             return
 
         # Core Item Passive (Guardian Armor / Immortality): revive once per combat with 2 ticks invulnerability
@@ -1248,6 +1491,12 @@ def resolve_spatial_combat_detailed(
         if defender.hp <= 0:
             occupied.discard((defender.row, defender.col))
             team_enemy_kills[attacker.team] += 1
+            # Summon death AoE (e.g., Diggie Alarm Chest)
+            if defender.summon_death_aoe_dmg > 0.0:
+                opp_near = [a for a in (e_actors if defender.team == 0 else p_actors) if a.hp > 0]
+                for near_e in opp_near:
+                    if max(abs(near_e.row - defender.row), abs(near_e.col - defender.col)) <= 2:
+                        _apply_commander_damage(defender.team, near_e, defender.summon_death_aoe_dmg, elapsed_s)
             # Ruby Cloak: heal cloak carrier 10% HP when marked enemy dies
             if defender.ruby_marked_by_team == attacker.team:
                 allies = p_actors if attacker.team == 0 else e_actors
@@ -1259,11 +1508,15 @@ def resolve_spatial_combat_detailed(
                 ks_shield = float(attacker.kill_stack_cfg.get("shield_pct", 0.0))
                 ks_atk = float(attacker.kill_stack_cfg.get("atk_pct", 0.0))
                 attacker.shield_hp += attacker.max_hp * ks_shield
-                attacker.atk *= (1.0 + ks_atk)
+                mult_ks = 1.0 + ks_atk
+                attacker.physical_atk *= mult_ks
+                attacker.magic_atk *= mult_ks
+                attacker.atk = max(attacker.physical_atk, attacker.magic_atk)
                 mechanics_triggered.add("kill_stack_buff")
 
     def _roll_basic_dmg(attacker: CombatActor) -> float:
-        dmg = attacker.atk * (1.0 + attacker.basic_atk_dmg_pct)
+        basic_stat = attacker.magic_atk if str(attacker.skill_effect.get("basic_atk_scaling", "")).lower() == "magic_atk" else attacker.physical_atk
+        dmg = basic_stat * (1.0 + attacker.basic_atk_dmg_pct)
         if attacker.crit_chance > 0.0 and rng.random() < attacker.crit_chance:
             dmg *= (1.5 + attacker.crit_dmg_mult)
             mechanics_triggered.add("crit")
@@ -1304,10 +1557,11 @@ def resolve_spatial_combat_detailed(
                                     team_enemy_kills[t_idx] += 1
                         mechanics_triggered.add("ultra_fairy_rain")
 
-        # Layla Hologram Laser periodic tick (config-driven via skill_type == 'combat_hologram_laser')
+        # Layla Hologram Laser & Angela 3s Mana/Shield Pulse periodic ticks (config-driven)
         for t_idx in (0, 1):
             t_cmd = cmd_cfgs[t_idx]
-            if str(t_cmd.get("skill_type", "")) == "combat_hologram_laser":
+            t_st = str(t_cmd.get("skill_type", ""))
+            if t_st == "combat_hologram_laser":
                 opp_list = e_alive if t_idx == 0 else p_alive
                 if opp_list:
                     layla_timers[t_idx] -= dt
@@ -1322,6 +1576,20 @@ def resolve_spatial_combat_detailed(
                             if lt.hp > 0:
                                 _apply_commander_damage(t_idx, lt, laser_dmg, elapsed_s)
                         mechanics_triggered.add("cmd_layla_laser")
+            elif t_st == "passive_mana_shield_pulse":
+                ally_list = p_alive if t_idx == 0 else e_alive
+                if ally_list:
+                    angela_timers[t_idx] -= dt
+                    if angela_timers[t_idx] <= 0.0:
+                        angela_timers[t_idx] += float(t_cmd.get("pulse_interval_s", 3.0))
+                        m_res = float(t_cmd.get("mana_restore", 25.0))
+                        sh_p = float(t_cmd.get("shield_pct", 0.14))
+                        carry_a = max(ally_list, key=lambda a: (a.star, a.atk))
+                        low_a = min(ally_list, key=lambda a: a.hp / max(1.0, a.max_hp))
+                        for t_ally in ({id(carry_a): carry_a, id(low_a): low_a}).values():
+                            t_ally.mana = min(t_ally.mana_cap, t_ally.mana + m_res)
+                            t_ally.shield_hp += t_ally.max_hp * sh_p
+                        mechanics_triggered.add("cmd_angela_pulse")
 
         # Keep `all_actors` indices stable for `locked_target_idx` while shuffling turn order each tick
         turn_order = list(all_actors)
@@ -1337,6 +1605,10 @@ def resolve_spatial_combat_detailed(
                 act.armor_shred_ticks_left -= 1
                 if act.armor_shred_ticks_left == 0:
                     act.armor_shred_debuff_pct = 0.0
+            if act.aspd_debuff_ticks_left > 0:
+                act.aspd_debuff_ticks_left -= 1
+                if act.aspd_debuff_ticks_left == 0:
+                    act.aspd_debuff_pct = 0.0
             if act.hp_regen_per_sec > 0.0:
                 _heal_actor(act, act.hp_regen_per_sec * dt)
             if act.low_hp_regen_pct_per_s > 0.0 and act.low_hp_regen_ticks_left > 0:
@@ -1382,10 +1654,7 @@ def resolve_spatial_combat_detailed(
                     target = prev_t
             if target is None:
                 target = min(enemies, key=lambda e: (abs(e.row - act.row) + abs(e.col - act.col), e.hp))
-                try:
-                    act.locked_target_idx = all_actors.index(target)
-                except ValueError:
-                    act.locked_target_idx = -1
+                act.locked_target_idx = actor_idx_map.get(id(target), -1)
             dist = max(abs(target.row - act.row), abs(target.col - act.col))
 
             if dist > act.arange:
@@ -1397,9 +1666,23 @@ def resolve_spatial_combat_detailed(
                     occupied.add(next_tile)
                 continue
 
-            act.attack_cooldown -= dt
-            if act.attack_cooldown <= 0.0:
-                act.attack_cooldown += 1.0 / act.aspd
+            # v2.8.0 Continuous sub-tick attack accumulator (zero ASPD loss on high-ASPD / Overtime units)
+            eff_aspd = max(0.2, act.aspd * (1.0 - act.aspd_debuff_pct))
+            act.attack_accum += eff_aspd * dt
+            attacks_done = 0
+            while act.attack_accum >= 1.0 and attacks_done < max_attacks_per_tick:
+                if act.hp <= 0 or act.stun_ticks_left > 0:
+                    break
+                if target.hp <= 0 or max(abs(target.row - act.row), abs(target.col - act.col)) > act.arange:
+                    enemies = [a for a in (e_actors if act.team == 0 else p_actors) if a.hp > 0]
+                    in_rng = [e for e in enemies if max(abs(e.row - act.row), abs(e.col - act.col)) <= act.arange]
+                    if not in_rng:
+                        break
+                    target = min(in_rng, key=lambda e: (abs(e.row - act.row) + abs(e.col - act.col), e.hp))
+                    act.locked_target_idx = actor_idx_map.get(id(target), -1)
+                act.attack_accum -= 1.0
+                attacks_done += 1
+                act.attacks_made += 1
                 act.mana += mana_per_atk + act.mana_per_atk_bonus
                 if act.mana >= act.mana_cap:
                     act.mana = 0.0
@@ -1407,12 +1690,23 @@ def resolve_spatial_combat_detailed(
                         team_cast_resource[act.team] += act.cast_resource_per_cast
                         mechanics_triggered.add("cast_resource_economy")
                     eff = act.skill_effect
-                    ekind = eff.get("kind", "single_burst")
+                    ekind = str(eff.get("kind", "single_burst"))
                     scale_by_star = eff.get("scale_by_star")
                     if isinstance(scale_by_star, dict) and str(act.star) in scale_by_star:
                         escale = float(scale_by_star[str(act.star)])
                     else:
                         escale = float(eff.get("scale", skill_mult))
+                    if act.has_great_dragon_spear and act.spear_skill_dmg_pct > 0.0:
+                        escale *= (1.0 + act.spear_skill_dmg_pct)
+
+                    scaling_stat = str(eff.get("scaling_stat", "physical_atk")).strip().lower()
+                    if scaling_stat == "magic_atk":
+                        skill_base_atk = act.magic_atk
+                    elif scaling_stat == "hybrid_atk":
+                        skill_base_atk = max(act.physical_atk, act.magic_atk)
+                    else:
+                        skill_base_atk = act.physical_atk
+                    skill_dmg_type = str(eff.get("damage_type", "physical")).strip().lower()
 
                     # Mark skill amplification (e.g., Fairy Tail)
                     if act.mark_amp_cfg and target.marks_on_self > 0:
@@ -1427,34 +1721,79 @@ def resolve_spatial_combat_detailed(
                         escale *= (1.0 + bonus_skill)
                         mechanics_triggered.add("mecha_bonus_skill_dmg")
 
-                    if ekind == "shield":
+                    # Optional secondary skill buffs/debuffs (masha, natsu, ling, juvia, lita, uranus)
+                    if float(eff.get("self_aspd_boost", 0.0)) > 0.0:
+                        act.aspd = min(5.0, act.aspd * (1.0 + float(eff["self_aspd_boost"])))
+                    if float(eff.get("self_lifesteal_boost", 0.0)) > 0.0:
+                        act.lifesteal_pct = min(0.85, act.lifesteal_pct + float(eff["self_lifesteal_boost"]))
+                    if int(eff.get("invuln_ticks", 0)) > 0:
+                        act.invuln_ticks_left = max(act.invuln_ticks_left, int(eff["invuln_ticks"]))
+                    if float(eff.get("debuff_aspd_pct", 0.0)) > 0.0:
+                        target.aspd_debuff_pct = min(0.65, max(target.aspd_debuff_pct, float(eff["debuff_aspd_pct"])))
+                        target.aspd_debuff_ticks_left = max(target.aspd_debuff_ticks_left, int(eff.get("debuff_ticks", 6)))
+                        mechanics_triggered.add("skill_debuff_aspd")
+
+                    # Shield grant (either kind == 'shield' OR hybrid cc_burst + shield like Lita)
+                    has_shield_spec = (
+                        ekind == "shield"
+                        or "shield_pct" in eff
+                        or "shield_pct_by_star" in eff
+                        or "shield_flat" in eff
+                        or "shield_flat_by_star" in eff
+                    )
+                    if has_shield_spec:
+                        sh_flat_by_star = eff.get("shield_flat_by_star")
+                        if isinstance(sh_flat_by_star, dict) and str(act.star) in sh_flat_by_star:
+                            act.shield_hp += float(sh_flat_by_star[str(act.star)])
+                        elif "shield_flat" in eff:
+                            act.shield_hp += float(eff["shield_flat"])
                         shield_by_star = eff.get("shield_pct_by_star")
                         if isinstance(shield_by_star, dict) and str(act.star) in shield_by_star:
                             sh_pct = float(shield_by_star[str(act.star)])
-                        else:
+                        elif "shield_pct" in eff or ekind == "shield":
                             sh_pct = float(eff.get("shield_pct", 0.22))
-                        shield_basis = str(eff.get("shield_basis", "max_hp")).strip().lower()
-                        basis_val = act.atk if shield_basis == "atk" else act.max_hp
-                        act.shield_hp += basis_val * sh_pct
-                    elif ekind == "heal":
+                        else:
+                            sh_pct = 0.0
+                        if sh_pct > 0.0:
+                            shield_basis = str(eff.get("shield_basis", "max_hp")).strip().lower()
+                            if shield_basis in ("atk", "physical_atk"):
+                                basis_val = act.physical_atk
+                            elif shield_basis == "magic_atk":
+                                basis_val = act.magic_atk
+                            else:
+                                basis_val = act.max_hp
+                            act.shield_hp += basis_val * sh_pct
+
+                    if ekind == "heal":
                         _heal_actor(act, act.max_hp * float(eff.get("heal_pct", 0.18)))
                     elif ekind == "atk_buff":
                         act.aspd = min(5.0, act.aspd * (1.0 + float(eff.get("aspd_boost", 0.25))))
                     elif ekind == "cc_burst":
                         target.stun_ticks_left = max(target.stun_ticks_left, int(eff.get("stun_ticks", 2)))
 
+                    if escale <= 0.0:
+                        continue
+
+                    exec_lost_pct = float(eff.get("execute_lost_hp_pct", 0.0))
                     if ekind == "aoe_dmg":
+                        aoe_ratio = float(eff.get("aoe_ratio", 0.75))
                         aoe_targets = sorted(
                             enemies, key=lambda e: abs(e.row - act.row) + abs(e.col - act.col)
                         )[: int(eff.get("max_targets", 3))]
                         for et in aoe_targets:
                             if et.hp > 0:
-                                _apply_damage(act, et, act.atk * escale * 0.75, elapsed_s)
+                                raw_s = skill_base_atk * escale * aoe_ratio
+                                if exec_lost_pct > 0.0:
+                                    raw_s += max(0.0, et.max_hp - et.hp) * exec_lost_pct
+                                _apply_damage(act, et, raw_s, elapsed_s, damage_type=skill_dmg_type)
                         continue
 
-                    _apply_damage(act, target, act.atk * escale, elapsed_s)
+                    raw_single = skill_base_atk * escale
+                    if exec_lost_pct > 0.0:
+                        raw_single += max(0.0, target.max_hp - target.hp) * exec_lost_pct
+                    _apply_damage(act, target, raw_single, elapsed_s, damage_type=skill_dmg_type)
                 else:
-                    # Basic attack + mark stacking + Ruby cloak mark + optional double-hit
+                    # Basic attack + mark stacking + Ruby cloak mark + optional double-hit + exclusive procs
                     if act.has_ruby_cloak:
                         for opp_e in enemies:
                             if opp_e.ruby_marked_by_team == act.team:
@@ -1463,21 +1802,40 @@ def resolve_spatial_combat_detailed(
                     if act.mark_amp_cfg:
                         max_m = max(1, int(act.mark_amp_cfg.get("max_marks", 2)))
                         target.marks_on_self = min(max_m, target.marks_on_self + 1)
-                    _apply_damage(act, target, _roll_basic_dmg(act), elapsed_s)
+                    _apply_damage(act, target, _roll_basic_dmg(act), elapsed_s, damage_type="physical")
+                    if act.has_karina_twinblades and target.hp > 0 and act.karina_true_dmg_pct > 0.0:
+                        _apply_damage(act, target, target.max_hp * act.karina_true_dmg_pct, elapsed_s, allow_followup=False, damage_type="true")
                     if act.double_hit_chance > 0.0 and target.hp > 0 and rng.random() < act.double_hit_chance:
                         mechanics_triggered.add("double_hit")
-                        _apply_damage(act, target, _roll_basic_dmg(act), elapsed_s)
+                        _apply_damage(act, target, _roll_basic_dmg(act), elapsed_s, damage_type="physical")
+                    # Miya Lunar Longbow & Miya Commander 6-attack volley
+                    if act.has_lunar_longbow and act.attacks_made % 6 == 0:
+                        opp_v = [a for a in (e_actors if act.team == 0 else p_actors) if a.hp > 0]
+                        for vt in opp_v[:3]:
+                            _apply_damage(act, vt, act.physical_atk * act.lunar_longbow_volley_pct, elapsed_s, allow_followup=False, damage_type="physical")
+                    t_cmd_act = cmd_cfgs[act.team]
+                    if str(t_cmd_act.get("skill_type", "")) == "passive_archer_volley":
+                        miya_attack_counters[act.team] += 1
+                        volley_n = max(1, int(t_cmd_act.get("volley_every_n_attacks", 6)))
+                        if miya_attack_counters[act.team] % volley_n == 0:
+                            opp_v = [a for a in (e_actors if act.team == 0 else p_actors) if a.hp > 0]
+                            v_pct = float(t_cmd_act.get("volley_dmg_pct", 0.55))
+                            for vt in opp_v[:2]:
+                                _apply_commander_damage(act.team, vt, act.physical_atk * v_pct, elapsed_s)
+                            mechanics_triggered.add("cmd_miya_volley")
 
         if _has_collision(all_actors):
             collision_detected = True
 
     p_alive = [a for a in p_actors if a.hp > 0]
     e_alive = [a for a in e_actors if a.hp > 0]
+    p_total_attacks = sum(a.attacks_made for a in p_actors)
+    e_total_attacks = sum(a.attacks_made for a in e_actors)
     player_won = len(p_alive) > len(e_alive) or (
         len(p_alive) == len(e_alive) and sum(a.hp for a in p_alive) >= sum(a.hp for a in e_alive)
     )
     if player_won:
-        opp_dmg = base_dmg + sum(a.star for a in p_alive)
+        opp_dmg = base_dmg + sum(a.star for a in p_alive if not a.is_summon)
         return {
             "player_won": True,
             "player_damage": 0,
@@ -1491,10 +1849,13 @@ def resolve_spatial_combat_detailed(
             "opponent_commander_dmg": round(team_cmd_dmg[1], 1),
             "player_enemy_kills": team_enemy_kills[0],
             "opponent_enemy_kills": team_enemy_kills[1],
+            "player_total_attacks": p_total_attacks,
+            "opponent_total_attacks": e_total_attacks,
+            "ticks_elapsed": tick + 1 if max_ticks > 0 else 0,
             "mechanics_triggered": sorted(mechanics_triggered),
         }
 
-    player_dmg = base_dmg + sum(a.star for a in e_alive)
+    player_dmg = base_dmg + sum(a.star for a in e_alive if not a.is_summon)
     return {
         "player_won": False,
         "player_damage": player_dmg,
@@ -1508,6 +1869,9 @@ def resolve_spatial_combat_detailed(
         "opponent_commander_dmg": round(team_cmd_dmg[1], 1),
         "player_enemy_kills": team_enemy_kills[0],
         "opponent_enemy_kills": team_enemy_kills[1],
+        "player_total_attacks": p_total_attacks,
+        "opponent_total_attacks": e_total_attacks,
+        "ticks_elapsed": tick + 1 if max_ticks > 0 else 0,
         "mechanics_triggered": sorted(mechanics_triggered),
     }
 

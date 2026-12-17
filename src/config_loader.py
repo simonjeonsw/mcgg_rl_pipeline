@@ -127,6 +127,19 @@ class MCGGConfig:
     def synergy_by_id(self) -> Dict[str, SynergyDef]:
         return {s.id: s for s in self.synergies}
 
+    @property
+    def obs_schema_version(self) -> str:
+        return str(self.raw.get("obs_schema_version", self.schema_version or "2.6.3"))
+
+
+def resolve_config_path(rel_or_abs: str | Path, project_root: Optional[Path] = None) -> Path:
+    """Resolve a project-relative (or absolute) config asset path portably on Windows and Linux."""
+    p = Path(rel_or_abs)
+    if p.is_absolute():
+        return p
+    root = project_root if project_root is not None else resolve_project_root()
+    return (root / p).resolve()
+
 
 def resolve_project_root(explicit_root: Optional[str | Path] = None) -> Path:
     """Resolve pipeline root from explicit arg, DRIVE_ROOT env, or local repo root."""
