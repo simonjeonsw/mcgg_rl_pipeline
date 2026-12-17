@@ -546,9 +546,20 @@ class MCGGCVAdapter:
         if scored:
             top_score, top_title_ratio, top_entry = scored[0]
             second_score = scored[1][0] if len(scored) > 1 else 0.0
-            # Check if top-2 are distinct catalog entries within ambiguity margin
+            second_title_ratio = scored[1][1] if len(scored) > 1 else 0.0
+            # Unique exact normalized title match (e.g. "Purest Power II" vs "Purest Power I") is unambiguous;
+            # duplicate exact titles (e.g. dual-variant "Alice's Power" without commander_id/desc) remain ambiguous.
+            unique_exact_title = (
+                top_title_ratio >= 0.9999
+                and (
+                    len(scored) == 1
+                    or second_title_ratio < 0.9999
+                    or (top_score - second_score) >= ambig_margin
+                )
+            )
             is_ambiguous = (
-                len(scored) > 1
+                not unique_exact_title
+                and len(scored) > 1
                 and scored[1][2].get("id") != top_entry.get("id")
                 and (top_score - second_score) < ambig_margin
             )

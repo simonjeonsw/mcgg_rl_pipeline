@@ -4382,11 +4382,11 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     import re
     import tempfile
 
-    from src.config_loader import get_fast_bot_combat
     from src.local_infer_runner import meta_hybrid_action
     from src.rl_utils import (
         assert_verify_ok_marker,
         compute_baseline_cache_key,
+        get_fast_bot_combat,
         get_git_commit_hash,
         get_project_version,
         resolve_baseline_relative_gate,
@@ -4406,12 +4406,15 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
         "get_fast_bot_combat must default to False when key is absent",
     )
 
-    # 2. Baseline-relative 'auto' gate resolution & float passthrough
-    bc_thr, bc_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.64, margin=0.30, mode="bc")
-    sp_thr, sp_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.48, margin=0.0, mode="self_play")
-    bc_fl, _ = resolve_baseline_relative_gate(5.2, baseline_avg_place=4.64, margin=0.30, mode="bc")
-    _assert(abs(bc_thr - 4.94) < 1e-6 and bc_meta["spec"] == "auto", f"BC auto gate mismatch: {bc_thr}, {bc_meta}")
-    _assert(abs(sp_thr - 4.48) < 1e-6 and sp_meta["spec"] == "auto", f"SP auto gate mismatch: {sp_thr}, {sp_meta}")
+    # 2. Baseline-relative 'auto' gate resolution (v2.8.2 margins 0.0 / 0.45) & float passthrough
+    bc_margin = float(cfg.raw["training"]["bc_gate_margin"])
+    sp_margin = float(cfg.raw["training"]["self_play_gate_margin"])
+    _assert(abs(bc_margin - 0.0) < 1e-6 and abs(sp_margin - 0.45) < 1e-6, f"Expected v2.8.2 margins 0.0/0.45, got {bc_margin}/{sp_margin}")
+    bc_thr, bc_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.64, margin=bc_margin, mode="bc")
+    sp_thr, sp_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.48, margin=sp_margin, mode="self_play")
+    bc_fl, _ = resolve_baseline_relative_gate(5.2, baseline_avg_place=4.64, margin=bc_margin, mode="bc")
+    _assert(abs(bc_thr - 4.64) < 1e-6 and bc_meta["spec"] == "auto", f"BC auto gate mismatch: {bc_thr}, {bc_meta}")
+    _assert(abs(sp_thr - 4.03) < 1e-6 and sp_meta["spec"] == "auto", f"SP auto gate mismatch: {sp_thr}, {sp_meta}")
     _assert(abs(bc_fl - 5.2) < 1e-6, f"Float gate passthrough mismatch: {bc_fl}")
     pa = build_arg_parser().parse_args(["--bc-min-avg-place", "auto", "--self-play-min-avg-place", "auto", "--final-eval-episodes", "111"])
     _assert(pa.bc_min_avg_place == "auto" and pa.self_play_min_avg_place == "auto" and pa.final_eval_episodes == 111, f"CLI auto gate parse failed: {pa}")
@@ -4471,9 +4474,9 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     # 5. project_version present and written to a metrics stub
     pv = get_project_version(cfg)
     git_sha = get_git_commit_hash(project_root)
-    _assert(pv == "2.8.1b", f"Expected project_version=='2.8.1b', got {pv!r}")
+    _assert(pv == "2.8.2", f"Expected project_version=='2.8.2', got {pv!r}")
     metrics_stub = {"project_version": pv, "git_commit": git_sha}
-    _assert(metrics_stub["project_version"] == "2.8.1b" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+    _assert(metrics_stub["project_version"] == "2.8.2" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
 
     # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
     with tempfile.TemporaryDirectory() as tmp_d:
@@ -4487,7 +4490,13 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
 
         marker_p = write_verify_ok_marker(tmp_ckpt, cfg, git_commit="abc1234")
         loaded_m = assert_verify_ok_marker(tmp_ckpt, expected_git_commit="abc1234")
-        _assert(marker_p.exists() and loaded_m["project_version"] == pv and loaded_m["git_commit"] == "abc1234", f"Bad marker payload: {loaded_m}")
+        _assert(
+            marker_p.exists()
+            and loaded_m["project_version"] == pv
+            and loaded_m["git_commit"] == "abc1234"
+            and loaded_m.get("obs_schema_versions_verified") == ["2.6.3", "3.0.0"],
+            f"Bad marker payload: {loaded_m}",
+        )
 
         stale_raised = False
         try:
@@ -4572,6 +4581,226 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v282_live_cv_obs_integrity(project_root: Path) -> Dict[str, Any]:
+    """Verify Group B v2.8.2 Live CV & Replay v3.0 Observation Integrity (sparse bench, real card IDs, 1759 parity)."""
+    import copy
+    import tempfile
+    import numpy as np
+
+    from src.cv_adapter import DetectedUnit, FrameParseResult, LiveGameTracker, MCGGCVAdapter
+    from src.live_advisory import enrich_cv_game_state, recommend_action_for_state
+    from src.local_infer_runner import describe_action
+    from src.replay_extractor import _tracker_to_game_state, extract_trajectory_from_states
+    from src.state_schema import (
+        GameState,
+        UnitInstance,
+        compute_active_synergies,
+        encode_observation,
+        get_action_layout,
+        get_action_space_size,
+        get_observation_size,
+        legal_action_mask,
+    )
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    adapter = MCGGCVAdapter(project_root=project_root, config=cfg)
+    layout = get_action_layout(cfg)
+    deploy_off = int(layout["deploy_offset"])
+
+    # 1. Sparse Bench Parity (physical slots 2, 4, 6 -> indices 1, 3, 5 occupied; 0, 2, 4, 6, 7 empty)
+    u_a, u_b, u_c = cfg.units[0], cfg.units[1], cfg.units[2]
+    tracker = LiveGameTracker(cfg, roi_cfg=adapter.roi_cfg)
+    tracker.commander_id = "angela"
+    tracker.emblem_id = str(cfg.raw["emblem_archetypes"][0]["id"])
+    sparse_frame = FrameParseResult(
+        screen_mode="PREP",
+        latency_ms=8.5,
+        client_size=(1280, 720),
+        stage_round_label="II-2",
+        round_num=6,
+        gold=22,
+        level=5,
+        self_hp=88,
+        alive_bots_count=7,
+        bench_units=[
+            DetectedUnit(unit_id=u_a.id, unit_name=u_a.name, star=1, slot_index=1, cx_norm=0.283, cy_norm=0.91),
+            DetectedUnit(unit_id=u_b.id, unit_name=u_b.name, star=2, slot_index=3, cx_norm=0.459, cy_norm=0.91),
+            DetectedUnit(unit_id=u_c.id, unit_name=u_c.name, star=1, slot_index=5, cx_norm=0.634, cy_norm=0.91),
+        ],
+        board_units=[
+            DetectedUnit(unit_id=cfg.units[3].id, unit_name=cfg.units[3].name, star=2, row=1, col=3, cx_norm=0.50, cy_norm=0.65),
+        ],
+    )
+    raw_sparse = tracker.update(sparse_frame)
+    _assert(len(raw_sparse["bench"]) == 8, f"Expected full 8-slot bench array, got len={len(raw_sparse['bench'])}")
+    for empty_idx in (0, 2, 4, 6, 7):
+        _assert(raw_sparse["bench"][empty_idx] is None, f"Bench slot {empty_idx} must stay None in raw_obs")
+    _assert(
+        raw_sparse["bench"][1]["unit_id"] == u_a.id
+        and raw_sparse["bench"][3]["unit_id"] == u_b.id
+        and raw_sparse["bench"][5]["unit_id"] == u_c.id,
+        f"Sparse bench unit_ids shifted: {raw_sparse['bench']}",
+    )
+    st_sparse, meta_sparse = enrich_cv_game_state(raw_sparse, cfg, roi_cfg=adapter.roi_cfg)
+    _assert(not meta_sparse["low_card_ocr"], "Prep frame must not flag low_card_ocr")
+    _assert(
+        st_sparse.bench[1] is not None and st_sparse.bench[1].unit_id == u_a.id
+        and st_sparse.bench[3] is not None and st_sparse.bench[3].unit_id == u_b.id and st_sparse.bench[3].star == 2
+        and st_sparse.bench[5] is not None and st_sparse.bench[5].unit_id == u_c.id
+        and all(st_sparse.bench[k] is None for k in (0, 2, 4, 6, 7)),
+        f"Enriched GameState failed sparse bench parity: {st_sparse.bench}",
+    )
+    mask_sparse = legal_action_mask(st_sparse, cfg)
+    for occ_idx in (1, 3, 5):
+        _assert(mask_sparse[deploy_off + occ_idx] == 1, f"Expected DEPLOY_BENCH_SLOT_{occ_idx + 1} legal")
+    for empty_idx in (0, 2, 4, 6, 7):
+        _assert(mask_sparse[deploy_off + empty_idx] == 0, f"Expected empty DEPLOY_BENCH_SLOT_{empty_idx + 1} illegal")
+    desc_slot4 = describe_action(deploy_off + 3, st_sparse, cfg)
+    _assert(
+        "DEPLOY_BENCH_SLOT_4" in desc_slot4 and u_b.name in desc_slot4,
+        f"Expected DEPLOY_BENCH_SLOT_4 targeting {u_b.name}, got {desc_slot4!r}",
+    )
+
+    # 2. Card Identity & Disambiguation (exact Blue/Purple/Orange, ambiguous tier/dual, unknown)
+    m_blue = adapter.match_card_offer("Glittering Jewels I")
+    m_purple = adapter.match_card_offer("Purest Power II")
+    m_orange = adapter.match_card_offer("Dimensional Shot III")
+    m_ambig_tier = adapter.match_card_offer("Dimensional Shot")
+    m_ambig_dual = adapter.match_card_offer("Alice's Power")
+    m_dual_self = adapter.match_card_offer("Alice's Power", commander_id="alice")
+    m_dual_other = adapter.match_card_offer("Alice's Power", commander_id="layla")
+    m_unknown = adapter.match_card_offer("Zzz Completely Unknown Card 999")
+    _assert(m_blue["card_id"] == "glittering_jewels_i" and not m_blue["ambiguous"], f"Blue match failed: {m_blue}")
+    _assert(m_purple["card_id"] == "purest_power_ii" and not m_purple["ambiguous"], f"Purple match failed: {m_purple}")
+    _assert(m_orange["card_id"] == "dimensional_shot_iii" and not m_orange["ambiguous"], f"Orange match failed: {m_orange}")
+    _assert(m_ambig_tier["card_id"] is None and m_ambig_tier["ambiguous"], f"Ambiguous tier must not guess ID: {m_ambig_tier}")
+    _assert(m_ambig_dual["card_id"] is None and m_ambig_dual["ambiguous"], f"Ambiguous dual card must not guess ID: {m_ambig_dual}")
+    _assert(m_dual_self["card_id"] == "alices_power", f"Commander-context self card failed: {m_dual_self}")
+    _assert(m_dual_other["card_id"] == "alices_power_shared", f"Commander-context shared card failed: {m_dual_other}")
+    _assert(m_unknown["card_id"] is None, f"Unknown card must not invent ID: {m_unknown}")
+
+    # 3. Simulator-to-CV v3.0.0 Feature Parity (exact np.allclose across all 1759 dims + nonzero 12-dim card blocks)
+    cfg_v3 = copy.deepcopy(cfg)
+    cfg_v3.raw["obs_schema_version"] = "3.0.0"
+    cfg_v263 = copy.deepcopy(cfg)
+    cfg_v263.raw["obs_schema_version"] = "2.6.3"
+    _assert(get_observation_size(cfg_v263) == 1712 and get_observation_size(cfg_v3) == 1759 and get_action_space_size(cfg_v3) == 65, "Dual schema dims failed")
+
+    card_frame = FrameParseResult(
+        screen_mode="GOGO_CARD_SELECT",
+        latency_ms=9.2,
+        client_size=(1280, 720),
+        stage_round_label="II-3",
+        round_num=7,
+        gold=22,
+        level=5,
+        card_phase_active=True,
+        card_titles=[m_blue["name"], m_orange["name"]],
+        card_archetypes=[m_blue["archetype"], m_orange["archetype"]],
+        card_offer_ids=[m_blue["card_id"], m_orange["card_id"]],
+        card_offer_confidences=[m_blue["confidence"], m_orange["confidence"]],
+        card_rerolls_left=2,
+    )
+    raw_card = tracker.update(card_frame)
+    _assert(
+        raw_card["card_offers"] == [m_blue["archetype"], m_orange["archetype"]]
+        and raw_card["card_offer_ids"] == ["glittering_jewels_i", "dimensional_shot_iii"],
+        f"raw_obs card_offers/card_offer_ids mismatch: {raw_card}",
+    )
+    cv_state, cv_meta = enrich_cv_game_state(raw_card, cfg_v3, roi_cfg=adapter.roi_cfg)
+    _assert(
+        not cv_meta["low_card_ocr"] and cv_state.card_offers == ["glittering_jewels_i", "dimensional_shot_iii"],
+        f"Enriched card state failed: {cv_state.card_offers}, {cv_meta}",
+    )
+
+    # Construct matching simulator GameState independently with identical semantic fields
+    sim_bench: List[Optional[UnitInstance]] = [None] * int(cfg_v3.board["bench_size"])
+    sim_bench[1] = UnitInstance(u_a.id, star=1)
+    sim_bench[3] = UnitInstance(u_b.id, star=2)
+    sim_bench[5] = UnitInstance(u_c.id, star=1)
+    sim_board = [UnitInstance(cfg_v3.units[3].id, star=2, row=1, col=3)]
+    sim_state = GameState(
+        round_num=7,
+        hp=88,
+        gold=22,
+        level=5,
+        xp=int(cfg_v3.economy["level_xp_thresholds"]["5"]),
+        shop=[None] * int(cfg_v3.economy["shop_slots"]),
+        bench=sim_bench,
+        board=sim_board,
+        pool_remaining=dict(cv_state.pool_remaining),
+        card_phase_active=True,
+        card_offers=["glittering_jewels_i", "dimensional_shot_iii"],
+        card_rerolls_left=2,
+        current_card_rarity="blue",
+        commander_id="angela",
+        emblem_id=tracker.emblem_id,
+        alive_bots_count=7,
+    )
+    sim_state.active_synergies = compute_active_synergies(sim_state.board, cfg_v3)
+
+    sim_obs_v3 = np.asarray(encode_observation(sim_state, cfg_v3), dtype=np.float32)
+    cv_obs_v3 = np.asarray(encode_observation(cv_state, cfg_v3), dtype=np.float32)
+    _assert(sim_obs_v3.shape == (1759,) and cv_obs_v3.shape == (1759,), f"Unexpected v3 obs shapes: {sim_obs_v3.shape}, {cv_obs_v3.shape}")
+    max_diff_v3 = float(np.max(np.abs(sim_obs_v3 - cv_obs_v3)))
+    _assert(np.allclose(sim_obs_v3, cv_obs_v3, atol=1e-6), f"Sim vs CV v3.0.0 observation mismatch: max_diff={max_diff_v3}")
+
+    # Verify the two 12-dim card offer blocks (immediately preceding the 7-dim emblem tail) are strictly nonzero
+    card_block_1 = cv_obs_v3[-31:-19]
+    card_block_2 = cv_obs_v3[-19:-7]
+    emblem_block = cv_obs_v3[-7:]
+    _assert(float(np.abs(card_block_1).sum()) > 0.0 and float(np.abs(card_block_2).sum()) > 0.0, "v3.0.0 12-dim card offer blocks must be nonzero")
+    _assert(abs(float(emblem_block.sum()) - 1.0) < 1e-6, "v3.0.0 7-dim emblem block must be one-hot")
+
+    # Also verify v2.6.3 backward compatibility on the exact same enriched state
+    obs_v263 = encode_observation(cv_state, cfg_v263)
+    _assert(len(obs_v263) == 1712, f"Expected v2.6.3 obs_n=1712 on enriched state, got {len(obs_v263)}")
+
+    # 4. Low-card-OCR uncertainty guard bypasses lookahead
+    raw_uncertain = copy.deepcopy(raw_card)
+    raw_uncertain["card_offer_ids"] = [None, "dimensional_shot_iii"]
+    raw_uncertain["card_offer_confidences"] = [0.42, 0.99]
+    unc_state, unc_meta = enrich_cv_game_state(raw_uncertain, cfg_v3, roi_cfg=adapter.roi_cfg)
+    _assert(unc_meta["low_card_ocr"] is True and unc_meta["unresolved_slots"] == [0], f"Low card OCR guard failed: {unc_meta}")
+    _assert(unc_state.card_offers[0] == m_blue["archetype"] and unc_state.card_offers[1] == "dimensional_shot_iii", f"Unexpected fallback slot: {unc_state.card_offers}")
+    rec_unc = recommend_action_for_state(unc_state, cfg_v3, lookahead_k=3, low_card_ocr=True)
+    _assert(rec_unc["low_card_ocr"] is True and rec_unc["effective_lookahead_k"] == 1, f"Lookahead not bypassed on low_card_ocr: {rec_unc}")
+
+    # 5. Replay Extractor Parity (sparse bench + real card catalog IDs -> BC .npz under v3.0.0)
+    st_r0 = _tracker_to_game_state(tracker, cfg_v3)
+    _assert(
+        st_r0.card_offers == ["glittering_jewels_i", "dimensional_shot_iii"]
+        and st_r0.bench[3] is not None and st_r0.bench[3].unit_id == u_b.id,
+        "Replay _tracker_to_game_state lost sparse bench or real card IDs",
+    )
+    st_r1 = copy.deepcopy(st_r0)
+    st_r1.card_phase_active = False
+    st_r1.card_offers = []
+    st_r1.gold = st_r0.gold + 4
+    with tempfile.TemporaryDirectory() as tmp_r:
+        out_j = Path(tmp_r) / "trace.jsonl"
+        out_n = Path(tmp_r) / "bc.npz"
+        extract_trajectory_from_states(
+            [(0, 0.0, "GOGO_CARD_SELECT", st_r0), (1, 0.5, "PREP", st_r1)],
+            cfg_v3,
+            output_jsonl=out_j,
+            output_bc_npz=out_n,
+        )
+        with np.load(str(out_n)) as npz_d:
+            _assert(npz_d["obs"].shape == (1, 1759), f"Replay v3.0.0 NPZ obs shape mismatch: {npz_d['obs'].shape}")
+            _assert(np.allclose(npz_d["obs"][0], sim_obs_v3, atol=1e-6), "Replay v3.0.0 NPZ obs drifted from simulator obs")
+
+    return {
+        "status": "passed",
+        "sparse_bench_indices_and_slot4_action_verified": True,
+        "card_identity_exact_and_ambiguity_guard_verified": True,
+        "sim_to_cv_v300_max_abs_diff": max_diff_v3,
+        "v300_card_blocks_nonzero_and_emblem_onehot_verified": True,
+        "low_card_ocr_lookahead_bypass_verified": True,
+        "replay_extractor_v300_sparse_and_card_id_parity_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -4599,6 +4828,7 @@ def main() -> None:
         "v280_v30_prep_suite": verify_v280_v30_prep_suite(project_root),
         "v281_golden_freeze": verify_v281_golden_freeze(project_root),
         "v282_prelaunch_hardening": verify_v282_prelaunch_hardening(project_root),
+        "v282_live_cv_obs_integrity": verify_v282_live_cv_obs_integrity(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
