@@ -1,7 +1,7 @@
 ================================================================================
-MCGG RL PIPELINE v2.8.2a (v2.8.2b POST-COLAB-VERIFY HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE
-Generated UTC: 2026-12-17 12:02:52 UTC
-Frozen Invariants: project_version=2.8.2a | schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212 | verify_suites=23/23
+MCGG RL PIPELINE v2.8.2b (POST-STAGE-2 HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE
+Generated UTC: 2026-12-17 15:02:13 UTC
+Frozen Invariants: project_version=2.8.2b | schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212 | verify_suites=23/23
 Files Included: 48
 ================================================================================
 
@@ -420,8 +420,10 @@ Files Included: 48
       "source": [
         "# 4. Inspect stratified final PPO vs. Baselines metrics, worst-commander KPI, uncertainty telemetry & resolved quality gates\n",
         "import json\n",
+        "import os\n",
         "from pathlib import Path\n",
         "\n",
+        "DRIVE_ROOT = os.environ.get('DRIVE_ROOT', '/content/drive/MyDrive/mcgg_rl_pipeline')\n",
         "metrics_path = Path(DRIVE_ROOT) / 'checkpoints' / 'train_metrics.json'\n",
         "m = json.loads(metrics_path.read_text(encoding='utf-8'))\n",
         "print('Version:', m.get('project_version'), '| Commit:', str(m.get('git_commit', ''))[:10], '| Schema:', m.get('obs_schema_version'))\n",
@@ -478,18 +480,20 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ==================== FILE: requirements-colab.txt ====================
-# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2a+)
-# Pin exact versions from checkpoints/env_versions.json after the first verified Colab run.
-gymnasium
-stable-baselines3
-sb3-contrib
-torch
-onnx
-onnxruntime
-opencv-python-headless
-pillow
-pyyaml
-numpy
+# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2b)
+# Pinned from verified Colab v2.8.2a zero-skip run (checkpoints/env_versions.json).
+# Note: On Linux x86_64 (Google Colab), PyPI torch wheels include CUDA support;
+# add `--extra-index-url https://download.pytorch.org/whl/cu126` if a specific CUDA wheel index is required.
+gymnasium==1.4.0
+stable-baselines3==2.9.2
+sb3-contrib==2.9.2
+torch==2.14.1
+onnx==1.23.2
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+Pillow==13.0.0
+PyYAML==6.0.4
+numpy==2.4.6
 
 ==================== FILE: configs/cv_rois.json ====================
 {
@@ -1436,7 +1440,7 @@ numpy
 ==================== FILE: configs/mcgg_config.json ====================
 {
   "schema_version": "2.6.3",
-  "project_version": "2.8.2a",
+  "project_version": "2.8.2b",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -21388,12 +21392,12 @@ board:
 | **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 |
 
 ==================== FILE: docs/HANDOFF.md ====================
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2a Exact-Spatial Launch + Strict Attestation)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2b Post-Stage-2 Hygiene)
 
 > **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`
-> **현재 버전:** **`v2.8.2a` (v3.0-READY Exact-Spatial Training + Strict Verification Attestation)** (`project_version = "2.8.2a"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·100% 정확 공간 전투 학습·빠른 전투 코드 레벨 보정 게이트·자체 증명 `verify_report.json` + 무스킵/이중 ONNX 패리티(`1712`+`1759`) 강제·지휘관 불확실성 텔레메트리·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
-> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4에서 `--require-rl-deps --strict-skips`로 PyTorch/ONNX `1712`+`1759` 패리티 필수 검증)**
+> **현재 버전:** **`v2.8.2b` (Post-Stage-2 Hygiene & Notebook Fix)** (`project_version = "2.8.2b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **Colab v2.8.2a Zero-Skip Attestation + Stage 1/Stage 2 학습 완료 (`1.523` / Top4 `96.4%` / 1st `70.3%` / worst `3.000`)**)
+> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4 `--require-rl-deps --strict-skips` 23/23 Zero-Skip & `["2.6.3", "3.0.0"]` ONNX 패리티 검증 완료)**
 
 ---
 
@@ -21429,7 +21433,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 ```text
 <project_root>/
 ├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
-├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
+├── requirements-colab.txt             # Colab 검증 완료 패키지 버전 고정 (torch==2.14.1, sb3==2.9.2, onnxruntime==1.32.0, numpy==2.4.6 등)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
 ├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 48개 파일, standalone 실행 가능)
 ├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
@@ -21517,7 +21521,11 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
 * **50-Seed 비층화 동등성 확인 (`seed=5000..5049`, 동일 Windows 11 / Python `3.12.10` / NumPy `2.5.5` 환경)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
 * **크로스 플랫폼 결정론 범위 (Cross-Platform Determinism Scope, `v2.8.2b`)**: 위 `0.000` 드리프트는 **동일 OS/Python/NumPy 환경**(Windows 11 / Python `3.12.10` / NumPy `2.5.5`) 내에서 성립합니다. Linux / NumPy `2.5.4`(예: Google Colab) 등 이기종 환경에서는 부동소수점 반올림·수치 커널 차이로 인한 정상적인 궤적 편차가 발생할 수 있으며, 이 경우에도 정책 순위(`MetaHybrid < SmartReroll < GreedyEconomy`)와 `auto` 품질 게이트의 자가 보정은 동일하게 보존됩니다. 모든 환경 추적은 `checkpoints/verify_report.json`의 `env_metadata`(`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`)로 기록됩니다.
-* **v2.8.2b Post-Colab-Verify Hygiene**: `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 추가.
+* **Colab `v2.8.2a` Zero-Skip 검증 & Stage 1 → Stage 2 학습 실측 결과 (`obs_schema_version="3.0.0"`, 100% 정확 공간 전투, 111-ep 지휘관 층화 평가)**:
+  * **Colab Cell 4 Attestation**: `23/23` suites zero-skip passed, `obs_schema_versions_verified = ["2.6.3", "3.0.0"]` (`1712`/`1759` PyTorch/ONNX 패리티 통과).
+  * **Stage 1 (`1.8M` steps, BC→PPO)**: Best **`AvgPlace 1.694 | Top4 95.5% | 1st 62.2%`**
+  * **Stage 2 (`+800k` steps, Multi-Checkpoint Self-Play League)**: Best **`AvgPlace 1.523 | Top4 96.4% | 1st 70.3% | Avg 3★ 0.658 | worst = harley/odette (3.000)`**
+* **v2.8.2b Post-Stage-2 Hygiene & Notebook Fix**: `project_version="2.8.2b"`, `colab_bootstrap.ipynb` Cell 8(`u9ejXXmvDb5B`) `DRIVE_ROOT` `NameError` 수정, `requirements-colab.txt` 검증 완료 버전 고정(`env_versions.json` 기반), `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 및 `overlay_advisor.py` 희소 벤치 `bench_count` 수정.
 
 ---
 
@@ -21528,13 +21536,13 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 3. **신규 `v3.0.0` ONNX 기반 `synergy_experiment.py` 갱신 및 실전 CV/오버레이 검증**: 새 `v3.0.0` ONNX(`obs_n=1759`)로 37×20 시너지 실험 갱신 후 `launch_advisor.bat` 실전 확인.
 
 ==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
-# MCGG RL Pipeline v2.8.2a (v3.0-READY Exact-Spatial Training + Strict Verification Attestation: 37 Commanders + 17 Exclusive Items, 235-XP Parity, Complete Phys/Mag Split, Sub-Tick ASPD, 195/212 Calibrated Cards, Fast-Combat Calibration Gate, Self-Attesting Verify Report & Dual 1712/1759 ONNX Parity, Strict Auto Gates, 111-Ep Stratified Eval & Sim-to-CV 1759 Parity) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.8.2b (Post-Stage-2 Hygiene & Notebook Fix: Verified Colab v3.0 Stage 1/2 Training + 23/23 Zero-Skip Attestation + Pinned Colab Deps + Fail-Closed Calibration Guard + Standalone 48-File Bundle) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.8.2a** (`project_version = "2.8.2a"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n=1712` frozen legacy / `"3.0.0"` → `obs_n=1759` clean fresh training, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, **37 Commanders** + **17 exclusive items**, 7 Commander Emblems, full 212-card Go Go Card catalog (`195/212` calibrated `sim_enabled` cards), exact `235 XP` economy parity, complete Physical/Magic ATK & item split, sub-tick ASPD combat accumulator, unit-value carry 3-item stacking, 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher, **Live CV v3.0 sparse bench + card_catalog ID parity (`src/live_advisory.py`, max diff `0.0` vs simulator)**, live overlay with `[LOW CV CONF]` / `[LOW CARD OCR]` gates, offline passive replay extractor (`src/replay_extractor.py`), and **100% exact-spatial** strict-attested v3.0 BC→PPO training pipeline (`colab_bootstrap.ipynb`).
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.8.2b** (`project_version = "2.8.2b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n=1712` frozen legacy / `"3.0.0"` → `obs_n=1759` trained & verified, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, **37 Commanders** + **17 exclusive items**, 7 Commander Emblems, full 212-card Go Go Card catalog (`195/212` calibrated `sim_enabled` cards), exact `235 XP` economy parity, complete Physical/Magic ATK & item split, sub-tick ASPD combat accumulator, unit-value carry 3-item stacking, 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher, **Live CV v3.0 sparse bench + card_catalog ID parity (`src/live_advisory.py`, max diff `0.0` vs simulator)**, live overlay with `[LOW CV CONF]` / `[LOW CARD OCR]` gates, offline passive replay extractor (`src/replay_extractor.py`), and **100% exact-spatial** strict-attested v3.0 BC→PPO training pipeline (`colab_bootstrap.ipynb`, Stage 2 best **`1.523`** / Top4 **`96.4%`** / 1st **`70.3%`**).
 
 ---
 
-## 1. Verified Subsystems in v2.8.2a (Exact-Spatial Training + Strict Attestation — 23/23 Verification Suites)
+## 1. Verified Subsystems in v2.8.2b (Post-Stage-2 Hygiene — 23/23 Verification Suites)
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
@@ -21557,10 +21565,20 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 
 ---
 
-## 3. Verified v2.8.2a Benchmarks (`verify_pipeline.py` 23/23 Suites Exit Code `0`)
+## 3. Verified v2.8.2b Benchmarks & Colab v3.0 Training Results (`verify_pipeline.py` 23/23 Suites Exit Code `0`)
 
-- **Command (Local Torch-Free Windows):** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites)** *(PyTorch/ONNX `1712` + `1759` parity is strictly enforced on Colab GPU via `--require-rl-deps --strict-skips` in Cell 4 before Stage 1)*
-- **Frozen Dimensions:** `project_version = "2.8.2a"` | `schema_version = "2.6.3"` | `obs_n = 1712` (`2.6.3`, 21 commanders) / `1759` (`3.0.0`, 37 commanders) | `action_n = 65` | `sum(pool) + held - minted_clones == 914`
+- **Command (Local Torch-Free Windows):** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites)** *(Colab Cell 4 `--require-rl-deps --strict-skips` passed `23/23` zero-skip with `obs_schema_versions_verified = ["2.6.3", "3.0.0"]`)*
+- **Frozen Dimensions:** `project_version = "2.8.2b"` | `schema_version = "2.6.3"` | `obs_n = 1712` (`2.6.3`, 21 commanders) / `1759` (`3.0.0`, 37 commanders) | `action_n = 65` | `sum(pool) + held - minted_clones == 914`
+
+### Colab GPU Verified `v3.0.0` Training Results (`v2.8.2a` Zero-Skip Attested, 100% Exact Spatial Combat, 111-Ep Stratified Eval)
+
+| Stage / Checkpoint | Avg Placement | Top-4% | 1st% | Avg 3★ | Worst Commander (111-ep) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Colab Cell 4 Attestation** (`--require-rl-deps --strict-skips`) | `23/23` Zero-Skip | — | — | — | `["2.6.3", "3.0.0"]` ONNX Parity Passed |
+| **Stage 1 Best** (`1.8M` steps, BC→PPO) | **1.694** | **95.5%** | **62.2%** | — | — |
+| **Stage 2 Best** (`+800k` steps, Self-Play League) | **1.523** | **96.4%** | **70.3%** | **0.658** | **`harley / odette (3.000)`** |
+
+### Reference Baselines (111 Stratified Episodes = 3/Commander, Exact Spatial Bot-vs-Bot)
 
 | Policy (111 Stratified Episodes = 3/Commander, `seed=5000..5110`, `obs_schema_version="3.0.0"`, Exact Spatial Bot-vs-Bot `fast_bot_vs_bot_combat=false`, 37 Commanders) | Avg Placement | Top-4% | 1st% | Avg 3★ | Avg 2★ | Avg Round | Avg Reward | Worst Commander |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -21652,9 +21670,11 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
     - **Fast-Combat Launch Retirement & Code-Level Calibration Gate (`colab_bootstrap.ipynb`, `configs/mcgg_config.json`, `src/config_loader.py`, `src/rl_utils.py`, `scripts/calibrate_fast_combat.py`, `src/train_ppo.py`):** Removed `--fast-bot-combat` from BOTH Stage 1 and Stage 2 in `colab_bootstrap.ipynb` (100% exact spatial combat; zero train/eval shift); added `lobby_bots.fast_combat.calibration.min_speedup = 1.25` (strictly validated in `config_loader.py`), `compute_fast_combat_config_fingerprint`, and `assert_fast_combat_calibrated` enforcing `passed=True`, matching `git_commit`, matching `config_fingerprint`, and `checks.speedup_ok=True` before building training envs (experimental override `--allow-uncalibrated-fast-combat` logs loud warning + `uncalibrated_fast_combat_override=True`).
     - **Self-Attesting Verification Report, Strict Skips & Multi-Schema (`1712` + `1759`) PyTorch/ONNX Parity (`src/rl_utils.py`, `verification/verify_pipeline.py`, `colab_bootstrap.ipynb`, `requirements-colab.txt`, `src/cv_adapter.py`):** Centralized `SUPPORTED_OBS_SCHEMAS = ("2.6.3", "3.0.0")`; refactored `verify_v264_training_and_onnx` into a full loop verifying `SlotSharedMCGGExtractor` slice partitioning and PyTorch vs ONNX `opset 17` logit parity (`< 1e-4`) for BOTH `"2.6.3"` (`1712`) and `"3.0.0"` (`1759`); added recursive `collect_skipped_suites`, `--report-path` (`checkpoints/verify_report.json`), `--require-rl-deps`, `--strict-skips`, `--allowed-skips`; removed hardcoded schema defaults from `write_verify_ok_marker` and enforced zero skips + required schema attestation in `assert_verify_ok_marker` and Colab Cells 4/6/7; added `opencv-python-headless` & `pillow` to `requirements-colab.txt` and `cv2 is None` guard in `cv_adapter.py` for zero-skip headless Colab runs.
     - **Per-Commander Statistical Uncertainty Telemetry (`src/rl_utils.py`, `src/train_ppo.py`):** Added `compute_commander_uncertainty_stats` emitting `per_commander_n`, `per_commander_se`, and `worst_commander_noise_floor` (Blom order-statistic approximation `overall_mean + Phi^{-1}((K-0.375)/(K+0.25)) * pooled_se`). Note: 111-ep stratified eval (`3` eps/commander) has `SE ~ 1.2` and a noise floor `~2.5+` ranks above mean, so **20–30 eps/commander** offline commander benchmarking (`--benchmark-commanders`) is required for final `worst_commander <= 3.80` KPI sign-off. Verified via 23rd suite `verify_v282a_attestation_and_calibration_gate` (`23/23` suites Exit Code `0`, `0.000` benchmark drift).
-18. **v2.8.2b (Post-Colab-Verify Hygiene — `verify_pipeline.py` 23/23 Suites Exit Code `0`):**
+18. **v2.8.2b (Post-Stage-2 Hygiene & Notebook Fix — `project_version = "2.8.2b"`, `verify_pipeline.py` 23/23 Suites Exit Code `0`):**
+    - **Colab `v2.8.2a` Zero-Skip & Stage 1/2 Verification Record:** Cell 4 passed `23/23` zero-skip with dual `["2.6.3", "3.0.0"]` ONNX parity; Stage 1 (`1.8M` steps) achieved best `1.694` (`Top4 95.5%`, `1st 62.2%`); Stage 2 (`+800k` steps, Self-Play League) achieved best **`1.523`** (`Top4 96.4%`, `1st 70.3%`, `Avg 3★ 0.658`, worst `harley/odette 3.000` on 111-ep stratified eval).
+    - **Notebook Fix & Pinned Colab Dependencies (`colab_bootstrap.ipynb`, `requirements-colab.txt`):** Fixed Cell 8 (`id: u9ejXXmvDb5B`) `NameError` after `--auto-unassign` by importing `os` and defining `DRIVE_ROOT = os.environ.get('DRIVE_ROOT', '/content/drive/MyDrive/mcgg_rl_pipeline')`; pinned `requirements-colab.txt` from verified Colab `env_versions.json` (`torch==2.14.1`, `stable-baselines3==2.9.2`, `sb3-contrib==2.9.2`, `onnx==1.23.2`, `onnxruntime==1.32.0`, `gymnasium==1.4.0`, `numpy==2.4.6`, `PyYAML==6.0.4`, `opencv-python-headless==5.1.0.95`, `Pillow==13.0.0`).
     - **Fail-Closed Unknown-HEAD Guard (`configs/mcgg_config.json`, `src/rl_utils.py`, `verification/verify_pipeline.py`):** Added `training.allow_unknown_git_commit_for_calibration: false`; `assert_fast_combat_calibrated(...)` now fails closed (`RuntimeError`) when `current_git_commit == "unknown"` unless explicitly overridden to `True` (both `False` and `True` paths unit-tested in `verify_v282a_attestation_and_calibration_gate`).
-    - **Verification Environment Traceability (`verification/verify_pipeline.py`):** Added `env_metadata` (`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`) to `checkpoints/verify_report.json`.
+    - **Verification Environment Traceability & Headless Bench Count Fix (`verification/verify_pipeline.py`, `src/overlay_advisor.py`):** Added `env_metadata` (`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`) to `checkpoints/verify_report.json`; fixed `run_headless_image` `bench_count` to count non-`None` sparse bench slots.
     - **Standalone Bundle Completeness (`scripts/build_bundle.py`):** Added deterministic bundle builder covering all **48** required files (including `db/unmapped_stat_tables.json`, `db/db_manifest.xml`, `db/db_status.ini`, `configs/extracted_raw_summary.json`, and `scripts/build_bundle.py`) with a fail-fast pre-write existence check.
     - **Cross-Platform Determinism Documentation (`docs/HANDOFF.md`, `docs/REALISM_AUDIT_AND_ROADMAP.md`):** Documented reference Windows 11 / Python `3.12.10` / NumPy `2.5.5` baseline environment and cross-platform Linux / NumPy `2.5.4` floating-point scope.
 
@@ -21763,7 +21783,7 @@ def build_bundle(
 
     header = [
         "================================================================================\n",
-        f"MCGG RL PIPELINE v{project_ver} (v2.8.2b POST-COLAB-VERIFY HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE\n",
+        f"MCGG RL PIPELINE v{project_ver} (POST-STAGE-2 HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE\n",
         f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n",
         (
             f"Frozen Invariants: project_version={project_ver} | schema_version={schema_ver} | "
@@ -49047,9 +49067,9 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     # 5. project_version present and written to a metrics stub
     pv = get_project_version(cfg)
     git_sha = get_git_commit_hash(project_root)
-    _assert(pv == "2.8.2a", f"Expected project_version=='2.8.2a', got {pv!r}")
+    _assert(pv == "2.8.2b", f"Expected project_version=='2.8.2b', got {pv!r}")
     metrics_stub = {"project_version": pv, "git_commit": git_sha}
-    _assert(metrics_stub["project_version"] == "2.8.2a" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+    _assert(metrics_stub["project_version"] == "2.8.2b" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
 
     # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
     with tempfile.TemporaryDirectory() as tmp_d:
@@ -49433,7 +49453,7 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
     )
 
     valid_cal = {
-        "project_version": "2.8.2a",
+        "project_version": "2.8.2b",
         "git_commit": "abc1234567890",
         "obs_schema_version": "3.0.0",
         "config_fingerprint": fp_300,
@@ -49705,7 +49725,7 @@ def main() -> None:
         get_project_version,
     )
 
-    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2.8.2a).")
+    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2.8.2b).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument(
         "--report-path",

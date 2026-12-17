@@ -102,7 +102,7 @@ def build_bundle(
 
     header = [
         "================================================================================\n",
-        f"MCGG RL PIPELINE v{project_ver} (v2.8.2b POST-COLAB-VERIFY HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE\n",
+        f"MCGG RL PIPELINE v{project_ver} (POST-STAGE-2 HYGIENE & STANDALONE BUNDLE) FULL CODE & DB BUNDLE\n",
         f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}\n",
         (
             f"Frozen Invariants: project_version={project_ver} | schema_version={schema_ver} | "

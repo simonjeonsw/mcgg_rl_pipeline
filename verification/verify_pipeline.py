@@ -4534,9 +4534,9 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     # 5. project_version present and written to a metrics stub
     pv = get_project_version(cfg)
     git_sha = get_git_commit_hash(project_root)
-    _assert(pv == "2.8.2a", f"Expected project_version=='2.8.2a', got {pv!r}")
+    _assert(pv == "2.8.2b", f"Expected project_version=='2.8.2b', got {pv!r}")
     metrics_stub = {"project_version": pv, "git_commit": git_sha}
-    _assert(metrics_stub["project_version"] == "2.8.2a" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+    _assert(metrics_stub["project_version"] == "2.8.2b" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
 
     # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
     with tempfile.TemporaryDirectory() as tmp_d:
@@ -4920,7 +4920,7 @@ def verify_v282a_attestation_and_calibration_gate(project_root: Path) -> Dict[st
     )
 
     valid_cal = {
-        "project_version": "2.8.2a",
+        "project_version": "2.8.2b",
         "git_commit": "abc1234567890",
         "obs_schema_version": "3.0.0",
         "config_fingerprint": fp_300,
@@ -5192,7 +5192,7 @@ def main() -> None:
         get_project_version,
     )
 
-    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2.8.2a).")
+    parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2.8.2b).")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument(
         "--report-path",

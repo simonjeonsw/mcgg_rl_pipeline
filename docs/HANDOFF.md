@@ -1,9 +1,9 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2a Exact-Spatial Launch + Strict Attestation)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2b Post-Stage-2 Hygiene)
 
 > **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`
-> **현재 버전:** **`v2.8.2a` (v3.0-READY Exact-Spatial Training + Strict Verification Attestation)** (`project_version = "2.8.2a"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·100% 정확 공간 전투 학습·빠른 전투 코드 레벨 보정 게이트·자체 증명 `verify_report.json` + 무스킵/이중 ONNX 패리티(`1712`+`1759`) 강제·지휘관 불확실성 텔레메트리·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
-> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4에서 `--require-rl-deps --strict-skips`로 PyTorch/ONNX `1712`+`1759` 패리티 필수 검증)**
+> **현재 버전:** **`v2.8.2b` (Post-Stage-2 Hygiene & Notebook Fix)** (`project_version = "2.8.2b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **Colab v2.8.2a Zero-Skip Attestation + Stage 1/Stage 2 학습 완료 (`1.523` / Top4 `96.4%` / 1st `70.3%` / worst `3.000`)**)
+> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4 `--require-rl-deps --strict-skips` 23/23 Zero-Skip & `["2.6.3", "3.0.0"]` ONNX 패리티 검증 완료)**
 
 ---
 
@@ -39,7 +39,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 ```text
 <project_root>/
 ├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
-├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
+├── requirements-colab.txt             # Colab 검증 완료 패키지 버전 고정 (torch==2.14.1, sb3==2.9.2, onnxruntime==1.32.0, numpy==2.4.6 등)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
 ├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 48개 파일, standalone 실행 가능)
 ├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
@@ -127,7 +127,11 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
 * **50-Seed 비층화 동등성 확인 (`seed=5000..5049`, 동일 Windows 11 / Python `3.12.10` / NumPy `2.5.5` 환경)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
 * **크로스 플랫폼 결정론 범위 (Cross-Platform Determinism Scope, `v2.8.2b`)**: 위 `0.000` 드리프트는 **동일 OS/Python/NumPy 환경**(Windows 11 / Python `3.12.10` / NumPy `2.5.5`) 내에서 성립합니다. Linux / NumPy `2.5.4`(예: Google Colab) 등 이기종 환경에서는 부동소수점 반올림·수치 커널 차이로 인한 정상적인 궤적 편차가 발생할 수 있으며, 이 경우에도 정책 순위(`MetaHybrid < SmartReroll < GreedyEconomy`)와 `auto` 품질 게이트의 자가 보정은 동일하게 보존됩니다. 모든 환경 추적은 `checkpoints/verify_report.json`의 `env_metadata`(`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`)로 기록됩니다.
-* **v2.8.2b Post-Colab-Verify Hygiene**: `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 추가.
+* **Colab `v2.8.2a` Zero-Skip 검증 & Stage 1 → Stage 2 학습 실측 결과 (`obs_schema_version="3.0.0"`, 100% 정확 공간 전투, 111-ep 지휘관 층화 평가)**:
+  * **Colab Cell 4 Attestation**: `23/23` suites zero-skip passed, `obs_schema_versions_verified = ["2.6.3", "3.0.0"]` (`1712`/`1759` PyTorch/ONNX 패리티 통과).
+  * **Stage 1 (`1.8M` steps, BC→PPO)**: Best **`AvgPlace 1.694 | Top4 95.5% | 1st 62.2%`**
+  * **Stage 2 (`+800k` steps, Multi-Checkpoint Self-Play League)**: Best **`AvgPlace 1.523 | Top4 96.4% | 1st 70.3% | Avg 3★ 0.658 | worst = harley/odette (3.000)`**
+* **v2.8.2b Post-Stage-2 Hygiene & Notebook Fix**: `project_version="2.8.2b"`, `colab_bootstrap.ipynb` Cell 8(`u9ejXXmvDb5B`) `DRIVE_ROOT` `NameError` 수정, `requirements-colab.txt` 검증 완료 버전 고정(`env_versions.json` 기반), `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 및 `overlay_advisor.py` 희소 벤치 `bench_count` 수정.
 
 ---
 
