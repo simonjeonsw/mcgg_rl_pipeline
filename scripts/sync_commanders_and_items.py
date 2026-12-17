@@ -555,7 +555,8 @@ NEW_COMMANDER_ARCHETYPES: List[Dict[str, Any]] = [
         "name": "Yu Zhong",
         "is_active": False,
         "skill_type": "passive_card_tier_upgrade",
-        "upgrade_rounds": [2, 7, 13],
+        "upgrade_all_card_rounds": True,
+        "upgrade_rounds": [2, 7, 14],
     },
     {
         "id": "zilong",
@@ -630,6 +631,7 @@ NEW_EXCLUSIVE_ITEMS: List[Dict[str, Any]] = [
         "owner_commander_id": "chou",
         "hybrid_atk_pct": 0.50,
         "special_tag": "chous_sash",
+        "reference_only": True,
     },
     {
         "id": "item_plunderers_claw",
@@ -641,6 +643,7 @@ NEW_EXCLUSIVE_ITEMS: List[Dict[str, Any]] = [
         "hybrid_atk_pct": 0.20,
         "hp_pct": 0.20,
         "special_tag": "plunderers_claw",
+        "reference_only": True,
     },
 ]
 

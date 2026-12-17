@@ -2941,7 +2941,16 @@ def verify_v274_combat_bots_lookahead_and_rare_search(project_root: Path) -> Dic
             _assert(picked_rc is t_eq, f"ruby_cloak should prefer tank over same-cost ranged carry: picked={picked_rc.unit_id}")
     duel_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=5)
     plain_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=0)
-    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+    off_item = next(
+        str(it["id"])
+        for it in cfg.raw["item_archetypes"]
+        if max(
+            float(it.get("atk_pct", 0.0)),
+            float(it.get("phys_atk_pct", 0.0)),
+            float(it.get("mag_atk_pct", 0.0)),
+            float(it.get("hybrid_atk_pct", 0.0)),
+        ) > 0.0
+    )
     _assert(
         select_optimal_item_target(off_item, [plain_u, duel_u], cfg) is duel_u,
         "select_optimal_item_target did not prioritize ling_duel_stacks carry",
@@ -3238,7 +3247,16 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     layout = get_action_layout(cfg)
     uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 3)
-    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+    off_item = next(
+        str(it["id"])
+        for it in cfg.raw["item_archetypes"]
+        if max(
+            float(it.get("atk_pct", 0.0)),
+            float(it.get("phys_atk_pct", 0.0)),
+            float(it.get("mag_atk_pct", 0.0)),
+            float(it.get("hybrid_atk_pct", 0.0)),
+        ) > 0.0
+    )
 
     # 1. _compute_board_power strictly increases with alice_stacks, ling_duel_stacks, shadow_empowered, enhanced_items
     env = MCGGSimEnv(config=cfg, seed=2760, obs_noise_dropout_prob=0.0)
@@ -4091,7 +4109,12 @@ def verify_v280_v30_prep_suite(project_root: Path) -> Dict[str, Any]:
     # 5. Task 1.5: Go Go Card monotonicity & duplicate display name fix
     cat_by_id = {str(c["id"]): c for c in cfg.raw["card_catalog"]}
     _assert(int(cat_by_id["reinforcement_plus"].get("free_heroes_star", 1)) == 2, "reinforcement_plus must grant 2-star 4G hero")
-    _assert(cat_by_id["purest_power_i"]["name"] == "Purest Power II", f"Expected Purest Power II, got {cat_by_id['purest_power_i']['name']}")
+    _assert(
+        "purest_power_ii" in cat_by_id
+        and cat_by_id["purest_power_ii"]["name"] == "Purest Power II"
+        and not any(c["rarity"] == "purple" and c["name"] == "Purest Power I" for c in cfg.raw["card_catalog"]),
+        "Expected Purple Purest Power II with zero duplicate Purest Power I",
+    )
     st_card = GameState(round_num=10, hp=80, gold=20, level=6, xp=40, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
     _assert(score_card_offer("reinforcement_plus", st_card, cfg) > score_card_offer("reinforcement", st_card, cfg), "reinforcement_plus must outscore reinforcement")
     _assert(
@@ -4194,6 +4217,152 @@ def verify_v280_v30_prep_suite(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.8.1 v3.0-READY Pre-Training Golden Freeze invariants (Tasks 1-6)."""
+    import copy
+    from src.card_engine import apply_card_effect, score_card_offer
+    from src.combat_sim import _build_actors, resolve_spatial_combat_detailed
+    from src.commander_engine import build_commander_combat_cfg
+    from src.state_schema import (
+        GameState,
+        UnitInstance,
+        can_use_commander_skill,
+        resolve_obs_schema_for_onnx,
+    )
+    from src.train_ppo import build_arg_parser
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    raw_u = {str(u["id"]): u for u in cfg.raw["units"]}
+    cmd_map = {str(c["id"]): c for c in cfg.raw["commander_archetypes"]}
+
+    # 1. Yu Zhong round-14 (III-3) parity & live card upgrade trigger
+    yz = cmd_map["yu_zhong"]
+    _assert(yz.get("upgrade_rounds") == [2, 7, 14] and bool(yz.get("upgrade_all_card_rounds", False)), f"yu_zhong upgrade_rounds mismatch: {yz}")
+    yz_env = MCGGSimEnv(config=cfg, seed=2810)
+    yz_env.reset(seed=2810, options={"commander_id": "yu_zhong"})
+    assert yz_env.state is not None
+    yz_env._card_round_rarities[14] = "blue"
+    yz_env.state.round_num = 14
+    yz_env._trigger_round_start_events(yz_env.state)
+    _assert(yz_env.state.card_phase_active and yz_env.state.current_card_rarity == "purple", f"yu_zhong failed Round 14 blue->purple upgrade: {yz_env.state.current_card_rarity}")
+
+    # 2. Zero stale keys in skill_effect + karina aoe_dmg + elza physical + masha 0.65/0.05 + thamuz skill_name
+    _assert("shield_pct" not in raw_u["ling"]["skill_effect"], f"ling stale shield_pct: {raw_u['ling']['skill_effect']}")
+    for uid_a in ("juvia", "bruno", "rithe"):
+        _assert("aspd_boost" not in raw_u[uid_a]["skill_effect"], f"{uid_a} stale aspd_boost: {raw_u[uid_a]['skill_effect']}")
+    for uid_h in ("masha", "natsu"):
+        _assert("heal_pct" not in raw_u[uid_h]["skill_effect"], f"{uid_h} stale heal_pct: {raw_u[uid_h]['skill_effect']}")
+    _assert(
+        abs(float(raw_u["masha"]["skill_effect"]["self_aspd_boost"]) - 0.65) < 1e-6
+        and abs(float(raw_u["masha"]["skill_effect"]["self_lifesteal_boost"]) - 0.05) < 1e-6,
+        f"masha buff mismatch: {raw_u['masha']['skill_effect']}",
+    )
+    _assert(
+        raw_u["karina"]["skill_effect"]["kind"] == "aoe_dmg" and int(raw_u["karina"]["skill_effect"].get("max_targets", 0)) == 3,
+        f"karina aoe_dmg mismatch: {raw_u['karina']['skill_effect']}",
+    )
+    _assert(
+        raw_u["elza"]["skill_effect"]["damage_type"] == "physical"
+        and raw_u["elza"]["skill_effect"]["scaling_stat"] == "physical_atk",
+        f"elza damage_type mismatch: {raw_u['elza']['skill_effect']}",
+    )
+    _assert(raw_u["thamuz"].get("skill_name") == "Cauterant Inferno", f"thamuz skill_name dirty: {raw_u['thamuz'].get('skill_name')!r}")
+
+    # 3. Item Physical/Magic split: item_mana_cast (Magic only) & item_lifesteal_crit (Physical only)
+    sample_uid = "juvia"
+    base_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    mc_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3, items=["item_mana_cast"])], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    lc_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3, items=["item_lifesteal_crit"])], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    _assert(
+        abs(mc_a[0].physical_atk - base_a[0].physical_atk) < 1e-5 and mc_a[0].magic_atk > base_a[0].magic_atk * 1.10,
+        f"item_mana_cast must boost magic_atk only: base=({base_a[0].physical_atk},{base_a[0].magic_atk}) vs mc=({mc_a[0].physical_atk},{mc_a[0].magic_atk})",
+    )
+    _assert(
+        abs(lc_a[0].magic_atk - base_a[0].magic_atk) < 1e-5 and lc_a[0].physical_atk > base_a[0].physical_atk * 1.10,
+        f"item_lifesteal_crit must boost physical_atk only: base=({base_a[0].physical_atk},{base_a[0].magic_atk}) vs lc=({lc_a[0].physical_atk},{lc_a[0].magic_atk})",
+    )
+
+    # 4. reinforcement_plus grants 2★ 4-cost unit preserving exact 914 shared pool
+    rp_env = MCGGSimEnv(config=cfg, seed=2811)
+    rp_env.reset(seed=2811)
+    assert rp_env.state is not None
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    apply_card_effect(
+        entity=rp_env.state,
+        card_id="reinforcement_plus",
+        rarity="purple",
+        config=cfg,
+        rng=random.Random(2811),
+        pool_remaining=rp_env.state.pool_remaining,
+        apply_xp_fn=lambda dx: rp_env._apply_xp_and_level(rp_env.state, dx),
+        grant_items_fn=lambda n: rp_env._grant_random_items(rp_env.state, n),
+        grant_crystals_fn=lambda n: rp_env._grant_crystals(rp_env.state, n),
+        merge_fn=lambda ex: rp_env._try_merge_units(rp_env.state, extra_unit=ex),
+    )
+    has_4g_2s = any(
+        u is not None and u.star >= 2 and cfg.unit_by_id[u.unit_id].cost == 4
+        for u in (list(rp_env.state.board) + list(rp_env.state.bench))
+    )
+    _assert(has_4g_2s, "reinforcement_plus failed to grant a 2★ 4-cost hero")
+    _assert(_total_pool_copies_accounted(rp_env) == expected_pool, f"reinforcement_plus broke 914 pool: {_total_pool_copies_accounted(rp_env)}")
+
+    # 5. glittering_jewels_i does not dominate Purple reroll cards
+    st_c = GameState(round_num=8, hp=80, gold=20, level=6, xp=35, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
+    sc_gj = score_card_offer("glittering_jewels_i", st_c, cfg)
+    sc_cr2 = score_card_offer("customize_recruitment_ii", st_c, cfg)
+    sc_pc1 = score_card_offer("premium_client_i", st_c, cfg)
+    _assert(sc_gj < sc_cr2 and sc_gj < sc_pc1, f"Blue glittering_jewels_i ({sc_gj}) must not exceed Purple reroll cards ({sc_cr2}, {sc_pc1})")
+
+    # 6. resolve_obs_schema_for_onnx maps 1712 -> 2.6.3 and 1759 -> 3.0.0
+    cfg_t = copy.deepcopy(cfg)
+    v3_ver, d3 = resolve_obs_schema_for_onnx(None, cfg_t, obs_dim_override=1759)
+    v2_ver, d2 = resolve_obs_schema_for_onnx(None, cfg_t, obs_dim_override=1712)
+    _assert(v3_ver == "3.0.0" and d3 == 1759 and v2_ver == "2.6.3" and d2 == 1712, f"resolve_obs_schema_for_onnx failed: {(v3_ver, d3, v2_ver, d2)}")
+
+    # 7. Safe config default fast_bot_vs_bot_combat == False & --fast-bot-combat CLI flag
+    _assert(cfg.raw["lobby_bots"]["fast_bot_vs_bot_combat"] is False, "Expected lobby_bots.fast_bot_vs_bot_combat == False by default")
+    p_args = build_arg_parser().parse_args(["--fast-bot-combat"])
+    _assert(bool(p_args.fast_bot_combat) is True, "--fast-bot-combat CLI flag missing")
+
+    # 8. Fixed commander combat hooks (angela, freya, miya, odette) & Brody no-op loop guard
+    for cid_chk, tag_chk in [
+        ("angela", "cmd_angela_pulse"),
+        ("freya", "cmd_freya_einherjar"),
+        ("miya", "cmd_miya_volley"),
+        ("odette", "cmd_odette_blessing"),
+    ]:
+        c_cfg = dict(cmd_map[cid_chk])
+        if cid_chk == "odette":
+            c_cfg["_runtime_odette_synergy"] = "fairy_tail"
+        cres = resolve_spatial_combat_detailed(
+            player_board=[UnitInstance("wendy", star=2, row=0, col=3), UnitInstance("grock", star=2, row=2, col=3)],
+            opponent_board=[UnitInstance("uranus", star=3, row=2, col=3), UnitInstance("jaw", star=2, row=2, col=4)],
+            round_num=10, config=cfg, rng=random.Random(2815), match_bonus_synergies={},
+            player_cmd_cfg=c_cfg,
+        )
+        _assert(tag_chk in cres["mechanics_triggered"], f"{cid_chk} combat hook '{tag_chk}' missing: {cres['mechanics_triggered']}")
+
+    b_st = GameState(
+        round_num=5, hp=90, gold=10, level=5, xp=15, shop=[], bench=[None] * 8,
+        board=[UnitInstance("wendy", star=2), UnitInstance("wendy", star=2)],
+        pool_remaining={u.id: 10 for u in cfg.units},
+        commander_id="brody", commander_skill_charges=1, commander_state={"brody_used_uids": []},
+    )
+    _assert(not can_use_commander_skill(b_st, cfg), "Brody can_use_commander_skill must be False for 2★ pairs (no-op loop guard)")
+
+    return {
+        "status": "passed",
+        "yu_zhong_round_14_verified": True,
+        "zero_stale_skill_keys_and_karina_elza_verified": True,
+        "item_mana_cast_and_lifesteal_crit_split_verified": True,
+        "reinforcement_plus_2star_4g_pool_914_verified": True,
+        "glittering_jewels_vs_purple_rerolls_verified": True,
+        "resolve_obs_schema_for_onnx_verified": True,
+        "safe_fast_bot_vs_bot_default_false_verified": True,
+        "fixed_new_commander_combat_hooks_and_brody_guard_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -4219,6 +4388,7 @@ def main() -> None:
         "v278_hotfix_invariants": verify_v278_hotfix_invariants(project_root),
         "v279_card_and_teacher_calibration": verify_v279_card_and_teacher_calibration(project_root),
         "v280_v30_prep_suite": verify_v280_v30_prep_suite(project_root),
+        "v281_golden_freeze": verify_v281_golden_freeze(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }

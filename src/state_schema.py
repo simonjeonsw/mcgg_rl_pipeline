@@ -299,28 +299,44 @@ def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
             if u.unit_id in unit_map
         )
     if stype == "active_abyss_pair_upgrade":
-        all_u = list(state.board) + [b for b in state.bench if b is not None]
-        pair_counts: Dict[tuple[str, int], int] = {}
-        for u in all_u:
-            if u.star < 3:
-                k = (u.unit_id, u.star)
-                pair_counts[k] = pair_counts.get(k, 0) + 1
-        return any(cnt >= 2 for cnt in pair_counts.values())
-    if stype == "active_johnny_recruit":
-        return (
-            not bool(state.commander_state.get("johnny_recruited", False))
-            and state.gold >= int(cmd_def.get("recruit_cost", 4))
+        used_uids = set(state.commander_state.get("brody_used_uids", []))
+        cnt_1s: Dict[str, int] = {}
+        for u in list(state.board) + [b for b in state.bench if b is not None]:
+            if u.star == 1 and u.unit_id not in used_uids:
+                cnt_1s[u.unit_id] = cnt_1s.get(u.unit_id, 0) + 1
+        return any(
+            cnt >= 2 and (state.pool_remaining.get(uid, 0) > 0 or allow_overflow)
+            for uid, cnt in cnt_1s.items()
         )
+    if stype == "active_johnny_recruit":
+        return (not bool(state.commander_state.get("johnny_recruited", False))) and has_bench
     if stype == "active_treasure_trove":
-        return True
+        pts = int(state.commander_state.get("kalea_points", 0))
+        acts = int(state.commander_state.get("kalea_activations", 0))
+        max_act = int(cmd_def.get("max_activations", 3))
+        return pts > 0 and acts < max_act
     if stype == "active_sacred_beast_altar":
-        return state.gold >= int(cmd_def.get("feed_gold_cost", 3))
+        return any(b is not None and b.star == 1 for b in state.bench) or (
+            len(state.board) >= 2 and any(u.star == 1 for u in state.board)
+        )
     if stype == "active_tharz_witch_shop":
-        return bool(state.board) and state.gold >= int(cmd_def.get("witch_shop_cost", 2))
+        if not bool(state.commander_state.get("lylia_active", False)):
+            return bool(state.board)
+        coins = int(state.commander_state.get("lylia_coins", 0))
+        cost_tbl = cmd_def.get("coin_cost_by_gold", {"1": 2, "2": 4, "3": 6, "4": 10, "5": 15, "7": 15})
+        unit_map = config.unit_by_id
+        return any(
+            u.unit_id in unit_map
+            and state.pool_remaining.get(u.unit_id, 0) > 0
+            and coins >= int(cost_tbl.get(str(unit_map[u.unit_id].cost), 15))
+            and (has_bench or can_buy_and_merge(state, u.unit_id, config))
+            for u in state.board
+        )
     if stype == "exclusive_great_dragon_spear":
         max_tr = int(cmd_def.get("max_traits", 3))
         cur_tr = int(state.commander_state.get("zilong_traits", 0))
-        return cur_tr < max_tr and state.gold >= int(cmd_def.get("trait_upgrade_cost", 4))
+        t_cost = int(cmd_def.get("trait_gold_cost", cmd_def.get("trait_upgrade_cost", 4)))
+        return cur_tr < max_tr and state.gold >= t_cost
     return True
 
 
@@ -492,6 +508,45 @@ def sync_config_obs_schema_for_dim(config: MCGGConfig, target_obs_dim: Optional[
             return True
     config.raw["obs_schema_version"] = cur_ver
     return False
+
+
+def resolve_obs_schema_for_onnx(
+    onnx_path: Optional[Any],
+    config: MCGGConfig,
+    onnx_session: Optional[Any] = None,
+    obs_dim_override: Optional[int] = None,
+) -> tuple[str, Optional[int]]:
+    """Inspect an ONNX model's input dim (`1712` -> `2.6.3`, `1759` -> `3.0.0`) and sync `config` in-memory.
+
+    Returns `(resolved_obs_schema_version, detected_input_dim)`.
+    """
+    in_dim: Optional[int] = int(obs_dim_override) if obs_dim_override is not None else None
+    if in_dim is None:
+        sess = onnx_session
+        if sess is None and onnx_path is not None:
+            from pathlib import Path
+
+            p = Path(onnx_path)
+            if p.exists():
+                try:
+                    import onnxruntime as ort  # type: ignore
+
+                    so = ort.SessionOptions()
+                    so.intra_op_num_threads = 1
+                    so.inter_op_num_threads = 1
+                    sess = ort.InferenceSession(str(p), sess_options=so, providers=["CPUExecutionProvider"])
+                except Exception:
+                    sess = None
+        if sess is not None:
+            try:
+                in_shape = sess.get_inputs()[0].shape
+                if isinstance(in_shape, (list, tuple)) and len(in_shape) >= 2 and isinstance(in_shape[-1], int):
+                    in_dim = int(in_shape[-1])
+            except Exception:
+                in_dim = None
+    if in_dim is not None:
+        sync_config_obs_schema_for_dim(config, in_dim)
+    return str(config.raw.get("obs_schema_version", "2.6.3")), in_dim
 
 
 def get_commander_extra_synergies(commander_state: Optional[Dict[str, Any]]) -> Optional[Dict[str, int]]:

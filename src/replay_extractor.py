@@ -406,16 +406,23 @@ def extract_from_video(
     output_bc_npz: Optional[Path] = None,
     commander_id: Optional[str] = None,
     gamma: float = 0.99,
+    onnx_path: Optional[Path] = None,
+    obs_schema_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Passively sample frames from an offline replay video (.mp4/.mkv/.avi) and extract trajectories."""
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
     import cv2  # type: ignore
     from src.cv_adapter import LiveGameTracker, MCGGCVAdapter
+    from src.state_schema import resolve_obs_schema_for_onnx
 
     if not video_path.exists():
         raise FileNotFoundError(f"Replay video not found: {video_path}")
 
     config = load_config(project_root / "configs" / "mcgg_config.json")
+    if obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(obs_schema_version)
+    elif onnx_path is not None:
+        resolve_obs_schema_for_onnx(onnx_path, config)
     adapter = MCGGCVAdapter(project_root=project_root, config=config)
     tracker = LiveGameTracker(config=config, roi_cfg=adapter.roi_cfg)
     if commander_id:

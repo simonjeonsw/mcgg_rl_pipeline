@@ -1832,16 +1832,16 @@
       },
       "skill_effect": {
         "kind": "shield",
-        "scale": 0.0,
-        "shield_pct": 0.0,
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
+        "scale": 0.0,
         "shield_flat": 400.0,
         "shield_flat_by_star": {
           "1": 400.0,
           "2": 650.0,
           "3": 1500.0
-        }
+        },
+        "shield_pct": 0.0
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -2309,10 +2309,9 @@
       },
       "skill_effect": {
         "kind": "single_burst",
-        "scale": 2.95,
-        "aspd_boost": 0.25,
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
+        "scale": 2.95,
         "scale_by_star": {
           "2": 3.15,
           "3": 4.1
@@ -2389,17 +2388,16 @@
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.35,
-        "heal_pct": 0.18,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.35,
         "scale_by_star": {
           "2": 2.45,
           "3": 3.3
         },
         "max_targets": 3,
-        "self_aspd_boost": 0.45,
-        "self_lifesteal_boost": 0.25
+        "self_aspd_boost": 0.65,
+        "self_lifesteal_boost": 0.05
       },
       "base_def": 36.0,
       "initial_mana": 50,
@@ -2865,14 +2863,13 @@
       },
       "skill_effect": {
         "kind": "single_burst",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
         "scale": 2.8,
-        "aspd_boost": 0.25,
         "scale_by_star": {
           "3": 3.21
         },
-        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)",
-        "damage_type": "physical",
-        "scaling_stat": "physical_atk"
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)"
       },
       "base_def": 24.0,
       "initial_mana": 40,
@@ -2943,19 +2940,19 @@
       },
       "skill_effect": {
         "kind": "shield",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
         "scale": 1.3,
-        "shield_pct": 1.0,
         "scale_by_star": {
           "2": 2.125,
           "3": 2.75
         },
+        "shield_basis": "atk",
+        "shield_pct": 1.0,
         "shield_pct_by_star": {
           "2": 1.4,
           "3": 1.8
-        },
-        "shield_basis": "atk",
-        "damage_type": "physical",
-        "scaling_stat": "physical_atk"
+        }
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -3112,10 +3109,9 @@
       },
       "skill_effect": {
         "kind": "single_burst",
-        "scale": 3.1,
-        "aspd_boost": 0.25,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 3.1,
         "scale_by_star": {
           "2": 3.35,
           "3": 5.4
@@ -3236,7 +3232,7 @@
       "mana_max": 30,
       "attack_range": 1,
       "attack_speed": 0.75,
-      "skill_name": "Armor",
+      "skill_name": "Heaven's Wheel Armor",
       "icon_path": "data/Hero_Images/Elza.png",
       "stat_screenshot": "data/unit_stats_by_name/3G_Elza.png",
       "hp_verified_from_ocr": true,
@@ -3271,14 +3267,15 @@
       },
       "skill_effect": {
         "kind": "shield",
-        "scale": 1.25,
-        "shield_pct": 0.22,
-        "damage_type": "magic",
-        "scaling_stat": "magic_atk",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.35,
         "scale_by_star": {
-          "2": 1.375,
-          "3": 2.125
-        }
+          "2": 1.65,
+          "3": 2.6
+        },
+        "shield_pct": 0.22,
+        "self_aspd_boost": 0.3
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -3397,7 +3394,7 @@
       "mana_max": 70,
       "attack_range": 1,
       "attack_speed": 0.65,
-      "skill_name": "Impact Wrench",
+      "skill_name": "ImPact Wrench",
       "icon_path": "data/Hero_Images/John.png",
       "stat_screenshot": "data/unit_stats_by_name/3G_John.png",
       "hp_verified_from_ocr": true,
@@ -3563,16 +3560,16 @@
       "stat_screenshot": "data/unit_stats_by_name/3G_Karina.png",
       "hp_verified_from_ocr": true,
       "skill_effect": {
-        "kind": "single_burst",
+        "kind": "aoe_dmg",
+        "damage_type": "magic",
+        "scaling_stat": "magic_atk",
         "scale": 2.8,
         "max_targets": 3,
         "scale_by_star": {
           "2": 3.88,
           "3": 4.39
         },
-        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)",
-        "damage_type": "magic",
-        "scaling_stat": "magic_atk"
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)"
       },
       "base_def": 36.0,
       "stats_by_star": {
@@ -4484,10 +4481,9 @@
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.85,
-        "shield_pct": 0.22,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.85,
         "scale_by_star": {
           "2": 3.05,
           "3": 5.2
@@ -4564,14 +4560,14 @@
       },
       "skill_effect": {
         "kind": "cc_burst",
-        "scale": 2.4,
-        "shield_pct": 0.15,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.4,
         "scale_by_star": {
           "2": 2.55,
           "3": 4.8
         },
+        "shield_pct": 0.15,
         "shield_pct_by_star": {
           "2": 0.15,
           "3": 0.25
@@ -4981,14 +4977,14 @@
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 1.25,
-        "max_targets": 3,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.95,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
-        }
+          "2": 2.5,
+          "3": 5.4
+        },
+        "max_targets": 4
       },
       "base_def": 36.0,
       "initial_mana": 50,
@@ -5238,10 +5234,9 @@
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.45,
-        "heal_pct": 0.18,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.45,
         "scale_by_star": {
           "2": 2.75,
           "3": 4.8
@@ -5328,14 +5323,14 @@
       },
       "skill_effect": {
         "kind": "cc_burst",
-        "scale": 3.55,
-        "stun_ticks": 2,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 3.55,
         "scale_by_star": {
           "2": 4.2,
           "3": 7.2
-        }
+        },
+        "stun_ticks": 2
       },
       "base_def": 24.0,
       "initial_mana": 40,
@@ -5410,14 +5405,19 @@
         }
       },
       "skill_effect": {
-        "kind": "shield",
-        "scale": 1.25,
-        "shield_pct": 0.22,
+        "kind": "cc_burst",
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.85,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
+          "2": 2.45,
+          "3": 5.2
+        },
+        "stun_ticks": 2,
+        "shield_pct": 0.15,
+        "shield_pct_by_star": {
+          "2": 0.25,
+          "3": 0.45
         }
       },
       "base_def": 36.0,
@@ -5461,7 +5461,7 @@
       "mana_max": 50,
       "attack_range": 1,
       "attack_speed": 0.75,
-      "skill_name": "' ' Cauterant Inferno",
+      "skill_name": "Cauterant Inferno",
       "icon_path": "data/Hero_Images/Thamuz.png",
       "stat_screenshot": "data/unit_stats_by_name/5G_Thamuz.png",
       "hp_verified_from_ocr": true,
@@ -5496,14 +5496,15 @@
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 1.25,
-        "max_targets": 3,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.8,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
-        }
+          "2": 2.35,
+          "3": 5.2
+        },
+        "max_targets": 3,
+        "self_aspd_boost": 0.55
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -6610,7 +6611,6 @@
       "id": "item_mana_cast",
       "name": "Spellblade Talisman",
       "category": "Magic Mana",
-      "atk_pct": 0.15,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.0,
@@ -6622,13 +6622,13 @@
       "preferred_synergies": [
         "mage",
         "stargazer"
-      ]
+      ],
+      "mag_atk_pct": 0.15
     },
     {
       "id": "item_lifesteal_crit",
       "name": "Haas' Fury",
       "category": "Physical Crit Lifesteal",
-      "atk_pct": 0.18,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.0,
@@ -6642,7 +6642,8 @@
         "weapon_master",
         "bruiser",
         "swiftblade"
-      ]
+      ],
+      "phys_atk_pct": 0.18
     }
   ],
   "card_effect_archetypes": {
@@ -7241,8 +7242,9 @@
       "upgrade_rounds": [
         2,
         7,
-        13
-      ]
+        14
+      ],
+      "upgrade_all_card_rounds": true
     },
     {
       "id": "zilong",
@@ -7265,7 +7267,7 @@
     "self_play_max_prep_steps": 14,
     "difficulty": "hard",
     "meta_comp_bot_ratio": 0.2857,
-    "fast_bot_vs_bot_combat": true
+    "fast_bot_vs_bot_combat": false
   },
   "training": {
     "obs_noise_dropout_prob": 0.0,
@@ -7308,7 +7310,6 @@
       "id": "item_ruby_scythe",
       "name": "Red Hood's Scythe",
       "category": "Commander Exclusive",
-      "atk_pct": 0.2,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.1,
@@ -7323,7 +7324,8 @@
       "mark_proc_interval_s": 2.0,
       "mark_proc_scale": 1.9,
       "on_cloak_revive_atk_pct": 0.45,
-      "obs_archetype_id": "item_phys_atk"
+      "obs_archetype_id": "item_phys_atk",
+      "hybrid_atk_pct": 0.2
     },
     {
       "id": "spell_fire_inspire",
@@ -7577,7 +7579,8 @@
       ],
       "owner_commander_id": "chou",
       "hybrid_atk_pct": 0.5,
-      "special_tag": "chous_sash"
+      "special_tag": "chous_sash",
+      "reference_only": true
     },
     {
       "id": "item_plunderers_claw",
@@ -7591,7 +7594,8 @@
       "preferred_role": "melee",
       "hybrid_atk_pct": 0.2,
       "hp_pct": 0.2,
-      "special_tag": "plunderers_claw"
+      "special_tag": "plunderers_claw",
+      "reference_only": true
     }
   ],
   "emblem_archetypes": [
@@ -7681,7 +7685,7 @@
       "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "curated",
-      "instant_free_rerolls": 9
+      "instant_free_rerolls": 5
     },
     {
       "id": "rock_solid",
@@ -8544,12 +8548,13 @@
       "id": "johnsons_power",
       "name": "Johnson's Power",
       "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "johnson",
-      "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.28,
-      "team_hp_bonus_pct": 0.2
+      "team_atk_bonus_pct": 0.12,
+      "team_hp_bonus_pct": 0.12,
+      "gold_gain": 8
     },
     {
       "id": "lunoxs_power",
@@ -8734,11 +8739,12 @@
       "id": "karinas_power",
       "name": "Karina's Power",
       "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "karina",
-      "obs_archetype_id": "economy",
-      "gold_gain": 6
+      "gold_gain": 6,
+      "team_aspd_bonus_pct": 0.14
     },
     {
       "id": "valirs_power",
@@ -8787,13 +8793,16 @@
       "gold_gain": 6
     },
     {
-      "id": "karinas_power_2",
+      "id": "karinas_power_shared",
       "name": "Karina's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "karina",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "karina",
+      "free_items": 1,
+      "team_atk_bonus_pct": 0.1,
+      "team_hp_bonus_pct": 0.08
     },
     {
       "id": "zilongs_power_2",
@@ -8814,13 +8823,17 @@
       "obs_archetype_id": "economy"
     },
     {
-      "id": "johnsons_power_2",
+      "id": "johnsons_power_shared",
       "name": "Johnson's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "johnson",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "johnson",
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 3,
+      "free_crystals": 1,
+      "gold_gain": 4
     },
     {
       "id": "lunoxs_power_shared",
@@ -8837,10 +8850,13 @@
       "id": "yu_zhongs_power",
       "name": "Yu Zhong's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "yu_zhong",
-      "obs_archetype_id": "economy"
+      "gold_gain": 12,
+      "free_items": 1,
+      "team_atk_bonus_pct": 0.08
     },
     {
       "id": "alices_power_shared",
@@ -8867,22 +8883,28 @@
       "free_heroes_cost_tier": 3
     },
     {
+      "id": "diggies_power_shared",
+      "name": "Diggie's Power",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "diggie",
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2,
+      "free_items": 1
+    },
+    {
       "id": "diggies_power",
       "name": "Diggie's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "exclusive_commander_id": "diggie",
-      "obs_archetype_id": "equipment"
-    },
-    {
-      "id": "diggies_power_2",
-      "name": "Diggie's Power",
-      "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "diggie",
-      "obs_archetype_id": "economy"
+      "gold_gain": 14,
+      "free_items": 1,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "vexanas_power",
@@ -8929,10 +8951,15 @@
       "id": "kaleas_power",
       "name": "Kalea's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "kalea",
-      "obs_archetype_id": "economy"
+      "random_gold_choices": [
+        21,
+        28,
+        35
+      ]
     },
     {
       "id": "alucards_power",
@@ -9004,28 +9031,36 @@
       "id": "odettes_power",
       "name": "Odette's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "exclusive_commander_id": "odette",
-      "obs_archetype_id": "economy"
-    },
-    {
-      "id": "odettes_power_2",
-      "name": "Odette's Power",
-      "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "odette",
-      "obs_archetype_id": "synergy"
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 4,
+      "exp_gain": 16,
+      "team_atk_bonus_pct": 0.08
+    },
+    {
+      "id": "odettes_power_shared",
+      "name": "Odette's Power",
+      "rarity": "orange",
+      "obs_archetype_id": "synergy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "odette",
+      "free_crystals": 1,
+      "team_atk_bonus_pct": 0.08,
+      "team_hp_bonus_pct": 0.08
     },
     {
       "id": "customize_recruitment_ii",
       "name": "Customize Recruitment II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "instant_free_rerolls": 6
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "instant_free_rerolls": 6,
+      "gold_gain": 4
     },
     {
       "id": "reinforcement",
@@ -9089,10 +9124,11 @@
       "id": "premium_client_i",
       "name": "Premium Client I",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "instant_free_rerolls": 6
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "instant_free_rerolls": 6,
+      "free_rerolls_per_round": 1
     },
     {
       "id": "adequate_stock",
@@ -9333,13 +9369,13 @@
       "free_heroes_cost_tier": 4
     },
     {
-      "id": "purest_power_i",
+      "id": "purest_power_ii",
       "name": "Purest Power II",
       "rarity": "purple",
-      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
-      "parse_status": "curated",
-      "team_atk_bonus_pct": 0.15
+      "parse_status": "parsed_verified",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.28
     },
     {
       "id": "forbidden_power",

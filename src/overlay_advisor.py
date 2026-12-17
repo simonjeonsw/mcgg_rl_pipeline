@@ -33,7 +33,7 @@ from src.state_schema import (
     compute_active_synergies,
     get_action_space_size,
     get_observation_size,
-    sync_config_obs_schema_for_dim,
+    resolve_obs_schema_for_onnx,
 )
 
 
@@ -89,8 +89,7 @@ def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Op
         exp_act = get_action_space_size(config)
         in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
         out_dim = out_shape[-1] if isinstance(out_shape, list) and len(out_shape) >= 2 else None
-        if isinstance(in_dim, int):
-            sync_config_obs_schema_for_dim(config, in_dim)
+        resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
         exp_obs = get_observation_size(config)
         if in_dim != exp_obs or out_dim != exp_act:
             return None, f"HEURISTIC (ONNX mismatch {in_dim}->{out_dim} != {exp_obs}->{exp_act})"

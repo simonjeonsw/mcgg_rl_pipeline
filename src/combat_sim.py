@@ -481,6 +481,7 @@ def _build_actors(
                         enh_left -= 1
                         mechanics_triggered.add("cmd_minotaur_enhance")
                     hp += float(it.get("hp_flat", 0.0)) * mult
+                    hp_pct_bonus += float(it.get("hp_pct", 0.0)) * mult
                     atk_pct_bonus += (float(it.get("atk_pct", 0.0)) + float(it.get("hybrid_atk_pct", 0.0))) * mult
                     phys_atk_pct_bonus += float(it.get("phys_atk_pct", 0.0)) * mult
                     mag_atk_pct_bonus += float(it.get("mag_atk_pct", 0.0)) * mult
@@ -801,10 +802,13 @@ def _build_actors(
             duelist = max(actors, key=lambda a: (a.star, a.atk))
             duelist.aspd = min(5.0, duelist.aspd * (1.0 + float(team_cmd_cfg.get("duel_aspd_bonus_pct", 1.0))))
             mechanics_triggered.add("cmd_ling_duel_ring")
-        elif cmd_st == "passive_faction_emblem_buff":
+        elif cmd_st in ("passive_odette_blessing", "passive_faction_emblem_buff"):
             chosen_syn = str(team_cmd_cfg.get("_runtime_odette_synergy", ""))
-            atk_b = float(team_cmd_cfg.get("ally_atk_pct", 0.12))
-            hp_b = float(team_cmd_cfg.get("ally_hp_pct", 0.10))
+            syn_c = syn_counts.get(chosen_syn, 0) if chosen_syn else 0
+            per_cnt_atk = float(team_cmd_cfg.get("atk_pct_per_count", 0.025))
+            per_cnt_hp = float(team_cmd_cfg.get("hp_pct_per_count", 0.025))
+            atk_b = float(team_cmd_cfg.get("ally_atk_pct", 0.08)) + per_cnt_atk * syn_c
+            hp_b = float(team_cmd_cfg.get("ally_hp_pct", 0.08)) + per_cnt_hp * syn_c
             buffed = False
             for a in actors:
                 if not chosen_syn or chosen_syn in a.synergies:
@@ -816,7 +820,7 @@ def _build_actors(
                     buffed = True
             if buffed:
                 mechanics_triggered.add("cmd_odette_blessing")
-        elif cmd_st == "passive_role_synergy_buff":
+        elif cmd_st in ("passive_einherjar_synergy", "passive_role_synergy_buff"):
             ein_aspd = float(team_cmd_cfg.get("einherjar_aspd_pct", 0.16))
             ein_sh = float(team_cmd_cfg.get("einherjar_shield_pct", 0.12))
             for a in actors:
@@ -1056,10 +1060,11 @@ def _apply_start_of_combat_mechanics(
         if isinstance(adj_cfg, dict):
             pattern = str(adj_cfg.get("pattern", "adjacent")).lower()
             sh_pct = float(adj_cfg.get("shield_pct", 0.0))
+            sh_flat = float(adj_cfg.get("shield_flat", 0.0))
             atk_p = float(adj_cfg.get("atk_pct", 0.0))
             aspd_p = float(adj_cfg.get("aspd_pct", 0.0))
             def_f = float(adj_cfg.get("def_flat", 0.0))
-            mana_b = float(adj_cfg.get("mana_bonus", 0.0))
+            mana_b = float(adj_cfg.get("mana_bonus", adj_cfg.get("mana_flat", 0.0)))
             include_self = bool(adj_cfg.get("include_self", False))
             buffed_any = False
             for ally in team_actors:
@@ -1074,6 +1079,8 @@ def _apply_start_of_combat_mechanics(
                             continue
                 if sh_pct > 0.0:
                     ally.shield_hp += ally.max_hp * sh_pct
+                if sh_flat > 0.0:
+                    ally.shield_hp += sh_flat
                 if atk_p > 0.0:
                     ally.physical_atk *= (1.0 + atk_p)
                     ally.magic_atk *= (1.0 + atk_p)
@@ -1576,7 +1583,7 @@ def resolve_spatial_combat_detailed(
                             if lt.hp > 0:
                                 _apply_commander_damage(t_idx, lt, laser_dmg, elapsed_s)
                         mechanics_triggered.add("cmd_layla_laser")
-            elif t_st == "passive_mana_shield_pulse":
+            elif t_st in ("combat_love_protection", "passive_mana_shield_pulse"):
                 ally_list = p_alive if t_idx == 0 else e_alive
                 if ally_list:
                     angela_timers[t_idx] -= dt
@@ -1730,7 +1737,8 @@ def resolve_spatial_combat_detailed(
                         act.invuln_ticks_left = max(act.invuln_ticks_left, int(eff["invuln_ticks"]))
                     if float(eff.get("debuff_aspd_pct", 0.0)) > 0.0:
                         target.aspd_debuff_pct = min(0.65, max(target.aspd_debuff_pct, float(eff["debuff_aspd_pct"])))
-                        target.aspd_debuff_ticks_left = max(target.aspd_debuff_ticks_left, int(eff.get("debuff_ticks", 6)))
+                        d_ticks = int(eff.get("debuff_aspd_ticks", eff.get("debuff_ticks", 6)))
+                        target.aspd_debuff_ticks_left = max(target.aspd_debuff_ticks_left, d_ticks)
                         mechanics_triggered.add("skill_debuff_aspd")
 
                     # Shield grant (either kind == 'shield' OR hybrid cc_burst + shield like Lita)
@@ -1814,7 +1822,7 @@ def resolve_spatial_combat_detailed(
                         for vt in opp_v[:3]:
                             _apply_damage(act, vt, act.physical_atk * act.lunar_longbow_volley_pct, elapsed_s, allow_followup=False, damage_type="physical")
                     t_cmd_act = cmd_cfgs[act.team]
-                    if str(t_cmd_act.get("skill_type", "")) == "passive_archer_volley":
+                    if str(t_cmd_act.get("skill_type", "")) in ("combat_lunar_longbow", "passive_archer_volley"):
                         miya_attack_counters[act.team] += 1
                         volley_n = max(1, int(t_cmd_act.get("volley_every_n_attacks", 6)))
                         if miya_attack_counters[act.team] % volley_n == 0:

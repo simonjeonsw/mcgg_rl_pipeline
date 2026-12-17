@@ -1,7 +1,7 @@
 ================================================================================
-MCGG RL PIPELINE v2.8.0 / v3.0-PREP FULL CODE & DB BUNDLE
-Generated UTC: 2026-12-17 07:14:59 UTC
-Frozen Invariants: schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=186/212
+MCGG RL PIPELINE v2.8.1 (v3.0-READY GOLDEN FREEZE) FULL CODE & DB BUNDLE
+Generated UTC: 2026-12-17 07:49:40 UTC
+Frozen Invariants: schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212
 Files Included: 38
 ================================================================================
 
@@ -1841,16 +1841,16 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "shield",
-        "scale": 0.0,
-        "shield_pct": 0.0,
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
+        "scale": 0.0,
         "shield_flat": 400.0,
         "shield_flat_by_star": {
           "1": 400.0,
           "2": 650.0,
           "3": 1500.0
-        }
+        },
+        "shield_pct": 0.0
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -2318,10 +2318,9 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "single_burst",
-        "scale": 2.95,
-        "aspd_boost": 0.25,
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
+        "scale": 2.95,
         "scale_by_star": {
           "2": 3.15,
           "3": 4.1
@@ -2398,17 +2397,16 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.35,
-        "heal_pct": 0.18,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.35,
         "scale_by_star": {
           "2": 2.45,
           "3": 3.3
         },
         "max_targets": 3,
-        "self_aspd_boost": 0.45,
-        "self_lifesteal_boost": 0.25
+        "self_aspd_boost": 0.65,
+        "self_lifesteal_boost": 0.05
       },
       "base_def": 36.0,
       "initial_mana": 50,
@@ -2874,14 +2872,13 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "single_burst",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
         "scale": 2.8,
-        "aspd_boost": 0.25,
         "scale_by_star": {
           "3": 3.21
         },
-        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)",
-        "damage_type": "physical",
-        "scaling_stat": "physical_atk"
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)"
       },
       "base_def": 24.0,
       "initial_mana": 40,
@@ -2952,19 +2949,19 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "shield",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
         "scale": 1.3,
-        "shield_pct": 1.0,
         "scale_by_star": {
           "2": 2.125,
           "3": 2.75
         },
+        "shield_basis": "atk",
+        "shield_pct": 1.0,
         "shield_pct_by_star": {
           "2": 1.4,
           "3": 1.8
-        },
-        "shield_basis": "atk",
-        "damage_type": "physical",
-        "scaling_stat": "physical_atk"
+        }
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -3121,10 +3118,9 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "single_burst",
-        "scale": 3.1,
-        "aspd_boost": 0.25,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 3.1,
         "scale_by_star": {
           "2": 3.35,
           "3": 5.4
@@ -3245,7 +3241,7 @@ Files Included: 38
       "mana_max": 30,
       "attack_range": 1,
       "attack_speed": 0.75,
-      "skill_name": "Armor",
+      "skill_name": "Heaven's Wheel Armor",
       "icon_path": "data/Hero_Images/Elza.png",
       "stat_screenshot": "data/unit_stats_by_name/3G_Elza.png",
       "hp_verified_from_ocr": true,
@@ -3280,14 +3276,15 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "shield",
-        "scale": 1.25,
-        "shield_pct": 0.22,
-        "damage_type": "magic",
-        "scaling_stat": "magic_atk",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.35,
         "scale_by_star": {
-          "2": 1.375,
-          "3": 2.125
-        }
+          "2": 1.65,
+          "3": 2.6
+        },
+        "shield_pct": 0.22,
+        "self_aspd_boost": 0.3
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -3406,7 +3403,7 @@ Files Included: 38
       "mana_max": 70,
       "attack_range": 1,
       "attack_speed": 0.65,
-      "skill_name": "Impact Wrench",
+      "skill_name": "ImPact Wrench",
       "icon_path": "data/Hero_Images/John.png",
       "stat_screenshot": "data/unit_stats_by_name/3G_John.png",
       "hp_verified_from_ocr": true,
@@ -3572,16 +3569,16 @@ Files Included: 38
       "stat_screenshot": "data/unit_stats_by_name/3G_Karina.png",
       "hp_verified_from_ocr": true,
       "skill_effect": {
-        "kind": "single_burst",
+        "kind": "aoe_dmg",
+        "damage_type": "magic",
+        "scaling_stat": "magic_atk",
         "scale": 2.8,
         "max_targets": 3,
         "scale_by_star": {
           "2": 3.88,
           "3": 4.39
         },
-        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)",
-        "damage_type": "magic",
-        "scaling_stat": "magic_atk"
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)"
       },
       "base_def": 36.0,
       "stats_by_star": {
@@ -4493,10 +4490,9 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.85,
-        "shield_pct": 0.22,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.85,
         "scale_by_star": {
           "2": 3.05,
           "3": 5.2
@@ -4573,14 +4569,14 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "cc_burst",
-        "scale": 2.4,
-        "shield_pct": 0.15,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.4,
         "scale_by_star": {
           "2": 2.55,
           "3": 4.8
         },
+        "shield_pct": 0.15,
         "shield_pct_by_star": {
           "2": 0.15,
           "3": 0.25
@@ -4990,14 +4986,14 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 1.25,
-        "max_targets": 3,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.95,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
-        }
+          "2": 2.5,
+          "3": 5.4
+        },
+        "max_targets": 4
       },
       "base_def": 36.0,
       "initial_mana": 50,
@@ -5247,10 +5243,9 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 2.45,
-        "heal_pct": 0.18,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 2.45,
         "scale_by_star": {
           "2": 2.75,
           "3": 4.8
@@ -5337,14 +5332,14 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "cc_burst",
-        "scale": 3.55,
-        "stun_ticks": 2,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 3.55,
         "scale_by_star": {
           "2": 4.2,
           "3": 7.2
-        }
+        },
+        "stun_ticks": 2
       },
       "base_def": 24.0,
       "initial_mana": 40,
@@ -5419,14 +5414,19 @@ Files Included: 38
         }
       },
       "skill_effect": {
-        "kind": "shield",
-        "scale": 1.25,
-        "shield_pct": 0.22,
+        "kind": "cc_burst",
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.85,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
+          "2": 2.45,
+          "3": 5.2
+        },
+        "stun_ticks": 2,
+        "shield_pct": 0.15,
+        "shield_pct_by_star": {
+          "2": 0.25,
+          "3": 0.45
         }
       },
       "base_def": 36.0,
@@ -5470,7 +5470,7 @@ Files Included: 38
       "mana_max": 50,
       "attack_range": 1,
       "attack_speed": 0.75,
-      "skill_name": "' ' Cauterant Inferno",
+      "skill_name": "Cauterant Inferno",
       "icon_path": "data/Hero_Images/Thamuz.png",
       "stat_screenshot": "data/unit_stats_by_name/5G_Thamuz.png",
       "hp_verified_from_ocr": true,
@@ -5505,14 +5505,15 @@ Files Included: 38
       },
       "skill_effect": {
         "kind": "aoe_dmg",
-        "scale": 1.25,
-        "max_targets": 3,
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
+        "scale": 1.8,
         "scale_by_star": {
-          "2": 1.475,
-          "3": 3.125
-        }
+          "2": 2.35,
+          "3": 5.2
+        },
+        "max_targets": 3,
+        "self_aspd_boost": 0.55
       },
       "base_def": 36.0,
       "initial_mana": 30,
@@ -6619,7 +6620,6 @@ Files Included: 38
       "id": "item_mana_cast",
       "name": "Spellblade Talisman",
       "category": "Magic Mana",
-      "atk_pct": 0.15,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.0,
@@ -6631,13 +6631,13 @@ Files Included: 38
       "preferred_synergies": [
         "mage",
         "stargazer"
-      ]
+      ],
+      "mag_atk_pct": 0.15
     },
     {
       "id": "item_lifesteal_crit",
       "name": "Haas' Fury",
       "category": "Physical Crit Lifesteal",
-      "atk_pct": 0.18,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.0,
@@ -6651,7 +6651,8 @@ Files Included: 38
         "weapon_master",
         "bruiser",
         "swiftblade"
-      ]
+      ],
+      "phys_atk_pct": 0.18
     }
   ],
   "card_effect_archetypes": {
@@ -7250,8 +7251,9 @@ Files Included: 38
       "upgrade_rounds": [
         2,
         7,
-        13
-      ]
+        14
+      ],
+      "upgrade_all_card_rounds": true
     },
     {
       "id": "zilong",
@@ -7274,7 +7276,7 @@ Files Included: 38
     "self_play_max_prep_steps": 14,
     "difficulty": "hard",
     "meta_comp_bot_ratio": 0.2857,
-    "fast_bot_vs_bot_combat": true
+    "fast_bot_vs_bot_combat": false
   },
   "training": {
     "obs_noise_dropout_prob": 0.0,
@@ -7317,7 +7319,6 @@ Files Included: 38
       "id": "item_ruby_scythe",
       "name": "Red Hood's Scythe",
       "category": "Commander Exclusive",
-      "atk_pct": 0.2,
       "hp_flat": 0.0,
       "def_flat": 0.0,
       "aspd_pct": 0.1,
@@ -7332,7 +7333,8 @@ Files Included: 38
       "mark_proc_interval_s": 2.0,
       "mark_proc_scale": 1.9,
       "on_cloak_revive_atk_pct": 0.45,
-      "obs_archetype_id": "item_phys_atk"
+      "obs_archetype_id": "item_phys_atk",
+      "hybrid_atk_pct": 0.2
     },
     {
       "id": "spell_fire_inspire",
@@ -7586,7 +7588,8 @@ Files Included: 38
       ],
       "owner_commander_id": "chou",
       "hybrid_atk_pct": 0.5,
-      "special_tag": "chous_sash"
+      "special_tag": "chous_sash",
+      "reference_only": true
     },
     {
       "id": "item_plunderers_claw",
@@ -7600,7 +7603,8 @@ Files Included: 38
       "preferred_role": "melee",
       "hybrid_atk_pct": 0.2,
       "hp_pct": 0.2,
-      "special_tag": "plunderers_claw"
+      "special_tag": "plunderers_claw",
+      "reference_only": true
     }
   ],
   "emblem_archetypes": [
@@ -7690,7 +7694,7 @@ Files Included: 38
       "obs_archetype_id": "economy",
       "sim_enabled": true,
       "parse_status": "curated",
-      "instant_free_rerolls": 9
+      "instant_free_rerolls": 5
     },
     {
       "id": "rock_solid",
@@ -8553,12 +8557,13 @@ Files Included: 38
       "id": "johnsons_power",
       "name": "Johnson's Power",
       "rarity": "orange",
+      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "johnson",
-      "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.28,
-      "team_hp_bonus_pct": 0.2
+      "team_atk_bonus_pct": 0.12,
+      "team_hp_bonus_pct": 0.12,
+      "gold_gain": 8
     },
     {
       "id": "lunoxs_power",
@@ -8743,11 +8748,12 @@ Files Included: 38
       "id": "karinas_power",
       "name": "Karina's Power",
       "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "combat_buff",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "karina",
-      "obs_archetype_id": "economy",
-      "gold_gain": 6
+      "gold_gain": 6,
+      "team_aspd_bonus_pct": 0.14
     },
     {
       "id": "valirs_power",
@@ -8796,13 +8802,16 @@ Files Included: 38
       "gold_gain": 6
     },
     {
-      "id": "karinas_power_2",
+      "id": "karinas_power_shared",
       "name": "Karina's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "karina",
-      "obs_archetype_id": "equipment"
+      "obs_archetype_id": "equipment",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "karina",
+      "free_items": 1,
+      "team_atk_bonus_pct": 0.1,
+      "team_hp_bonus_pct": 0.08
     },
     {
       "id": "zilongs_power_2",
@@ -8823,13 +8832,17 @@ Files Included: 38
       "obs_archetype_id": "economy"
     },
     {
-      "id": "johnsons_power_2",
+      "id": "johnsons_power_shared",
       "name": "Johnson's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "commander_exclusive",
-      "exclusive_commander_id": "johnson",
-      "obs_archetype_id": "economy"
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "johnson",
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 3,
+      "free_crystals": 1,
+      "gold_gain": 4
     },
     {
       "id": "lunoxs_power_shared",
@@ -8846,10 +8859,13 @@ Files Included: 38
       "id": "yu_zhongs_power",
       "name": "Yu Zhong's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "yu_zhong",
-      "obs_archetype_id": "economy"
+      "gold_gain": 12,
+      "free_items": 1,
+      "team_atk_bonus_pct": 0.08
     },
     {
       "id": "alices_power_shared",
@@ -8876,22 +8892,28 @@ Files Included: 38
       "free_heroes_cost_tier": 3
     },
     {
+      "id": "diggies_power_shared",
+      "name": "Diggie's Power",
+      "rarity": "orange",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "diggie",
+      "gold_gain": 8,
+      "gold_per_round_bonus": 2,
+      "free_items": 1
+    },
+    {
       "id": "diggies_power",
       "name": "Diggie's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "exclusive_commander_id": "diggie",
-      "obs_archetype_id": "equipment"
-    },
-    {
-      "id": "diggies_power_2",
-      "name": "Diggie's Power",
-      "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "diggie",
-      "obs_archetype_id": "economy"
+      "gold_gain": 14,
+      "free_items": 1,
+      "gold_per_round_bonus": 2
     },
     {
       "id": "vexanas_power",
@@ -8938,10 +8960,15 @@ Files Included: 38
       "id": "kaleas_power",
       "name": "Kalea's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
+      "obs_archetype_id": "economy",
+      "sim_enabled": true,
+      "parse_status": "commander_exclusive",
       "exclusive_commander_id": "kalea",
-      "obs_archetype_id": "economy"
+      "random_gold_choices": [
+        21,
+        28,
+        35
+      ]
     },
     {
       "id": "alucards_power",
@@ -9013,28 +9040,36 @@ Files Included: 38
       "id": "odettes_power",
       "name": "Odette's Power",
       "rarity": "orange",
-      "sim_enabled": false,
-      "parse_status": "unmodeled",
-      "exclusive_commander_id": "odette",
-      "obs_archetype_id": "economy"
-    },
-    {
-      "id": "odettes_power_2",
-      "name": "Odette's Power",
-      "rarity": "orange",
-      "sim_enabled": false,
+      "obs_archetype_id": "hero_recruit",
+      "sim_enabled": true,
       "parse_status": "commander_exclusive",
       "exclusive_commander_id": "odette",
-      "obs_archetype_id": "synergy"
+      "free_heroes_count": 1,
+      "free_heroes_cost_tier": 4,
+      "exp_gain": 16,
+      "team_atk_bonus_pct": 0.08
+    },
+    {
+      "id": "odettes_power_shared",
+      "name": "Odette's Power",
+      "rarity": "orange",
+      "obs_archetype_id": "synergy",
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "exclude_commander_id": "odette",
+      "free_crystals": 1,
+      "team_atk_bonus_pct": 0.08,
+      "team_hp_bonus_pct": 0.08
     },
     {
       "id": "customize_recruitment_ii",
       "name": "Customize Recruitment II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "instant_free_rerolls": 6
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "instant_free_rerolls": 6,
+      "gold_gain": 4
     },
     {
       "id": "reinforcement",
@@ -9098,10 +9133,11 @@ Files Included: 38
       "id": "premium_client_i",
       "name": "Premium Client I",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "economy",
-      "instant_free_rerolls": 6
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "instant_free_rerolls": 6,
+      "free_rerolls_per_round": 1
     },
     {
       "id": "adequate_stock",
@@ -9342,13 +9378,13 @@ Files Included: 38
       "free_heroes_cost_tier": 4
     },
     {
-      "id": "purest_power_i",
+      "id": "purest_power_ii",
       "name": "Purest Power II",
       "rarity": "purple",
-      "obs_archetype_id": "combat_buff",
       "sim_enabled": true,
-      "parse_status": "curated",
-      "team_atk_bonus_pct": 0.15
+      "parse_status": "parsed_verified",
+      "obs_archetype_id": "combat_buff",
+      "team_atk_bonus_pct": 0.28
     },
     {
       "id": "forbidden_power",
@@ -17302,7 +17338,7 @@ Files Included: 38
     "rarity": "orange",
     "card_name": "Karina's Power",
     "effect_text": "Gain 6 Gold. Twinblades gain 40% ATK Speed. (Exclusive to commander Karina)",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "combat_buff",
     "source_image": "GoGoCards\\Orange_Cards\\K-021.png",
     "column_index": 1,
     "raw_ocr": "Karina's Power\nGain 6 Gold.\nTwinblades gain 40%\nATK Speed.\n(Exclusive to",
@@ -17382,7 +17418,7 @@ Files Included: 38
     "rarity": "orange",
     "card_name": "Johnson's Power",
     "effect_text": "Open Johnson's Skill Shop to pick a Johnny (3-Gold Hero) with 2 random Synergies. All future Johnnies in regular Shop refreshes will have those same Synergies.",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-023.png",
     "column_index": 1,
     "raw_ocr": "-Johnson's Power\nOpen Johnson's Skill Shop to\npick a Johnny (3-Gold Hero)\nwith 2 random Synergies. All\nfuture Johnnies in regular\nShop refreshes will have those\nsame Synergies.",
@@ -17432,7 +17468,7 @@ Files Included: 38
     "rarity": "orange",
     "card_name": "Diggie's Power",
     "effect_text": "Summon an Alarm Chest. Gain 15 Time Point(s each round, and 10 extra Point(s upon victory. Each time the Chest roaches certain Points, it grants rewards and then upgrades to a higher rarity.",
-    "parsed_effect_type": "equipment",
+    "parsed_effect_type": "economy",
     "source_image": "GoGoCards\\Orange_Cards\\K-024.png",
     "column_index": 2,
     "raw_ocr": "Diggie's Power\nSummon an Alarm Chest. Gain 15\nTime Point(s each round, and 10\nextra Point(s upon victory. Each\ntime the Chest roaches certain\nPoints, it grants rewards and then\nupgrades to a higher rarity.",
@@ -17572,7 +17608,7 @@ Files Included: 38
     "rarity": "orange",
     "card_name": "Odette's Power",
     "effect_text": "Obtain Chosen Svnerqv Heroes: 4-Gold Hero xl, and Commander Lv.8. (Commander Odette Only)",
-    "parsed_effect_type": "economy",
+    "parsed_effect_type": "hero_recruit",
     "source_image": "GoGoCards\\Orange_Cards\\K-027.png",
     "column_index": 4,
     "raw_ocr": "Odette's Power\nObtain Chosen Svnerqv\nHeroes: 4-Gold Hero xl, and\nCommander Lv.8.\n(Commander Odette Only)",
@@ -20539,7 +20575,49 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "obs_archetype_id": "economy",
         "sim_enabled": True,
         "parse_status": "curated",
-        "instant_free_rerolls": 9,
+        "instant_free_rerolls": 5,
+    },
+    ("purple", "customize_recruitment_ii"): {
+        "id": "customize_recruitment_ii",
+        "name": "Customize Recruitment II",
+        "rarity": "purple",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "instant_free_rerolls": 6,
+        "gold_gain": 4,
+    },
+    ("purple", "premium_client_i"): {
+        "id": "premium_client_i",
+        "name": "Premium Client I",
+        "rarity": "purple",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "instant_free_rerolls": 6,
+        "free_rerolls_per_round": 1,
+    },
+    ("orange", "yu_zhongs_power"): {
+        "id": "yu_zhongs_power",
+        "name": "Yu Zhong's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "yu_zhong",
+        "gold_gain": 12,
+        "free_items": 1,
+        "team_atk_bonus_pct": 0.08,
+    },
+    ("orange", "kaleas_power"): {
+        "id": "kaleas_power",
+        "name": "Kalea's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "kalea",
+        "random_gold_choices": [21, 28, 35],
     },
     ("blue", "excellent_recruit"): {
         "id": "excellent_recruit",
@@ -20901,6 +20979,54 @@ CURATED_EXCLUSIVE_POWER_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "gold_gain": 8,
         "gold_per_round_bonus": 2,
     },
+    ("orange", "johnsons_power"): {
+        "id": "johnsons_power",
+        "name": "Johnson's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "johnson",
+        "team_atk_bonus_pct": 0.12,
+        "team_hp_bonus_pct": 0.12,
+        "gold_gain": 8,
+    },
+    ("orange", "karinas_power"): {
+        "id": "karinas_power",
+        "name": "Karina's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "combat_buff",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "karina",
+        "gold_gain": 6,
+        "team_aspd_bonus_pct": 0.14,
+    },
+    ("orange", "diggies_power"): {
+        "id": "diggies_power",
+        "name": "Diggie's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "diggie",
+        "gold_gain": 14,
+        "free_items": 1,
+        "gold_per_round_bonus": 2,
+    },
+    ("orange", "odettes_power"): {
+        "id": "odettes_power",
+        "name": "Odette's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "commander_exclusive",
+        "exclusive_commander_id": "odette",
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 4,
+        "exp_gain": 16,
+        "team_atk_bonus_pct": 0.08,
+    },
 }
 
 CURATED_SHARED_POWER_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
@@ -20938,6 +21064,55 @@ CURATED_SHARED_POWER_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "exclude_commander_id": "ruby",
         "free_items": 2,
         "team_lifesteal_bonus_pct": 0.06,
+    },
+    ("orange", "johnsons_power"): {
+        "id": "johnsons_power_shared",
+        "name": "Johnson's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "hero_recruit",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "johnson",
+        "free_heroes_count": 1,
+        "free_heroes_cost_tier": 3,
+        "free_crystals": 1,
+        "gold_gain": 4,
+    },
+    ("orange", "karinas_power"): {
+        "id": "karinas_power_shared",
+        "name": "Karina's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "equipment",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "karina",
+        "free_items": 1,
+        "team_atk_bonus_pct": 0.10,
+        "team_hp_bonus_pct": 0.08,
+    },
+    ("orange", "diggies_power"): {
+        "id": "diggies_power_shared",
+        "name": "Diggie's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "economy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "diggie",
+        "gold_gain": 8,
+        "gold_per_round_bonus": 2,
+        "free_items": 1,
+    },
+    ("orange", "odettes_power"): {
+        "id": "odettes_power_shared",
+        "name": "Odette's Power",
+        "rarity": "orange",
+        "obs_archetype_id": "synergy",
+        "sim_enabled": True,
+        "parse_status": "curated",
+        "exclude_commander_id": "odette",
+        "free_crystals": 1,
+        "team_atk_bonus_pct": 0.08,
+        "team_hp_bonus_pct": 0.08,
     },
 }
 
@@ -21501,7 +21676,7 @@ def sync_cards_catalog(project_root: Path, from_csv: bool = False) -> Dict[str, 
             se["scale_by_star"] = {"2": 2.125, "3": 2.75}
             se["shield_pct_by_star"] = {"2": 1.40, "3": 1.80}
         elif uid == "rithe":
-            se = u.setdefault("skill_effect", {"kind": "atk_buff", "scale": 2.8, "aspd_boost": 0.25})
+            se = u.setdefault("skill_effect", {"kind": "single_burst", "scale": 2.8})
             se["scale_by_star"] = {"3": 3.21}
             se["scale_normalization_note"] = "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)"
 
@@ -22180,7 +22355,8 @@ NEW_COMMANDER_ARCHETYPES: List[Dict[str, Any]] = [
         "name": "Yu Zhong",
         "is_active": False,
         "skill_type": "passive_card_tier_upgrade",
-        "upgrade_rounds": [2, 7, 13],
+        "upgrade_all_card_rounds": True,
+        "upgrade_rounds": [2, 7, 14],
     },
     {
         "id": "zilong",
@@ -22255,6 +22431,7 @@ NEW_EXCLUSIVE_ITEMS: List[Dict[str, Any]] = [
         "owner_commander_id": "chou",
         "hybrid_atk_pct": 0.50,
         "special_tag": "chous_sash",
+        "reference_only": True,
     },
     {
         "id": "item_plunderers_claw",
@@ -22266,6 +22443,7 @@ NEW_EXCLUSIVE_ITEMS: List[Dict[str, Any]] = [
         "hybrid_atk_pct": 0.20,
         "hp_pct": 0.20,
         "special_tag": "plunderers_claw",
+        "reference_only": True,
     },
 ]
 
@@ -22434,8 +22612,8 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "scale": 2.35,
         "scale_by_star": {"2": 2.45, "3": 3.30},
         "max_targets": 3,
-        "self_aspd_boost": 0.45,
-        "self_lifesteal_boost": 0.25,
+        "self_aspd_boost": 0.65,
+        "self_lifesteal_boost": 0.05,
     },
     "natsu": {
         "kind": "aoe_dmg",
@@ -22490,13 +22668,51 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "scale_by_star": {"2": 4.20, "3": 7.20},
         "stun_ticks": 2,
     },
-    # Preserve calibrated v2.7.8 balance patch heroes explicitly
+    # Preserve calibrated v2.7.8 balance patch heroes & v2.8.1 5G/fighter fixes explicitly
     "karina": {
-        "kind": "single_burst",
+        "kind": "aoe_dmg",
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
         "scale": 2.80,
+        "max_targets": 3,
         "scale_by_star": {"2": 3.88, "3": 4.39},
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)",
+    },
+    "elza": {
+        "kind": "shield",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.35,
+        "scale_by_star": {"2": 1.65, "3": 2.60},
+        "shield_pct": 0.22,
+        "self_aspd_boost": 0.30,
+    },
+    "thamuz": {
+        "kind": "aoe_dmg",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.80,
+        "scale_by_star": {"2": 2.35, "3": 5.20},
+        "max_targets": 3,
+        "self_aspd_boost": 0.55,
+    },
+    "fanny": {
+        "kind": "aoe_dmg",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.95,
+        "scale_by_star": {"2": 2.50, "3": 5.40},
+        "max_targets": 4,
+    },
+    "terizla": {
+        "kind": "cc_burst",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.85,
+        "scale_by_star": {"2": 2.45, "3": 5.20},
+        "stun_ticks": 2,
+        "shield_pct": 0.15,
+        "shield_pct_by_star": {"2": 0.25, "3": 0.45},
     },
     "aldous": {
         "kind": "shield",
@@ -22513,7 +22729,8 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
         "scale": 2.80,
-        "scale_by_star": {"2": 2.80, "3": 3.21},
+        "scale_by_star": {"3": 3.21},
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)",
     },
 }
 
@@ -22706,8 +22923,16 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
             it["mag_atk_pct"] = it.pop("atk_pct")
         elif iid == "item_hybrid_aspd" and "atk_pct" in it:
             it["hybrid_atk_pct"] = it.pop("atk_pct")
+        elif iid == "item_mana_cast" and "atk_pct" in it:
+            it["mag_atk_pct"] = it.pop("atk_pct")
+        elif iid == "item_lifesteal_crit" and "atk_pct" in it:
+            it["phys_atk_pct"] = it.pop("atk_pct")
+    for ex_it in cfg.get("exclusive_items", []):
+        if str(ex_it.get("id", "")) == "item_ruby_scythe" and "atk_pct" in ex_it:
+            ex_it["hybrid_atk_pct"] = ex_it.pop("atk_pct")
 
-    # Task 1.3: Sync cleaned unit descriptions, curated skills, damage_type, scaling_stat, scale_by_star & adjacent buffs
+    # Task 1.3: Sync cleaned unit descriptions, curated skills (rebuilt cleanly with zero stale keys),
+    # damage_type, scaling_stat, scale_by_star & adjacent buffs
     units_updated = 0
     for u in cfg.get("units", []):
         uid = str(u["id"])
@@ -22716,14 +22941,17 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
             for f in ("skill_title", "skill_description", "skill_attributes_raw"):
                 if f in db_u:
                     u[f] = db_u[f]
+            if db_u.get("skill_title"):
+                u["skill_name"] = str(db_u["skill_title"]).strip()
             if isinstance(db_u.get("stats_by_star"), dict):
                 # Preserve 3★ initial_mana / mana_max overrides cleanly
                 u["stats_by_star"] = db_u["stats_by_star"]
 
-        se = dict(u.get("skill_effect", {}))
         if uid in CURATED_SKILL_OVERRIDES:
-            se.update(CURATED_SKILL_OVERRIDES[uid])
+            # Rebuild cleanly from curated spec so stale legacy keys (shield_pct/aspd_boost/heal_pct) never leak
+            se = dict(CURATED_SKILL_OVERRIDES[uid])
         else:
+            se = dict(u.get("skill_effect", {}))
             desc = str(u.get("skill_description", ""))
             attrs = [str(x) for x in (u.get("skill_attributes_raw") or [])]
             dmg_t, scal_s = _infer_damage_and_scaling(desc, attrs, str(se.get("kind", "single_burst")))
@@ -22734,8 +22962,6 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
                 sbs = _extract_star_ratios(attrs, base_s, int(u.get("cost", 1)))
                 if sbs:
                     se["scale_by_star"] = sbs
-        if uid == "rithe":
-            se["scale_by_star"] = {"3": 3.21}
         u["skill_effect"] = se
 
         if uid in START_ADJACENT_BUFFS:
@@ -22759,9 +22985,7 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
     cfg.setdefault("training", {})["structured_obs_dropout"] = float(
         cfg.get("training", {}).get("structured_obs_dropout", 0.0)
     )
-    cfg.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = bool(
-        cfg.get("lobby_bots", {}).get("fast_bot_vs_bot_combat", True)
-    )
+    cfg.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
 
     # Relativize all hardcoded Windows absolute paths across mcgg_config.json
     cfg = _relativize_obj(cfg)
@@ -23632,28 +23856,44 @@ def can_use_commander_skill(state: GameState, config: MCGGConfig) -> bool:
             if u.unit_id in unit_map
         )
     if stype == "active_abyss_pair_upgrade":
-        all_u = list(state.board) + [b for b in state.bench if b is not None]
-        pair_counts: Dict[tuple[str, int], int] = {}
-        for u in all_u:
-            if u.star < 3:
-                k = (u.unit_id, u.star)
-                pair_counts[k] = pair_counts.get(k, 0) + 1
-        return any(cnt >= 2 for cnt in pair_counts.values())
-    if stype == "active_johnny_recruit":
-        return (
-            not bool(state.commander_state.get("johnny_recruited", False))
-            and state.gold >= int(cmd_def.get("recruit_cost", 4))
+        used_uids = set(state.commander_state.get("brody_used_uids", []))
+        cnt_1s: Dict[str, int] = {}
+        for u in list(state.board) + [b for b in state.bench if b is not None]:
+            if u.star == 1 and u.unit_id not in used_uids:
+                cnt_1s[u.unit_id] = cnt_1s.get(u.unit_id, 0) + 1
+        return any(
+            cnt >= 2 and (state.pool_remaining.get(uid, 0) > 0 or allow_overflow)
+            for uid, cnt in cnt_1s.items()
         )
+    if stype == "active_johnny_recruit":
+        return (not bool(state.commander_state.get("johnny_recruited", False))) and has_bench
     if stype == "active_treasure_trove":
-        return True
+        pts = int(state.commander_state.get("kalea_points", 0))
+        acts = int(state.commander_state.get("kalea_activations", 0))
+        max_act = int(cmd_def.get("max_activations", 3))
+        return pts > 0 and acts < max_act
     if stype == "active_sacred_beast_altar":
-        return state.gold >= int(cmd_def.get("feed_gold_cost", 3))
+        return any(b is not None and b.star == 1 for b in state.bench) or (
+            len(state.board) >= 2 and any(u.star == 1 for u in state.board)
+        )
     if stype == "active_tharz_witch_shop":
-        return bool(state.board) and state.gold >= int(cmd_def.get("witch_shop_cost", 2))
+        if not bool(state.commander_state.get("lylia_active", False)):
+            return bool(state.board)
+        coins = int(state.commander_state.get("lylia_coins", 0))
+        cost_tbl = cmd_def.get("coin_cost_by_gold", {"1": 2, "2": 4, "3": 6, "4": 10, "5": 15, "7": 15})
+        unit_map = config.unit_by_id
+        return any(
+            u.unit_id in unit_map
+            and state.pool_remaining.get(u.unit_id, 0) > 0
+            and coins >= int(cost_tbl.get(str(unit_map[u.unit_id].cost), 15))
+            and (has_bench or can_buy_and_merge(state, u.unit_id, config))
+            for u in state.board
+        )
     if stype == "exclusive_great_dragon_spear":
         max_tr = int(cmd_def.get("max_traits", 3))
         cur_tr = int(state.commander_state.get("zilong_traits", 0))
-        return cur_tr < max_tr and state.gold >= int(cmd_def.get("trait_upgrade_cost", 4))
+        t_cost = int(cmd_def.get("trait_gold_cost", cmd_def.get("trait_upgrade_cost", 4)))
+        return cur_tr < max_tr and state.gold >= t_cost
     return True
 
 
@@ -23825,6 +24065,45 @@ def sync_config_obs_schema_for_dim(config: MCGGConfig, target_obs_dim: Optional[
             return True
     config.raw["obs_schema_version"] = cur_ver
     return False
+
+
+def resolve_obs_schema_for_onnx(
+    onnx_path: Optional[Any],
+    config: MCGGConfig,
+    onnx_session: Optional[Any] = None,
+    obs_dim_override: Optional[int] = None,
+) -> tuple[str, Optional[int]]:
+    """Inspect an ONNX model's input dim (`1712` -> `2.6.3`, `1759` -> `3.0.0`) and sync `config` in-memory.
+
+    Returns `(resolved_obs_schema_version, detected_input_dim)`.
+    """
+    in_dim: Optional[int] = int(obs_dim_override) if obs_dim_override is not None else None
+    if in_dim is None:
+        sess = onnx_session
+        if sess is None and onnx_path is not None:
+            from pathlib import Path
+
+            p = Path(onnx_path)
+            if p.exists():
+                try:
+                    import onnxruntime as ort  # type: ignore
+
+                    so = ort.SessionOptions()
+                    so.intra_op_num_threads = 1
+                    so.inter_op_num_threads = 1
+                    sess = ort.InferenceSession(str(p), sess_options=so, providers=["CPUExecutionProvider"])
+                except Exception:
+                    sess = None
+        if sess is not None:
+            try:
+                in_shape = sess.get_inputs()[0].shape
+                if isinstance(in_shape, (list, tuple)) and len(in_shape) >= 2 and isinstance(in_shape[-1], int):
+                    in_dim = int(in_shape[-1])
+            except Exception:
+                in_dim = None
+    if in_dim is not None:
+        sync_config_obs_schema_for_dim(config, in_dim)
+    return str(config.raw.get("obs_schema_version", "2.6.3")), in_dim
 
 
 def get_commander_extra_synergies(commander_state: Optional[Dict[str, Any]]) -> Optional[Dict[str, int]]:
@@ -25122,14 +25401,17 @@ class MCGGSimEnv(_BaseEnv):
             if self.config.feature_flags.use_commanders:
                 cmd_def = self._commander_map.get(state.commander_id, {})
                 if str(cmd_def.get("skill_type", "")) == "passive_card_tier_upgrade":
-                    if state.current_card_rarity == "blue":
-                        state.current_card_rarity = "purple"
-                    elif state.current_card_rarity == "purple":
-                        state.current_card_rarity = "orange"
-                    else:
-                        # Already Orange -> Black Dragon Treasure bonus
-                        state.gold += int(cmd_def.get("orange_treasure_gold", 6))
-                        self._grant_random_items(state, 1)
+                    upg_all = bool(cmd_def.get("upgrade_all_card_rounds", True))
+                    upg_rounds = {int(r) for r in cmd_def.get("upgrade_rounds", [])}
+                    if upg_all or (state.round_num in upg_rounds):
+                        if state.current_card_rarity == "blue":
+                            state.current_card_rarity = "purple"
+                        elif state.current_card_rarity == "purple":
+                            state.current_card_rarity = "orange"
+                        else:
+                            # Already Orange -> Black Dragon Treasure bonus
+                            state.gold += int(cmd_def.get("orange_treasure_gold", 6))
+                            self._grant_random_items(state, 1)
             state.card_offers = self._roll_card_offers(
                 int(card_cfg.get("offers_per_player", 2)),
                 rarity=state.current_card_rarity,
@@ -25346,7 +25628,11 @@ class MCGGSimEnv(_BaseEnv):
                     valid_ids = sorted(self._commander_map.keys())
                     raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
             else:
-                cmd_keys = list(self._commander_map.keys())
+                if self.config.obs_schema_version == "2.6.3":
+                    leg_ids = [str(x) for x in self.config.raw.get("legacy_obs_commander_ids", []) if str(x) in self._commander_map]
+                    cmd_keys = leg_ids if leg_ids else list(self._commander_map.keys())
+                else:
+                    cmd_keys = list(self._commander_map.keys())
                 if self.commander_sampling_weights:
                     c_weights = [max(0.05, float(self.commander_sampling_weights.get(cid, 1.0))) for cid in cmd_keys]
                     cmd_id = self._rng.choices(cmd_keys, weights=c_weights, k=1)[0]
@@ -26450,6 +26736,7 @@ def _build_actors(
                         enh_left -= 1
                         mechanics_triggered.add("cmd_minotaur_enhance")
                     hp += float(it.get("hp_flat", 0.0)) * mult
+                    hp_pct_bonus += float(it.get("hp_pct", 0.0)) * mult
                     atk_pct_bonus += (float(it.get("atk_pct", 0.0)) + float(it.get("hybrid_atk_pct", 0.0))) * mult
                     phys_atk_pct_bonus += float(it.get("phys_atk_pct", 0.0)) * mult
                     mag_atk_pct_bonus += float(it.get("mag_atk_pct", 0.0)) * mult
@@ -26770,10 +27057,13 @@ def _build_actors(
             duelist = max(actors, key=lambda a: (a.star, a.atk))
             duelist.aspd = min(5.0, duelist.aspd * (1.0 + float(team_cmd_cfg.get("duel_aspd_bonus_pct", 1.0))))
             mechanics_triggered.add("cmd_ling_duel_ring")
-        elif cmd_st == "passive_faction_emblem_buff":
+        elif cmd_st in ("passive_odette_blessing", "passive_faction_emblem_buff"):
             chosen_syn = str(team_cmd_cfg.get("_runtime_odette_synergy", ""))
-            atk_b = float(team_cmd_cfg.get("ally_atk_pct", 0.12))
-            hp_b = float(team_cmd_cfg.get("ally_hp_pct", 0.10))
+            syn_c = syn_counts.get(chosen_syn, 0) if chosen_syn else 0
+            per_cnt_atk = float(team_cmd_cfg.get("atk_pct_per_count", 0.025))
+            per_cnt_hp = float(team_cmd_cfg.get("hp_pct_per_count", 0.025))
+            atk_b = float(team_cmd_cfg.get("ally_atk_pct", 0.08)) + per_cnt_atk * syn_c
+            hp_b = float(team_cmd_cfg.get("ally_hp_pct", 0.08)) + per_cnt_hp * syn_c
             buffed = False
             for a in actors:
                 if not chosen_syn or chosen_syn in a.synergies:
@@ -26785,7 +27075,7 @@ def _build_actors(
                     buffed = True
             if buffed:
                 mechanics_triggered.add("cmd_odette_blessing")
-        elif cmd_st == "passive_role_synergy_buff":
+        elif cmd_st in ("passive_einherjar_synergy", "passive_role_synergy_buff"):
             ein_aspd = float(team_cmd_cfg.get("einherjar_aspd_pct", 0.16))
             ein_sh = float(team_cmd_cfg.get("einherjar_shield_pct", 0.12))
             for a in actors:
@@ -27025,10 +27315,11 @@ def _apply_start_of_combat_mechanics(
         if isinstance(adj_cfg, dict):
             pattern = str(adj_cfg.get("pattern", "adjacent")).lower()
             sh_pct = float(adj_cfg.get("shield_pct", 0.0))
+            sh_flat = float(adj_cfg.get("shield_flat", 0.0))
             atk_p = float(adj_cfg.get("atk_pct", 0.0))
             aspd_p = float(adj_cfg.get("aspd_pct", 0.0))
             def_f = float(adj_cfg.get("def_flat", 0.0))
-            mana_b = float(adj_cfg.get("mana_bonus", 0.0))
+            mana_b = float(adj_cfg.get("mana_bonus", adj_cfg.get("mana_flat", 0.0)))
             include_self = bool(adj_cfg.get("include_self", False))
             buffed_any = False
             for ally in team_actors:
@@ -27043,6 +27334,8 @@ def _apply_start_of_combat_mechanics(
                             continue
                 if sh_pct > 0.0:
                     ally.shield_hp += ally.max_hp * sh_pct
+                if sh_flat > 0.0:
+                    ally.shield_hp += sh_flat
                 if atk_p > 0.0:
                     ally.physical_atk *= (1.0 + atk_p)
                     ally.magic_atk *= (1.0 + atk_p)
@@ -27545,7 +27838,7 @@ def resolve_spatial_combat_detailed(
                             if lt.hp > 0:
                                 _apply_commander_damage(t_idx, lt, laser_dmg, elapsed_s)
                         mechanics_triggered.add("cmd_layla_laser")
-            elif t_st == "passive_mana_shield_pulse":
+            elif t_st in ("combat_love_protection", "passive_mana_shield_pulse"):
                 ally_list = p_alive if t_idx == 0 else e_alive
                 if ally_list:
                     angela_timers[t_idx] -= dt
@@ -27699,7 +27992,8 @@ def resolve_spatial_combat_detailed(
                         act.invuln_ticks_left = max(act.invuln_ticks_left, int(eff["invuln_ticks"]))
                     if float(eff.get("debuff_aspd_pct", 0.0)) > 0.0:
                         target.aspd_debuff_pct = min(0.65, max(target.aspd_debuff_pct, float(eff["debuff_aspd_pct"])))
-                        target.aspd_debuff_ticks_left = max(target.aspd_debuff_ticks_left, int(eff.get("debuff_ticks", 6)))
+                        d_ticks = int(eff.get("debuff_aspd_ticks", eff.get("debuff_ticks", 6)))
+                        target.aspd_debuff_ticks_left = max(target.aspd_debuff_ticks_left, d_ticks)
                         mechanics_triggered.add("skill_debuff_aspd")
 
                     # Shield grant (either kind == 'shield' OR hybrid cc_burst + shield like Lita)
@@ -27783,7 +28077,7 @@ def resolve_spatial_combat_detailed(
                         for vt in opp_v[:3]:
                             _apply_damage(act, vt, act.physical_atk * act.lunar_longbow_volley_pct, elapsed_s, allow_followup=False, damage_type="physical")
                     t_cmd_act = cmd_cfgs[act.team]
-                    if str(t_cmd_act.get("skill_type", "")) == "passive_archer_volley":
+                    if str(t_cmd_act.get("skill_type", "")) in ("combat_lunar_longbow", "passive_archer_volley"):
                         miya_attack_counters[act.team] += 1
                         volley_n = max(1, int(t_cmd_act.get("volley_every_n_attacks", 6)))
                         if miya_attack_counters[act.team] % volley_n == 0:
@@ -27929,10 +28223,12 @@ def build_commander_combat_cfg(cmd_def: Dict[str, Any], entity: Any) -> Dict[str
             cfg["_runtime_johnny_recruited"] = bool(cs.get("johnny_recruited", False))
         if float(cs.get("diggie_chest_hp", 0.0)) > 0.0:
             cfg["_runtime_diggie_chest_hp"] = float(cs["diggie_chest_hp"])
-        if float(cs.get("lukas_beast_hp", 0.0)) > 0.0:
-            cfg["_runtime_lukas_beast_hp"] = float(cs["lukas_beast_hp"])
-        if float(cs.get("lukas_beast_atk", 0.0)) > 0.0:
-            cfg["_runtime_lukas_beast_atk"] = float(cs["lukas_beast_atk"])
+        beast_exp = int(cs.get("lukas_beast_exp", 0))
+        beast_bonus_atk = float(cs.get("lukas_beast_bonus_atk", 0.0))
+        if beast_exp > 0 or beast_bonus_atk > 0.0:
+            star_mult = 2.1 if beast_exp >= int(cmd_def.get("star3_exp", 10)) else (1.45 if beast_exp >= int(cmd_def.get("star2_exp", 4)) else 1.0)
+            cfg["_runtime_lukas_beast_hp"] = 1200.0 * star_mult + beast_exp * 160.0
+            cfg["_runtime_lukas_beast_atk"] = 140.0 * star_mult + beast_bonus_atk
     return cfg
 
 
@@ -32971,6 +33267,7 @@ def _collect_bc_dataset(
     obs_noise_dropout_prob: float = 0.0,
     gamma: float = 0.99,
     filter_top_placement: int = 0,
+    stratify_commanders: bool = True,
 ) -> Dict[str, Any]:
     """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
@@ -33008,6 +33305,14 @@ def _collect_bc_dataset(
         "smart_reroll": smart_reroll_merge_action,
     }
 
+    cmd_pool_bc: List[str] = []
+    if stratify_commanders and config.feature_flags.use_commanders:
+        if config.obs_schema_version == "2.6.3":
+            leg_c = [str(x) for x in config.raw.get("legacy_obs_commander_ids", [])]
+            cmd_pool_bc = leg_c if leg_c else [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+        else:
+            cmd_pool_bc = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+
     for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
@@ -33015,7 +33320,8 @@ def _collect_bc_dataset(
             ep_teacher = teacher
         teacher_fn = teacher_dispatch[ep_teacher]
 
-        obs, info = env.reset(seed=base_seed + ep)
+        reset_opts = {"commander_id": cmd_pool_bc[ep % len(cmd_pool_bc)]} if cmd_pool_bc else None
+        obs, info = env.reset(seed=base_seed + ep, options=reset_opts)
         done = False
         steps = 0
         ep_obs: List[Any] = []
@@ -33665,6 +33971,7 @@ def train_ppo(
     aux_reward_scale_end: float = 1.0,
     obs_schema_version: Optional[str] = None,
     commander_sampling: str = "uniform",
+    fast_bot_combat: bool = False,
     resume: bool = False,
     resume_checkpoint: Optional[str] = None,
     self_play_model: Optional[str] = None,
@@ -33743,6 +34050,10 @@ def train_ppo(
     config = load_config(config_path)
     if obs_schema_version is not None:
         config.raw["obs_schema_version"] = str(obs_schema_version)
+    # Strictly separate train vs. eval fast_bot_vs_bot_combat: eval ALWAYS uses exact spatial combat
+    config.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
+    train_config = copy.deepcopy(config)
+    train_config.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = bool(fast_bot_combat)
     obs_layout = get_observation_layout(config)
 
     ckpt_dir = project_root / "checkpoints"
@@ -33795,7 +34106,7 @@ def train_ppo(
 
     env_fns = [
         _make_masked_env(
-            config,
+            train_config,
             seed + i,
             monitor_file=str(log_dir / f"monitor_{i}.csv"),
             self_play_model_path=effective_sp_model,
@@ -34185,6 +34496,7 @@ def train_ppo(
         "aux_reward_scale_end": aux_reward_scale_end,
         "obs_schema_version": config.obs_schema_version,
         "commander_sampling": commander_sampling,
+        "fast_bot_combat_train_only": bool(fast_bot_combat),
         "smart_bot_ratio": float(config.raw.get("lobby_bots", {}).get("smart_bot_ratio", 0.4)),
         "self_play_model": effective_sp_model,
         "self_play_ratio": effective_sp_ratio,
@@ -34262,6 +34574,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--aux-reward-scale-end", type=float, default=1.0, help="Stage-2 linear annealing target for non-terminal auxiliary shaping rewards (1.0 -> end_scale; terminal placement_rewards unchanged).")
     parser.add_argument("--obs-schema-version", type=str, default=None, choices=["2.6.3", "3.0.0"], help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
     parser.add_argument("--commander-sampling", type=str, default="uniform", choices=["uniform", "adaptive"], help="Commander sampling during training rollouts ('uniform' or 'adaptive' up-weighting bottom-quartile commanders; eval is always uniform).")
+    parser.add_argument("--fast-bot-combat", action=argparse.BooleanOptionalAction, default=False, help="Use calibrated fast analytic bot-vs-bot combat in TRAINING envs only (eval envs ALWAYS use exact spatial combat).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
@@ -34333,6 +34646,7 @@ def main() -> None:
         aux_reward_scale_end=args.aux_reward_scale_end,
         obs_schema_version=args.obs_schema_version,
         commander_sampling=args.commander_sampling,
+        fast_bot_combat=args.fast_bot_combat,
         resume=args.resume,
         resume_checkpoint=args.resume_checkpoint,
         self_play_model=args.self_play_model,
@@ -34403,6 +34717,7 @@ from src.state_schema import (
     UnitInstance,
     compute_active_synergies,
     get_action_layout,
+    resolve_obs_schema_for_onnx,
 )
 
 # Synergy-expanding commander skill types (parameterized via config, never hardcoded IDs)
@@ -34436,14 +34751,15 @@ def _create_single_thread_ort_session(onnx_path: str) -> Tuple[Any, str, str]:
 
 
 def _preflight_validate_onnx(onnx_path: Path, config: MCGGConfig) -> Tuple[int, int]:
-    """Verify ONNX file exists and strictly matches `(obs_n, action_n)` before spawning workers."""
+    """Verify ONNX file exists, auto-sync `obs_schema_version`, and validate `(obs_n, action_n)` before spawning workers."""
     if not onnx_path.exists():
         raise FileNotFoundError(f"ONNX policy not found: {onnx_path}")
+    session, input_name, output_name = _create_single_thread_ort_session(str(onnx_path))
+    resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=session)
     probe_env = MCGGSimEnv(config=config, seed=0, obs_noise_dropout_prob=0.0)
     expected_obs_n = probe_env.obs_n
     expected_action_n = probe_env.action_n
 
-    session, input_name, output_name = _create_single_thread_ort_session(str(onnx_path))
     dummy = np.zeros((1, expected_obs_n), dtype=np.float32)
     out = session.run([output_name], {input_name: dummy})[0]
     if out.ndim != 2 or out.shape != (1, expected_action_n):
@@ -34596,6 +34912,7 @@ def _worker_init(config_path: str, onnx_path: str, smart_bot_ratio: float) -> No
     cfg = load_config(Path(config_path))
     cfg.raw.setdefault("lobby_bots", {})["smart_bot_ratio"] = float(smart_bot_ratio)
     session, input_name, output_name = _create_single_thread_ort_session(onnx_path)
+    resolve_obs_schema_for_onnx(onnx_path, cfg, onnx_session=session)
     layout = get_action_layout(cfg)
     cmd_skill_types = {
         str(c["id"]): str(c.get("skill_type", ""))
@@ -35346,6 +35663,7 @@ from src.state_schema import (
     compute_active_synergies,
     encode_observation,
     get_action_layout,
+    get_commander_extra_synergies,
     get_merge_count_for_unit,
     legal_action_mask,
     select_optimal_item_target,
@@ -35731,6 +36049,28 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
             use_skill_now = (len(state.board) >= 4 and has_carry) or state.hp <= 35 or state.round_num >= 14
         elif cmd_stype in ("active_synergy_shop", "active_blessing_grant"):
             use_skill_now = len(state.board) >= 4 or state.hp <= 35
+        elif cmd_stype in ("active_abyss_pair_upgrade", "active_johnny_recruit"):
+            use_skill_now = True
+        elif cmd_stype == "active_treasure_trove":
+            k_pts = int(state.commander_state.get("kalea_points", 0))
+            use_skill_now = (k_pts >= 5) or (state.hp <= 35 and k_pts >= 2)
+        elif cmd_stype == "active_sacred_beast_altar":
+            # Feed lone 1★ bench fodder (never sacrifice pairs or active board carries)
+            b_counts: Dict[str, int] = {}
+            for u_cnt in list(state.board) + [b for b in state.bench if b is not None]:
+                b_counts[u_cnt.unit_id] = b_counts.get(u_cnt.unit_id, 0) + 1
+            use_skill_now = any(
+                b is not None and b.star == 1 and b_counts.get(b.unit_id, 0) == 1
+                for b in state.bench
+            )
+        elif cmd_stype == "active_tharz_witch_shop":
+            if not bool(state.commander_state.get("lylia_active", False)):
+                use_skill_now = (state.level >= 7 and len(state.board) >= 6) or state.hp <= 38
+            else:
+                use_skill_now = True
+        elif cmd_stype == "exclusive_great_dragon_spear":
+            t_cost = int(cmd_def.get("trait_gold_cost", 4))
+            use_skill_now = (state.gold >= 20 + t_cost) or (state.hp <= 45 and state.gold >= t_cost)
         if use_skill_now:
             return cmd_idx
 
@@ -35744,13 +36084,22 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         if state.formation_id != desired_form and mask[f_act] == 1:
             return f_act
 
-    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    syn_counts = compute_active_synergies(
+        state.board,
+        config,
+        state.match_bonus_synergies,
+        extra_synergy_counts=get_commander_extra_synergies(state.commander_state),
+    )
     syn_next_threshold: Dict[str, int] = {}
     for sdef in config.synergies:
         cur_c = syn_counts.get(sdef.id, 0)
         nxt = next((t for t in sdef.thresholds if t > cur_c), None)
         if nxt is not None:
             syn_next_threshold[sdef.id] = nxt - cur_c
+    # Identify top-2 core synergies on board so shop buys & swaps build coherent 4/6-tier boards
+    top_core_syns = {
+        sid for sid, cnt in sorted(syn_counts.items(), key=lambda kv: kv[1], reverse=True)[:2] if cnt >= 2
+    }
 
     def _unit_board_value(uid: str, star: int, item_cnt: int = 0) -> float:
         udef = unit_map[uid]
@@ -35758,10 +36107,12 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         for s in udef.synergies:
             dist = syn_next_threshold.get(s)
             if dist == 1:
-                syn_val += 3.5
+                syn_val += 5.0
+            elif s in top_core_syns:
+                syn_val += 3.2
             elif syn_counts.get(s, 0) >= 1:
-                syn_val += 1.8
-        return (star ** 1.7) * (5.5 + udef.cost * 2.2) + syn_val + item_cnt * 3.0
+                syn_val += 1.6
+        return (star ** 1.85) * (5.5 + udef.cost * 2.6) + syn_val + item_cnt * 3.5
 
     # 4. Deploy strongest bench unit if board has space
     best_deploy: Optional[Tuple[float, int]] = None
@@ -35881,45 +36232,49 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         eff_cost = 0 if is_free else udef.cost
         owned_copies = copies_by_uid.get(uid, 0)
         syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+        core_match = sum(1 for s in udef.synergies if s in top_core_syns)
         hits_threshold = any(syn_next_threshold.get(s) == 1 for s in udef.synergies)
 
         if is_free:
-            score = 80.0 + udef.cost * 3.0 + owned_copies * 5.0
+            score = 80.0 + udef.cost * 3.5 + owned_copies * 5.0 + core_match * 4.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif uid in chase_3star_uids and (state.gold - eff_cost >= (0 if no_interest_cmd else 20) or low_hp):
-            score = 90.0 + owned_copies * 8.0 + udef.cost * 4.0
+            score = 92.0 + owned_copies * 8.0 + udef.cost * 4.5 + core_match * 3.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif owned_copies >= 2 and (state.gold - eff_cost >= gold_floor or low_hp or udef.cost >= 3):
             # Prioritize finishing pairs & 3★ on 2G+ carries without ruining economy on 1G late game
             if owned_copies >= 3 and udef.cost == 1 and state.level >= 7 and owned_copies < 6:
                 continue
-            score = 45.0 + owned_copies * 7.0 + udef.cost * 3.0 + syn_overlap * 1.5
+            score = 46.0 + owned_copies * 7.0 + udef.cost * 3.5 + syn_overlap * 1.5 + core_match * 4.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif owned_copies == 1 and (state.gold - eff_cost >= gold_floor or state.round_num <= 5 or low_hp):
-            if udef.cost >= 2 or state.round_num <= 8:
-                score = 26.0 + udef.cost * 2.5 + syn_overlap * 2.0 + (4.0 if hits_threshold else 0.0)
+            if udef.cost >= 2 or state.round_num <= 7 or core_match > 0:
+                score = 26.0 + udef.cost * 3.0 + syn_overlap * 2.0 + core_match * 4.5 + (5.5 if hits_threshold else 0.0)
                 if best_buy is None or score > best_buy[0]:
                     best_buy = (score, act)
         elif len(state.board) < board_cap:
-            score = 18.0 + udef.cost * 2.2 + syn_overlap * 2.5 + (6.0 if hits_threshold else 0.0)
+            score = 18.0 + udef.cost * 2.5 + syn_overlap * 2.5 + core_match * 4.5 + (7.0 if hits_threshold else 0.0)
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif occupied_bench < 5 and (state.gold - eff_cost >= gold_floor) and (
-            hits_threshold or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 7)
+            hits_threshold or (core_match >= 1 and udef.cost >= 3) or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 6)
         ):
-            score = 12.0 + udef.cost * 2.5 + syn_overlap * 2.2 + (6.0 if hits_threshold else 0.0)
+            score = 12.0 + udef.cost * 3.0 + syn_overlap * 2.2 + core_match * 4.5 + (7.0 if hits_threshold else 0.0)
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
     if best_buy is not None:
         return best_buy[1]
 
-    # 9. Tempo leveling curve (push Lv.7 -> Lv.8 -> Lv.9 ahead of slow-roll lobbies)
+    # 9. Config-driven tempo leveling & stabilization curve (calibrated for true 235-XP curve)
     xp_cost = int(config.economy["xp_buy_cost"])
     max_level = int(config.economy["max_level"])
     eff_reroll_cost = get_effective_reroll_cost(state, config)
+    thresholds = {int(k): int(v) for k, v in config.economy.get("level_xp_thresholds", {}).items()}
+    xp_to_next = max(0, thresholds.get(state.level + 1, 9999) - state.xp)
+    board_2star_ratio = sum(1 for u in state.board if u.star >= 2) / max(1, len(state.board))
 
     # Always use free rerolls before ending prep when bench has room
     if (
@@ -35933,13 +36288,19 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     if state.round_num <= 4:
         target_lvl = 4
     elif state.round_num <= 7:
+        target_lvl = 5
+    elif state.round_num <= 10:
         target_lvl = 6
-    elif state.round_num <= 11:
+    elif state.round_num <= 14:
         target_lvl = 7
-    elif state.round_num <= 16:
+    elif state.round_num <= 19:
         target_lvl = 8
     else:
         target_lvl = min(max_level, 9)
+
+    has_pairs_or_carries = any(
+        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
+    ) or bool(has_2star - has_3star)
 
     # 9b. 3★ Carry Chase Mode (Lv.7+, >=28G, >=6 copies of a 3G+ carry): slow-roll above 20G before buying XP
     if (
@@ -35951,25 +36312,37 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     ):
         return layout["reroll_idx"]
 
+    # 9c. Stabilize board to 2★ before investing 32-74G into expensive late-game levels when weak/low HP
+    need_2star_stabilize = (
+        state.level >= 6
+        and xp_to_next > xp_cost * 3
+        and board_2star_ratio < 0.42
+        and (has_pairs_or_carries or state.hp <= 55)
+    )
+    if (
+        need_2star_stabilize
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+        and state.gold - eff_reroll_cost >= gold_floor
+    ):
+        return layout["reroll_idx"]
+
     if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
-    # 10. Emergency low-HP roll-down OR Lv.8+ stabilization roll-down for 2★ carries
-    has_pairs_or_carries = any(
-        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
-    ) or bool(has_2star - has_3star)
-
+    # 10. Emergency low-HP roll-down OR Lv.7+ stabilization roll-down for 2★ carries
     if (
         mask[layout["reroll_idx"]] == 1
         and occupied_bench < layout["bench_size"]
         and state.prep_actions_this_round < max_prep - 2
     ):
-        if low_hp and state.level >= 6 and state.gold >= eff_reroll_cost + 2:
+        if low_hp and state.level >= 5 and state.gold >= eff_reroll_cost + 2:
             return layout["reroll_idx"]
-        if state.level >= 8 and has_pairs_or_carries and state.gold - eff_reroll_cost >= gold_floor:
+        if state.level >= 7 and (board_2star_ratio < 0.65 or has_pairs_or_carries) and state.gold - eff_reroll_cost >= gold_floor:
             return layout["reroll_idx"]
 
-    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10
+    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10 once board is stabilized
     if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
@@ -36650,13 +37023,12 @@ def recommend_action(
                 import onnxruntime as ort  # type: ignore
 
                 sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-            in_shape = sess.get_inputs()[0].shape
-            in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
-            if isinstance(in_dim, int) and in_dim != len(obs_vec):
-                from src.state_schema import sync_config_obs_schema_for_dim
+            from src.state_schema import resolve_obs_schema_for_onnx
 
-                if sync_config_obs_schema_for_dim(config, in_dim):
-                    obs_vec = encode_observation(state, config)
+            prev_obs_ver = config.obs_schema_version
+            resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
+            if config.obs_schema_version != prev_obs_ver:
+                obs_vec = encode_observation(state, config)
             logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
             if len(logits) == len(mask):
                 priors = commander_synergy_priors
@@ -36820,12 +37192,9 @@ def benchmark_commanders_onnx(
             import onnxruntime as ort  # type: ignore
 
             sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-        in_shape_b = sess.get_inputs()[0].shape
-        in_dim_b = in_shape_b[-1] if isinstance(in_shape_b, list) and len(in_shape_b) >= 2 else None
-        if isinstance(in_dim_b, int):
-            from src.state_schema import sync_config_obs_schema_for_dim
+        from src.state_schema import resolve_obs_schema_for_onnx
 
-            sync_config_obs_schema_for_dim(config, in_dim_b)
+        resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
         if lookahead_k > 1 or synergy_prior_weight > 0.0:
             backend = f"onnxruntime(k={lookahead_k},prior={synergy_prior_weight})"
 
@@ -38834,7 +39203,7 @@ from src.state_schema import (
     compute_active_synergies,
     get_action_space_size,
     get_observation_size,
-    sync_config_obs_schema_for_dim,
+    resolve_obs_schema_for_onnx,
 )
 
 
@@ -38890,8 +39259,7 @@ def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Op
         exp_act = get_action_space_size(config)
         in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
         out_dim = out_shape[-1] if isinstance(out_shape, list) and len(out_shape) >= 2 else None
-        if isinstance(in_dim, int):
-            sync_config_obs_schema_for_dim(config, in_dim)
+        resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
         exp_obs = get_observation_size(config)
         if in_dim != exp_obs or out_dim != exp_act:
             return None, f"HEURISTIC (ONNX mismatch {in_dim}->{out_dim} != {exp_obs}->{exp_act})"
@@ -40071,16 +40439,23 @@ def extract_from_video(
     output_bc_npz: Optional[Path] = None,
     commander_id: Optional[str] = None,
     gamma: float = 0.99,
+    onnx_path: Optional[Path] = None,
+    obs_schema_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Passively sample frames from an offline replay video (.mp4/.mkv/.avi) and extract trajectories."""
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
     import cv2  # type: ignore
     from src.cv_adapter import LiveGameTracker, MCGGCVAdapter
+    from src.state_schema import resolve_obs_schema_for_onnx
 
     if not video_path.exists():
         raise FileNotFoundError(f"Replay video not found: {video_path}")
 
     config = load_config(project_root / "configs" / "mcgg_config.json")
+    if obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(obs_schema_version)
+    elif onnx_path is not None:
+        resolve_obs_schema_for_onnx(onnx_path, config)
     adapter = MCGGCVAdapter(project_root=project_root, config=config)
     tracker = LiveGameTracker(config=config, roi_cfg=adapter.roi_cfg)
     if commander_id:
@@ -43178,7 +43553,16 @@ def verify_v274_combat_bots_lookahead_and_rare_search(project_root: Path) -> Dic
             _assert(picked_rc is t_eq, f"ruby_cloak should prefer tank over same-cost ranged carry: picked={picked_rc.unit_id}")
     duel_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=5)
     plain_u = UnitInstance(c1_uid, star=2, ling_duel_stacks=0)
-    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+    off_item = next(
+        str(it["id"])
+        for it in cfg.raw["item_archetypes"]
+        if max(
+            float(it.get("atk_pct", 0.0)),
+            float(it.get("phys_atk_pct", 0.0)),
+            float(it.get("mag_atk_pct", 0.0)),
+            float(it.get("hybrid_atk_pct", 0.0)),
+        ) > 0.0
+    )
     _assert(
         select_optimal_item_target(off_item, [plain_u, duel_u], cfg) is duel_u,
         "select_optimal_item_target did not prioritize ling_duel_stacks carry",
@@ -43475,7 +43859,16 @@ def verify_v276_commander_aware_lookahead_and_board_power(project_root: Path) ->
     cfg = load_config(project_root / "configs" / "mcgg_config.json")
     layout = get_action_layout(cfg)
     uid = next(u.id for u in cfg.units if u.shop_rollable and u.cost == 3)
-    off_item = next(str(it["id"]) for it in cfg.raw["item_archetypes"] if float(it.get("atk_pct", 0.0)) > 0.0)
+    off_item = next(
+        str(it["id"])
+        for it in cfg.raw["item_archetypes"]
+        if max(
+            float(it.get("atk_pct", 0.0)),
+            float(it.get("phys_atk_pct", 0.0)),
+            float(it.get("mag_atk_pct", 0.0)),
+            float(it.get("hybrid_atk_pct", 0.0)),
+        ) > 0.0
+    )
 
     # 1. _compute_board_power strictly increases with alice_stacks, ling_duel_stacks, shadow_empowered, enhanced_items
     env = MCGGSimEnv(config=cfg, seed=2760, obs_noise_dropout_prob=0.0)
@@ -44328,7 +44721,12 @@ def verify_v280_v30_prep_suite(project_root: Path) -> Dict[str, Any]:
     # 5. Task 1.5: Go Go Card monotonicity & duplicate display name fix
     cat_by_id = {str(c["id"]): c for c in cfg.raw["card_catalog"]}
     _assert(int(cat_by_id["reinforcement_plus"].get("free_heroes_star", 1)) == 2, "reinforcement_plus must grant 2-star 4G hero")
-    _assert(cat_by_id["purest_power_i"]["name"] == "Purest Power II", f"Expected Purest Power II, got {cat_by_id['purest_power_i']['name']}")
+    _assert(
+        "purest_power_ii" in cat_by_id
+        and cat_by_id["purest_power_ii"]["name"] == "Purest Power II"
+        and not any(c["rarity"] == "purple" and c["name"] == "Purest Power I" for c in cfg.raw["card_catalog"]),
+        "Expected Purple Purest Power II with zero duplicate Purest Power I",
+    )
     st_card = GameState(round_num=10, hp=80, gold=20, level=6, xp=40, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
     _assert(score_card_offer("reinforcement_plus", st_card, cfg) > score_card_offer("reinforcement", st_card, cfg), "reinforcement_plus must outscore reinforcement")
     _assert(
@@ -44431,6 +44829,152 @@ def verify_v280_v30_prep_suite(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
+    """Verify v2.8.1 v3.0-READY Pre-Training Golden Freeze invariants (Tasks 1-6)."""
+    import copy
+    from src.card_engine import apply_card_effect, score_card_offer
+    from src.combat_sim import _build_actors, resolve_spatial_combat_detailed
+    from src.commander_engine import build_commander_combat_cfg
+    from src.state_schema import (
+        GameState,
+        UnitInstance,
+        can_use_commander_skill,
+        resolve_obs_schema_for_onnx,
+    )
+    from src.train_ppo import build_arg_parser
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    raw_u = {str(u["id"]): u for u in cfg.raw["units"]}
+    cmd_map = {str(c["id"]): c for c in cfg.raw["commander_archetypes"]}
+
+    # 1. Yu Zhong round-14 (III-3) parity & live card upgrade trigger
+    yz = cmd_map["yu_zhong"]
+    _assert(yz.get("upgrade_rounds") == [2, 7, 14] and bool(yz.get("upgrade_all_card_rounds", False)), f"yu_zhong upgrade_rounds mismatch: {yz}")
+    yz_env = MCGGSimEnv(config=cfg, seed=2810)
+    yz_env.reset(seed=2810, options={"commander_id": "yu_zhong"})
+    assert yz_env.state is not None
+    yz_env._card_round_rarities[14] = "blue"
+    yz_env.state.round_num = 14
+    yz_env._trigger_round_start_events(yz_env.state)
+    _assert(yz_env.state.card_phase_active and yz_env.state.current_card_rarity == "purple", f"yu_zhong failed Round 14 blue->purple upgrade: {yz_env.state.current_card_rarity}")
+
+    # 2. Zero stale keys in skill_effect + karina aoe_dmg + elza physical + masha 0.65/0.05 + thamuz skill_name
+    _assert("shield_pct" not in raw_u["ling"]["skill_effect"], f"ling stale shield_pct: {raw_u['ling']['skill_effect']}")
+    for uid_a in ("juvia", "bruno", "rithe"):
+        _assert("aspd_boost" not in raw_u[uid_a]["skill_effect"], f"{uid_a} stale aspd_boost: {raw_u[uid_a]['skill_effect']}")
+    for uid_h in ("masha", "natsu"):
+        _assert("heal_pct" not in raw_u[uid_h]["skill_effect"], f"{uid_h} stale heal_pct: {raw_u[uid_h]['skill_effect']}")
+    _assert(
+        abs(float(raw_u["masha"]["skill_effect"]["self_aspd_boost"]) - 0.65) < 1e-6
+        and abs(float(raw_u["masha"]["skill_effect"]["self_lifesteal_boost"]) - 0.05) < 1e-6,
+        f"masha buff mismatch: {raw_u['masha']['skill_effect']}",
+    )
+    _assert(
+        raw_u["karina"]["skill_effect"]["kind"] == "aoe_dmg" and int(raw_u["karina"]["skill_effect"].get("max_targets", 0)) == 3,
+        f"karina aoe_dmg mismatch: {raw_u['karina']['skill_effect']}",
+    )
+    _assert(
+        raw_u["elza"]["skill_effect"]["damage_type"] == "physical"
+        and raw_u["elza"]["skill_effect"]["scaling_stat"] == "physical_atk",
+        f"elza damage_type mismatch: {raw_u['elza']['skill_effect']}",
+    )
+    _assert(raw_u["thamuz"].get("skill_name") == "Cauterant Inferno", f"thamuz skill_name dirty: {raw_u['thamuz'].get('skill_name')!r}")
+
+    # 3. Item Physical/Magic split: item_mana_cast (Magic only) & item_lifesteal_crit (Physical only)
+    sample_uid = "juvia"
+    base_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3)], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    mc_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3, items=["item_mana_cast"])], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    lc_a, _ = _build_actors([UnitInstance(sample_uid, star=2, row=0, col=3, items=["item_lifesteal_crit"])], 0, cfg, {}, 0.0, 0.0, 0.0, 0, set())
+    _assert(
+        abs(mc_a[0].physical_atk - base_a[0].physical_atk) < 1e-5 and mc_a[0].magic_atk > base_a[0].magic_atk * 1.10,
+        f"item_mana_cast must boost magic_atk only: base=({base_a[0].physical_atk},{base_a[0].magic_atk}) vs mc=({mc_a[0].physical_atk},{mc_a[0].magic_atk})",
+    )
+    _assert(
+        abs(lc_a[0].magic_atk - base_a[0].magic_atk) < 1e-5 and lc_a[0].physical_atk > base_a[0].physical_atk * 1.10,
+        f"item_lifesteal_crit must boost physical_atk only: base=({base_a[0].physical_atk},{base_a[0].magic_atk}) vs lc=({lc_a[0].physical_atk},{lc_a[0].magic_atk})",
+    )
+
+    # 4. reinforcement_plus grants 2★ 4-cost unit preserving exact 914 shared pool
+    rp_env = MCGGSimEnv(config=cfg, seed=2811)
+    rp_env.reset(seed=2811)
+    assert rp_env.state is not None
+    expected_pool = sum(int(cfg.pool_sizes_by_cost.get(u.cost, 10)) for u in cfg.units)
+    apply_card_effect(
+        entity=rp_env.state,
+        card_id="reinforcement_plus",
+        rarity="purple",
+        config=cfg,
+        rng=random.Random(2811),
+        pool_remaining=rp_env.state.pool_remaining,
+        apply_xp_fn=lambda dx: rp_env._apply_xp_and_level(rp_env.state, dx),
+        grant_items_fn=lambda n: rp_env._grant_random_items(rp_env.state, n),
+        grant_crystals_fn=lambda n: rp_env._grant_crystals(rp_env.state, n),
+        merge_fn=lambda ex: rp_env._try_merge_units(rp_env.state, extra_unit=ex),
+    )
+    has_4g_2s = any(
+        u is not None and u.star >= 2 and cfg.unit_by_id[u.unit_id].cost == 4
+        for u in (list(rp_env.state.board) + list(rp_env.state.bench))
+    )
+    _assert(has_4g_2s, "reinforcement_plus failed to grant a 2★ 4-cost hero")
+    _assert(_total_pool_copies_accounted(rp_env) == expected_pool, f"reinforcement_plus broke 914 pool: {_total_pool_copies_accounted(rp_env)}")
+
+    # 5. glittering_jewels_i does not dominate Purple reroll cards
+    st_c = GameState(round_num=8, hp=80, gold=20, level=6, xp=35, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
+    sc_gj = score_card_offer("glittering_jewels_i", st_c, cfg)
+    sc_cr2 = score_card_offer("customize_recruitment_ii", st_c, cfg)
+    sc_pc1 = score_card_offer("premium_client_i", st_c, cfg)
+    _assert(sc_gj < sc_cr2 and sc_gj < sc_pc1, f"Blue glittering_jewels_i ({sc_gj}) must not exceed Purple reroll cards ({sc_cr2}, {sc_pc1})")
+
+    # 6. resolve_obs_schema_for_onnx maps 1712 -> 2.6.3 and 1759 -> 3.0.0
+    cfg_t = copy.deepcopy(cfg)
+    v3_ver, d3 = resolve_obs_schema_for_onnx(None, cfg_t, obs_dim_override=1759)
+    v2_ver, d2 = resolve_obs_schema_for_onnx(None, cfg_t, obs_dim_override=1712)
+    _assert(v3_ver == "3.0.0" and d3 == 1759 and v2_ver == "2.6.3" and d2 == 1712, f"resolve_obs_schema_for_onnx failed: {(v3_ver, d3, v2_ver, d2)}")
+
+    # 7. Safe config default fast_bot_vs_bot_combat == False & --fast-bot-combat CLI flag
+    _assert(cfg.raw["lobby_bots"]["fast_bot_vs_bot_combat"] is False, "Expected lobby_bots.fast_bot_vs_bot_combat == False by default")
+    p_args = build_arg_parser().parse_args(["--fast-bot-combat"])
+    _assert(bool(p_args.fast_bot_combat) is True, "--fast-bot-combat CLI flag missing")
+
+    # 8. Fixed commander combat hooks (angela, freya, miya, odette) & Brody no-op loop guard
+    for cid_chk, tag_chk in [
+        ("angela", "cmd_angela_pulse"),
+        ("freya", "cmd_freya_einherjar"),
+        ("miya", "cmd_miya_volley"),
+        ("odette", "cmd_odette_blessing"),
+    ]:
+        c_cfg = dict(cmd_map[cid_chk])
+        if cid_chk == "odette":
+            c_cfg["_runtime_odette_synergy"] = "fairy_tail"
+        cres = resolve_spatial_combat_detailed(
+            player_board=[UnitInstance("wendy", star=2, row=0, col=3), UnitInstance("grock", star=2, row=2, col=3)],
+            opponent_board=[UnitInstance("uranus", star=3, row=2, col=3), UnitInstance("jaw", star=2, row=2, col=4)],
+            round_num=10, config=cfg, rng=random.Random(2815), match_bonus_synergies={},
+            player_cmd_cfg=c_cfg,
+        )
+        _assert(tag_chk in cres["mechanics_triggered"], f"{cid_chk} combat hook '{tag_chk}' missing: {cres['mechanics_triggered']}")
+
+    b_st = GameState(
+        round_num=5, hp=90, gold=10, level=5, xp=15, shop=[], bench=[None] * 8,
+        board=[UnitInstance("wendy", star=2), UnitInstance("wendy", star=2)],
+        pool_remaining={u.id: 10 for u in cfg.units},
+        commander_id="brody", commander_skill_charges=1, commander_state={"brody_used_uids": []},
+    )
+    _assert(not can_use_commander_skill(b_st, cfg), "Brody can_use_commander_skill must be False for 2★ pairs (no-op loop guard)")
+
+    return {
+        "status": "passed",
+        "yu_zhong_round_14_verified": True,
+        "zero_stale_skill_keys_and_karina_elza_verified": True,
+        "item_mana_cast_and_lifesteal_crit_split_verified": True,
+        "reinforcement_plus_2star_4g_pool_914_verified": True,
+        "glittering_jewels_vs_purple_rerolls_verified": True,
+        "resolve_obs_schema_for_onnx_verified": True,
+        "safe_fast_bot_vs_bot_default_false_verified": True,
+        "fixed_new_commander_combat_hooks_and_brody_guard_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -44456,6 +45000,7 @@ def main() -> None:
         "v278_hotfix_invariants": verify_v278_hotfix_invariants(project_root),
         "v279_card_and_teacher_calibration": verify_v279_card_and_teacher_calibration(project_root),
         "v280_v30_prep_suite": verify_v280_v30_prep_suite(project_root),
+        "v281_golden_freeze": verify_v281_golden_freeze(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
@@ -44475,9 +45020,9 @@ if __name__ == "__main__":
         "id": "6XC6oFz7Db43"
       },
       "source": [
-        "# MCGG RL Pipeline v2.8.0 / v3.0-PREP (37 Commanders + 17 Exclusive Items + Economy XP Parity + Phys/Mag ATK Split + Sub-Tick ASPD + 186/212 Calibrated Cards + v3.0 Obs Schema 1759 + Structured Dropout + Multi-Checkpoint Self-Play Pool + Adaptive Commander Curriculum) — Google Colab Bootstrap\n",
+        "# MCGG RL Pipeline v2.8.1 (v3.0-READY Pre-Training Golden Freeze: 37 Commanders + 17 Exclusive Items + Economy 235-XP Parity + Full Phys/Mag ATK & Item Split + Sub-Tick ASPD + 195/212 Calibrated Cards + Stratified 1110-Ep BC + Train-Only Fast Bot Combat + Multi-Checkpoint Self-Play Pool) — Google Colab Bootstrap\n",
         "\n",
-        "Mounts Google Drive, provides 1-click GitHub `git pull` sync (`git_sync_cell_01`), installs RL dependencies, runs independent verification (`schema_version=2.6.3`, `obs_schema_version=2.6.3`→`1712` / `3.0.0`→`1759`, `action_n=65`, `sum(pool)+held-minted_clones==914`, 37 Commanders, 17 Exclusive Items, 7 Emblems, 186/212 active Go Go Cards, Phys/Mag ATK split, sub-tick ASPD), provides an instant `--eval-only` recovery cell, trains **Stage 1** hands-free (`OBS_SCHEMA_VERSION='3.0.0'` by default, `--structured-obs-dropout 0.15`, `--commander-sampling adaptive`, `--bc-teacher meta_hybrid --bc-episodes 600 --bc-epochs 25 --bc-critic-epochs 12`, `--actor-freeze-steps 100000`, freeze-aligned cosine PPO), upgrades via **Stage 2 Multi-Checkpoint Iterative ONNX Self-Play** (`--self-play-pool-size 4`, `--aux-reward-scale-end 0.25`, `--commander-sampling adaptive`, `--auto-unassign`), and inspects same-seed 50-episode metrics across all 3 baselines in `checkpoints/train_metrics.json`."
+        "Mounts Google Drive, provides 1-click GitHub `git pull` sync (`git_sync_cell_01`), installs RL dependencies, runs independent verification (`schema_version=2.6.3`, `obs_schema_version=2.6.3`→`1712` / `3.0.0`→`1759`, `action_n=65`, `sum(pool)+held-minted_clones==914`, 37 Commanders, 17 Exclusive Items, 7 Emblems, 195/212 active Go Go Cards, Phys/Mag ATK split, sub-tick ASPD), provides an instant `--eval-only` recovery cell (auto-detects `obs_schema_version`), trains **Stage 1** hands-free (`OBS_SCHEMA_VERSION='3.0.0'`, `--fast-bot-combat` for training only, stratified `--bc-episodes 1110` [30/commander], `1.8M` steps, `--eval-episodes 37`, `--structured-obs-dropout 0.15`, `--commander-sampling adaptive`), upgrades via **Stage 2 Multi-Checkpoint Self-Play League** (`+800k` steps, `--self-play-pool-size 4`, `--aux-reward-scale-end 0.25`, `--self-play-min-avg-place 4.5`, `--auto-unassign`), and inspects same-seed 50-episode metrics across all 3 baselines in `checkpoints/train_metrics.json`."
       ]
     },
     {
@@ -44579,8 +45124,7 @@ if __name__ == "__main__":
       },
       "outputs": [],
       "source": [
-        "# 1b. Recovery / Eval-Only Cell: Immediately export ONNX & 50-ep train_metrics.json from an existing checkpoint without retraining\n",
-        "# (You can also pass --checkpoint \"$DRIVE_ROOT/checkpoints/best/ppo_mcgg_best.zip\" to evaluate the best checkpoint directly.)\n",
+        "# 1b. Recovery / Eval-Only Cell: Auto-detects obs_schema_version (1712 or 1759) from checkpoint, exports ONNX & 50-ep train_metrics.json (or pass --obs-schema-version 3.0.0 explicitly)\n",
         "!python -m src.train_ppo --project-root \"$DRIVE_ROOT\" --eval-only --checkpoint \"$DRIVE_ROOT/checkpoints/ppo_mcgg.zip\""
       ]
     },
@@ -44593,7 +45137,7 @@ if __name__ == "__main__":
       },
       "outputs": [],
       "source": [
-        "# 2. Stage 1 Fresh v2.8.0 / v3.0-PREP training (100% hands-free, exit-code guarded): 37 Commanders + 17 Exclusive Items + Phys/Mag ATK Split + Sub-Tick ASPD + v3.0.0 Obs Schema (1759 dims) + Structured CV Dropout (0.15) + Adaptive Commander Curriculum + MetaHybrid Episode-Split AdamW BC + 100k Actor-Freeze + Freeze-Aligned Cosine PPO + Guarded Stage 1 Best Backup\n",
+        "# 2. Stage 1 Fresh v2.8.1 / v3.0.0 training (100% hands-free, exit-code guarded): 37 Commanders + Stratified 1110-Ep BC (30/cmd) + Train-Only --fast-bot-combat (exact spatial eval) + 1.8M steps + --eval-episodes 37 + Structured CV Dropout (0.15) + Adaptive Commander Curriculum + 120k Actor-Freeze + Freeze-Aligned Cosine PPO + Guarded Stage 1 Best Backup\n",
         "import os, shutil, subprocess, sys\n",
         "from datetime import datetime, timezone\n",
         "from pathlib import Path\n",
@@ -44611,25 +45155,26 @@ if __name__ == "__main__":
         "    sys.executable, '-u', '-m', 'src.train_ppo',\n",
         "    '--project-root', str(_root),\n",
         "    '--obs-schema-version', OBS_SCHEMA_VERSION,\n",
-        "    '--timesteps', '1000000',\n",
-        "    '--checkpoint-freq', '50000',\n",
-        "    '--eval-freq', '50000',\n",
-        "    '--eval-episodes', '30',\n",
+        "    '--fast-bot-combat',\n",
+        "    '--timesteps', '1800000',\n",
+        "    '--checkpoint-freq', '100000',\n",
+        "    '--eval-freq', '100000',\n",
+        "    '--eval-episodes', '37',\n",
         "    '--no-share-features-extractor',\n",
         "    '--bc-teacher', 'meta_hybrid',\n",
-        "    '--bc-episodes', '600',\n",
+        "    '--bc-episodes', '1110',\n",
         "    '--bc-epochs', '25',\n",
         "    '--bc-critic-epochs', '12',\n",
         "    '--bc-val-ratio', '0.1',\n",
         "    '--bc-weight-decay', '1e-4',\n",
         "    '--bc-end-prep-weight', '1.0',\n",
         "    '--bc-min-avg-place', '5.5',\n",
-        "    '--actor-freeze-steps', '100000',\n",
+        "    '--actor-freeze-steps', '120000',\n",
         "    '--lr', '8e-5',\n",
         "    '--lr-schedule', 'cosine',\n",
         "    '--clip-range', '0.15',\n",
-        "    '--ent-coef', '0.005',\n",
-        "    '--target-kl', '0.015',\n",
+        "    '--ent-coef', '0.006',\n",
+        "    '--target-kl', '0.02',\n",
         "    '--n-epochs', '4',\n",
         "    '--obs-noise', '0.01',\n",
         "    '--structured-obs-dropout', '0.15',\n",
@@ -44667,7 +45212,7 @@ if __name__ == "__main__":
       },
       "outputs": [],
       "source": [
-        "# 3. Stage 2 Multi-Checkpoint Iterative ONNX Self-Play v2.8.0 / v3.0-PREP (+500,000 steps from Stage 1 peak best/ppo_mcgg_best.zip; --self-play-pool-size 4 + --aux-reward-scale-end 0.25 + --structured-obs-dropout 0.15 + --commander-sampling adaptive + stage-local resumed cosine LR + --auto-unassign)\n",
+        "# 3. Stage 2 Self-Play League Adaptation v2.8.1 / v3.0.0 (+800,000 steps from Stage 1 peak best/ppo_mcgg_best.zip; --fast-bot-combat train-only + --self-play-pool-size 4 + --self-play-min-avg-place 4.5 + --aux-reward-scale-end 0.25 + --structured-obs-dropout 0.15 + --commander-sampling adaptive + --auto-unassign)\n",
         "import os, shutil, subprocess, sys\n",
         "from pathlib import Path\n",
         "\n",
@@ -44678,21 +45223,22 @@ if __name__ == "__main__":
         "    sys.executable, '-u', '-m', 'src.train_ppo',\n",
         "    '--project-root', str(_root),\n",
         "    '--obs-schema-version', OBS_SCHEMA_VERSION,\n",
+        "    '--fast-bot-combat',\n",
         "    '--resume',\n",
         "    '--resume-checkpoint', str(_ckpt / 'best' / 'ppo_mcgg_best.zip'),\n",
-        "    '--timesteps', '500000',\n",
-        "    '--checkpoint-freq', '50000',\n",
-        "    '--eval-freq', '50000',\n",
-        "    '--eval-episodes', '30',\n",
+        "    '--timesteps', '800000',\n",
+        "    '--checkpoint-freq', '100000',\n",
+        "    '--eval-freq', '100000',\n",
+        "    '--eval-episodes', '37',\n",
         "    '--self-play-model', str(_ckpt / 'best' / 'ppo_mcgg_best.onnx'),\n",
         "    '--self-play-ratio', '0.5',\n",
         "    '--self-play-refresh-freq', '100000',\n",
         "    '--self-play-pool-size', '4',\n",
-        "    '--self-play-min-avg-place', '4.8',\n",
-        "    '--lr', '5e-5',\n",
+        "    '--self-play-min-avg-place', '4.5',\n",
+        "    '--lr', '4e-5',\n",
         "    '--lr-schedule', 'cosine',\n",
-        "    '--clip-range', '0.15',\n",
-        "    '--ent-coef', '0.005',\n",
+        "    '--clip-range', '0.12',\n",
+        "    '--ent-coef', '0.004',\n",
         "    '--target-kl', '0.015',\n",
         "    '--n-epochs', '4',\n",
         "    '--obs-noise', '0.01',\n",
@@ -44789,12 +45335,12 @@ python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
 
 ==================== FILE: docs/HANDOFF.md ====================
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.0 / v3.0-PREP)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.1 Golden Freeze)
 
 > **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용)  
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`  
-> **현재 버전:** **`v2.8.0 / v3.0-PREP`** (`schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` 시 `obs_n = 1712` 동결 / `"3.0.0"` 시 `obs_n = 1759`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·경제/물리·마법 분리/서브틱 공속/v3.0 학습 인프라 완성**)  
-> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (18/18 Suites All Passed)**
+> **현재 버전:** **`v2.8.1` (v3.0-READY Pre-Training Golden Freeze)** (`schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` 시 `obs_n = 1712` 동결 / `"3.0.0"` 시 `obs_n = 1759`, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·완전 물/마 분리·계층화 BC·ONNX 차원 자동감지**)  
+> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (19/19 Suites All Passed)**
 
 ---
 
@@ -44893,6 +45439,9 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
     * **37명 지휘관 & 17종 전용 아이템 (`scripts/sync_commanders_and_items.py`, `commander_engine.py`, `combat_sim.py`, `state_schema.py`)**: `data/Commander/`의 신규 16명(`angela`, `brody`, `diggie`, `freya`, `johnson`, `kalea`, `karina`, `lukas`, `luo_yi`, `lylia`, `miya`, `odette`, `popol_and_kupa`, `vexana`, `yu_zhong`, `zilong`) DB/엔진/전투 훅 추가 및 `db/items_db.json` 전용 아이템 6종(`item_karina_twinblades`, `item_great_dragon_spear`, `item_essence_core`, `item_lunar_longbow`, `item_chous_sash`, `item_plunderers_claw`) 매칭·연동. 신규 지휘관 전용 Go Go Card 10장 자동 해금(`sim_enabled_cards = 186/212`, `31`장 지휘관 전용 카드 활성).
     * **Phase 1 P0 시뮬레이터 정밀화 (`scripts/sync_units_skills.py`, `combat_sim.py`, `card_engine.py`, `mcgg_config.json`, `cv_rois.json`)**: `level_xp_thresholds`(`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치; `CombatActor` 물리(`physical_atk`)/마법(`magic_atk`) 공격력 및 `damage_type`/`scaling_stat` 완전 분리(`weapon_master`→물리, `mage`→마법); `db/units_db.json` OCR `"0/0"` 제거 + 8개 오분류 스킬(`juvia`, `masha`, `natsu`, `ling`, `bruno`, `lita`, `uranus`, `popol`) 교정 + `scale_by_star`/3★ 마나/`start_adjacent_buff`(`grock`/`jaw`/`vale`/`miya`) 반영; 연속 서브틱 공격 누적기(`attack_accum`, `max_attacks_per_tick=6`, Kimmy `3.067`/초 검증); Go Go Card 역전 수정(`reinforcement_plus` 2★ 4G, `premium_client_ii`/`golden_era` 상향, Purple `Purest Power II` 명칭 교정); 중복 `commander_emblems`/HSV 키 제거 및 모든 절대경로 상대경로화.
     * **Phase 2 P1 v3.0-PREP 학습·오버레이 인프라 (`state_schema.py`, `sim_env.py`, `lobby_bots.py`, `train_ppo.py`, `overlay_advisor.py`)**: `--obs-schema-version` (`"2.6.3"` `obs_n=1712` 동결 / `"3.0.0"` `obs_n=1759`: 37지휘관 + 2×12 카드 오퍼 + 7엠블럼), `--structured-obs-dropout`, `--aux-reward-scale-end` (`AuxRewardAnnealCallback`), `--self-play-pool-size` (멀티 체크포인트 스냅샷 풀), `--commander-sampling adaptive` (`AdaptiveCommanderCurriculumCallback`), 보정된 `fast_bot_vs_bot_combat` (`50판 드리프트 0.140 <= 0.15`, `+35.8%` 속도 향상), 라이브 오버레이 CV 신뢰도 게이트(`[LOW CV CONF]` 시 1-Step Lookahead 우회).
+  * **v2.8.1 (v3.0-READY Pre-Training Golden Freeze)**:
+    * **Task 1~2 정밀 보정**: `yu_zhong` `upgrade_rounds=[2, 7, 14]`(`upgrade_all_card_rounds=true`), `ling`/`juvia`/`bruno`/`rithe`/`masha`/`natsu` 스킬 잔여키 완전 제거, `karina`(`aoe_dmg`, `max_targets=3`)·`elza`(`physical`/`physical_atk`)·`masha`(`0.65`/`0.05`)·5G(`thamuz`/`fanny`/`terizla`) 교정, `item_mana_cast`(`mag_atk_pct`)·`item_lifesteal_crit`(`phys_atk_pct`)·`item_ruby_scythe`(`hybrid_atk_pct`) 완전 분리, `glittering_jewels_i(5)` vs Purple 리롤 카드 보정, `johnsons_power` 정상화 및 4종 듀얼-변형(`Johnson`/`Karina`/`Diggie`/`Odette`)+`Yu Zhong`/`Kalea` 카드 활성화(`sim_enabled=195/212`, 고유 212장 유지).
+    * **Task 3~5 지휘관 훅·교사·학습/평가 분리**: `brody` 무효 스킬 루프(158.9회→6.1회/판) 수정, `angela`/`freya`/`miya`/`odette` 전투 훅 매칭·`lukas` 소환수 공격력·전용 아이템 `hp_pct` 수정, `MetaHybridBaseline` 235-XP 곡선 및 6명 신규 액티브 지휘관 플레이북 반영(50판 정확 공간 봇전 `4.340 → 3.740`, Top4 `64%`, `SmartReroll 4.480` / `GreedyEcon 4.640` 단조 우위), `fast_bot_vs_bot_combat=false` 안전 기본값 + `--fast-bot-combat` 학습 전용 분리, `resolve_obs_schema_for_onnx` 전 모듈 자동감지, 계층화 BC(`1110`판 = 37×30) 및 `colab_bootstrap.ipynb` v3.0.0 (`1.8M + 800k`) 동기화 완료.
     * **지휘관/시너지/영웅 보정 & 전투 안전 클램프**: `Gusion` 설명 동기화, `Ruby` 낫(`190%` / 부활 공증 `+45%`), `Titan` 4/6티어 하향, `Aldous` `shield_basis="atk"`(`3★` 실드 `594.0 HP`, Max HP의 `6.8%`), `Karina`(`2★/3★: 3.88/4.39`)·`Irithel`(`3★: 3.21`) 정규화 보정(1★ 무변경), `combat_sim._build_actors` HP/ATK/ASPD 하한 클램프(`>= 0.25x`).
     * **212장 Go Go Card 정밀 보정 (`scripts/sync_cards_catalog.py`, `card_engine.py`, `local_infer_runner.py`, `meta_comps.py`, `lobby_bots.py`)**: 수동 검수 완료 `db/cards_db.csv` → `db/cards_db.json` → `card_catalog=212` (`sim_enabled=176`, `ocr_corrupted=0`, `blue 25/25`, `purple 74/78`, `orange 77/109`). `victorys_blessing`(`commander_shield_gain=8`, 크리스탈 0), `rising_fury_i/ii/iii`(`0.08/0.13/0.22`), 유한 2라운드 `payday`/`payday_iii`(`temp_gold_per_round`), 지휘관 실드 카드 4종, **28종 Badge/Blessing 시너지 지정 크리스탈**(`grant_specific_crystal_synergy`, Orange 14종 모두 `free_items=1`), `exclusive_fan`(`starbelle` 한정), `jump_the_gun(8)`/`+(11)`, `uncertain_fortune([7, 15])`, **21/21 전 지휘관 대칭 `exclusive_commander_id` + `Alice`/`Lunox`/`Ruby` 일반→전용 변환(`exclude_commander_id` ↔ `exclusive_commander_id`)**, 그리고 공용 설정 기반 카드 평가기 `score_card_offer(...)`로 BC 티처 및 봇 카드 선택 고도화.
 * **무재학습 추론 부스트 (`local_infer_runner.py` v2.7.5~v2.7.6)**:
@@ -45016,7 +45565,7 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 | **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 | `Wanwan(+0.533)`/`Minotaur(+0.634)`/`Alice(+0.467)`/`Lancelot(+0.166)` 회복; 구형 `v2.7.1` 정책의 액티브 스킬 오발로 `Aamon`/`Dyrroth`/`Franco` 하락 → Stage 3 Colab 적응 학습 필요 |
 
 ==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
-# MCGG RL Pipeline v2.8.0 / v3.0-PREP (37 Commanders + 17 Exclusive Items, Economy XP Parity, Phys/Mag ATK Split, Sub-Tick ASPD, Calibrated Card & Skill Physics, Portable Paths & v3.0 Training Infrastructure) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.8.1 (v3.0-READY Pre-Training Golden Freeze: 37 Commanders + 17 Exclusive Items, Economy 235-XP Parity, Complete Phys/Mag ATK & Item Split, Zero-Stale Skills, Sub-Tick ASPD, 195/212 Calibrated Cards, Stratified BC & Train/Eval Fast-Bot Separation) — System Audit & Training Readiness
 
 > Purpose: Provide an unfiltered, verified engineering summary of the **v2.7.9** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, 21 Commanders, 7 Commander Emblems, full 212-card Go Go Card catalog (`176` calibrated `sim_enabled` cards via `src/card_engine.py` + `scripts/sync_cards_catalog.py`), unit-value carry 3-item stacking (`select_optimal_item_target`), 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher (`score_card_offer`), live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and clean-experiment BC→PPO training pipeline (`colab_bootstrap.ipynb`).
 
@@ -45110,3 +45659,6 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
     - **37 Commanders & 17 Exclusive Items (`scripts/sync_commanders_and_items.py`, `db/commanders_db.json/.csv`, `commander_engine.py`, `combat_sim.py`, `state_schema.py`):** Ingested all 16 newly added Commanders from `data/Commander/` (`angela`, `brody`, `diggie`, `freya`, `johnson`, `kalea`, `karina`, `lukas`, `luo_yi`, `lylia`, `miya`, `odette`, `popol_and_kupa`, `vexana`, `yu_zhong`, `zilong`) with full runtime & combat hooks and matched 6 Commander-exclusive items from `db/items_db.json` (`item_karina_twinblades`, `item_great_dragon_spear`, `item_essence_core`, `item_lunar_longbow`, `item_chous_sash`, `item_plunderers_claw`), automatically unlocking 10 newly eligible Commander-Exclusive Go Go Cards (`sim_enabled_cards = 186/212`, `31` commander-exclusive cards enabled). Note: `spell_water_retribution` is confirmed absent from `db/items_db.json` (Fire has 5 spells, Water has 4).
     - **Phase 1 P0 Fixes (`scripts/sync_units_skills.py`, `combat_sim.py`, `card_engine.py`, `mcgg_config.json`, `cv_rois.json`):** Reconciled `economy.level_xp_thresholds` (`1:0 .. 10:235`) strictly with `upgrade_gold_cost_by_level` (dynamic `max_xp` normalization in `encode_observation`); split `CombatActor.physical_atk` vs `magic_atk` and `damage_type`/`scaling_stat` across units, `weapon_master` (`phys_atk_pct`), `mage` (`team_mag_atk_pct`/`mag_atk_pct`), and items (`phys_atk_pct`/`mag_atk_pct`/`hybrid_atk_pct`); sanitized all `"0/0"` OCR artifacts in `db/units_db.json`, fixed 8 misclassified hero skills (`juvia`, `masha`, `natsu`, `ling`, `bruno`, `lita`, `uranus`, `popol`), populated `scale_by_star` + 3★ mana overrides + `start_adjacent_buff` (`grock`/`jaw`/`vale`/`miya`); added continuous sub-tick attack accumulator (`attack_accum += eff_aspd * dt`, `max_attacks_per_tick=6`, verified `Kimmy = 3.067` attacks/sec); fixed card inversions (`reinforcement_plus` 2★ 4G, `premium_client_ii`/`golden_era`, Purple `Purest Power II`); removed duplicate `commander_emblems`/HSV keys and relativized all Windows absolute paths.
     - **Phase 2 P1 v3.0-PREP (`state_schema.py`, `sim_env.py`, `lobby_bots.py`, `train_ppo.py`, `overlay_advisor.py`, `configs/synergy_guide.md`):** Added parameterized `--obs-schema-version` (`"2.6.3"` preserves `obs_n == 1712` via `legacy_obs_commander_ids`; `"3.0.0"` enables `obs_n == 1759` with 37 commanders + 2×12 Go Go Card offer features + 7 Emblems), `--structured-obs-dropout`, `--aux-reward-scale-end` (`AuxRewardAnnealCallback`), `--self-play-pool-size` (multi-checkpoint ONNX opponent pool), `--commander-sampling adaptive` (`AdaptiveCommanderCurriculumCallback`), calibrated `lobby_bots.fast_bot_vs_bot_combat` (`50-ep` avg placement drift `0.140 <= 0.15`, `409.5` vs `301.5 steps/sec`, `+35.8%` speedup), live Overlay `[LOW CV CONF]` confidence gate (`compute_frame_cv_confidence`, bypassing 1-step lookahead below threshold), and synced `configs/synergy_guide.md` Titan 4/6 values. Verified via `verify_v280_v30_prep_suite` (`verify_pipeline.py` Exit Code `0`).
+14. **v2.8.1 (v3.0-READY Pre-Training Golden Freeze — `verify_pipeline.py` 19/19 Suites Exit Code `0`):**
+    - **Task 1–2 (`sync_commanders_and_items.py`, `sync_units_skills.py`, `sync_cards_catalog.py`, `combat_sim.py`, `sim_env.py`):** Fixed `yu_zhong.upgrade_rounds=[2, 7, 14]` with `upgrade_all_card_rounds=True` matching Stage `III-3` (`round_index=14`); rebuilt curated `skill_effect` dicts cleanly stripping all stale keys (`ling` `shield_pct`, `juvia`/`bruno`/`rithe` `aspd_boost`, `masha`/`natsu` `heal_pct`), calibrated `masha` (`0.65`/`0.05`), restored `karina` (`aoe_dmg`, `max_targets=3`), fixed `elza` (`physical`/`physical_atk`), cleaned `thamuz.skill_name` and calibrated 5G carries (`thamuz`/`fanny`/`terizla`); completed Physical/Magic item split (`item_mana_cast -> mag_atk_pct`, `item_lifesteal_crit -> phys_atk_pct`, `item_ruby_scythe -> hybrid_atk_pct`; `item_chous_sash`/`item_plunderers_claw` marked `reference_only=true`); calibrated `glittering_jewels_i` (`5` rerolls < Purple `customize_recruitment_ii`/`premium_client_i`), balanced `johnsons_power` (`0.12/0.12 + 8G`), and enabled dual-variant curated cards for `Johnson`/`Karina`/`Diggie`/`Odette` plus `Yu Zhong`/`Kalea` (`sim_enabled=195/212`, exact `212` unique IDs).
+    - **Task 3–5 (`state_schema.py`, `commander_engine.py`, `combat_sim.py`, `local_infer_runner.py`, `overlay_advisor.py`, `synergy_experiment.py`, `replay_extractor.py`, `train_ppo.py`, `colab_bootstrap.ipynb`):** Fixed Brody no-op skill loop (`158.9 -> 6.1` casts/game; `AvgPlace 4.90 -> 3.50`), matched combat hooks for `angela`/`freya`/`miya`/`odette`, synced `lukas` beast ATK/HP and exclusive item `hp_pct`; upgraded `MetaHybridBaseline` with 235-XP stabilization curve and 6 new active commander playbooks (`50-ep` exact spatial bot-vs-bot `seed=5000..5049`, 37 commanders: `MetaHybrid 3.740 / Top4 64% / +16.064` > `SmartReroll 4.480 / +7.084` > `GreedyEconomy 4.640 / +3.927`; 37-commander mean `3.551`); enforced safe default `fast_bot_vs_bot_combat=false` with train-only `--fast-bot-combat`, added `resolve_obs_schema_for_onnx` (`1712 -> 2.6.3`, `1759 -> 3.0.0`) across all runners, added legacy `2.6.3` 21-commander sampling guard, added stratified BC commander cycling (`1110` eps = `30`/commander), and synchronized `colab_bootstrap.ipynb` for clean `v3.0.0` (`1.8M + 800k`) training. Verified via `verify_v281_golden_freeze` (`verify_pipeline.py` Exit Code `0`).

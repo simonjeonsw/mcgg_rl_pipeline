@@ -1164,6 +1164,7 @@ def _collect_bc_dataset(
     obs_noise_dropout_prob: float = 0.0,
     gamma: float = 0.99,
     filter_top_placement: int = 0,
+    stratify_commanders: bool = True,
 ) -> Dict[str, Any]:
     """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
@@ -1201,6 +1202,14 @@ def _collect_bc_dataset(
         "smart_reroll": smart_reroll_merge_action,
     }
 
+    cmd_pool_bc: List[str] = []
+    if stratify_commanders and config.feature_flags.use_commanders:
+        if config.obs_schema_version == "2.6.3":
+            leg_c = [str(x) for x in config.raw.get("legacy_obs_commander_ids", [])]
+            cmd_pool_bc = leg_c if leg_c else [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+        else:
+            cmd_pool_bc = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+
     for ep in range(episodes_collected):
         if teacher == "mixed_best":
             ep_teacher = "greedy_economy" if (ep % 2 == 0) else "smart_reroll"
@@ -1208,7 +1217,8 @@ def _collect_bc_dataset(
             ep_teacher = teacher
         teacher_fn = teacher_dispatch[ep_teacher]
 
-        obs, info = env.reset(seed=base_seed + ep)
+        reset_opts = {"commander_id": cmd_pool_bc[ep % len(cmd_pool_bc)]} if cmd_pool_bc else None
+        obs, info = env.reset(seed=base_seed + ep, options=reset_opts)
         done = False
         steps = 0
         ep_obs: List[Any] = []
@@ -1858,6 +1868,7 @@ def train_ppo(
     aux_reward_scale_end: float = 1.0,
     obs_schema_version: Optional[str] = None,
     commander_sampling: str = "uniform",
+    fast_bot_combat: bool = False,
     resume: bool = False,
     resume_checkpoint: Optional[str] = None,
     self_play_model: Optional[str] = None,
@@ -1936,6 +1947,10 @@ def train_ppo(
     config = load_config(config_path)
     if obs_schema_version is not None:
         config.raw["obs_schema_version"] = str(obs_schema_version)
+    # Strictly separate train vs. eval fast_bot_vs_bot_combat: eval ALWAYS uses exact spatial combat
+    config.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
+    train_config = copy.deepcopy(config)
+    train_config.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = bool(fast_bot_combat)
     obs_layout = get_observation_layout(config)
 
     ckpt_dir = project_root / "checkpoints"
@@ -1988,7 +2003,7 @@ def train_ppo(
 
     env_fns = [
         _make_masked_env(
-            config,
+            train_config,
             seed + i,
             monitor_file=str(log_dir / f"monitor_{i}.csv"),
             self_play_model_path=effective_sp_model,
@@ -2378,6 +2393,7 @@ def train_ppo(
         "aux_reward_scale_end": aux_reward_scale_end,
         "obs_schema_version": config.obs_schema_version,
         "commander_sampling": commander_sampling,
+        "fast_bot_combat_train_only": bool(fast_bot_combat),
         "smart_bot_ratio": float(config.raw.get("lobby_bots", {}).get("smart_bot_ratio", 0.4)),
         "self_play_model": effective_sp_model,
         "self_play_ratio": effective_sp_ratio,
@@ -2455,6 +2471,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--aux-reward-scale-end", type=float, default=1.0, help="Stage-2 linear annealing target for non-terminal auxiliary shaping rewards (1.0 -> end_scale; terminal placement_rewards unchanged).")
     parser.add_argument("--obs-schema-version", type=str, default=None, choices=["2.6.3", "3.0.0"], help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
     parser.add_argument("--commander-sampling", type=str, default="uniform", choices=["uniform", "adaptive"], help="Commander sampling during training rollouts ('uniform' or 'adaptive' up-weighting bottom-quartile commanders; eval is always uniform).")
+    parser.add_argument("--fast-bot-combat", action=argparse.BooleanOptionalAction, default=False, help="Use calibrated fast analytic bot-vs-bot combat in TRAINING envs only (eval envs ALWAYS use exact spatial combat).")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--lr-schedule", type=str, default="constant", choices=["constant", "cosine"], help="PPO learning rate schedule ('constant' or freeze-aligned 'cosine' annealing lr -> 0.1*lr).")
@@ -2526,6 +2543,7 @@ def main() -> None:
         aux_reward_scale_end=args.aux_reward_scale_end,
         obs_schema_version=args.obs_schema_version,
         commander_sampling=args.commander_sampling,
+        fast_bot_combat=args.fast_bot_combat,
         resume=args.resume,
         resume_checkpoint=args.resume_checkpoint,
         self_play_model=args.self_play_model,

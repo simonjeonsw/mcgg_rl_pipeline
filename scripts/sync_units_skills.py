@@ -41,8 +41,8 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "scale": 2.35,
         "scale_by_star": {"2": 2.45, "3": 3.30},
         "max_targets": 3,
-        "self_aspd_boost": 0.45,
-        "self_lifesteal_boost": 0.25,
+        "self_aspd_boost": 0.65,
+        "self_lifesteal_boost": 0.05,
     },
     "natsu": {
         "kind": "aoe_dmg",
@@ -97,13 +97,51 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "scale_by_star": {"2": 4.20, "3": 7.20},
         "stun_ticks": 2,
     },
-    # Preserve calibrated v2.7.8 balance patch heroes explicitly
+    # Preserve calibrated v2.7.8 balance patch heroes & v2.8.1 5G/fighter fixes explicitly
     "karina": {
-        "kind": "single_burst",
+        "kind": "aoe_dmg",
         "damage_type": "magic",
         "scaling_stat": "magic_atk",
         "scale": 2.80,
+        "max_targets": 3,
         "scale_by_star": {"2": 3.88, "3": 4.39},
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/4.40 (raw 610%/690%)",
+    },
+    "elza": {
+        "kind": "shield",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.35,
+        "scale_by_star": {"2": 1.65, "3": 2.60},
+        "shield_pct": 0.22,
+        "self_aspd_boost": 0.30,
+    },
+    "thamuz": {
+        "kind": "aoe_dmg",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.80,
+        "scale_by_star": {"2": 2.35, "3": 5.20},
+        "max_targets": 3,
+        "self_aspd_boost": 0.55,
+    },
+    "fanny": {
+        "kind": "aoe_dmg",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.95,
+        "scale_by_star": {"2": 2.50, "3": 5.40},
+        "max_targets": 4,
+    },
+    "terizla": {
+        "kind": "cc_burst",
+        "damage_type": "physical",
+        "scaling_stat": "physical_atk",
+        "scale": 1.85,
+        "scale_by_star": {"2": 2.45, "3": 5.20},
+        "stun_ticks": 2,
+        "shield_pct": 0.15,
+        "shield_pct_by_star": {"2": 0.25, "3": 0.45},
     },
     "aldous": {
         "kind": "shield",
@@ -120,7 +158,8 @@ CURATED_SKILL_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "damage_type": "physical",
         "scaling_stat": "physical_atk",
         "scale": 2.80,
-        "scale_by_star": {"2": 2.80, "3": 3.21},
+        "scale_by_star": {"3": 3.21},
+        "scale_normalization_note": "Normalized by 1-star simulator ratio 2.80/3.75 (raw 430%)",
     },
 }
 
@@ -313,8 +352,16 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
             it["mag_atk_pct"] = it.pop("atk_pct")
         elif iid == "item_hybrid_aspd" and "atk_pct" in it:
             it["hybrid_atk_pct"] = it.pop("atk_pct")
+        elif iid == "item_mana_cast" and "atk_pct" in it:
+            it["mag_atk_pct"] = it.pop("atk_pct")
+        elif iid == "item_lifesteal_crit" and "atk_pct" in it:
+            it["phys_atk_pct"] = it.pop("atk_pct")
+    for ex_it in cfg.get("exclusive_items", []):
+        if str(ex_it.get("id", "")) == "item_ruby_scythe" and "atk_pct" in ex_it:
+            ex_it["hybrid_atk_pct"] = ex_it.pop("atk_pct")
 
-    # Task 1.3: Sync cleaned unit descriptions, curated skills, damage_type, scaling_stat, scale_by_star & adjacent buffs
+    # Task 1.3: Sync cleaned unit descriptions, curated skills (rebuilt cleanly with zero stale keys),
+    # damage_type, scaling_stat, scale_by_star & adjacent buffs
     units_updated = 0
     for u in cfg.get("units", []):
         uid = str(u["id"])
@@ -323,14 +370,17 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
             for f in ("skill_title", "skill_description", "skill_attributes_raw"):
                 if f in db_u:
                     u[f] = db_u[f]
+            if db_u.get("skill_title"):
+                u["skill_name"] = str(db_u["skill_title"]).strip()
             if isinstance(db_u.get("stats_by_star"), dict):
                 # Preserve 3★ initial_mana / mana_max overrides cleanly
                 u["stats_by_star"] = db_u["stats_by_star"]
 
-        se = dict(u.get("skill_effect", {}))
         if uid in CURATED_SKILL_OVERRIDES:
-            se.update(CURATED_SKILL_OVERRIDES[uid])
+            # Rebuild cleanly from curated spec so stale legacy keys (shield_pct/aspd_boost/heal_pct) never leak
+            se = dict(CURATED_SKILL_OVERRIDES[uid])
         else:
+            se = dict(u.get("skill_effect", {}))
             desc = str(u.get("skill_description", ""))
             attrs = [str(x) for x in (u.get("skill_attributes_raw") or [])]
             dmg_t, scal_s = _infer_damage_and_scaling(desc, attrs, str(se.get("kind", "single_burst")))
@@ -341,8 +391,6 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
                 sbs = _extract_star_ratios(attrs, base_s, int(u.get("cost", 1)))
                 if sbs:
                     se["scale_by_star"] = sbs
-        if uid == "rithe":
-            se["scale_by_star"] = {"3": 3.21}
         u["skill_effect"] = se
 
         if uid in START_ADJACENT_BUFFS:
@@ -366,9 +414,7 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
     cfg.setdefault("training", {})["structured_obs_dropout"] = float(
         cfg.get("training", {}).get("structured_obs_dropout", 0.0)
     )
-    cfg.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = bool(
-        cfg.get("lobby_bots", {}).get("fast_bot_vs_bot_combat", True)
-    )
+    cfg.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
 
     # Relativize all hardcoded Windows absolute paths across mcgg_config.json
     cfg = _relativize_obj(cfg)

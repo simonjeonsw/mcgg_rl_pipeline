@@ -28,6 +28,7 @@ from src.state_schema import (
     compute_active_synergies,
     encode_observation,
     get_action_layout,
+    get_commander_extra_synergies,
     get_merge_count_for_unit,
     legal_action_mask,
     select_optimal_item_target,
@@ -413,6 +414,28 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
             use_skill_now = (len(state.board) >= 4 and has_carry) or state.hp <= 35 or state.round_num >= 14
         elif cmd_stype in ("active_synergy_shop", "active_blessing_grant"):
             use_skill_now = len(state.board) >= 4 or state.hp <= 35
+        elif cmd_stype in ("active_abyss_pair_upgrade", "active_johnny_recruit"):
+            use_skill_now = True
+        elif cmd_stype == "active_treasure_trove":
+            k_pts = int(state.commander_state.get("kalea_points", 0))
+            use_skill_now = (k_pts >= 5) or (state.hp <= 35 and k_pts >= 2)
+        elif cmd_stype == "active_sacred_beast_altar":
+            # Feed lone 1★ bench fodder (never sacrifice pairs or active board carries)
+            b_counts: Dict[str, int] = {}
+            for u_cnt in list(state.board) + [b for b in state.bench if b is not None]:
+                b_counts[u_cnt.unit_id] = b_counts.get(u_cnt.unit_id, 0) + 1
+            use_skill_now = any(
+                b is not None and b.star == 1 and b_counts.get(b.unit_id, 0) == 1
+                for b in state.bench
+            )
+        elif cmd_stype == "active_tharz_witch_shop":
+            if not bool(state.commander_state.get("lylia_active", False)):
+                use_skill_now = (state.level >= 7 and len(state.board) >= 6) or state.hp <= 38
+            else:
+                use_skill_now = True
+        elif cmd_stype == "exclusive_great_dragon_spear":
+            t_cost = int(cmd_def.get("trait_gold_cost", 4))
+            use_skill_now = (state.gold >= 20 + t_cost) or (state.hp <= 45 and state.gold >= t_cost)
         if use_skill_now:
             return cmd_idx
 
@@ -426,13 +449,22 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         if state.formation_id != desired_form and mask[f_act] == 1:
             return f_act
 
-    syn_counts = compute_active_synergies(state.board, config, state.match_bonus_synergies)
+    syn_counts = compute_active_synergies(
+        state.board,
+        config,
+        state.match_bonus_synergies,
+        extra_synergy_counts=get_commander_extra_synergies(state.commander_state),
+    )
     syn_next_threshold: Dict[str, int] = {}
     for sdef in config.synergies:
         cur_c = syn_counts.get(sdef.id, 0)
         nxt = next((t for t in sdef.thresholds if t > cur_c), None)
         if nxt is not None:
             syn_next_threshold[sdef.id] = nxt - cur_c
+    # Identify top-2 core synergies on board so shop buys & swaps build coherent 4/6-tier boards
+    top_core_syns = {
+        sid for sid, cnt in sorted(syn_counts.items(), key=lambda kv: kv[1], reverse=True)[:2] if cnt >= 2
+    }
 
     def _unit_board_value(uid: str, star: int, item_cnt: int = 0) -> float:
         udef = unit_map[uid]
@@ -440,10 +472,12 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         for s in udef.synergies:
             dist = syn_next_threshold.get(s)
             if dist == 1:
-                syn_val += 3.5
+                syn_val += 5.0
+            elif s in top_core_syns:
+                syn_val += 3.2
             elif syn_counts.get(s, 0) >= 1:
-                syn_val += 1.8
-        return (star ** 1.7) * (5.5 + udef.cost * 2.2) + syn_val + item_cnt * 3.0
+                syn_val += 1.6
+        return (star ** 1.85) * (5.5 + udef.cost * 2.6) + syn_val + item_cnt * 3.5
 
     # 4. Deploy strongest bench unit if board has space
     best_deploy: Optional[Tuple[float, int]] = None
@@ -563,45 +597,49 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
         eff_cost = 0 if is_free else udef.cost
         owned_copies = copies_by_uid.get(uid, 0)
         syn_overlap = sum(syn_counts.get(s, 0) for s in udef.synergies)
+        core_match = sum(1 for s in udef.synergies if s in top_core_syns)
         hits_threshold = any(syn_next_threshold.get(s) == 1 for s in udef.synergies)
 
         if is_free:
-            score = 80.0 + udef.cost * 3.0 + owned_copies * 5.0
+            score = 80.0 + udef.cost * 3.5 + owned_copies * 5.0 + core_match * 4.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif uid in chase_3star_uids and (state.gold - eff_cost >= (0 if no_interest_cmd else 20) or low_hp):
-            score = 90.0 + owned_copies * 8.0 + udef.cost * 4.0
+            score = 92.0 + owned_copies * 8.0 + udef.cost * 4.5 + core_match * 3.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif owned_copies >= 2 and (state.gold - eff_cost >= gold_floor or low_hp or udef.cost >= 3):
             # Prioritize finishing pairs & 3★ on 2G+ carries without ruining economy on 1G late game
             if owned_copies >= 3 and udef.cost == 1 and state.level >= 7 and owned_copies < 6:
                 continue
-            score = 45.0 + owned_copies * 7.0 + udef.cost * 3.0 + syn_overlap * 1.5
+            score = 46.0 + owned_copies * 7.0 + udef.cost * 3.5 + syn_overlap * 1.5 + core_match * 4.0
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif owned_copies == 1 and (state.gold - eff_cost >= gold_floor or state.round_num <= 5 or low_hp):
-            if udef.cost >= 2 or state.round_num <= 8:
-                score = 26.0 + udef.cost * 2.5 + syn_overlap * 2.0 + (4.0 if hits_threshold else 0.0)
+            if udef.cost >= 2 or state.round_num <= 7 or core_match > 0:
+                score = 26.0 + udef.cost * 3.0 + syn_overlap * 2.0 + core_match * 4.5 + (5.5 if hits_threshold else 0.0)
                 if best_buy is None or score > best_buy[0]:
                     best_buy = (score, act)
         elif len(state.board) < board_cap:
-            score = 18.0 + udef.cost * 2.2 + syn_overlap * 2.5 + (6.0 if hits_threshold else 0.0)
+            score = 18.0 + udef.cost * 2.5 + syn_overlap * 2.5 + core_match * 4.5 + (7.0 if hits_threshold else 0.0)
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
         elif occupied_bench < 5 and (state.gold - eff_cost >= gold_floor) and (
-            hits_threshold or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 7)
+            hits_threshold or (core_match >= 1 and udef.cost >= 3) or (syn_overlap >= 2) or (udef.cost >= 4 and state.level >= 6)
         ):
-            score = 12.0 + udef.cost * 2.5 + syn_overlap * 2.2 + (6.0 if hits_threshold else 0.0)
+            score = 12.0 + udef.cost * 3.0 + syn_overlap * 2.2 + core_match * 4.5 + (7.0 if hits_threshold else 0.0)
             if best_buy is None or score > best_buy[0]:
                 best_buy = (score, act)
     if best_buy is not None:
         return best_buy[1]
 
-    # 9. Tempo leveling curve (push Lv.7 -> Lv.8 -> Lv.9 ahead of slow-roll lobbies)
+    # 9. Config-driven tempo leveling & stabilization curve (calibrated for true 235-XP curve)
     xp_cost = int(config.economy["xp_buy_cost"])
     max_level = int(config.economy["max_level"])
     eff_reroll_cost = get_effective_reroll_cost(state, config)
+    thresholds = {int(k): int(v) for k, v in config.economy.get("level_xp_thresholds", {}).items()}
+    xp_to_next = max(0, thresholds.get(state.level + 1, 9999) - state.xp)
+    board_2star_ratio = sum(1 for u in state.board if u.star >= 2) / max(1, len(state.board))
 
     # Always use free rerolls before ending prep when bench has room
     if (
@@ -615,13 +653,19 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     if state.round_num <= 4:
         target_lvl = 4
     elif state.round_num <= 7:
+        target_lvl = 5
+    elif state.round_num <= 10:
         target_lvl = 6
-    elif state.round_num <= 11:
+    elif state.round_num <= 14:
         target_lvl = 7
-    elif state.round_num <= 16:
+    elif state.round_num <= 19:
         target_lvl = 8
     else:
         target_lvl = min(max_level, 9)
+
+    has_pairs_or_carries = any(
+        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
+    ) or bool(has_2star - has_3star)
 
     # 9b. 3★ Carry Chase Mode (Lv.7+, >=28G, >=6 copies of a 3G+ carry): slow-roll above 20G before buying XP
     if (
@@ -633,25 +677,37 @@ def meta_hybrid_action(state: GameState, mask: List[int], config: MCGGConfig) ->
     ):
         return layout["reroll_idx"]
 
+    # 9c. Stabilize board to 2★ before investing 32-74G into expensive late-game levels when weak/low HP
+    need_2star_stabilize = (
+        state.level >= 6
+        and xp_to_next > xp_cost * 3
+        and board_2star_ratio < 0.42
+        and (has_pairs_or_carries or state.hp <= 55)
+    )
+    if (
+        need_2star_stabilize
+        and mask[layout["reroll_idx"]] == 1
+        and occupied_bench < layout["bench_size"]
+        and state.prep_actions_this_round < max_prep - 2
+        and state.gold - eff_reroll_cost >= gold_floor
+    ):
+        return layout["reroll_idx"]
+
     if state.level < target_lvl and mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
-    # 10. Emergency low-HP roll-down OR Lv.8+ stabilization roll-down for 2★ carries
-    has_pairs_or_carries = any(
-        (2 <= c < 9) for uid, c in copies_by_uid.items() if uid not in has_3star
-    ) or bool(has_2star - has_3star)
-
+    # 10. Emergency low-HP roll-down OR Lv.7+ stabilization roll-down for 2★ carries
     if (
         mask[layout["reroll_idx"]] == 1
         and occupied_bench < layout["bench_size"]
         and state.prep_actions_this_round < max_prep - 2
     ):
-        if low_hp and state.level >= 6 and state.gold >= eff_reroll_cost + 2:
+        if low_hp and state.level >= 5 and state.gold >= eff_reroll_cost + 2:
             return layout["reroll_idx"]
-        if state.level >= 8 and has_pairs_or_carries and state.gold - eff_reroll_cost >= gold_floor:
+        if state.level >= 7 and (board_2star_ratio < 0.65 or has_pairs_or_carries) and state.gold - eff_reroll_cost >= gold_floor:
             return layout["reroll_idx"]
 
-    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10
+    # Excess gold beyond interest floor -> push to Lv.9 / Lv.10 once board is stabilized
     if mask[layout["xp_idx"]] == 1 and state.gold - xp_cost >= gold_floor:
         return layout["xp_idx"]
 
@@ -1332,13 +1388,12 @@ def recommend_action(
                 import onnxruntime as ort  # type: ignore
 
                 sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-            in_shape = sess.get_inputs()[0].shape
-            in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
-            if isinstance(in_dim, int) and in_dim != len(obs_vec):
-                from src.state_schema import sync_config_obs_schema_for_dim
+            from src.state_schema import resolve_obs_schema_for_onnx
 
-                if sync_config_obs_schema_for_dim(config, in_dim):
-                    obs_vec = encode_observation(state, config)
+            prev_obs_ver = config.obs_schema_version
+            resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
+            if config.obs_schema_version != prev_obs_ver:
+                obs_vec = encode_observation(state, config)
             logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
             if len(logits) == len(mask):
                 priors = commander_synergy_priors
@@ -1502,12 +1557,9 @@ def benchmark_commanders_onnx(
             import onnxruntime as ort  # type: ignore
 
             sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-        in_shape_b = sess.get_inputs()[0].shape
-        in_dim_b = in_shape_b[-1] if isinstance(in_shape_b, list) and len(in_shape_b) >= 2 else None
-        if isinstance(in_dim_b, int):
-            from src.state_schema import sync_config_obs_schema_for_dim
+        from src.state_schema import resolve_obs_schema_for_onnx
 
-            sync_config_obs_schema_for_dim(config, in_dim_b)
+        resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
         if lookahead_k > 1 or synergy_prior_weight > 0.0:
             backend = f"onnxruntime(k={lookahead_k},prior={synergy_prior_weight})"
 

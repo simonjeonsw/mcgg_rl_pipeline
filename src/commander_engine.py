@@ -50,10 +50,12 @@ def build_commander_combat_cfg(cmd_def: Dict[str, Any], entity: Any) -> Dict[str
             cfg["_runtime_johnny_recruited"] = bool(cs.get("johnny_recruited", False))
         if float(cs.get("diggie_chest_hp", 0.0)) > 0.0:
             cfg["_runtime_diggie_chest_hp"] = float(cs["diggie_chest_hp"])
-        if float(cs.get("lukas_beast_hp", 0.0)) > 0.0:
-            cfg["_runtime_lukas_beast_hp"] = float(cs["lukas_beast_hp"])
-        if float(cs.get("lukas_beast_atk", 0.0)) > 0.0:
-            cfg["_runtime_lukas_beast_atk"] = float(cs["lukas_beast_atk"])
+        beast_exp = int(cs.get("lukas_beast_exp", 0))
+        beast_bonus_atk = float(cs.get("lukas_beast_bonus_atk", 0.0))
+        if beast_exp > 0 or beast_bonus_atk > 0.0:
+            star_mult = 2.1 if beast_exp >= int(cmd_def.get("star3_exp", 10)) else (1.45 if beast_exp >= int(cmd_def.get("star2_exp", 4)) else 1.0)
+            cfg["_runtime_lukas_beast_hp"] = 1200.0 * star_mult + beast_exp * 160.0
+            cfg["_runtime_lukas_beast_atk"] = 140.0 * star_mult + beast_bonus_atk
     return cfg
 
 

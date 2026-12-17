@@ -823,14 +823,17 @@ class MCGGSimEnv(_BaseEnv):
             if self.config.feature_flags.use_commanders:
                 cmd_def = self._commander_map.get(state.commander_id, {})
                 if str(cmd_def.get("skill_type", "")) == "passive_card_tier_upgrade":
-                    if state.current_card_rarity == "blue":
-                        state.current_card_rarity = "purple"
-                    elif state.current_card_rarity == "purple":
-                        state.current_card_rarity = "orange"
-                    else:
-                        # Already Orange -> Black Dragon Treasure bonus
-                        state.gold += int(cmd_def.get("orange_treasure_gold", 6))
-                        self._grant_random_items(state, 1)
+                    upg_all = bool(cmd_def.get("upgrade_all_card_rounds", True))
+                    upg_rounds = {int(r) for r in cmd_def.get("upgrade_rounds", [])}
+                    if upg_all or (state.round_num in upg_rounds):
+                        if state.current_card_rarity == "blue":
+                            state.current_card_rarity = "purple"
+                        elif state.current_card_rarity == "purple":
+                            state.current_card_rarity = "orange"
+                        else:
+                            # Already Orange -> Black Dragon Treasure bonus
+                            state.gold += int(cmd_def.get("orange_treasure_gold", 6))
+                            self._grant_random_items(state, 1)
             state.card_offers = self._roll_card_offers(
                 int(card_cfg.get("offers_per_player", 2)),
                 rarity=state.current_card_rarity,
@@ -1047,7 +1050,11 @@ class MCGGSimEnv(_BaseEnv):
                     valid_ids = sorted(self._commander_map.keys())
                     raise ValueError(f"Unknown commander_id '{cmd_id}'. Valid commander IDs: {valid_ids}")
             else:
-                cmd_keys = list(self._commander_map.keys())
+                if self.config.obs_schema_version == "2.6.3":
+                    leg_ids = [str(x) for x in self.config.raw.get("legacy_obs_commander_ids", []) if str(x) in self._commander_map]
+                    cmd_keys = leg_ids if leg_ids else list(self._commander_map.keys())
+                else:
+                    cmd_keys = list(self._commander_map.keys())
                 if self.commander_sampling_weights:
                     c_weights = [max(0.05, float(self.commander_sampling_weights.get(cid, 1.0))) for cid in cmd_keys]
                     cmd_id = self._rng.choices(cmd_keys, weights=c_weights, k=1)[0]

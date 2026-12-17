@@ -36,6 +36,7 @@ from src.state_schema import (
     UnitInstance,
     compute_active_synergies,
     get_action_layout,
+    resolve_obs_schema_for_onnx,
 )
 
 # Synergy-expanding commander skill types (parameterized via config, never hardcoded IDs)
@@ -69,14 +70,15 @@ def _create_single_thread_ort_session(onnx_path: str) -> Tuple[Any, str, str]:
 
 
 def _preflight_validate_onnx(onnx_path: Path, config: MCGGConfig) -> Tuple[int, int]:
-    """Verify ONNX file exists and strictly matches `(obs_n, action_n)` before spawning workers."""
+    """Verify ONNX file exists, auto-sync `obs_schema_version`, and validate `(obs_n, action_n)` before spawning workers."""
     if not onnx_path.exists():
         raise FileNotFoundError(f"ONNX policy not found: {onnx_path}")
+    session, input_name, output_name = _create_single_thread_ort_session(str(onnx_path))
+    resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=session)
     probe_env = MCGGSimEnv(config=config, seed=0, obs_noise_dropout_prob=0.0)
     expected_obs_n = probe_env.obs_n
     expected_action_n = probe_env.action_n
 
-    session, input_name, output_name = _create_single_thread_ort_session(str(onnx_path))
     dummy = np.zeros((1, expected_obs_n), dtype=np.float32)
     out = session.run([output_name], {input_name: dummy})[0]
     if out.ndim != 2 or out.shape != (1, expected_action_n):
@@ -229,6 +231,7 @@ def _worker_init(config_path: str, onnx_path: str, smart_bot_ratio: float) -> No
     cfg = load_config(Path(config_path))
     cfg.raw.setdefault("lobby_bots", {})["smart_bot_ratio"] = float(smart_bot_ratio)
     session, input_name, output_name = _create_single_thread_ort_session(onnx_path)
+    resolve_obs_schema_for_onnx(onnx_path, cfg, onnx_session=session)
     layout = get_action_layout(cfg)
     cmd_skill_types = {
         str(c["id"]): str(c.get("skill_type", ""))
