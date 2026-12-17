@@ -1,6 +1,6 @@
 ================================================================================
-MCGG RL PIPELINE v2.8.1 (v3.0-READY GOLDEN FREEZE) FULL CODE & DB BUNDLE
-Generated UTC: 2026-12-17 07:49:40 UTC
+MCGG RL PIPELINE v2.8.1a (v3.0-READY GOLDEN FREEZE) FULL CODE & DB BUNDLE
+Generated UTC: 2026-12-17 07:57:09 UTC
 Frozen Invariants: schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212
 Files Included: 38
 ================================================================================
@@ -9381,10 +9381,10 @@ Files Included: 38
       "id": "purest_power_ii",
       "name": "Purest Power II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.28
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.15
     },
     {
       "id": "forbidden_power",
@@ -9969,6 +9969,7 @@ Files Included: 38
   "obs_schema_version": "2.6.3"
 }
 
+
 ==================== FILE: configs/meta_comps.json ====================
 {
   "schema_version": "2.6.3",
@@ -10146,6 +10147,7 @@ Files Included: 38
     }
   ]
 }
+
 
 ==================== FILE: configs/cv_rois.json ====================
 {
@@ -10506,6 +10508,7 @@ Files Included: 38
   }
 }
 
+
 ==================== FILE: configs/synergy_guide.md ====================
 # MCGG Synergy & Unit Reference Guide (Verified)
 
@@ -10717,6 +10720,7 @@ Files Included: 38
   - **2:** +10% DMG Increase, 30% HP Restored
   - **3:** +15% DMG Increase, 50% HP Restored
 - **Heroes (3):** Harley (2G), Kadita (3G), Popol (5G)
+
 
 ==================== FILE: db/units_db.json ====================
 [
@@ -14936,6 +14940,7 @@ Files Included: 38
   }
 ]
 
+
 ==================== FILE: db/synergies_db.json ====================
 [
   {
@@ -15565,6 +15570,7 @@ Files Included: 38
     "needs_manual_check": false
   }
 ]
+
 
 ==================== FILE: db/commanders_db.json ====================
 [
@@ -16228,6 +16234,7 @@ Files Included: 38
     "source_image": "data/Commander/Zilong.png"
   }
 ]
+
 
 ==================== FILE: db/emblems_db.json ====================
 [
@@ -18406,6 +18413,7 @@ Files Included: 38
   }
 ]
 
+
 ==================== FILE: db/items_db.json ====================
 [
   {
@@ -19732,6 +19740,7 @@ Files Included: 38
   }
 ]
 
+
 ==================== FILE: db/shop_odds.csv ====================
 ﻿level,cost_1_pct,cost_2_pct,cost_3_pct,cost_4_pct,cost_5_pct,source,needs_manual_check
 1,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
@@ -19744,6 +19753,7 @@ Files Included: 38
 8,16,26,35,18,5,Encyclopedia/K-004.png,False
 9,13,22,25,26,14,Encyclopedia/K-004.png,False
 10,6,12,22,35,25,Encyclopedia/K-004.png,False
+
 
 ==================== FILE: db/encyclopedia_rules.yaml ====================
 schema_version: 1.0.0
@@ -19810,6 +19820,7 @@ board:
   player_half_rows: 3
   opponent_half_cols: 7
   opponent_half_rows: 3
+
 
 ==================== FILE: scripts/sync_cards_catalog.py ====================
 """Idempotent sync script syncing `db/cards_db.csv` -> `db/cards_db.json` -> `configs/mcgg_config.json["card_catalog"]`.
@@ -20159,8 +20170,8 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "team_atk_bonus_pct": 0.10,
     },
-    ("purple", "purest_power_i"): {
-        "id": "purest_power_i",
+    ("purple", "purest_power_ii"): {
+        "id": "purest_power_ii",
         "name": "Purest Power II",
         "rarity": "purple",
         "obs_archetype_id": "combat_buff",
@@ -21797,6 +21808,7 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
+
 ==================== FILE: scripts/sync_commanders_and_items.py ====================
 """Sync the 16 new Commanders from data/Commander/*.png + exclusive items from db/items_db.json
 into db/commanders_db.json, db/commanders_db.csv, and configs/mcgg_config.json.
@@ -22568,6 +22580,7 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
     print(json.dumps(sync_commanders_and_items(root), indent=2))
 
+
 ==================== FILE: scripts/sync_units_skills.py ====================
 """Idempotent unit skill, Physical/Magic ATK, economy XP parity & config hygiene sync script (v2.8.0).
 
@@ -23013,8 +23026,10 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
     print(json.dumps(sync_units_skills_and_hygiene(root), indent=2))
 
+
 ==================== FILE: src/__init__.py ====================
 """MCGG RL Pipeline package."""
+
 
 ==================== FILE: src/config_loader.py ====================
 """Configuration loader and validator for MCGG RL pipeline.
@@ -23242,6 +23257,7 @@ def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:
         manual_notes_metadata=dict(data.get("manual_notes_metadata", {})),
         raw=data,
     )
+
 
 ==================== FILE: src/safe_data_extractor.py ====================
 """Safe plain-text/structured data extractor for MCGG RL pipeline.
@@ -23553,6 +23569,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 ==================== FILE: src/state_schema.py ====================
 """State, observation, and action schema for MCGG simulation and RL (v2.1)."""
@@ -24574,6 +24591,7 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
         mask[layout["cmd_skill_idx"]] = 1
 
     return mask
+
 
 ==================== FILE: src/sim_env.py ====================
 """Config-driven MCGG simulation environment v2 (Gymnasium-compatible).
@@ -26251,6 +26269,7 @@ class MCGGSimEnv(_BaseEnv):
             "alive_bots": state.alive_bots_count,
         }
         return obs, reward, terminated, truncated, info
+
 
 ==================== FILE: src/combat_sim.py ====================
 """Spatial 7x6 (7x3 per side) collision-free combat, mana, synergy, and skill simulator.
@@ -28170,6 +28189,7 @@ def resolve_spatial_combat(
     )
     return bool(res["player_won"]), int(res["player_damage"])
 
+
 ==================== FILE: src/commander_engine.py ====================
 """Config-driven 20-Commander lifecycle & active-skill engine shared by MCGGSimEnv and LobbyManager.
 
@@ -29121,6 +29141,7 @@ def execute_commander_active_skill(
     update_commander_progress(cmd_def, entity)
     return shop, extra_reward
 
+
 ==================== FILE: src/card_engine.py ====================
 """Modular config-driven Go Go Card engine shared by MCGGSimEnv and LobbyManager (v2.7.0).
 
@@ -29927,6 +29948,7 @@ def apply_card_effect(
         entity.team_shield_bonus_pct = float(getattr(entity, "team_shield_bonus_pct", 0.0)) + sh_bonus
 
     return reward_delta
+
 
 ==================== FILE: src/lobby_bots.py ====================
 """8-player shared pool lobby bots (Self-Play parity + mixed smart-reroll/economy lobby) & Go Go Box manager."""
@@ -31698,6 +31720,7 @@ class LobbyManager:
             return list(self.rng.choice(alive_bots).board)
         return [UnitInstance(unit_id=self.config.units[0].id, star=1)]
 
+
 ==================== FILE: src/meta_comps.py ====================
 """Config-driven Season 8 Meta Composition loader, matcher, and MetaCompBot policy (v2.7.2).
 
@@ -32099,6 +32122,7 @@ def meta_comp_bot_action(
         return layout["xp_idx"]
 
     return 0
+
 
 ==================== FILE: src/train_ppo.py ====================
 """MaskablePPO training script (v2.7.1) for MCGGSimEnv with Occupancy-Masked LayerNorm+ReLU Slot-Shared Extractor, Decoupled Critic Extractor (Single-Branch Safe Extraction), MetaHybridBaseline Teacher, Episode-Split AdamW BC + Quality Gates & Same-Seed 50-Ep Best Arbitration.
@@ -34678,6 +34702,7 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
+
 ==================== FILE: src/synergy_experiment.py ====================
 """2-Stage CRN + Tapering Soft-Logit-Bias Parallel Commander x Synergy Experiment Runner.
 
@@ -35631,6 +35656,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 ==================== FILE: src/local_infer_runner.py ====================
 """Advisory-only local inference runner for MCGG RL pipeline (v2)."""
@@ -37475,6 +37501,7 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
+
 ==================== FILE: src/cv_stub_and_guard.py ====================
 """Non-invasive CV observation parser and advisory-only safety guard (v2).
 
@@ -37610,6 +37637,7 @@ def parse_cv_observation_stub(
     )
     state.active_synergies = compute_active_synergies(state.board, config, state.match_bonus_synergies)
     return state
+
 
 ==================== FILE: src/cv_adapter.py ====================
 """Passive screen-capture CV/OCR adapter & temporal game tracker for Magic Chess: Go Go.
@@ -39167,6 +39195,7 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
+
 ==================== FILE: src/overlay_advisor.py ====================
 """Advisory-only real-time HUD overlay for Magic Chess: Go Go (v2).
 
@@ -40030,6 +40059,7 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 
+
 ==================== FILE: src/replay_extractor.py ====================
 """Offline passive Replay Video & Frame-Sequence Trajectory Extractor for MCGG RL (v2.6.6).
 
@@ -40608,6 +40638,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 ==================== FILE: verification/verify_pipeline.py ====================
 """Standalone verification suite (v2) for MCGG RL pipeline.
@@ -44918,12 +44949,22 @@ def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
     _assert(has_4g_2s, "reinforcement_plus failed to grant a 2★ 4-cost hero")
     _assert(_total_pool_copies_accounted(rp_env) == expected_pool, f"reinforcement_plus broke 914 pool: {_total_pool_copies_accounted(rp_env)}")
 
-    # 5. glittering_jewels_i does not dominate Purple reroll cards
+    # 5. glittering_jewels_i does not dominate Purple reroll cards & purest_power_ii monotonicity
     st_c = GameState(round_num=8, hp=80, gold=20, level=6, xp=35, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
     sc_gj = score_card_offer("glittering_jewels_i", st_c, cfg)
     sc_cr2 = score_card_offer("customize_recruitment_ii", st_c, cfg)
     sc_pc1 = score_card_offer("premium_client_i", st_c, cfg)
     _assert(sc_gj < sc_cr2 and sc_gj < sc_pc1, f"Blue glittering_jewels_i ({sc_gj}) must not exceed Purple reroll cards ({sc_cr2}, {sc_pc1})")
+
+    cat_map = {str(c["id"]): c for c in cfg.raw["card_catalog"]}
+    pp2 = cat_map["purest_power_ii"]
+    ds3 = cat_map["dimensional_shot_iii"]
+    pp2_atk = float(pp2.get("team_atk_bonus_pct", 0.0))
+    ds3_atk = float(ds3.get("team_atk_bonus_pct", 0.0))
+    _assert(
+        pp2.get("parse_status") == "curated" and pp2_atk <= 0.18 and pp2_atk < ds3_atk,
+        f"Purple purest_power_ii must be curated with team_atk_bonus_pct <= 0.18 and < dimensional_shot_iii ({ds3_atk}): got {pp2}",
+    )
 
     # 6. resolve_obs_schema_for_onnx maps 1712 -> 2.6.3 and 1759 -> 3.0.0
     cfg_t = copy.deepcopy(cfg)
@@ -44969,6 +45010,7 @@ def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
         "item_mana_cast_and_lifesteal_crit_split_verified": True,
         "reinforcement_plus_2star_4g_pool_914_verified": True,
         "glittering_jewels_vs_purple_rerolls_verified": True,
+        "purest_power_ii_monotonicity_verified": True,
         "resolve_obs_schema_for_onnx_verified": True,
         "safe_fast_bot_vs_bot_default_false_verified": True,
         "fixed_new_commander_combat_hooks_and_brody_guard_verified": True,
@@ -45009,6 +45051,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
 
 ==================== FILE: colab_bootstrap.ipynb ====================
 {
@@ -45326,6 +45369,7 @@ if __name__ == "__main__":
   "nbformat_minor": 5
 }
 
+
 ==================== FILE: launch_advisor.bat ====================
 @echo off
 cd /d "%~dp0"
@@ -45333,6 +45377,7 @@ echo Starting MCGG Advisory-Only Live HUD Overlay...
 echo Hotkeys: F7=Reset Match  F8=Click-Through Lock  F9=Pause  F10=Debug Snapshot
 python -m src.overlay_advisor --project-root "%~dp0" --interval-ms 350
 pause
+
 
 ==================== FILE: docs/HANDOFF.md ====================
 # MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.1 Golden Freeze)
@@ -45470,6 +45515,7 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 2. **신규 Stage 2 ONNX 기반 `synergy_experiment.py` 1회 갱신**: 새 ONNX로 2-Stage CRN 시너지 실험을 재측정해 `checkpoints/synergy_experiment.json` 최신화.
 3. **실전 화면 CV/오버레이 현장 검증**: `launch_advisor.bat` 실행 후 실제 인게임 `PREP`/`COMBAT`/`GO_GO_BOX` 프레임에서 `F10` 디버그 스냅샷 및 오프라인 리플레이(`replay_extractor.py`) 수집.
 
+
 ==================== FILE: docs/ARCHITECTURE_AND_EVALUATION.md ====================
 # Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.7.9)
 
@@ -45564,33 +45610,34 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 | **v2.7.5 Run C: LA+Gated (`k=3, m=0.65, p=0.55`)** | **2.618** | 84.6% | **32.1%** | **9.63** | 0.141 | **+27.751** | 미통과 10명 `B→C = 0.000` 무회귀, `Alice(+0.467)`/`Franco(+0.200)`/`Layla(1.367)` 개선 |
 | **v2.7.6 Run D: LA Only (`k=3, m=0.50`)** | 2.659 | 84.0% | 31.6% | 9.47 | 0.110 | +27.135 | `Wanwan(+0.533)`/`Minotaur(+0.634)`/`Alice(+0.467)`/`Lancelot(+0.166)` 회복; 구형 `v2.7.1` 정책의 액티브 스킬 오발로 `Aamon`/`Dyrroth`/`Franco` 하락 → Stage 3 Colab 적응 학습 필요 |
 
-==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
-# MCGG RL Pipeline v2.8.1 (v3.0-READY Pre-Training Golden Freeze: 37 Commanders + 17 Exclusive Items, Economy 235-XP Parity, Complete Phys/Mag ATK & Item Split, Zero-Stale Skills, Sub-Tick ASPD, 195/212 Calibrated Cards, Stratified BC & Train/Eval Fast-Bot Separation) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.7.9** (`schema_version = "2.6.3"`, `obs_n=1712`, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, 21 Commanders, 7 Commander Emblems, full 212-card Go Go Card catalog (`176` calibrated `sim_enabled` cards via `src/card_engine.py` + `scripts/sync_cards_catalog.py`), unit-value carry 3-item stacking (`select_optimal_item_target`), 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher (`score_card_offer`), live CV/overlay, offline passive replay trajectory extractor (`src/replay_extractor.py`), and clean-experiment BC→PPO training pipeline (`colab_bootstrap.ipynb`).
+==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
+# MCGG RL Pipeline v2.8.1a (v3.0-READY Pre-Training Golden Freeze: 37 Commanders + 17 Exclusive Items, Economy 235-XP Parity, Complete Phys/Mag ATK & Item Split, Zero-Stale Skills, Sub-Tick ASPD, 195/212 Calibrated Cards, Stratified BC & Train/Eval Fast-Bot Separation) — System Audit & Training Readiness
+
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.8.1a** (`obs_schema_version = "2.6.3"` → `obs_n=1712` frozen legacy / `"3.0.0"` → `obs_n=1759` clean fresh training, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, **37 Commanders** + **17 exclusive items**, 7 Commander Emblems, full 212-card Go Go Card catalog (`195/212` calibrated `sim_enabled` cards via `src/card_engine.py` + `scripts/sync_cards_catalog.py`), exact `235 XP` economy parity, complete Physical/Magic ATK & item split, sub-tick ASPD combat accumulator, unit-value carry 3-item stacking (`select_optimal_item_target`), 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher (`score_card_offer`), live CV/overlay with `[LOW CV CONF]` gate, offline passive replay trajectory extractor (`src/replay_extractor.py`), and v3.0 BC→PPO training pipeline (`colab_bootstrap.ipynb`).
 
 ---
 
-## 1. Verified Subsystems in v2.7.9 (Pre-Fresh-Training Freeze)
+## 1. Verified Subsystems in v2.8.1a (v3.0-READY Pre-Training Golden Freeze)
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
-| **Economy, Leveling & 8-Player Parity** | Starting Lv.3 (`xp=4`), 2G start, starting units (`2×2G + 1×1G`), base income `5G`, interest (`+2/10G`, cap `4G`), win/loss streaks (`3/4/5+ -> +1/+2/+3G`), victory `+1G`, auto-XP `+2/round`, 100% exact unit sell refund (`sell_refund_full_cost=true`), exact Round-1 XP/Gold parity, economy-bot & bot-vs-bot commander/crystal/synergy parity | `bot.xp == agent.xp == 4` at Round 1; 60-ep symmetric lobby `AvgPlace=4.817`, `1st=11.7%`; zero hardcoded balance constants |
-| **Shared Pool, Mirror Overflow & Data Integrity** | 53 heroes with official display names and 21 commanders (incl. `Ling`). 52/52 non-Alpha heroes have verified 1★/2★/3★ stats, 53/53 have real `initial_mana / mana_cap`, `Front Row = 36 DEF` / `Back Row = 24 DEF`, `shop_rollable=false` isolates 7G `Alpha` to `SPECTRE` ladder. **v2.7.1 Contested 4G/5G 3★ Mirror/Clone Pool-Overflow (`economy.allow_pool_overflow_on_clone=true`)**: Aamon Mirror Device, Paquito Boxing Glove, Moskov Shadow Ritual clones, and Orange `mirror_duplicator` card draw from `pool_remaining` first and cleanly track overflow clones (`UnitInstance.cloned_copies`, `minted_clone_copies`) when `pool_remaining[uid]==0`, returning only non-cloned copies on sell/devour/elimination (`release_unit_to_pool`) | Full 21-commander stress test & contested 5G 3★ mirror overflow test: **`sum(pool) + held - minted_clones == 914`** and `0 <= pool_remaining[uid] <= pool_sizes_by_cost[cost]` ALWAYS |
-| **All 21 Commanders (`commander_engine.py`)** | 10 Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice` (exact charges `[1,5,12]`), `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Lunox`, `Minotaur`, `Paquito`, `Vale`. 11 Passive/Combat: `Chou`, `Guinevere`, `Kagura`, `Lancelot`, `Layla`, `Ling` (PvP win-only stacking, skips Creep/losses), `Moskov`, `Nana`, `Ruby` (Cloak+Scythe), `Valir` (II-3 double card + rarity EXP), `Wanwan` | All 21 verified across combat & full-episode pool conservation; `allow_on_creep=false` for `Ling`/`Franco`/`Wanwan` |
-| **Battle Spells, Emblems, 212 Go Go Cards (`card_engine.py`), Carry Item Stacking & 4 Core Passives** | Shared match element (`fire`/`water`); `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras; `exclusive_items` mapped via `obs_archetype_id`. **Commander Emblems (`use_emblems=true`)**: all 7 emblems assigned to agent + all 7 bots and passed into `resolve_spatial_combat_detailed`. **v2.7.9 Full 212-Card Modular Go Go Card Engine (`src/card_engine.py`, `scripts/sync_cards_catalog.py`)**: all 212 `db/cards_db.json` entries mapped onto the 6 canonical `obs_archetype_id` slots (`obs_n=1712` frozen) with `176` calibrated `sim_enabled` cards, 28 synergy-specific Badge/Blessing crystals (`grant_specific_crystal_synergy`, 14 Orange Blessings unified with `free_items=1`), finite-duration `temp_gold_per_round` (`Payday`/`Payday III`), `commander_shield_gain`, `random_gold_choices`, `synergy_card_modifiers` (13 cards), `hero_card_modifiers` + `min_round=7` 3★ augments (12 cards), and symmetric 21/21 commander-exclusive gating + dual-variant transformation (`Alice`/`Lunox`/`Ruby` `exclusive_commander_id` vs `exclude_commander_id`). **Carry-Stacking Item Selector (`select_optimal_item_target`)** + **4 Late-Game Core Item Passives** (`item_anti_heal`, `item_armor_shred`, `item_max_hp_burn`, `item_revive_once`) | `emblems_loaded_and_wired=7`, `card_catalog_size=212`, `sim_enabled_cards=176`, `badge_blessing_specific_crystals=28`, `commander_exclusives=21/21`, `carry_item_stacking_verified=true`, `item_passives_verified=4/4`, `pool_invariant_with_clones_verified=914` |
-| **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` (incl. `10-FAIRY TAIL` elemental rain, `10-Starbelle` 3-beam sweep, all 6 `Titan` Super Mecha unit traits, `Phasewarper`/`Echomancer`/`Frostrider`/`Mistbender` exact rules) | Collision-free 7×6 grid; 22 distinct combat mechanics verified in `verify_pipeline.py` |
-| **RL Representation, Placement-Aligned Rewards, Anti-Forgetting BC→PPO & MetaHybrid Teacher** | `obs_n = 1712`, `action_n = 65`; **v2.7.0 Placement-Aligned Rewards** (`placement_rewards`: `1st=+32 .. 8th=-28`, down-weighted `star_2=0.08`/`star_3=0.35`, `interest=0.10`) eliminating Reward-Placement Inversion (`AvgRew(MetaHybrid)=+29.079 > AvgRew(GreedyEconomy)=+9.659 > AvgRew(SmartReroll)=+7.992` matching `AvgPlace 2.76 < 4.30 < 4.60` on 50 seeds); **`MetaHybridBaseline` (`--bc-teacher meta_hybrid` default)** combining tempo leveling (`Lv.7->8->9`), synergy thresholds, pair conversion, bench clutter clearing, full-board quality swaps, scouting formations, free-reroll consumption & low-HP roll-down; `SlotSharedMCGGExtractor` (`nn.LayerNorm` + occupancy masking + `nn.ReLU`), decoupled actor/critic extractors with `_extract_branch_features()` single-branch zero-warning dispatch, episode-split `AdamW` BC + best-val restore + Pre-PPO gate (`_maybe_unassign_colab`), freeze-aligned cosine LR, 50-ep `best/` arbitration, & Self-Play Quality Gate | `reward_placement_alignment_verified=true`, `single_branch_feature_extraction_verified=true`, `best_eval_50_episodes`, `bc_warmstart` (`best_val_loss`/`acc`, `train`/`val_category_accuracies`), and 3-baseline `baseline_comparison_50_episodes` logged to `train_metrics.json`; ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
-| **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`: card pick/reroll, buy shop, reroll shop, buy XP, deploy/sell bench, sell/recall board, combat `END_PREP`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
-| **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector (verified on real 1★/2★/3★ frames), repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), Commander selector, `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots (`24/24` 1★, `Angela=2★`, `Cici=3★`, `GO_GO_BOX`, `test_01` equipment popup, `test_10` bench persistence) |
+| **Economy, Leveling & 8-Player Parity** | Starting Lv.3 (`xp=4`), 2G start, starting units (`2×2G + 1×1G`), reconciled exact `235 XP` leveling curve (`1:0 .. 10:235`, strictly aligned with `upgrade_gold_cost_by_level`), base income `5G`, interest (`+2/10G`, cap `4G`), win/loss streaks (`3/4/5+ -> +1/+2/+3G`), victory `+1G`, auto-XP `+2/round`, 100% exact unit sell refund (`sell_refund_full_cost=true`), exact Round-1 XP/Gold parity, safe default `fast_bot_vs_bot_combat=false` (train-only `--fast-bot-combat`) | `bot.xp == agent.xp == 4` at Round 1; exact `235 XP` parity across agent, bots, `Valir`/`Lancelot`, and `MetaHybridBaseline`; zero hardcoded balance constants |
+| **Shared Pool, Mirror Overflow & Data Integrity** | 53 heroes with official display names and **37 commanders** (`21` legacy + `16` newly added from `data/Commander/`) plus **17 exclusive items**. 52/52 non-Alpha heroes have verified 1★/2★/3★ stats, zero `"0/0"` OCR artifacts, 53/53 have real `initial_mana / mana_cap`, zero stale `skill_effect` keys, `Front Row = 36 DEF` / `Back Row = 24 DEF`, `shop_rollable=false` isolates 7G `Alpha` to `SPECTRE` ladder. **Contested 4G/5G 3★ Mirror/Clone Pool-Overflow (`economy.allow_pool_overflow_on_clone=true`)** tracks `UnitInstance.cloned_copies` / `minted_clone_copies` cleanly on grant, merge, sell, and elimination | Full 37-commander stress test & contested 5G 3★ mirror overflow test: **`sum(pool) + held - minted_clones == 914`** and `0 <= pool_remaining[uid] <= pool_sizes_by_cost[cost]` ALWAYS |
+| **All 37 Commanders (`commander_engine.py`)** | `16` Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice`, `Brody`, `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Johnson`, `Kalea`, `Lukas`, `Lunox`, `Lylia`, `Minotaur`, `Paquito`, `Vale`, `Zilong`. `21` Passive/Combat: `Angela`, `Chou`, `Diggie`, `Freya`, `Guinevere`, `Kagura`, `Karina`, `Lancelot`, `Layla`, `Ling` (PvP win-only per-unit stacking), `Luo Yi`, `Miya`, `Moskov`, `Nana`, `Odette`, `Popol and Kupa`, `Ruby`, `Valir`, `Vexana`, `Wanwan`, `Yu Zhong` (`upgrade_rounds=[2, 7, 14]`, `upgrade_all_card_rounds=true`) | All 37 verified across combat hooks & full-episode pool conservation; legacy `2.6.3` mode safely restricts random sampling to `legacy_obs_commander_ids` (21 commanders) |
+| **Battle Spells, Emblems, 212 Go Go Cards (`card_engine.py`), Carry Item Stacking & 4 Core Passives** | Shared match element (`fire`/`water`); `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras; `17` `exclusive_items` mapped via `obs_archetype_id`. **Commander Emblems (`use_emblems=true`)**: all 7 emblems assigned to agent + all 7 bots and passed into `resolve_spatial_combat_detailed`. **Full 212-Card Modular Go Go Card Engine (`src/card_engine.py`, `scripts/sync_cards_catalog.py`)**: all 212 `db/cards_db.json` entries mapped onto the 6 canonical `obs_archetype_id` slots (`195/212` calibrated `sim_enabled` cards, `purest_power_ii` curated `0.15` < Orange `dimensional_shot_iii` `0.25`, `glittering_jewels_i` `5` rerolls < Purple rerolls, `reinforcement_plus` 2★ 4G pool-conserved, 28 synergy-specific Badge/Blessing crystals, finite `Payday`, `36` commander-gated exclusive/shared cards). **Complete Physical/Magic Item Split** + **Carry-Stacking Item Selector (`select_optimal_item_target`)** + **4 Late-Game Core Item Passives** (`item_anti_heal`, `item_armor_shred`, `item_max_hp_burn`, `item_revive_once`) | `emblems_loaded_and_wired=7`, `card_catalog_size=212`, `sim_enabled_cards=195`, `exclusive_items=17`, `badge_blessing_specific_crystals=28`, `carry_item_stacking_verified=true`, `item_passives_verified=4/4`, `pool_invariant_with_clones_verified=914` |
+| **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` with explicit Physical vs. Magic ATK (`physical_atk`/`magic_atk`, `weapon_master -> phys_atk_pct`, `mage -> mag_atk_pct`) and continuous sub-tick attack accumulator (`attack_accum += eff_aspd * dt`, `max_attacks_per_tick=6`) | Collision-free 7×6 grid; 22+ distinct combat mechanics & sub-tick ASPD verified in `verify_pipeline.py` (19/19 suites Exit Code `0`) |
+| **RL Representation, Placement-Aligned Rewards, Anti-Forgetting BC→PPO & MetaHybrid Teacher** | Dual obs schema (`"2.6.3"` → `obs_n = 1712`, `"3.0.0"` → `obs_n = 1759` with 37 commanders + 2×12 Go Go Card offer features + 7 Emblems), `action_n = 65`, auto-resolved across all runners via `resolve_obs_schema_for_onnx`; Placement-Aligned Rewards verified monotonic (`50-ep` exact spatial `seed=5000..5049`, 37 commanders: `MetaHybrid 3.740/+16.064` > `SmartReroll 4.480/+7.084` > `GreedyEconomy 4.640/+3.927`); stratified 37-commander BC cycling (`--bc-episodes 1110`), `SlotSharedMCGGExtractor`, decoupled actor/critic extractors, `--structured-obs-dropout`, `--aux-reward-scale-end`, `--self-play-pool-size 4`, `--commander-sampling adaptive`, and Self-Play Quality Gate (`--self-play-min-avg-place 4.5`) | `reward_placement_alignment_verified=true`, `single_branch_feature_extraction_verified=true`, `obs_v263_dim=1712`, `obs_v300_dim=1759`, ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
+| **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, `resolve_obs_schema_for_onnx`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
+| **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector, repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), 37-Commander selector, ONNX schema auto-detection, `[LOW CV CONF]` confidence gate (`compute_frame_cv_confidence`), `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots + `[LOW CV CONF]` gate & `resolve_obs_schema_for_onnx` verified in `verify_pipeline.py` |
 
 ---
 
 ## 2. What Remains Approximated vs. Real MCGG (Honest Scope)
 
-1. **212 Go Go Cards Mapped onto 6 Canonical Observation Archetypes (`src/card_engine.py`):** All 212 records from `db/cards_db.json` live in `configs/mcgg_config.json["card_catalog"]` (`176` calibrated `sim_enabled` cards + `36` non-roster/unmodeled entries disabled via `sim_enabled=false`) and map via `obs_archetype_id` onto the 6 canonical observation slots so `obs_n == 1712` remains frozen.
-2. **Exact Skill Geometry & Individual Item Actives:** 53 heroes use 6 parameterized skill templates (`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) on a `0.5s` tick grid rather than frame-accurate projectile travel; the 4 core late-game item passives (`anti_heal`, `armor_shred`, `max_hp_burn`, `revive_once`) are parameterized on the 6 canonical item archetypes.
-3. **Pre-Match Commander Emblems:** All 7 Emblems from `db/emblems_db.json` are active in combat for the agent and all 7 bots (`feature_flags.use_emblems=true`), while omitted from `obs_n` to keep `obs_n == 1712` frozen since pre-match Emblems are small passive stat modifiers (`2%`–`4%`).
+1. **212 Go Go Cards Mapped onto 6 Canonical Observation Archetypes (`src/card_engine.py`):** All 212 records from `db/cards_db.json` live in `configs/mcgg_config.json["card_catalog"]` (`195` calibrated `sim_enabled` cards + `17` non-roster/unmodeled entries disabled via `sim_enabled=false`) and map via `obs_archetype_id` onto the 6 canonical observation slots (plus `2×12` rich card-offer features in `v3.0.0` `obs_n == 1759`).
+2. **Exact Skill Geometry & Individual Item Actives:** 53 heroes use parameterized skill templates (`single_burst`, `aoe_dmg`, `shield`, `heal`, `atk_buff`, `cc_burst`) with explicit `damage_type`/`scaling_stat`/`scale_by_star` and continuous sub-tick attack accumulation on a `0.5s` movement grid rather than frame-accurate projectile travel; the 4 core late-game item passives (`anti_heal`, `armor_shred`, `max_hp_burn`, `revive_once`) are parameterized on the 6 canonical item archetypes.
+3. **Pre-Match Commander Emblems:** All 7 Emblems from `db/emblems_db.json` are active in combat for the agent and all 7 bots (`feature_flags.use_emblems=true`), omitted from legacy `v2.6.3` (`obs_n == 1712`) for backward compatibility and explicitly encoded as a 7-dim one-hot vector in `v3.0.0` (`obs_n == 1759`).
 
 ---
 
@@ -45662,3 +45709,4 @@ C:\Users\User\Documents\mcgg_rl_pipeline\
 14. **v2.8.1 (v3.0-READY Pre-Training Golden Freeze — `verify_pipeline.py` 19/19 Suites Exit Code `0`):**
     - **Task 1–2 (`sync_commanders_and_items.py`, `sync_units_skills.py`, `sync_cards_catalog.py`, `combat_sim.py`, `sim_env.py`):** Fixed `yu_zhong.upgrade_rounds=[2, 7, 14]` with `upgrade_all_card_rounds=True` matching Stage `III-3` (`round_index=14`); rebuilt curated `skill_effect` dicts cleanly stripping all stale keys (`ling` `shield_pct`, `juvia`/`bruno`/`rithe` `aspd_boost`, `masha`/`natsu` `heal_pct`), calibrated `masha` (`0.65`/`0.05`), restored `karina` (`aoe_dmg`, `max_targets=3`), fixed `elza` (`physical`/`physical_atk`), cleaned `thamuz.skill_name` and calibrated 5G carries (`thamuz`/`fanny`/`terizla`); completed Physical/Magic item split (`item_mana_cast -> mag_atk_pct`, `item_lifesteal_crit -> phys_atk_pct`, `item_ruby_scythe -> hybrid_atk_pct`; `item_chous_sash`/`item_plunderers_claw` marked `reference_only=true`); calibrated `glittering_jewels_i` (`5` rerolls < Purple `customize_recruitment_ii`/`premium_client_i`), balanced `johnsons_power` (`0.12/0.12 + 8G`), and enabled dual-variant curated cards for `Johnson`/`Karina`/`Diggie`/`Odette` plus `Yu Zhong`/`Kalea` (`sim_enabled=195/212`, exact `212` unique IDs).
     - **Task 3–5 (`state_schema.py`, `commander_engine.py`, `combat_sim.py`, `local_infer_runner.py`, `overlay_advisor.py`, `synergy_experiment.py`, `replay_extractor.py`, `train_ppo.py`, `colab_bootstrap.ipynb`):** Fixed Brody no-op skill loop (`158.9 -> 6.1` casts/game; `AvgPlace 4.90 -> 3.50`), matched combat hooks for `angela`/`freya`/`miya`/`odette`, synced `lukas` beast ATK/HP and exclusive item `hp_pct`; upgraded `MetaHybridBaseline` with 235-XP stabilization curve and 6 new active commander playbooks (`50-ep` exact spatial bot-vs-bot `seed=5000..5049`, 37 commanders: `MetaHybrid 3.740 / Top4 64% / +16.064` > `SmartReroll 4.480 / +7.084` > `GreedyEconomy 4.640 / +3.927`; 37-commander mean `3.551`); enforced safe default `fast_bot_vs_bot_combat=false` with train-only `--fast-bot-combat`, added `resolve_obs_schema_for_onnx` (`1712 -> 2.6.3`, `1759 -> 3.0.0`) across all runners, added legacy `2.6.3` 21-commander sampling guard, added stratified BC commander cycling (`1110` eps = `30`/commander), and synchronized `colab_bootstrap.ipynb` for clean `v3.0.0` (`1.8M + 800k`) training. Verified via `verify_v281_golden_freeze` (`verify_pipeline.py` Exit Code `0`).
+    - **v2.8.1a Micro-Patch (`scripts/sync_cards_catalog.py`, `configs/mcgg_config.json`, `verification/verify_pipeline.py`, `docs/REALISM_AUDIT_AND_ROADMAP.md`):** Updated curated override key to `("purple", "purest_power_ii")` (`team_atk_bonus_pct: 0.15`, `parse_status: "curated"`), eliminating the `0.28` Purple overvalue regression relative to Orange combat buffs (`dimensional_shot_iii: 0.25`), added explicit `purest_power_ii <= 0.18 < dimensional_shot_iii` monotonicity assertion in `verify_v281_golden_freeze`, and synced the top audit summary/tables to `v2.8.1a`.

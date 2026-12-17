@@ -345,8 +345,8 @@ CURATED_DB_CARD_OVERRIDES: Dict[Tuple[str, str], Dict[str, Any]] = {
         "parse_status": "curated",
         "team_atk_bonus_pct": 0.10,
     },
-    ("purple", "purest_power_i"): {
-        "id": "purest_power_i",
+    ("purple", "purest_power_ii"): {
+        "id": "purest_power_ii",
         "name": "Purest Power II",
         "rarity": "purple",
         "obs_archetype_id": "combat_buff",

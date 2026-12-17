@@ -4306,12 +4306,22 @@ def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
     _assert(has_4g_2s, "reinforcement_plus failed to grant a 2★ 4-cost hero")
     _assert(_total_pool_copies_accounted(rp_env) == expected_pool, f"reinforcement_plus broke 914 pool: {_total_pool_copies_accounted(rp_env)}")
 
-    # 5. glittering_jewels_i does not dominate Purple reroll cards
+    # 5. glittering_jewels_i does not dominate Purple reroll cards & purest_power_ii monotonicity
     st_c = GameState(round_num=8, hp=80, gold=20, level=6, xp=35, shop=[], bench=[None] * 8, board=[UnitInstance("wendy", star=2)], pool_remaining={u.id: 10 for u in cfg.units})
     sc_gj = score_card_offer("glittering_jewels_i", st_c, cfg)
     sc_cr2 = score_card_offer("customize_recruitment_ii", st_c, cfg)
     sc_pc1 = score_card_offer("premium_client_i", st_c, cfg)
     _assert(sc_gj < sc_cr2 and sc_gj < sc_pc1, f"Blue glittering_jewels_i ({sc_gj}) must not exceed Purple reroll cards ({sc_cr2}, {sc_pc1})")
+
+    cat_map = {str(c["id"]): c for c in cfg.raw["card_catalog"]}
+    pp2 = cat_map["purest_power_ii"]
+    ds3 = cat_map["dimensional_shot_iii"]
+    pp2_atk = float(pp2.get("team_atk_bonus_pct", 0.0))
+    ds3_atk = float(ds3.get("team_atk_bonus_pct", 0.0))
+    _assert(
+        pp2.get("parse_status") == "curated" and pp2_atk <= 0.18 and pp2_atk < ds3_atk,
+        f"Purple purest_power_ii must be curated with team_atk_bonus_pct <= 0.18 and < dimensional_shot_iii ({ds3_atk}): got {pp2}",
+    )
 
     # 6. resolve_obs_schema_for_onnx maps 1712 -> 2.6.3 and 1759 -> 3.0.0
     cfg_t = copy.deepcopy(cfg)
@@ -4357,6 +4367,7 @@ def verify_v281_golden_freeze(project_root: Path) -> Dict[str, Any]:
         "item_mana_cast_and_lifesteal_crit_split_verified": True,
         "reinforcement_plus_2star_4g_pool_914_verified": True,
         "glittering_jewels_vs_purple_rerolls_verified": True,
+        "purest_power_ii_monotonicity_verified": True,
         "resolve_obs_schema_for_onnx_verified": True,
         "safe_fast_bot_vs_bot_default_false_verified": True,
         "fixed_new_commander_combat_hooks_and_brody_guard_verified": True,

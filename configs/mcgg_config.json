@@ -9372,10 +9372,10 @@
       "id": "purest_power_ii",
       "name": "Purest Power II",
       "rarity": "purple",
-      "sim_enabled": true,
-      "parse_status": "parsed_verified",
       "obs_archetype_id": "combat_buff",
-      "team_atk_bonus_pct": 0.28
+      "sim_enabled": true,
+      "parse_status": "curated",
+      "team_atk_bonus_pct": 0.15
     },
     {
       "id": "forbidden_power",
