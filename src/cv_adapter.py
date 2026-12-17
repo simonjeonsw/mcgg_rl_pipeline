@@ -168,6 +168,8 @@ class FrameParseResult:
     card_phase_active: bool = False
     card_titles: List[str] = field(default_factory=list)
     card_archetypes: List[str] = field(default_factory=list)
+    card_offer_ids: List[Optional[str]] = field(default_factory=list)
+    card_offer_confidences: List[float] = field(default_factory=list)
     card_rerolls_left: int = 0
     equipment_choices: List[Dict[str, Any]] = field(default_factory=list)
     commander_skill_ready_hint: bool = False
@@ -260,27 +262,85 @@ class MCGGCVAdapter:
                     self.templates[sid] = img
 
     def _load_card_catalog(self) -> None:
+        """Build parameterized Go Go Card identity index directly from `mcgg_config.json['card_catalog']`.
+
+        Enriches each catalog entry with optional `effect_text` from `db/cards_db.json` for
+        description-assisted disambiguation while preserving exact `id`, `name`, `rarity`,
+        `obs_archetype_id`, and commander-exclusivity hints.
+        """
+        desc_by_rarity_norm: Dict[Tuple[str, str], str] = {}
+        desc_by_norm: Dict[str, str] = {}
         cards_path = self.project_root / "db" / "cards_db.json"
-        if not cards_path.exists():
+        if cards_path.exists():
+            try:
+                data = json.loads(cards_path.read_text(encoding="utf-8"))
+                rows = data if isinstance(data, list) else data.get("cards", [])
+                for row in rows:
+                    name = str(row.get("card_name", "")).strip()
+                    eff = str(row.get("effect_text", "")).strip().lower()
+                    rar = str(row.get("rarity", "")).strip().lower()
+                    if name and eff:
+                        nn = re.sub(r"[^a-z0-9]+", "", name.lower())
+                        desc_by_rarity_norm[(rar, nn)] = eff
+                        desc_by_norm.setdefault(nn, eff)
+            except Exception:
+                pass
+
+        cfg_catalog = self.config.raw.get("card_catalog", [])
+        if isinstance(cfg_catalog, list) and cfg_catalog:
+            for cdef in cfg_catalog:
+                if not isinstance(cdef, dict):
+                    continue
+                cid = str(cdef.get("id", "")).strip()
+                name = str(cdef.get("name", "")).strip() or cid
+                if not cid:
+                    continue
+                rar = str(cdef.get("rarity", "")).strip().lower()
+                nn = re.sub(r"[^a-z0-9]+", "", name.lower())
+                arch = str(cdef.get("obs_archetype_id", "")).strip()
+                if not arch:
+                    arch = self._normalize_card_archetype("", name)
+                eff = desc_by_rarity_norm.get((rar, nn)) or desc_by_norm.get(nn, "")
+                self._card_catalog.append(
+                    {
+                        "id": cid,
+                        "name": name,
+                        "name_norm": nn,
+                        "rarity": rar,
+                        "effect": eff,
+                        "archetype": arch,
+                        "sim_enabled": bool(cdef.get("sim_enabled", True)),
+                        "exclusive_commander_id": str(cdef.get("exclusive_commander_id", "") or "").strip(),
+                        "exclude_commander_id": str(cdef.get("exclude_commander_id", "") or "").strip(),
+                    }
+                )
             return
-        try:
-            data = json.loads(cards_path.read_text(encoding="utf-8"))
-            rows = data if isinstance(data, list) else data.get("cards", [])
-            for row in rows:
-                name = str(row.get("card_name", "")).strip()
-                eff = str(row.get("effect_text", "")).strip()
-                parsed_type = str(row.get("parsed_effect_type", "")).strip().lower()
-                if name:
-                    self._card_catalog.append(
-                        {
-                            "name": name,
-                            "name_norm": re.sub(r"[^a-z0-9]+", "", name.lower()),
-                            "effect": eff.lower(),
-                            "archetype": self._normalize_card_archetype(parsed_type, eff),
-                        }
-                    )
-        except Exception:
-            pass
+
+        # Fallback if card_catalog is absent in a minimal config
+        if cards_path.exists():
+            try:
+                data = json.loads(cards_path.read_text(encoding="utf-8"))
+                rows = data if isinstance(data, list) else data.get("cards", [])
+                for row in rows:
+                    name = str(row.get("card_name", "")).strip()
+                    eff = str(row.get("effect_text", "")).strip()
+                    parsed_type = str(row.get("parsed_effect_type", "")).strip().lower()
+                    if name:
+                        self._card_catalog.append(
+                            {
+                                "id": None,
+                                "name": name,
+                                "name_norm": re.sub(r"[^a-z0-9]+", "", name.lower()),
+                                "rarity": str(row.get("rarity", "")).strip().lower(),
+                                "effect": eff.lower(),
+                                "archetype": self._normalize_card_archetype(parsed_type, eff),
+                                "sim_enabled": True,
+                                "exclusive_commander_id": "",
+                                "exclude_commander_id": "",
+                            }
+                        )
+            except Exception:
+                pass
 
     def _normalize_card_archetype(self, parsed_type: str, effect_text: str) -> str:
         valid = set(self.config.raw.get("card_effect_archetypes", {}).keys())
@@ -435,21 +495,101 @@ class MCGGCVAdapter:
             "carrier": best_carrier or "Carry",
         }
 
-    def map_card_text_to_archetype(self, title_text: str, desc_text: str) -> Tuple[str, str]:
-        """Map OCR'd Go Go Card title + description to (matched_card_name, archetype_key)."""
-        norm_title = re.sub(r"[^a-z0-9]+", "", title_text.lower())
-        best_entry = None
-        best_ratio = 0.0
+    def match_card_offer(
+        self,
+        title_text: str,
+        desc_text: str = "",
+        rarity_hint: Optional[str] = None,
+        commander_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Match OCR'd Go Go Card title + description against `card_catalog` with ambiguity protection.
+
+        Uses configurable `matching.card_title_match_threshold` and `matching.card_ambiguous_margin`
+        from `configs/cv_rois.json`. Never invents a false catalog ID when candidates remain
+        ambiguous within `card_ambiguous_margin` or below `card_title_match_threshold`.
+        """
+        threshold = float(self.matching.get("card_title_match_threshold", 0.68))
+        ambig_margin = float(self.matching.get("card_ambiguous_margin", 0.05))
+        norm_title = re.sub(r"[^a-z0-9]+", "", str(title_text or "").lower())
+        norm_desc = re.sub(r"[^a-z0-9 ]+", " ", str(desc_text or "").lower()).strip()
+        desc_tokens = {tok for tok in norm_desc.split() if len(tok) >= 3}
+        rar_h = str(rarity_hint or "").strip().lower()
+        cmd_h = str(commander_id or "").strip().lower()
+
+        scored: List[Tuple[float, float, Dict[str, Any]]] = []
         if norm_title and self._card_catalog:
             for entry in self._card_catalog:
-                ratio = difflib.SequenceMatcher(None, norm_title, entry["name_norm"]).ratio()
-                if ratio > best_ratio:
-                    best_ratio = ratio
-                    best_entry = entry
-        if best_entry is not None and best_ratio >= 0.65:
-            return best_entry["name"], best_entry["archetype"]
-        clean_title = title_text.strip() or "Unknown Card"
-        return clean_title, self._normalize_card_archetype("", f"{title_text} {desc_text}")
+                if rar_h and entry.get("rarity") and entry["rarity"] != rar_h:
+                    continue
+                if cmd_h:
+                    excl_c = str(entry.get("exclusive_commander_id", "")).lower()
+                    forb_c = str(entry.get("exclude_commander_id", "")).lower()
+                    if excl_c and excl_c != cmd_h:
+                        continue
+                    if forb_c and forb_c == cmd_h:
+                        continue
+                title_ratio = difflib.SequenceMatcher(None, norm_title, entry["name_norm"]).ratio()
+                desc_bonus = 0.0
+                if desc_tokens and entry.get("effect"):
+                    eff_tokens = {
+                        tok
+                        for tok in re.sub(r"[^a-z0-9 ]+", " ", entry["effect"]).split()
+                        if len(tok) >= 3
+                    }
+                    if eff_tokens:
+                        overlap = len(desc_tokens & eff_tokens) / max(1, len(desc_tokens))
+                        desc_bonus = 0.12 * overlap
+                combined = min(1.0, title_ratio + desc_bonus) if title_ratio >= (threshold - 0.12) else title_ratio
+                scored.append((combined, title_ratio, entry))
+
+        scored.sort(key=lambda t: (t[0], t[1], 1 if t[2].get("sim_enabled", True) else 0), reverse=True)
+        if scored:
+            top_score, top_title_ratio, top_entry = scored[0]
+            second_score = scored[1][0] if len(scored) > 1 else 0.0
+            # Check if top-2 are distinct catalog entries within ambiguity margin
+            is_ambiguous = (
+                len(scored) > 1
+                and scored[1][2].get("id") != top_entry.get("id")
+                and (top_score - second_score) < ambig_margin
+            )
+            if top_score >= threshold and top_title_ratio >= (threshold - 0.08) and not is_ambiguous and top_entry.get("id"):
+                return {
+                    "card_id": str(top_entry["id"]),
+                    "name": str(top_entry["name"]),
+                    "archetype": str(top_entry["archetype"]),
+                    "rarity": str(top_entry.get("rarity") or "") or None,
+                    "confidence": round(float(top_score), 4),
+                    "ambiguous": False,
+                }
+            # Ambiguous or below threshold: return archetype fallback, NEVER invent a false catalog ID
+            fallback_arch = (
+                str(top_entry["archetype"])
+                if top_score >= (threshold - 0.08)
+                else self._normalize_card_archetype("", f"{title_text} {desc_text}")
+            )
+            return {
+                "card_id": None,
+                "name": str(title_text or "").strip() or "Unknown Card",
+                "archetype": fallback_arch,
+                "rarity": rar_h or None,
+                "confidence": round(float(top_score), 4),
+                "ambiguous": bool(is_ambiguous),
+            }
+
+        clean_title = str(title_text or "").strip() or "Unknown Card"
+        return {
+            "card_id": None,
+            "name": clean_title,
+            "archetype": self._normalize_card_archetype("", f"{title_text} {desc_text}"),
+            "rarity": rar_h or None,
+            "confidence": 0.0,
+            "ambiguous": False,
+        }
+
+    def map_card_text_to_archetype(self, title_text: str, desc_text: str) -> Tuple[str, str]:
+        """Map OCR'd Go Go Card title + description to (matched_card_name, archetype_key)."""
+        res = self.match_card_offer(title_text, desc_text)
+        return str(res["name"]), str(res["archetype"])
 
     @staticmethod
     def normalize_client_image(bgr: np.ndarray) -> np.ndarray:
@@ -968,7 +1108,9 @@ class MCGGCVAdapter:
             )
         return units, hits
 
-    def _detect_gogo_cards(self, client_bgr: np.ndarray) -> Tuple[bool, List[str], List[str], int]:
+    def _detect_gogo_cards(
+        self, client_bgr: np.ndarray
+    ) -> Tuple[bool, List[str], List[str], List[Optional[str]], List[float], int]:
         hdr_crop = self._crop_norm(client_bgr, self.rois["card_header"])
         hdr_txt, hdr_conf = self._ocr_rec_only(hdr_crop, upscale=1.5)
         is_card = ("go go" in hdr_txt.lower() or "gogo" in hdr_txt.lower() or "select a" in hdr_txt.lower()) and hdr_conf >= 0.55
@@ -979,21 +1121,27 @@ class MCGGCVAdapter:
                     is_card = True
                     break
         if not is_card:
-            return False, [], [], 0
+            return False, [], [], [], [], 0
 
         titles: List[str] = []
         archetypes: List[str] = []
+        card_ids: List[Optional[str]] = []
+        card_confs: List[float] = []
         for key in ("card_left_text", "card_right_text"):
             lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[key]), upscale=1.8)
             if lines:
                 title_raw = lines[0][0]
                 desc_raw = " ".join(t for t, _ in lines[1:])
-                matched_name, arch = self.map_card_text_to_archetype(title_raw, desc_raw)
-                titles.append(matched_name)
-                archetypes.append(arch)
+                matched = self.match_card_offer(title_raw, desc_raw)
+                titles.append(str(matched["name"]))
+                archetypes.append(str(matched["archetype"]))
+                card_ids.append(matched["card_id"])
+                card_confs.append(float(matched["confidence"]))
             else:
                 titles.append("Unknown Card")
                 archetypes.append("combat_buff")
+                card_ids.append(None)
+                card_confs.append(0.0)
 
         rerolls_found: List[int] = []
         for rkey in ("card_reroll_left", "card_reroll_right"):
@@ -1005,7 +1153,7 @@ class MCGGCVAdapter:
                 if rm:
                     rerolls_found.append(min(2, int(rm.group(1))))
         rerolls = max(rerolls_found) if rerolls_found else 0
-        return True, titles, archetypes, rerolls
+        return True, titles, archetypes, card_ids, card_confs, rerolls
 
     def _detect_commander_skill_ready(self, client_bgr: np.ndarray) -> bool:
         """Lightweight HSV glow/saturation check on `rois.commander_skill_button`."""
@@ -1066,7 +1214,7 @@ class MCGGCVAdapter:
 
         # 1. Check Go Go Card selection when screen is dimmed
         if is_dimmed:
-            is_card, c_titles, c_archs, c_rerolls = self._detect_gogo_cards(client)
+            is_card, c_titles, c_archs, c_ids, c_confs, c_rerolls = self._detect_gogo_cards(client)
             if is_card:
                 lbl, rnum = self._read_round_pill(client)
                 lvl, xp_c = self._read_level_and_xp(client)
@@ -1083,6 +1231,8 @@ class MCGGCVAdapter:
                     card_phase_active=True,
                     card_titles=c_titles,
                     card_archetypes=c_archs,
+                    card_offer_ids=c_ids,
+                    card_offer_confidences=c_confs,
                     card_rerolls_left=c_rerolls,
                 )
 
@@ -1266,6 +1416,10 @@ class LiveGameTracker:
         self.card_phase_active: bool = False
         self.card_offers: List[str] = []
         self.card_titles: List[str] = []
+        self.card_offer_ids: List[Optional[str]] = []
+        self.card_offer_confidences: List[float] = []
+        self.current_card_rarity: str = "blue"
+        self.emblem_id: str = ""
         self.card_rerolls_left: int = 0
         self.equipment_choices: List[Dict[str, Any]] = []
         self.last_screen_mode: str = "WAITING"
@@ -1303,11 +1457,15 @@ class LiveGameTracker:
             self.card_phase_active = True
             self.card_offers = list(parsed.card_archetypes[:2])
             self.card_titles = list(parsed.card_titles[:2])
+            self.card_offer_ids = list(parsed.card_offer_ids[:2])
+            self.card_offer_confidences = [float(x) for x in parsed.card_offer_confidences[:2]]
             self.card_rerolls_left = parsed.card_rerolls_left
         else:
             self.card_phase_active = False
             self.card_offers = []
             self.card_titles = []
+            self.card_offer_ids = []
+            self.card_offer_confidences = []
             self.card_rerolls_left = 0
 
         self.equipment_choices = list(parsed.equipment_choices) if parsed.screen_mode == "PREP" else []
@@ -1414,19 +1572,27 @@ class LiveGameTracker:
             "level": self.level,
             "xp": self.xp,
             "shop": list(self.shop),
-            "bench": [b for b in self.bench if b is not None],
+            "bench": [dict(b) if isinstance(b, dict) else None for b in self.bench],
             "board": list(self.board),
             "pool_remaining": dict(self.pool_remaining),
             "card_phase_active": self.card_phase_active,
             "card_offers": list(self.card_offers),
+            "card_titles": list(self.card_titles),
+            "card_offer_ids": list(self.card_offer_ids),
+            "card_offer_confidences": list(self.card_offer_confidences),
+            "current_card_rarity": self.current_card_rarity,
             "card_rerolls_left": self.card_rerolls_left,
             "commander_id": self.commander_id,
+            "emblem_id": self.emblem_id,
             "alive_bots_count": self.alive_bots_count,
             "done": self.hp <= 0,
         }
 
     def to_game_state(self) -> GameState:
-        return parse_cv_observation_stub(self.to_raw_obs(), self.config)
+        from src.live_advisory import enrich_cv_game_state
+
+        state, _ = enrich_cv_game_state(self.to_raw_obs(), self.config, roi_cfg=self.roi_cfg)
+        return state
 
 
 def calibrate_stars_cli(

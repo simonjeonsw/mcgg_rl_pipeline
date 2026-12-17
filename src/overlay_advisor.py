@@ -27,6 +27,7 @@ import numpy as np
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
+from src.live_advisory import enrich_cv_game_state, recommend_action_for_state
 from src.local_infer_runner import load_commander_synergy_priors, recommend_action
 from src.meta_comps import load_meta_comps, match_best_meta_comps
 from src.state_schema import (
@@ -120,9 +121,16 @@ def run_headless_image(
     raw_obs = tracker.update(parsed)
     cv_conf = compute_frame_cv_confidence(parsed)
     low_cv_conf = cv_conf < float(cv_confidence_threshold)
-    rec = recommend_action(raw_obs, config, onnx_session=sess, lookahead_k=(1 if low_cv_conf else 3))
+    state_now, enrich_meta = enrich_cv_game_state(raw_obs, config, roi_cfg=adapter.roi_cfg)
+    low_card_ocr = bool(enrich_meta.get("low_card_ocr", False))
+    rec = recommend_action_for_state(
+        state_now,
+        config,
+        onnx_session=sess,
+        lookahead_k=(1 if (low_cv_conf or low_card_ocr) else 3),
+        low_card_ocr=low_card_ocr,
+    )
     eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
-    state_now = tracker.to_game_state()
     meta_comps = load_meta_comps(config, project_root=project_root)
     comp_guide = match_best_meta_comps(
         state_now.board,
@@ -141,6 +149,8 @@ def run_headless_image(
         "latency_ms": parsed.latency_ms,
         "cv_confidence": cv_conf,
         "low_cv_conf": low_cv_conf,
+        "low_card_ocr": low_card_ocr,
+        "card_enrichment": enrich_meta,
         "hud": {
             "stage_round": tracker.stage_round_label,
             "round_num": tracker.round_num,
@@ -610,17 +620,20 @@ class MCGGOverlayApp:
                 raw_obs = self.tracker.update(parsed)
                 cv_conf = compute_frame_cv_confidence(parsed)
                 low_cv_conf = cv_conf < self.cv_confidence_threshold
-                rec = recommend_action(
-                    raw_obs,
+                state_now, enrich_meta = enrich_cv_game_state(
+                    raw_obs, self.config, roi_cfg=self.adapter.roi_cfg
+                )
+                low_card_ocr = bool(enrich_meta.get("low_card_ocr", False))
+                rec = recommend_action_for_state(
+                    state_now,
                     self.config,
                     onnx_session=self.onnx_session,
-                    lookahead_k=(1 if low_cv_conf else 3),
+                    lookahead_k=(1 if (low_cv_conf or low_card_ocr) else 3),
+                    low_card_ocr=low_card_ocr,
                 )
                 with self._last_frame_lock:
                     self._last_bgr = bgr
                     self._last_parsed = parsed
-
-                state_now = self.tracker.to_game_state()
                 syns = compute_active_synergies(state_now.board, self.config)
                 active_syns = sorted([(k, v) for k, v in syns.items() if v > 0], key=lambda kv: kv[1], reverse=True)
                 eq_rec = (
@@ -643,6 +656,8 @@ class MCGGOverlayApp:
                     "latency_ms": parsed.latency_ms,
                     "cv_confidence": cv_conf,
                     "low_cv_conf": low_cv_conf,
+                    "low_card_ocr": low_card_ocr,
+                    "card_offer_ids": list(enrich_meta.get("card_offer_ids_resolved", [])),
                     "stage_round": self.tracker.stage_round_label,
                     "round_num": self.tracker.round_num,
                     "hp": self.tracker.hp,
@@ -710,13 +725,15 @@ class MCGGOverlayApp:
                 mode = latest["mode"]
                 cmd_tag = " | [CMD READY]" if latest.get("commander_skill_ready") else ""
                 conf_tag = " | [LOW CV CONF]" if latest.get("low_cv_conf") else ""
+                card_ocr_tag = " | [LOW CARD OCR]" if latest.get("low_card_ocr") else ""
+                warn_active = bool(latest.get("low_cv_conf") or latest.get("low_card_ocr"))
                 self.status_lbl.config(
                     text=(
                         f"{mode} | {latest['stage_round']}(R{latest['round_num']}) "
                         f"| HP:{latest['hp']} | {latest['gold']}G | Lv.{latest['level']} "
-                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}{conf_tag}"
+                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}{conf_tag}{card_ocr_tag}"
                     ),
-                    fg="#F59E0B" if latest.get("low_cv_conf") else "#E2E8F0",
+                    fg="#F59E0B" if warn_active else "#E2E8F0",
                 )
                 top3 = latest.get("top_3", [])
                 eq_rec = latest.get("equipment_rec")
@@ -750,7 +767,8 @@ class MCGGOverlayApp:
                         pct.config(text="")
 
                 if latest.get("card_active"):
-                    self.context_hdr.config(text=f"GO GO CARD SELECTION (Rerolls: {latest['card_rerolls']})")
+                    card_warn = " [LOW CARD OCR]" if latest.get("low_card_ocr") else ""
+                    self.context_hdr.config(text=f"GO GO CARD SELECTION (Rerolls: {latest['card_rerolls']}){card_warn}")
                     titles = latest.get("card_titles", [])
                     archs = latest.get("card_offers", [])
                     for idx, (left_l, right_l) in enumerate(self.shop_rows):

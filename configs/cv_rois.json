@@ -199,7 +199,9 @@
     "icon_cluster_dx_norm": 0.036,
     "icon_cluster_dy_norm": 0.025,
     "nms_dist_norm": 0.013,
-    "bench_single_icon_match_dx_norm": 0.045
+    "bench_single_icon_match_dx_norm": 0.045,
+    "card_title_match_threshold": 0.68,
+    "card_ambiguous_margin": 0.05
   },
   "color_detectors": {
     "drag_red_ratio_threshold": 0.35,

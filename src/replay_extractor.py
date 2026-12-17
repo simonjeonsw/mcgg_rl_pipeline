@@ -246,11 +246,17 @@ def _estimate_step_proxy_reward(state_t: GameState, state_t1: GameState, config:
 
 
 def _tracker_to_game_state(tracker: Any, config: MCGGConfig) -> GameState:
-    """Convert a LiveGameTracker into a validated GameState while preserving exact bench slot indices 0..7."""
+    """Convert a LiveGameTracker into a validated, enriched GameState preserving exact bench slots & real card IDs."""
+    from src.live_advisory import enrich_cv_game_state
+
     raw = dict(tracker.to_raw_obs())
-    # Preserve exact 8-slot bench indexing (including None for empty slots) for DEPLOY/SELL_BENCH_SLOT_j
-    raw["bench"] = list(tracker.bench)
-    return parse_cv_observation_stub(raw, config, policy=DEFAULT_SAFETY_POLICY)
+    state, _ = enrich_cv_game_state(
+        raw,
+        config,
+        policy=DEFAULT_SAFETY_POLICY,
+        roi_cfg=getattr(tracker, "roi_cfg", None),
+    )
+    return state
 
 
 def extract_trajectory_from_states(
