@@ -1,6 +1,6 @@
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.1b)
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.2)
 
-> **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.1b` Pre-Launch Hardening: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 지휘관 층화 평가 + `auto` 베이스라인 상대 게이트 + Colab `.verify_ok.json` 하드게이트), 마스터 DB, 및 `verification/verify_pipeline.py` (**21/21 Suites Exit Code `0`**) 기준
+> **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.2` Pre-Launch Hardening + Live CV v3.0 Observation Integrity: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 지휘관 층화 평가 + 엄격 `auto` 게이트(`0.0`/`0.45`) + Colab `.verify_ok.json` 하드게이트 + Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치), 마스터 DB, 및 `verification/verify_pipeline.py` (**22/22 Suites Exit Code `0`**) 기준
 
 ---
 
@@ -11,16 +11,16 @@
   * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 절대 금지.
   * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제 — `src/cv_stub_and_guard.py` 수정 금지).
   * 모든 밸런스 수치·게이트 마진·해석 전투 파라미터·경로 정규화 규칙은 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
-  * 동결 스키마/불변식: `project_version = "2.8.1b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
+  * 동결 스키마/불변식: `project_version = "2.8.2"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
 
 ---
 
-## 2. 시스템 구성 (파일별 최신 현황, v2.8.1b)
+## 2. 시스템 구성 (파일별 최신 현황, v2.8.2)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: `project_version = "2.8.1b"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin, self_play_gate_margin, episode_step_margin}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`) 및 `db_path_normalization` 규칙 저장.
+* **`configs/mcgg_config.json`**: `project_version = "2.8.2"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin: 0.0, self_play_gate_margin: 0.45, episode_step_margin: 4}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`) 및 `db_path_normalization` 규칙 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종 (`MetaCompBot`과 실시간 오버레이 목표 덱 가이드 공유).
-* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
+* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표, `matching.card_title_match_threshold (0.68)`, `matching.card_ambiguous_margin (0.05)` 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ + 53/53 마나, OCR `"0/0"` 완전 제거), `synergies_db.json`(20종, 상대 `icon_path`), `commanders_db.json`(37명, 상대 `source_image`), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`. **모든 JSON/CSV에서 OS 절대경로 0건.**
 
 ### B. 시뮬레이션, 전투 & RL 엔진 (`src/`)
@@ -34,41 +34,43 @@
 * **`scripts/calibrate_fast_combat.py` & `scripts/normalize_db_paths.py`**: 오프라인 300판 정확전투 vs 빠른전투 통계 보정(95% CI + 2-표본 KS) 및 config 기반 경로 정규화기.
 
 ### C. 로컬 추론, 실시간 CV & 오버레이 (`src/`)
+* **`src/live_advisory.py`**: `[torch-free]` 보호된 `parse_cv_observation_stub()`을 우선 호출한 뒤 검증된 `card_catalog` ID·`current_card_rarity`·`emblem_id`를 `GameState`에 주입(`enrich_cv_game_state`), `v3.0.0` 1,759차원 시뮬레이터 대비 `0.0` 오차 일치 달성 및 `low_card_ocr` 시 1-Step Lookahead 우회(`recommend_action_for_state`).
 * **`src/local_infer_runner.py` & `src/synergy_experiment.py`**: `--obs-schema-version` 지원 + ONNX 자동감지, 1-Step Lookahead + 3중 게이트 신뢰도 시너지 프라이어, 2-Stage CRN 병렬 시너지 실험기.
-* **`src/cv_adapter.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`**: 53유닛/20시너지 매칭, 라운드 OCR, 연결요소 1★/2★/3★ 판별, Win32 클릭스루(`F8`) HUD 오버레이(`[LOW CV CONF]` 신뢰도 게이트, 37지휘관 선택기, `--obs-schema-version` 지원), 오프라인 리플레이 추출기.
-* **`verification/verify_pipeline.py`**: **21개 스위트** 통합 검증 (현재 **Exit Code `0`**, 체크포인트/학습 텔레메트리 비의존).
+* **`src/cv_adapter.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`**: 희소 8슬롯 물리 벤치 보존, 모호성 방어 카드 ID 매칭(`match_card_offer`), 53유닛/20시너지 매칭, 라운드 OCR, 연결요소 1★/2★/3★ 판별, Win32 클릭스루(`F8`) HUD 오버레이(`[LOW CV CONF]` + `[LOW CARD OCR]` 게이트, 37지휘관 선택기, `--obs-schema-version` 지원), 오프라인 리플레이 추출기(`enrich_cv_game_state` 통합).
+* **`verification/verify_pipeline.py`**: **22개 스위트** 통합 검증 (현재 **Exit Code `0`**, 체크포인트/학습 텔레메트리 비의존).
 
 ---
 
-## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint, v2.8.1b / v3.0.0)
+## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint, v2.8.2 / v3.0.0)
 
 ```text
 [1. Offline Data & Rules]
   db/ (53 Heroes, 20 Synergies, 37 Commanders, 7 Emblems, 212 Cards, 155 Items — 0 absolute paths)
-  configs/ (mcgg_config.json [v2.8.1b], meta_comps.json, cv_rois.json)
+  configs/ (mcgg_config.json [v2.8.2], meta_comps.json, cv_rois.json)
                                    │
                                    ▼
 [2. Colab GPU RL Training (colab_bootstrap.ipynb — Hard-Gated by .verify_ok.json)]
   MCGGSimEnv (obs_schema_version="3.0.0" -> obs=1759, act=65, 914 pool, 37 Commanders)
-    ──▶ Verify Cell (21/21 Exit 0 -> writes checkpoints/.verify_ok.json stamped with HEAD)
-    ──▶ Stage 1: Stratified MetaHybrid BC (1110 ep = 37×30) ──▶ auto BC Gate
+    ──▶ Verify Cell (22/22 Exit 0 -> writes checkpoints/.verify_ok.json stamped with HEAD)
+    ──▶ Stage 1: Stratified MetaHybrid BC (1110 ep = 37×30) ──▶ auto BC Gate (GreedyEcon + 0.0)
                  ──▶ 120k Actor-Freeze + Cosine MaskablePPO (1.8M steps, --fast-bot-combat train-only,
                      --eval-episodes 37, --final-eval-episodes 111, exact spatial eval)
-    ──▶ Stage 2: Multi-Checkpoint Self-Play League (+800k steps, pool=4, --self-play-min-avg-place auto,
+    ──▶ Stage 2: Multi-Checkpoint Self-Play League (+800k steps, pool=4, --self-play-min-avg-place auto [SmartReroll - 0.45],
                  --aux-reward-scale-end 0.25, --final-eval-episodes 111, --auto-unassign)
     ──▶ checkpoints/best/ppo_mcgg_best.onnx (metadata_props: project_version + git_commit)
                                    │
                                    ▼
 [3. Post-Training Experimentation & Local Advisory-Only Live HUD (launch_advisor.bat)]
   synergy_experiment.py (CRN Commander×Synergy) ──▶ checkpoints/synergy_experiment.json
-  Live Game Screen ──▶ cv_adapter.py ──▶ cv_stub_and_guard.py (advisory_only=True)
-                   ──▶ local_infer_runner.py (ONNX auto-schema + Lookahead + Priors)
-                   ──▶ overlay_advisor.py (Win32 Click-Through HUD + [LOW CV CONF] gate)
+  Live Game Screen ──▶ cv_adapter.py (Sparse 8-Slot Bench + Card Catalog ID Disambiguation)
+                   ──▶ live_advisory.py ──▶ cv_stub_and_guard.py (advisory_only=True)
+                   ──▶ recommend_action_for_state (ONNX auto-schema + Lookahead + LOW CARD OCR guard)
+                   ──▶ overlay_advisor.py (Win32 Click-Through HUD + [LOW CV CONF] / [LOW CARD OCR])
 ```
 
 ---
 
-## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.8.1b)
+## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.8.2)
 
 | 영역 | 구현 및 검증 상태 | 남은 근사 / 보완 과제 |
 | :--- | :--- | :--- |

@@ -1,8 +1,8 @@
 ================================================================================
-MCGG RL PIPELINE v2.8.1b (v3.0-READY PRE-LAUNCH HARDENING) FULL CODE & DB BUNDLE
-Generated UTC: 2026-12-17 08:40:15 UTC
-Frozen Invariants: project_version=2.8.1b | schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212 | verify_suites=21/21
-Files Included: 42
+MCGG RL PIPELINE v2.8.2 (PRE-LAUNCH HARDENING + LIVE CV v3.0 INTEGRITY) FULL CODE & DB BUNDLE
+Generated UTC: 2026-12-17 09:01:02 UTC
+Frozen Invariants: project_version=2.8.2 | schema_version=2.6.3 | obs_n=1712 (v3.0.0: 1759) | action_n=65 | shared_pool=914 | commanders=37 | sim_cards=195/212 | verify_suites=22/22
+Files Included: 43
 ================================================================================
 
 
@@ -16,9 +16,9 @@ Files Included: 42
         "id": "6XC6oFz7Db43"
       },
       "source": [
-        "# MCGG RL Pipeline v2.8.1b (v3.0-READY Pre-Launch Hardening: 37 Commanders + 17 Exclusive Items + 235-XP Parity + Full Phys/Mag Split + Sub-Tick ASPD + 195/212 Calibrated Cards + Hard-Gated Verify + Baseline-Relative Auto Gates + Commander-Stratified 111-Ep Final Arbitration) — Google Colab Bootstrap\n",
+        "# MCGG RL Pipeline v2.8.2 (v3.0-READY Pre-Launch Hardening: 37 Commanders + 17 Exclusive Items + 235-XP Parity + Full Phys/Mag Split + Sub-Tick ASPD + 195/212 Calibrated Cards + Hard-Gated Verify + Baseline-Relative Auto Gates + Commander-Stratified 111-Ep Final Arbitration) — Google Colab Bootstrap\n",
         "\n",
-        "Mounts Google Drive, provides 1-click GitHub `git pull` sync (`git_sync_cell_01`), installs dependencies from `requirements-colab.txt` and logs exact versions to `checkpoints/env_versions.json`, runs **hard-gated** verification (`21/21` suites, writes `checkpoints/.verify_ok.json` stamped with `git rev-parse HEAD` — blocks Stage 1/2 if failed or stale), provides an instant `--eval-only` recovery cell, trains **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, `--fast-bot-combat` train-only, stratified `--bc-episodes 1110`, `1.8M` steps, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`, `--structured-obs-dropout 0.15`, `--commander-sampling adaptive`), upgrades via **Stage 2 Multi-Checkpoint Self-Play League** (`+800k` steps, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`), and inspects stratified metrics + worst-commander stats in `checkpoints/train_metrics.json`."
+        "Mounts Google Drive, provides 1-click GitHub `git pull` sync (`git_sync_cell_01`), installs dependencies from `requirements-colab.txt` and logs exact versions to `checkpoints/env_versions.json`, runs **hard-gated** verification (`22/22` suites, writes `checkpoints/.verify_ok.json` stamped with `git rev-parse HEAD` — blocks Stage 1/2 if failed or stale), provides an instant `--eval-only` recovery cell, trains **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, `--fast-bot-combat` train-only, stratified `--bc-episodes 1110`, `1.8M` steps, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`, `--structured-obs-dropout 0.15`, `--commander-sampling adaptive`), upgrades via **Stage 2 Multi-Checkpoint Self-Play League** (`+800k` steps, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`), and inspects stratified metrics + worst-commander stats in `checkpoints/train_metrics.json`."
       ],
       "outputs": []
     },
@@ -172,7 +172,7 @@ Files Included: 42
       },
       "outputs": [],
       "source": [
-        "# 2. Stage 1 Fresh v2.8.1b / v3.0.0 training (hard-gated by .verify_ok.json, exit-code guarded): 37 Commanders + Stratified 1110-Ep BC + Train-Only --fast-bot-combat + 1.8M steps + --eval-episodes 37 + --final-eval-episodes 111 + --bc-min-avg-place auto + Structured CV Dropout (0.15) + Adaptive Commander Curriculum + 120k Actor-Freeze + Freeze-Aligned Cosine PPO + Guarded Stage 1 Best Backup\n",
+        "# 2. Stage 1 Fresh v2.8.2 / v3.0.0 training (hard-gated by .verify_ok.json, exit-code guarded): 37 Commanders + Stratified 1110-Ep BC + Train-Only --fast-bot-combat + 1.8M steps + --eval-episodes 37 + --final-eval-episodes 111 + --bc-min-avg-place auto + Structured CV Dropout (0.15) + Adaptive Commander Curriculum + 120k Actor-Freeze + Freeze-Aligned Cosine PPO + Guarded Stage 1 Best Backup\n",
         "import os, shutil, subprocess, sys\n",
         "from datetime import datetime, timezone\n",
         "from pathlib import Path\n",
@@ -260,7 +260,7 @@ Files Included: 42
       },
       "outputs": [],
       "source": [
-        "# 3. Stage 2 Self-Play League Adaptation v2.8.1b / v3.0.0 (hard-gated by .verify_ok.json; +800k steps from Stage 1 peak best/ppo_mcgg_best.zip; --fast-bot-combat train-only + --self-play-pool-size 4 + --self-play-min-avg-place auto + --aux-reward-scale-end 0.25 + --final-eval-episodes 111 + --auto-unassign)\n",
+        "# 3. Stage 2 Self-Play League Adaptation v2.8.2 / v3.0.0 (hard-gated by .verify_ok.json; +800k steps from Stage 1 peak best/ppo_mcgg_best.zip; --fast-bot-combat train-only + --self-play-pool-size 4 + --self-play-min-avg-place auto + --aux-reward-scale-end 0.25 + --final-eval-episodes 111 + --auto-unassign)\n",
         "import os, shutil, subprocess, sys\n",
         "from pathlib import Path\n",
         "\n",
@@ -589,7 +589,9 @@ Files Included: 42
     "icon_cluster_dx_norm": 0.036,
     "icon_cluster_dy_norm": 0.025,
     "nms_dist_norm": 0.013,
-    "bench_single_icon_match_dx_norm": 0.045
+    "bench_single_icon_match_dx_norm": 0.045,
+    "card_title_match_threshold": 0.68,
+    "card_ambiguous_margin": 0.05
   },
   "color_detectors": {
     "drag_red_ratio_threshold": 0.35,
@@ -750,7 +752,7 @@ Files Included: 42
 ==================== FILE: configs/mcgg_config.json ====================
 {
   "schema_version": "2.6.3",
-  "project_version": "2.8.1b",
+  "project_version": "2.8.2",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -8040,8 +8042,8 @@ Files Included: 42
   "training": {
     "obs_noise_dropout_prob": 0.0,
     "structured_obs_dropout": 0.0,
-    "bc_gate_margin": 0.3,
-    "self_play_gate_margin": 0.0,
+    "bc_gate_margin": 0.0,
+    "self_play_gate_margin": 0.45,
     "episode_step_margin": 4
   },
   "spatial_combat": {
@@ -20260,9 +20262,9 @@ board:
 
 
 ==================== FILE: docs/ARCHITECTURE_AND_EVALUATION.md ====================
-# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.1b)
+# Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.2)
 
-> **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.1b` Pre-Launch Hardening: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 지휘관 층화 평가 + `auto` 베이스라인 상대 게이트 + Colab `.verify_ok.json` 하드게이트), 마스터 DB, 및 `verification/verify_pipeline.py` (**21/21 Suites Exit Code `0`**) 기준
+> **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.2` Pre-Launch Hardening + Live CV v3.0 Observation Integrity: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 지휘관 층화 평가 + 엄격 `auto` 게이트(`0.0`/`0.45`) + Colab `.verify_ok.json` 하드게이트 + Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치), 마스터 DB, 및 `verification/verify_pipeline.py` (**22/22 Suites Exit Code `0`**) 기준
 
 ---
 
@@ -20273,16 +20275,16 @@ board:
   * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 절대 금지.
   * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제 — `src/cv_stub_and_guard.py` 수정 금지).
   * 모든 밸런스 수치·게이트 마진·해석 전투 파라미터·경로 정규화 규칙은 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
-  * 동결 스키마/불변식: `project_version = "2.8.1b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
+  * 동결 스키마/불변식: `project_version = "2.8.2"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
 
 ---
 
-## 2. 시스템 구성 (파일별 최신 현황, v2.8.1b)
+## 2. 시스템 구성 (파일별 최신 현황, v2.8.2)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: `project_version = "2.8.1b"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin, self_play_gate_margin, episode_step_margin}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`) 및 `db_path_normalization` 규칙 저장.
+* **`configs/mcgg_config.json`**: `project_version = "2.8.2"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin: 0.0, self_play_gate_margin: 0.45, episode_step_margin: 4}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`) 및 `db_path_normalization` 규칙 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종 (`MetaCompBot`과 실시간 오버레이 목표 덱 가이드 공유).
-* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
+* **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표, `matching.card_title_match_threshold (0.68)`, `matching.card_ambiguous_margin (0.05)` 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ + 53/53 마나, OCR `"0/0"` 완전 제거), `synergies_db.json`(20종, 상대 `icon_path`), `commanders_db.json`(37명, 상대 `source_image`), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`. **모든 JSON/CSV에서 OS 절대경로 0건.**
 
 ### B. 시뮬레이션, 전투 & RL 엔진 (`src/`)
@@ -20296,41 +20298,43 @@ board:
 * **`scripts/calibrate_fast_combat.py` & `scripts/normalize_db_paths.py`**: 오프라인 300판 정확전투 vs 빠른전투 통계 보정(95% CI + 2-표본 KS) 및 config 기반 경로 정규화기.
 
 ### C. 로컬 추론, 실시간 CV & 오버레이 (`src/`)
+* **`src/live_advisory.py`**: `[torch-free]` 보호된 `parse_cv_observation_stub()`을 우선 호출한 뒤 검증된 `card_catalog` ID·`current_card_rarity`·`emblem_id`를 `GameState`에 주입(`enrich_cv_game_state`), `v3.0.0` 1,759차원 시뮬레이터 대비 `0.0` 오차 일치 달성 및 `low_card_ocr` 시 1-Step Lookahead 우회(`recommend_action_for_state`).
 * **`src/local_infer_runner.py` & `src/synergy_experiment.py`**: `--obs-schema-version` 지원 + ONNX 자동감지, 1-Step Lookahead + 3중 게이트 신뢰도 시너지 프라이어, 2-Stage CRN 병렬 시너지 실험기.
-* **`src/cv_adapter.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`**: 53유닛/20시너지 매칭, 라운드 OCR, 연결요소 1★/2★/3★ 판별, Win32 클릭스루(`F8`) HUD 오버레이(`[LOW CV CONF]` 신뢰도 게이트, 37지휘관 선택기, `--obs-schema-version` 지원), 오프라인 리플레이 추출기.
-* **`verification/verify_pipeline.py`**: **21개 스위트** 통합 검증 (현재 **Exit Code `0`**, 체크포인트/학습 텔레메트리 비의존).
+* **`src/cv_adapter.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`**: 희소 8슬롯 물리 벤치 보존, 모호성 방어 카드 ID 매칭(`match_card_offer`), 53유닛/20시너지 매칭, 라운드 OCR, 연결요소 1★/2★/3★ 판별, Win32 클릭스루(`F8`) HUD 오버레이(`[LOW CV CONF]` + `[LOW CARD OCR]` 게이트, 37지휘관 선택기, `--obs-schema-version` 지원), 오프라인 리플레이 추출기(`enrich_cv_game_state` 통합).
+* **`verification/verify_pipeline.py`**: **22개 스위트** 통합 검증 (현재 **Exit Code `0`**, 체크포인트/학습 텔레메트리 비의존).
 
 ---
 
-## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint, v2.8.1b / v3.0.0)
+## 3. 실전 게임 적용 워크플로우 (End-to-End Blueprint, v2.8.2 / v3.0.0)
 
 ```text
 [1. Offline Data & Rules]
   db/ (53 Heroes, 20 Synergies, 37 Commanders, 7 Emblems, 212 Cards, 155 Items — 0 absolute paths)
-  configs/ (mcgg_config.json [v2.8.1b], meta_comps.json, cv_rois.json)
+  configs/ (mcgg_config.json [v2.8.2], meta_comps.json, cv_rois.json)
                                    │
                                    ▼
 [2. Colab GPU RL Training (colab_bootstrap.ipynb — Hard-Gated by .verify_ok.json)]
   MCGGSimEnv (obs_schema_version="3.0.0" -> obs=1759, act=65, 914 pool, 37 Commanders)
-    ──▶ Verify Cell (21/21 Exit 0 -> writes checkpoints/.verify_ok.json stamped with HEAD)
-    ──▶ Stage 1: Stratified MetaHybrid BC (1110 ep = 37×30) ──▶ auto BC Gate
+    ──▶ Verify Cell (22/22 Exit 0 -> writes checkpoints/.verify_ok.json stamped with HEAD)
+    ──▶ Stage 1: Stratified MetaHybrid BC (1110 ep = 37×30) ──▶ auto BC Gate (GreedyEcon + 0.0)
                  ──▶ 120k Actor-Freeze + Cosine MaskablePPO (1.8M steps, --fast-bot-combat train-only,
                      --eval-episodes 37, --final-eval-episodes 111, exact spatial eval)
-    ──▶ Stage 2: Multi-Checkpoint Self-Play League (+800k steps, pool=4, --self-play-min-avg-place auto,
+    ──▶ Stage 2: Multi-Checkpoint Self-Play League (+800k steps, pool=4, --self-play-min-avg-place auto [SmartReroll - 0.45],
                  --aux-reward-scale-end 0.25, --final-eval-episodes 111, --auto-unassign)
     ──▶ checkpoints/best/ppo_mcgg_best.onnx (metadata_props: project_version + git_commit)
                                    │
                                    ▼
 [3. Post-Training Experimentation & Local Advisory-Only Live HUD (launch_advisor.bat)]
   synergy_experiment.py (CRN Commander×Synergy) ──▶ checkpoints/synergy_experiment.json
-  Live Game Screen ──▶ cv_adapter.py ──▶ cv_stub_and_guard.py (advisory_only=True)
-                   ──▶ local_infer_runner.py (ONNX auto-schema + Lookahead + Priors)
-                   ──▶ overlay_advisor.py (Win32 Click-Through HUD + [LOW CV CONF] gate)
+  Live Game Screen ──▶ cv_adapter.py (Sparse 8-Slot Bench + Card Catalog ID Disambiguation)
+                   ──▶ live_advisory.py ──▶ cv_stub_and_guard.py (advisory_only=True)
+                   ──▶ recommend_action_for_state (ONNX auto-schema + Lookahead + LOW CARD OCR guard)
+                   ──▶ overlay_advisor.py (Win32 Click-Through HUD + [LOW CV CONF] / [LOW CARD OCR])
 ```
 
 ---
 
-## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.8.1b)
+## 4. 객관적 완성도 평가 및 정직한 Sim-to-Real 한계 (v2.8.2)
 
 | 영역 | 구현 및 검증 상태 | 남은 근사 / 보완 과제 |
 | :--- | :--- | :--- |
@@ -20355,12 +20359,12 @@ board:
 
 
 ==================== FILE: docs/HANDOFF.md ====================
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.1b Pre-Launch Hardening)
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2 Pre-Launch Hardening & Live CV v3.0 Integrity)
 
-> **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)  
-> **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`  
-> **현재 버전:** **`v2.8.1b` (v3.0-READY Pre-Launch Hardening)** (`project_version = "2.8.1b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·완전 물/마 분리·지휘관 층화 평가·베이스라인 상대 Auto 품질 게이트·Colab 하드 게이트 `.verify_ok.json`**)  
-> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (21/21 Suites All Passed)**
+> **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)
+> **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`
+> **현재 버전:** **`v2.8.2` (v3.0-READY Pre-Launch Hardening + Live CV v3.0 Observation Integrity)** (`project_version = "2.8.2"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·지휘관 층화 평가·엄격 Auto 품질 게이트(`0.0`/`0.45`)·Colab `.verify_ok.json` 하드게이트·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
+> **최종 검증 상태:** `python verification/verify_pipeline.py` → **Exit Code `0` (22/22 Suites All Passed)**
 
 ---
 
@@ -20382,7 +20386,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
    - `torch`, `stable-baselines3`, `sb3-contrib`, `gymnasium`은 미설치 상태이므로 실제 `MaskablePPO` 학습 및 `.onnx` export는 `colab_bootstrap.ipynb` (`requirements-colab.txt`)로 Colab GPU(L4/A100)에서 실행합니다.
 
 ### 절대 동결 불변식 (NON-NEGOTIABLE)
-- `schema_version == "2.6.3"` / `project_version == "2.8.1b"`
+- `schema_version == "2.6.3"` / `project_version == "2.8.2"`
 - 관측 스키마(이중 동결):
   - `obs_schema_version == "2.6.3"` → `obs_n == 1712` (레거시 21명 지휘관 풀 유지)
   - `obs_schema_version == "3.0.0"` → `obs_n == 1759` (전체 37명 지휘관 + 2×12 Go Go Card 오퍼 + 7엠블럼)
@@ -20391,7 +20395,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 
 ---
 
-## 3. 현재 디렉토리 및 파일 구성 (v2.8.1b)
+## 3. 현재 디렉토리 및 파일 구성 (v2.8.2)
 
 ```text
 <project_root>/
@@ -20439,32 +20443,33 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── synergy_experiment.py          # 2-Stage CRN 병렬 시너지 실험기 (--obs-schema-version 지원)
 │   ├── local_infer_runner.py          # ONNX 추론 + 1-Step Lookahead + 3중 게이트 시너지 프라이어 + 지휘관 벤치마크 (--obs-schema-version 지원)
 │   ├── cv_stub_and_guard.py           # [수정 금지] SafetyPolicy(advisory_only=True) 가드 & 스냅샷 파서
-│   ├── cv_adapter.py                  # 실시간 ROI 캡처, 53유닛/20시너지/라운드 OCR, 연결요소 1★/2★/3★ 성급 판별기
-│   ├── overlay_advisor.py             # Win32 클릭스루(F8) 실시간 HUD 오버레이 ([LOW CV CONF] 게이트, --obs-schema-version 지원)
-│   └── replay_extractor.py            # 오프라인 .mp4/프레임 리플레이 → 상태차분 액션 추출 → BC .npz 생성기 (--obs-schema-version 지원)
+│   ├── live_advisory.py               # [torch-free] enrich_cv_game_state + recommend_action_for_state (실제 카드 ID 주입 & LOW CARD OCR 가드)
+│   ├── cv_adapter.py                  # 실시간 ROI 캡처, 희소 8슬롯 벤치 보존, card_catalog ID 모호성 방어 매칭, 1★/2★/3★ 판별기
+│   ├── overlay_advisor.py             # Win32 클릭스루(F8) 실시간 HUD 오버레이 ([LOW CV CONF] & [LOW CARD OCR] 게이트, --obs-schema-version 지원)
+│   └── replay_extractor.py            # 오프라인 .mp4/프레임 리플레이 → enrich_cv_game_state 통합 → BC .npz 생성기 (--obs-schema-version 지원)
 └── verification/
-    └── verify_pipeline.py             # 통합 검증 스위트 (21개 스위트 전체 Exit Code 0)
+    └── verify_pipeline.py             # 통합 검증 스위트 (22개 스위트 전체 Exit Code 0)
 ```
 
 ---
 
-## 4. 핵심 시뮬레이터 & Pre-Launch Hardening 구현 요약 (v2.8.1b)
+## 4. 핵심 시뮬레이터, Pre-Launch Hardening & Live CV v3.0 무결성 요약 (v2.8.2)
 
 * **경제 & 로비 패리티**: `Lv.3(xp=4)` 시작, `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, `max_prep_actions_per_round = 22`, `combat.max_round_tiebreak` (`optimistic` 기본 / `pessimistic` 선택 가능), `lobby_bots.fast_bot_vs_bot_combat = false` 안전 기본값(`get_fast_bot_combat()` 기본 `False`, 모든 해석 전투 상수 `lobby_bots.fast_combat` 설정화).
 * **전투 & 37명 지휘관·195/212 카드**:
   * 물리/마법 공격력(`physical_atk` / `magic_atk`) 및 아이템 완전 분리, 연속 서브틱 공격 누적기(`attack_accum`), `DEF/(DEF+120)`, `>= 20.0s` 오버타임, 포커스 파이어, 4대 코어 아이템 패시브, 7종 엠블럼, 불/물 배틀스펠.
   * 37명 지휘관 전수 감사 완료(`brody` 노옵 루프 제거, `angela`/`freya`/`miya`/`odette`/`lukas` 전투 훅 수정, `yu_zhong` R14 동기화, 17종 전용 아이템 연동), 212장 고유 ID 중 `195`장 활성(`purest_power_ii` `0.15` 큐레이션 교정 완료).
-* **v2.8.1b Pre-Launch Hardening (`rl_utils.py`, `train_ppo.py`, `colab_bootstrap.ipynb`)**:
-  * **Colab 검증 하드 게이트 (P1-1)**: 셀 4가 `verify_pipeline.py` 실패 시 예외를 발생시켜 "Run all"을 즉시 중단하고, 성공 시 `checkpoints/.verify_ok.json`(`project_version`, `git_commit`, `utc_time`)을 기록합니다. Stage 1/2는 해당 마커의 `git_commit == HEAD`를 강제 검증합니다.
-  * **베이스라인 상대 `auto` 품질 게이트 (P1-2)**: `--bc-min-avg-place auto` (`GreedyEconomy + bc_gate_margin(0.30)`) 및 `--self-play-min-avg-place auto` (`SmartReroll - self_play_gate_margin(0.0)`) 지원 및 `checkpoints/baseline_cache.json` 캐싱.
-  * **지휘관 층화 평가 & 111판 최종 중재 (P1-3)**: `_evaluate_policy` / `_evaluate_baselines`가 `resolve_commander_pool(config)`로 에피소드 `i -> pool[i % len(pool)]`을 정책과 베이스라인에 동일하게 배정하고 `per_commander_avg_placement`, `worst_commander_avg_place`, `eval_cap_hits`를 `train_metrics.json`에 기록합니다. 최종 `best/` 중재 기본값은 `--final-eval-episodes 111` (37명 × 3판).
-  * **버전 추적 & 재현성 (P1-6, P2-1, P2-3, P2-4, P2-5)**: `project_version` + `git_commit`을 `train_metrics.json` 및 ONNX `metadata_props`에 내장; 동적 에피소드 스텝 상한 `resolve_max_episode_steps(config)` (`832` 스텝); `requirements-colab.txt` + `checkpoints/env_versions.json`; 전 CLI `--obs-schema-version` 지원; BC 진단 내 `teacher_observability_report` 기록.
+* **v2.8.2 Pre-Launch Hardening & Live CV v3.0 무결성 (`rl_utils.py`, `live_advisory.py`, `cv_adapter.py`, `train_ppo.py`, `colab_bootstrap.ipynb`)**:
+  * **Colab 검증 하드 게이트**: 셀 4가 `verify_pipeline.py` 실패 시 예외를 발생시켜 "Run all"을 즉시 중단하고, 성공 시 `checkpoints/.verify_ok.json`(`project_version`, `git_commit`, `utc_time`, `obs_schema_versions_verified`)을 기록합니다. Stage 1/2는 해당 마커의 `git_commit == HEAD`를 강제 검증합니다.
+  * **엄격 베이스라인 상대 `auto` 품질 게이트**: `--bc-min-avg-place auto` (`GreedyEconomy + bc_gate_margin(0.0)`) 및 `--self-play-min-avg-place auto` (`SmartReroll - self_play_gate_margin(0.45)`) 지원, `checkpoints/baseline_cache.json` 캐싱 및 `cache_hit` 기록.
+  * **지휘관 층화 평가 & 스키마 연동 최종 중재**: `_evaluate_policy` / `_evaluate_baselines`가 `resolve_commander_pool(config)`로 에피소드 `i -> pool[i % len(pool)]`을 정책과 베이스라인에 동일하게 배정하고 `per_commander_avg_placement`, `worst_commander_avg_place`, `eval_cap_hits`를 `train_metrics.json`에 기록합니다. `--final-eval-episodes` 기본값은 스키마 자동 연동(`v3.0.0` → `111` [3×37], `v2.6.3` → `63` [3×21]).
+  * **Live CV & Replay v3.0 관측 무결성 (Group B)**: `LiveGameTracker.to_raw_obs()`가 물리적 8슬롯 희소 벤치(`None` 포함)를 보존하고, `MCGGCVAdapter.match_card_offer()`가 `card_catalog` 기반 실제 카드 ID를 모호성 방어(`card_title_match_threshold=0.68`, `card_ambiguous_margin=0.05`)로 매칭합니다. `src/live_advisory.py`의 `enrich_cv_game_state()`가 보호된 `parse_cv_observation_stub()`을 거친 뒤 검증된 실제 카드 ID·`current_card_rarity`·`emblem_id`를 주입해 시뮬레이터 대비 **`v3.0.0` (`1759`차원) 최대 절대 오차 `0.0`**을 달성했고, 불확실 시 `[LOW CARD OCR]` 표시 및 1-Step Lookahead 우회를 수행합니다.
 
 ---
 
-## 5. 검증 명령 & 50-Seed 기준선 벤치마크 (v2.8.1b, `fast_bot_vs_bot_combat=false`, 37지휘관)
+## 5. 검증 명령 & 기준선 벤치마크 (v2.8.2, `fast_bot_vs_bot_combat=false`, 37지휘관)
 
-* **통합 검증 명령 (항상 작업 전후 실행 — 21/21 스위트 Exit Code `0`)**:
+* **통합 검증 명령 (항상 작업 전후 실행 — 22/22 스위트 Exit Code `0`)**:
   ```powershell
   python verification/verify_pipeline.py --project-root "."
   ```
@@ -20472,28 +20477,29 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   ```powershell
   python scripts/calibrate_fast_combat.py --project-root "." --episodes 300
   ```
-* **50-Seed 동일 시드 3-Baseline (`seed=5000..5049`, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
-  * `MetaHybridBaseline`: **`AvgPlace 3.740 | Top4 64.0% | 1st 20.0% | AvgRew +16.064`**
-  * `SmartRerollMergeBaseline`: `AvgPlace 4.480 | Top4 52.0% | 1st 4.0% | AvgRew +7.084`
-  * `GreedyEconomyMergeBaseline`: `AvgPlace 4.640 | Top4 38.0% | 1st 8.0% | AvgRew +3.927`
+* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
+  * `MetaHybridBaseline`: **`AvgPlace 3.838 | Top4 62.2% | 1st 12.6% | AvgRew +14.715 | worst=guinevere(6.667)`**
+  * `SmartRerollMergeBaseline`: `AvgPlace 4.658 | Top4 45.1% | 1st 9.0% | AvgRew +5.591 | worst=paquito(7.000)`
+  * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
+* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.1a`의 `purest_power_ii` 0.28→0.15 교정 제외 시 `3.740 / 4.480 / 4.640` 리팩터링 드리프트 `0.000`).
 
 ---
 
 ## 6. 다음 세션 실행 과제 (Next Execution Steps)
-1. **Colab L4/A100 Clean Fresh `v3.0.0` Training (`Stage 1 → Stage 2`, `v2.8.1b`)**:
+1. **Colab L4/A100 Clean Fresh `v3.0.0` Training (`Stage 1 → Stage 2`, `v2.8.2`)**:
    - `colab_bootstrap.ipynb`에서 `git_sync_cell_01` → 패키지 설치(`requirements-colab.txt` + `env_versions.json`) → 하드게이트 검증(`.verify_ok.json`) → **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, `1.8M` steps, `--bc-episodes 1110`, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`, `--fast-bot-combat` 학습 전용) → **Stage 2** (`+800k` steps, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`) 실행.
 2. **Colab 산출물 회수 및 패키지 버전 고정**: 첫 성공 런의 `checkpoints/env_versions.json`으로 `requirements-colab.txt` 버전을 고정하고, `train_metrics.json`의 BC 범주별 정확도·`worst_commander_avg_place`·ONNX 패리티(`<= 1e-4`) 점검.
 3. **신규 `v3.0.0` ONNX 기반 `synergy_experiment.py` 갱신 및 실전 CV/오버레이 검증**: 새 `v3.0.0` ONNX(`obs_n=1759`)로 37×20 시너지 실험 갱신 후 `launch_advisor.bat` 실전 확인.
 
 
 ==================== FILE: docs/REALISM_AUDIT_AND_ROADMAP.md ====================
-# MCGG RL Pipeline v2.8.1b (v3.0-READY Pre-Launch Hardening: 37 Commanders + 17 Exclusive Items, Economy 235-XP Parity, Complete Phys/Mag ATK & Item Split, Sub-Tick ASPD, 195/212 Calibrated Cards, Hard-Gated Colab Verify, Baseline-Relative Auto Gates & Commander-Stratified 111-Ep Eval) — System Audit & Training Readiness
+# MCGG RL Pipeline v2.8.2 (v3.0-READY Pre-Launch Hardening + Live CV v3.0 Observation Integrity: 37 Commanders + 17 Exclusive Items, 235-XP Parity, Complete Phys/Mag Split, Sub-Tick ASPD, 195/212 Calibrated Cards, Hard-Gated Colab Verify, Strict Auto Gates, 111-Ep Stratified Eval & Sim-to-CV 1759 Parity) — System Audit & Training Readiness
 
-> Purpose: Provide an unfiltered, verified engineering summary of the **v2.8.1b** (`project_version = "2.8.1b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n=1712` frozen legacy / `"3.0.0"` → `obs_n=1759` clean fresh training, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, **37 Commanders** + **17 exclusive items**, 7 Commander Emblems, full 212-card Go Go Card catalog (`195/212` calibrated `sim_enabled` cards via `src/card_engine.py` + `scripts/sync_cards_catalog.py`), exact `235 XP` economy parity, complete Physical/Magic ATK & item split, sub-tick ASPD combat accumulator, unit-value carry 3-item stacking (`select_optimal_item_target`), 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher (`score_card_offer`), live CV/overlay with `[LOW CV CONF]` gate, offline passive replay trajectory extractor (`src/replay_extractor.py`), and hard-gated v3.0 BC→PPO training pipeline (`colab_bootstrap.ipynb`).
+> Purpose: Provide an unfiltered, verified engineering summary of the **v2.8.2** (`project_version = "2.8.2"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n=1712` frozen legacy / `"3.0.0"` → `obs_n=1759` clean fresh training, `action_n=65`, exact pool invariant `sum(pool_remaining) + held - minted_clone_copies == 914` frozen) simulator, **37 Commanders** + **17 exclusive items**, 7 Commander Emblems, full 212-card Go Go Card catalog (`195/212` calibrated `sim_enabled` cards), exact `235 XP` economy parity, complete Physical/Magic ATK & item split, sub-tick ASPD combat accumulator, unit-value carry 3-item stacking, 4 late-game core item passives, contested 5G 3★ mirror clone pool-overflow, Fire/Water Battle Spells, exact Magic Crystal rules, placement-aligned rewards, config-driven `MetaHybridBaseline` teacher, **Live CV v3.0 sparse bench + card_catalog ID parity (`src/live_advisory.py`, max diff `0.0` vs simulator)**, live overlay with `[LOW CV CONF]` / `[LOW CARD OCR]` gates, offline passive replay extractor (`src/replay_extractor.py`), and hard-gated v3.0 BC→PPO training pipeline (`colab_bootstrap.ipynb`).
 
 ---
 
-## 1. Verified Subsystems in v2.8.1b (v3.0-READY Pre-Launch Hardening — 21/21 Verification Suites)
+## 1. Verified Subsystems in v2.8.2 (v3.0-READY Pre-Launch Hardening + Live CV v3.0 Integrity — 22/22 Verification Suites)
 
 | Subsystem | Implementation Status | Verified Invariants |
 | :--- | :--- | :--- |
@@ -20501,7 +20507,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 | **Shared Pool, Mirror Overflow & Data Integrity** | 53 heroes with official display names and **37 commanders** (`21` legacy + `16` newly added from `data/Commander/`) plus **17 exclusive items**. 52/52 non-Alpha heroes have verified 1★/2★/3★ stats, zero `"0/0"` OCR artifacts, 53/53 have real `initial_mana / mana_cap`, zero stale `skill_effect` keys, `Front Row = 36 DEF` / `Back Row = 24 DEF`, `shop_rollable=false` isolates 7G `Alpha` to `SPECTRE` ladder. **Contested 4G/5G 3★ Mirror/Clone Pool-Overflow (`economy.allow_pool_overflow_on_clone=true`)** tracks `UnitInstance.cloned_copies` / `minted_clone_copies` cleanly on grant, merge, sell, and elimination | Full 37-commander stress test & contested 5G 3★ mirror overflow test: **`sum(pool) + held - minted_clones == 914`** and `0 <= pool_remaining[uid] <= pool_sizes_by_cost[cost]` ALWAYS |
 | **All 37 Commanders (`commander_engine.py`)** | `16` Active via unified `USE_COMMANDER_SKILL` (`action=64`): `Aamon`, `Alice`, `Brody`, `Dyrroth`, `Franco`, `Gusion`, `Harley`, `Johnson`, `Kalea`, `Lukas`, `Lunox`, `Lylia`, `Minotaur`, `Paquito`, `Vale`, `Zilong`. `21` Passive/Combat: `Angela`, `Chou`, `Diggie`, `Freya`, `Guinevere`, `Kagura`, `Karina`, `Lancelot`, `Layla`, `Ling` (PvP win-only per-unit stacking), `Luo Yi`, `Miya`, `Moskov`, `Nana`, `Odette`, `Popol and Kupa`, `Ruby`, `Valir`, `Vexana`, `Wanwan`, `Yu Zhong` (`upgrade_rounds=[2, 7, 14]`, `upgrade_all_card_rounds=true`) | All 37 verified across combat hooks & full-episode pool conservation; legacy `2.6.3` mode safely restricts random sampling to `legacy_obs_commander_ids` (21 commanders) |
 | **Battle Spells, Emblems, 212 Go Go Cards (`card_engine.py`), Carry Item Stacking & 4 Core Passives** | Shared match element (`fire`/`water`); `I-1` Creep grants 1-of-3 Battle Spells auto-upgrading in Stage II (`round >= 5`) with full Water team auras; `17` `exclusive_items` mapped via `obs_archetype_id`. **Commander Emblems (`use_emblems=true`)**: all 7 emblems assigned to agent + all 7 bots and passed into `resolve_spatial_combat_detailed`. **Full 212-Card Modular Go Go Card Engine (`src/card_engine.py`, `scripts/sync_cards_catalog.py`)**: all 212 `db/cards_db.json` entries mapped onto the 6 canonical `obs_archetype_id` slots (`195/212` calibrated `sim_enabled` cards, `purest_power_ii` curated `0.15` < Orange `dimensional_shot_iii` `0.25`, `glittering_jewels_i` `5` rerolls < Purple rerolls, `reinforcement_plus` 2★ 4G pool-conserved, 28 synergy-specific Badge/Blessing crystals, finite `Payday`, `36` commander-gated exclusive/shared cards). **Complete Physical/Magic Item Split** + **Carry-Stacking Item Selector (`select_optimal_item_target`)** + **4 Late-Game Core Item Passives** (`item_anti_heal`, `item_armor_shred`, `item_max_hp_burn`, `item_revive_once`) | `emblems_loaded_and_wired=7`, `card_catalog_size=212`, `sim_enabled_cards=195`, `exclusive_items=17`, `badge_blessing_specific_crystals=28`, `carry_item_stacking_verified=true`, `item_passives_verified=4/4`, `pool_invariant_with_clones_verified=914` |
-| **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` with explicit Physical vs. Magic ATK (`physical_atk`/`magic_atk`, `weapon_master -> phys_atk_pct`, `mage -> mag_atk_pct`) and continuous sub-tick attack accumulator (`attack_accum += eff_aspd * dt`, `max_attacks_per_tick=6`) | Collision-free 7×6 grid; 22+ distinct combat mechanics & sub-tick ASPD verified in `verify_pipeline.py` (21/21 suites Exit Code `0`) |
+| **Parameterized Combat & Ultra-Synergies** | All 20 synergies driven by config `tier_modifiers` + `special_mechanics` with explicit Physical vs. Magic ATK (`physical_atk`/`magic_atk`, `weapon_master -> phys_atk_pct`, `mage -> mag_atk_pct`) and continuous sub-tick attack accumulator (`attack_accum += eff_aspd * dt`, `max_attacks_per_tick=6`) | Collision-free 7×6 grid; 22+ distinct combat mechanics & sub-tick ASPD verified in `verify_pipeline.py` (22/22 suites Exit Code `0`) |
 | **RL Representation, Placement-Aligned Rewards, Anti-Forgetting BC→PPO & MetaHybrid Teacher** | Dual obs schema (`"2.6.3"` → `obs_n = 1712`, `"3.0.0"` → `obs_n = 1759` with 37 commanders + 2×12 Go Go Card offer features + 7 Emblems), `action_n = 65`, auto-resolved across all runners via `resolve_obs_schema_for_onnx`; Placement-Aligned Rewards verified monotonic (`50-ep` exact spatial `seed=5000..5049`, 37 commanders: `MetaHybrid 3.740/+16.064` > `SmartReroll 4.480/+7.084` > `GreedyEconomy 4.640/+3.927`); stratified 37-commander BC cycling (`--bc-episodes 1110`), `SlotSharedMCGGExtractor`, decoupled actor/critic extractors, `--structured-obs-dropout`, `--aux-reward-scale-end`, `--self-play-pool-size 4`, `--commander-sampling adaptive`, and Self-Play Quality Gate (`--self-play-min-avg-place 4.5`) | `reward_placement_alignment_verified=true`, `single_branch_feature_extraction_verified=true`, `obs_v263_dim=1712`, `obs_v300_dim=1759`, ONNX `opset 17` logit parity `<= 1e-4` verified in `verify_pipeline.py` |
 | **Offline Passive Replay Extractor (`replay_extractor.py`)** | Strictly offline, `SafetyPolicy(advisory_only=True)` passive video (`.mp4`) & frame-directory trajectory extractor reusing `MCGGCVAdapter`, `LiveGameTracker`, `encode_observation`, `resolve_obs_schema_for_onnx`, and `legal_action_mask`; deterministic state-diff action inference (`0..64`), strict legality & confidence validation, JSONL + match summary JSON + `--output-bc-npz` export compatible with `train_ppo.py --bc-replay-npz` | State-diff inference + `.jsonl` / summary JSON / `.npz` export + `_load_bc_replay_npz` round-trip verified in `verify_pipeline.py` |
 | **Live CV Adapter & Overlay HUD** | `cv_adapter.py`: 53/53 synergy icons, `13/13` `round_pill` OCR, `PREP`/`COMBAT`/`GO_GO_BOX` modes, connected-component 1★/2★/3★ star pip detector, repaired `--calibrate-stars` CLI, `commander_skill_button` readiness hint, `GO_GO_BOX` board retention. `overlay_advisor.py`: Win32 click-through (`F8`), 37-Commander selector, ONNX schema auto-detection, `[LOW CV CONF]` confidence gate (`compute_frame_cv_confidence`), `[CMD READY]` tag, `GO GO BOX — SELECT REWARD` banner, `[ITEM PICK]` banner | Verified on real screenshots + `[LOW CV CONF]` gate & `resolve_obs_schema_for_onnx` verified in `verify_pipeline.py` |
@@ -20516,22 +20522,23 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 
 ---
 
-## 3. Verified v2.8.1b Pre-Launch Hardening Benchmarks (`verify_pipeline.py` 21/21 Suites Exit Code `0`)
+## 3. Verified v2.8.2 Benchmarks (`verify_pipeline.py` 22/22 Suites Exit Code `0`)
 
-- **Command:** `python verification/verify_pipeline.py --project-root "."` → **Exit Code `0` (21/21 Suites)**
-- **Frozen Dimensions:** `project_version = "2.8.1b"` | `schema_version = "2.6.3"` | `obs_n = 1712` (`2.6.3`, 21 commanders) / `1759` (`3.0.0`, 37 commanders) | `action_n = 65` | `sum(pool) + held - minted_clones == 914`
+- **Command:** `python verification/verify_pipeline.py --project-root "."` → **Exit Code `0` (22/22 Suites)**
+- **Frozen Dimensions:** `project_version = "2.8.2"` | `schema_version = "2.6.3"` | `obs_n = 1712` (`2.6.3`, 21 commanders) / `1759` (`3.0.0`, 37 commanders) | `action_n = 65` | `sum(pool) + held - minted_clones == 914`
 
-| Policy (50 Same-Seed Episodes, `seed=5000..5049`, `obs_schema_version="3.0.0"`, Exact Spatial Bot-vs-Bot `fast_bot_vs_bot_combat=false`, 37 Commanders, 7 Emblems, 195/212 Active Cards, 235-XP Curve) | Avg Placement | Top-4% | 1st% | Avg 3★ | Avg 2★ | Avg Round | Avg Reward |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `MetaHybridBaseline` (`--bc-teacher meta_hybrid`, default) | **3.740** | **64.0%** | **20.0%** | 0.600 | 9.640 | **21.66** | **+16.064** |
-| `SmartRerollMergeBaseline` | 4.480 | 52.0% | 4.0% | **0.820** | **10.720** | 19.84 | +7.084 |
-| `GreedyEconomyMergeBaseline` | 4.640 | 38.0% | 8.0% | 0.040 | 5.820 | 19.52 | +3.927 |
+| Policy (111 Stratified Episodes = 3/Commander, `seed=5000..5110`, `obs_schema_version="3.0.0"`, Exact Spatial Bot-vs-Bot `fast_bot_vs_bot_combat=false`, 37 Commanders) | Avg Placement | Top-4% | 1st% | Avg 3★ | Avg 2★ | Avg Round | Avg Reward | Worst Commander |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `MetaHybridBaseline` (`--bc-teacher meta_hybrid`, default) | **3.838** | **62.2%** | **12.6%** | 0.740 | 9.930 | **21.30** | **+14.715** | `guinevere (6.667)` |
+| `SmartRerollMergeBaseline` | 4.658 | 45.1% | 9.0% | **1.050** | **11.160** | 19.77 | +5.591 | `paquito (7.000)` |
+| `GreedyEconomyMergeBaseline` | 4.793 | 38.7% | 9.9% | 0.040 | 6.040 | 19.29 | +2.464 | `aamon (7.000)` |
 
-- **Strict Reward-Placement Monotonicity Verified:** `AvgPlace (3.740 < 4.480 < 4.640)` strictly matches `AvgReward (+16.064 > +7.084 > +3.927)`. *(Historical superseded v2.7.1 21-commander 116-XP numbers: MetaHybrid 2.860, SmartReroll 4.320, GreedyEconomy 4.360.)*
+- **Strict Reward-Placement Monotonicity Verified:** `AvgPlace (3.838 < 4.658 < 4.793)` strictly matches `AvgReward (+14.715 > +5.591 > +2.464)`.
+- **Unstratified 50-Seed Equivalence (`seed=5000..5049`):** `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`0.000` refactor drift proven vs `v2.8.1`'s `3.740 / 4.480 / 4.640` when accounting for `v2.8.1a`'s `purest_power_ii` `0.28 -> 0.15` nerf).
 
 ---
 
-## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.8.1b / v3.0.0 — Hard-Gated `.verify_ok.json` + Auto Baseline Gates)
+## 4. Ready-to-Execute Colab Training & Recovery Sequence (v2.8.2 / v3.0.0 — Hard-Gated `.verify_ok.json` + Strict Auto Baseline Gates)
 
 1. **Hard-Gated Verification (`colab_bootstrap.ipynb` Cell 4 — raises on failure; writes `checkpoints/.verify_ok.json` stamped with `HEAD`):**
    `python -u verification/verify_pipeline.py --project-root "$DRIVE_ROOT"`
@@ -20597,6 +20604,9 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
     - **P1-2 & P1-3 (`src/train_ppo.py`, `src/rl_utils.py`, `configs/mcgg_config.json`):** Added baseline-relative `auto` quality gates (`--bc-min-avg-place auto` = `GreedyEconomy + bc_gate_margin(0.30)`, `--self-play-min-avg-place auto` = `SmartReroll - self_play_gate_margin(0.0)`, cached in `checkpoints/baseline_cache.json`), unified commander-stratified evaluation (`resolve_commander_pool`, `pool[i % len(pool)]` identically across policy & baselines), per-commander & `worst_commander_avg_place` logging, and `--final-eval-episodes 111` (3×37) final arbitration.
     - **P1-4, P1-5, P1-7 (`src/config_loader.py`, `src/lobby_bots.py`, `src/sim_env.py`, `scripts/calibrate_fast_combat.py`, `scripts/normalize_db_paths.py`, `scripts/sync_commanders_and_items.py`):** Fixed `get_fast_bot_combat()` safe default `False`, strictly validated all reward keys in `config_loader.py`, moved fast-combat analytic constants into `lobby_bots.fast_combat`, added 300-ep offline statistical calibration (`95% CI` + 2-sample KS on bot elimination rounds), and normalized all OS absolute paths in `configs/*.json` & `db/*.json` to relative POSIX (`0` absolute paths remaining).
     - **P1-6 & P2-1..P2-6 (`src/rl_utils.py`, `requirements-colab.txt`, `src/local_infer_runner.py`, `src/synergy_experiment.py`, `src/replay_extractor.py`, `src/overlay_advisor.py`, `docs/`):** Added `project_version="2.8.1b"` + `git_commit` into `train_metrics.json` & ONNX `metadata_props`, dynamic `resolve_max_episode_steps(config)` (`832` steps) + `eval_cap_hits`, configurable `combat.max_round_tiebreak` (`optimistic`/`pessimistic`), `requirements-colab.txt` + `checkpoints/env_versions.json`, `--obs-schema-version` across all runner CLIs, `teacher_observability_report`, extracted torch-free RL utilities into `src/rl_utils.py`, refreshed all 3 docs to true 21/21 suite count, and verified via `verify_v282_prelaunch_hardening`.
+16. **v2.8.2 (Pre-Launch Training Hardening + Live CV v3.0 Observation Integrity — `verify_pipeline.py` 22/22 Suites Exit Code `0`):**
+    - **Group A Deltas (`configs/mcgg_config.json`, `src/rl_utils.py`, `src/train_ppo.py`, `colab_bootstrap.ipynb`):** Bumped `project_version="2.8.2"`, tightened `auto` gate margins (`bc_gate_margin: 0.0` [must match `GreedyEconomy`], `self_play_gate_margin: 0.45` [must meaningfully beat `SmartReroll`]), logged baseline `cache_hit` into `train_metrics.json`, added schema-aware `--final-eval-episodes` default (`111` for `3.0.0`, `63` for `2.6.3`), and added `obs_schema_versions_verified: ["2.6.3", "3.0.0"]` to `.verify_ok.json`.
+    - **Group B Live CV & Replay v3.0 Observation Integrity (`configs/cv_rois.json`, `src/cv_adapter.py`, `src/live_advisory.py`, `src/overlay_advisor.py`, `src/replay_extractor.py`):** Preserved full 8-slot physical bench array (`None` for empty slots) in `LiveGameTracker.to_raw_obs()` without modifying `src/cv_stub_and_guard.py`; built parameterized `card_catalog` matcher (`MCGGCVAdapter.match_card_offer`, `card_title_match_threshold=0.68`, `card_ambiguous_margin=0.05`) refusing to guess ambiguous tier/dual/unknown card IDs; created torch-free `src/live_advisory.py` (`enrich_cv_game_state` + `recommend_action_for_state`) injecting validated real catalog IDs, `current_card_rarity`, and `emblem_id` into `GameState`, routing `overlay_advisor.py` (adding `[LOW CARD OCR]` HUD warning + lookahead bypass) and `replay_extractor.py` through one unified contract. Verified via `verify_v282_live_cv_obs_integrity` (`sim_to_cv_v300_max_abs_diff = 0.0` across all 1,759 dims, 22/22 suites Exit Code `0`).
 
 
 ==================== FILE: launch_advisor.bat ====================
@@ -28404,6 +28414,8 @@ class FrameParseResult:
     card_phase_active: bool = False
     card_titles: List[str] = field(default_factory=list)
     card_archetypes: List[str] = field(default_factory=list)
+    card_offer_ids: List[Optional[str]] = field(default_factory=list)
+    card_offer_confidences: List[float] = field(default_factory=list)
     card_rerolls_left: int = 0
     equipment_choices: List[Dict[str, Any]] = field(default_factory=list)
     commander_skill_ready_hint: bool = False
@@ -28496,27 +28508,85 @@ class MCGGCVAdapter:
                     self.templates[sid] = img
 
     def _load_card_catalog(self) -> None:
+        """Build parameterized Go Go Card identity index directly from `mcgg_config.json['card_catalog']`.
+
+        Enriches each catalog entry with optional `effect_text` from `db/cards_db.json` for
+        description-assisted disambiguation while preserving exact `id`, `name`, `rarity`,
+        `obs_archetype_id`, and commander-exclusivity hints.
+        """
+        desc_by_rarity_norm: Dict[Tuple[str, str], str] = {}
+        desc_by_norm: Dict[str, str] = {}
         cards_path = self.project_root / "db" / "cards_db.json"
-        if not cards_path.exists():
+        if cards_path.exists():
+            try:
+                data = json.loads(cards_path.read_text(encoding="utf-8"))
+                rows = data if isinstance(data, list) else data.get("cards", [])
+                for row in rows:
+                    name = str(row.get("card_name", "")).strip()
+                    eff = str(row.get("effect_text", "")).strip().lower()
+                    rar = str(row.get("rarity", "")).strip().lower()
+                    if name and eff:
+                        nn = re.sub(r"[^a-z0-9]+", "", name.lower())
+                        desc_by_rarity_norm[(rar, nn)] = eff
+                        desc_by_norm.setdefault(nn, eff)
+            except Exception:
+                pass
+
+        cfg_catalog = self.config.raw.get("card_catalog", [])
+        if isinstance(cfg_catalog, list) and cfg_catalog:
+            for cdef in cfg_catalog:
+                if not isinstance(cdef, dict):
+                    continue
+                cid = str(cdef.get("id", "")).strip()
+                name = str(cdef.get("name", "")).strip() or cid
+                if not cid:
+                    continue
+                rar = str(cdef.get("rarity", "")).strip().lower()
+                nn = re.sub(r"[^a-z0-9]+", "", name.lower())
+                arch = str(cdef.get("obs_archetype_id", "")).strip()
+                if not arch:
+                    arch = self._normalize_card_archetype("", name)
+                eff = desc_by_rarity_norm.get((rar, nn)) or desc_by_norm.get(nn, "")
+                self._card_catalog.append(
+                    {
+                        "id": cid,
+                        "name": name,
+                        "name_norm": nn,
+                        "rarity": rar,
+                        "effect": eff,
+                        "archetype": arch,
+                        "sim_enabled": bool(cdef.get("sim_enabled", True)),
+                        "exclusive_commander_id": str(cdef.get("exclusive_commander_id", "") or "").strip(),
+                        "exclude_commander_id": str(cdef.get("exclude_commander_id", "") or "").strip(),
+                    }
+                )
             return
-        try:
-            data = json.loads(cards_path.read_text(encoding="utf-8"))
-            rows = data if isinstance(data, list) else data.get("cards", [])
-            for row in rows:
-                name = str(row.get("card_name", "")).strip()
-                eff = str(row.get("effect_text", "")).strip()
-                parsed_type = str(row.get("parsed_effect_type", "")).strip().lower()
-                if name:
-                    self._card_catalog.append(
-                        {
-                            "name": name,
-                            "name_norm": re.sub(r"[^a-z0-9]+", "", name.lower()),
-                            "effect": eff.lower(),
-                            "archetype": self._normalize_card_archetype(parsed_type, eff),
-                        }
-                    )
-        except Exception:
-            pass
+
+        # Fallback if card_catalog is absent in a minimal config
+        if cards_path.exists():
+            try:
+                data = json.loads(cards_path.read_text(encoding="utf-8"))
+                rows = data if isinstance(data, list) else data.get("cards", [])
+                for row in rows:
+                    name = str(row.get("card_name", "")).strip()
+                    eff = str(row.get("effect_text", "")).strip()
+                    parsed_type = str(row.get("parsed_effect_type", "")).strip().lower()
+                    if name:
+                        self._card_catalog.append(
+                            {
+                                "id": None,
+                                "name": name,
+                                "name_norm": re.sub(r"[^a-z0-9]+", "", name.lower()),
+                                "rarity": str(row.get("rarity", "")).strip().lower(),
+                                "effect": eff.lower(),
+                                "archetype": self._normalize_card_archetype(parsed_type, eff),
+                                "sim_enabled": True,
+                                "exclusive_commander_id": "",
+                                "exclude_commander_id": "",
+                            }
+                        )
+            except Exception:
+                pass
 
     def _normalize_card_archetype(self, parsed_type: str, effect_text: str) -> str:
         valid = set(self.config.raw.get("card_effect_archetypes", {}).keys())
@@ -28671,21 +28741,112 @@ class MCGGCVAdapter:
             "carrier": best_carrier or "Carry",
         }
 
-    def map_card_text_to_archetype(self, title_text: str, desc_text: str) -> Tuple[str, str]:
-        """Map OCR'd Go Go Card title + description to (matched_card_name, archetype_key)."""
-        norm_title = re.sub(r"[^a-z0-9]+", "", title_text.lower())
-        best_entry = None
-        best_ratio = 0.0
+    def match_card_offer(
+        self,
+        title_text: str,
+        desc_text: str = "",
+        rarity_hint: Optional[str] = None,
+        commander_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Match OCR'd Go Go Card title + description against `card_catalog` with ambiguity protection.
+
+        Uses configurable `matching.card_title_match_threshold` and `matching.card_ambiguous_margin`
+        from `configs/cv_rois.json`. Never invents a false catalog ID when candidates remain
+        ambiguous within `card_ambiguous_margin` or below `card_title_match_threshold`.
+        """
+        threshold = float(self.matching.get("card_title_match_threshold", 0.68))
+        ambig_margin = float(self.matching.get("card_ambiguous_margin", 0.05))
+        norm_title = re.sub(r"[^a-z0-9]+", "", str(title_text or "").lower())
+        norm_desc = re.sub(r"[^a-z0-9 ]+", " ", str(desc_text or "").lower()).strip()
+        desc_tokens = {tok for tok in norm_desc.split() if len(tok) >= 3}
+        rar_h = str(rarity_hint or "").strip().lower()
+        cmd_h = str(commander_id or "").strip().lower()
+
+        scored: List[Tuple[float, float, Dict[str, Any]]] = []
         if norm_title and self._card_catalog:
             for entry in self._card_catalog:
-                ratio = difflib.SequenceMatcher(None, norm_title, entry["name_norm"]).ratio()
-                if ratio > best_ratio:
-                    best_ratio = ratio
-                    best_entry = entry
-        if best_entry is not None and best_ratio >= 0.65:
-            return best_entry["name"], best_entry["archetype"]
-        clean_title = title_text.strip() or "Unknown Card"
-        return clean_title, self._normalize_card_archetype("", f"{title_text} {desc_text}")
+                if rar_h and entry.get("rarity") and entry["rarity"] != rar_h:
+                    continue
+                if cmd_h:
+                    excl_c = str(entry.get("exclusive_commander_id", "")).lower()
+                    forb_c = str(entry.get("exclude_commander_id", "")).lower()
+                    if excl_c and excl_c != cmd_h:
+                        continue
+                    if forb_c and forb_c == cmd_h:
+                        continue
+                title_ratio = difflib.SequenceMatcher(None, norm_title, entry["name_norm"]).ratio()
+                desc_bonus = 0.0
+                if desc_tokens and entry.get("effect"):
+                    eff_tokens = {
+                        tok
+                        for tok in re.sub(r"[^a-z0-9 ]+", " ", entry["effect"]).split()
+                        if len(tok) >= 3
+                    }
+                    if eff_tokens:
+                        overlap = len(desc_tokens & eff_tokens) / max(1, len(desc_tokens))
+                        desc_bonus = 0.12 * overlap
+                combined = min(1.0, title_ratio + desc_bonus) if title_ratio >= (threshold - 0.12) else title_ratio
+                scored.append((combined, title_ratio, entry))
+
+        scored.sort(key=lambda t: (t[0], t[1], 1 if t[2].get("sim_enabled", True) else 0), reverse=True)
+        if scored:
+            top_score, top_title_ratio, top_entry = scored[0]
+            second_score = scored[1][0] if len(scored) > 1 else 0.0
+            second_title_ratio = scored[1][1] if len(scored) > 1 else 0.0
+            # Unique exact normalized title match (e.g. "Purest Power II" vs "Purest Power I") is unambiguous;
+            # duplicate exact titles (e.g. dual-variant "Alice's Power" without commander_id/desc) remain ambiguous.
+            unique_exact_title = (
+                top_title_ratio >= 0.9999
+                and (
+                    len(scored) == 1
+                    or second_title_ratio < 0.9999
+                    or (top_score - second_score) >= ambig_margin
+                )
+            )
+            is_ambiguous = (
+                not unique_exact_title
+                and len(scored) > 1
+                and scored[1][2].get("id") != top_entry.get("id")
+                and (top_score - second_score) < ambig_margin
+            )
+            if top_score >= threshold and top_title_ratio >= (threshold - 0.08) and not is_ambiguous and top_entry.get("id"):
+                return {
+                    "card_id": str(top_entry["id"]),
+                    "name": str(top_entry["name"]),
+                    "archetype": str(top_entry["archetype"]),
+                    "rarity": str(top_entry.get("rarity") or "") or None,
+                    "confidence": round(float(top_score), 4),
+                    "ambiguous": False,
+                }
+            # Ambiguous or below threshold: return archetype fallback, NEVER invent a false catalog ID
+            fallback_arch = (
+                str(top_entry["archetype"])
+                if top_score >= (threshold - 0.08)
+                else self._normalize_card_archetype("", f"{title_text} {desc_text}")
+            )
+            return {
+                "card_id": None,
+                "name": str(title_text or "").strip() or "Unknown Card",
+                "archetype": fallback_arch,
+                "rarity": rar_h or None,
+                "confidence": round(float(top_score), 4),
+                "ambiguous": bool(is_ambiguous),
+            }
+
+        clean_title = str(title_text or "").strip() or "Unknown Card"
+        return {
+            "card_id": None,
+            "name": clean_title,
+            "archetype": self._normalize_card_archetype("", f"{title_text} {desc_text}"),
+            "rarity": rar_h or None,
+            "confidence": 0.0,
+            "ambiguous": False,
+        }
+
+    def map_card_text_to_archetype(self, title_text: str, desc_text: str) -> Tuple[str, str]:
+        """Map OCR'd Go Go Card title + description to (matched_card_name, archetype_key)."""
+        res = self.match_card_offer(title_text, desc_text)
+        return str(res["name"]), str(res["archetype"])
 
     @staticmethod
     def normalize_client_image(bgr: np.ndarray) -> np.ndarray:
@@ -29204,7 +29365,9 @@ class MCGGCVAdapter:
             )
         return units, hits
 
-    def _detect_gogo_cards(self, client_bgr: np.ndarray) -> Tuple[bool, List[str], List[str], int]:
+    def _detect_gogo_cards(
+        self, client_bgr: np.ndarray
+    ) -> Tuple[bool, List[str], List[str], List[Optional[str]], List[float], int]:
         hdr_crop = self._crop_norm(client_bgr, self.rois["card_header"])
         hdr_txt, hdr_conf = self._ocr_rec_only(hdr_crop, upscale=1.5)
         is_card = ("go go" in hdr_txt.lower() or "gogo" in hdr_txt.lower() or "select a" in hdr_txt.lower()) and hdr_conf >= 0.55
@@ -29215,21 +29378,27 @@ class MCGGCVAdapter:
                     is_card = True
                     break
         if not is_card:
-            return False, [], [], 0
+            return False, [], [], [], [], 0
 
         titles: List[str] = []
         archetypes: List[str] = []
+        card_ids: List[Optional[str]] = []
+        card_confs: List[float] = []
         for key in ("card_left_text", "card_right_text"):
             lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[key]), upscale=1.8)
             if lines:
                 title_raw = lines[0][0]
                 desc_raw = " ".join(t for t, _ in lines[1:])
-                matched_name, arch = self.map_card_text_to_archetype(title_raw, desc_raw)
-                titles.append(matched_name)
-                archetypes.append(arch)
+                matched = self.match_card_offer(title_raw, desc_raw)
+                titles.append(str(matched["name"]))
+                archetypes.append(str(matched["archetype"]))
+                card_ids.append(matched["card_id"])
+                card_confs.append(float(matched["confidence"]))
             else:
                 titles.append("Unknown Card")
                 archetypes.append("combat_buff")
+                card_ids.append(None)
+                card_confs.append(0.0)
 
         rerolls_found: List[int] = []
         for rkey in ("card_reroll_left", "card_reroll_right"):
@@ -29241,7 +29410,7 @@ class MCGGCVAdapter:
                 if rm:
                     rerolls_found.append(min(2, int(rm.group(1))))
         rerolls = max(rerolls_found) if rerolls_found else 0
-        return True, titles, archetypes, rerolls
+        return True, titles, archetypes, card_ids, card_confs, rerolls
 
     def _detect_commander_skill_ready(self, client_bgr: np.ndarray) -> bool:
         """Lightweight HSV glow/saturation check on `rois.commander_skill_button`."""
@@ -29302,7 +29471,7 @@ class MCGGCVAdapter:
 
         # 1. Check Go Go Card selection when screen is dimmed
         if is_dimmed:
-            is_card, c_titles, c_archs, c_rerolls = self._detect_gogo_cards(client)
+            is_card, c_titles, c_archs, c_ids, c_confs, c_rerolls = self._detect_gogo_cards(client)
             if is_card:
                 lbl, rnum = self._read_round_pill(client)
                 lvl, xp_c = self._read_level_and_xp(client)
@@ -29319,6 +29488,8 @@ class MCGGCVAdapter:
                     card_phase_active=True,
                     card_titles=c_titles,
                     card_archetypes=c_archs,
+                    card_offer_ids=c_ids,
+                    card_offer_confidences=c_confs,
                     card_rerolls_left=c_rerolls,
                 )
 
@@ -29502,6 +29673,10 @@ class LiveGameTracker:
         self.card_phase_active: bool = False
         self.card_offers: List[str] = []
         self.card_titles: List[str] = []
+        self.card_offer_ids: List[Optional[str]] = []
+        self.card_offer_confidences: List[float] = []
+        self.current_card_rarity: str = "blue"
+        self.emblem_id: str = ""
         self.card_rerolls_left: int = 0
         self.equipment_choices: List[Dict[str, Any]] = []
         self.last_screen_mode: str = "WAITING"
@@ -29539,11 +29714,15 @@ class LiveGameTracker:
             self.card_phase_active = True
             self.card_offers = list(parsed.card_archetypes[:2])
             self.card_titles = list(parsed.card_titles[:2])
+            self.card_offer_ids = list(parsed.card_offer_ids[:2])
+            self.card_offer_confidences = [float(x) for x in parsed.card_offer_confidences[:2]]
             self.card_rerolls_left = parsed.card_rerolls_left
         else:
             self.card_phase_active = False
             self.card_offers = []
             self.card_titles = []
+            self.card_offer_ids = []
+            self.card_offer_confidences = []
             self.card_rerolls_left = 0
 
         self.equipment_choices = list(parsed.equipment_choices) if parsed.screen_mode == "PREP" else []
@@ -29650,19 +29829,27 @@ class LiveGameTracker:
             "level": self.level,
             "xp": self.xp,
             "shop": list(self.shop),
-            "bench": [b for b in self.bench if b is not None],
+            "bench": [dict(b) if isinstance(b, dict) else None for b in self.bench],
             "board": list(self.board),
             "pool_remaining": dict(self.pool_remaining),
             "card_phase_active": self.card_phase_active,
             "card_offers": list(self.card_offers),
+            "card_titles": list(self.card_titles),
+            "card_offer_ids": list(self.card_offer_ids),
+            "card_offer_confidences": list(self.card_offer_confidences),
+            "current_card_rarity": self.current_card_rarity,
             "card_rerolls_left": self.card_rerolls_left,
             "commander_id": self.commander_id,
+            "emblem_id": self.emblem_id,
             "alive_bots_count": self.alive_bots_count,
             "done": self.hp <= 0,
         }
 
     def to_game_state(self) -> GameState:
-        return parse_cv_observation_stub(self.to_raw_obs(), self.config)
+        from src.live_advisory import enrich_cv_game_state
+
+        state, _ = enrich_cv_game_state(self.to_raw_obs(), self.config, roi_cfg=self.roi_cfg)
+        return state
 
 
 def calibrate_stars_cli(
@@ -29925,6 +30112,274 @@ def parse_cv_observation_stub(
     )
     state.active_synergies = compute_active_synergies(state.board, config, state.match_bonus_synergies)
     return state
+
+
+==================== FILE: src/live_advisory.py ====================
+"""Torch-free live CV enrichment and state-based advisory inference adapter.
+
+Sits cleanly outside the immutable `src/cv_stub_and_guard.py`:
+  1. Always parses `raw_obs` through protected `parse_cv_observation_stub()` first
+     (enforcing `SafetyPolicy(advisory_only=True)`).
+  2. Enriches the parsed `GameState` with validated real `card_catalog` IDs (from
+     `raw_obs["card_offer_ids"]`), inferred `current_card_rarity`, and `emblem_id`
+     so `v3.0.0` (`obs_n=1759`) receives true 12-dim card offer features and 7-dim
+     emblem features while `v2.6.3` (`obs_n=1712`) remains 100% compatible.
+  3. Flags `low_card_ocr` whenever a card-selection screen has missing, ambiguous,
+     or low-confidence card IDs — never inventing a false ID and bypassing 1-step
+     lookahead safely.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.config_loader import MCGGConfig
+from src.cv_stub_and_guard import (
+    DEFAULT_SAFETY_POLICY,
+    SafetyPolicy,
+    assert_advisory_only,
+    parse_cv_observation_stub,
+)
+from src.local_infer_runner import (
+    describe_action,
+    load_commander_synergy_priors,
+    select_action_with_lookahead,
+    smart_reroll_merge_action,
+)
+from src.state_schema import (
+    GameState,
+    encode_observation,
+    legal_action_mask,
+    resolve_obs_schema_for_onnx,
+)
+
+
+def enrich_cv_game_state(
+    raw_obs: Dict[str, Any],
+    config: MCGGConfig,
+    policy: SafetyPolicy = DEFAULT_SAFETY_POLICY,
+    roi_cfg: Optional[Dict[str, Any]] = None,
+) -> Tuple[GameState, Dict[str, Any]]:
+    """Parse `raw_obs` via protected `parse_cv_observation_stub()` and enrich with validated v3.0.0 metadata.
+
+    Returns `(enriched_state, enrichment_meta)` where `enrichment_meta` reports:
+      - `card_offer_ids_resolved`: list of resolved real catalog IDs (or None per slot)
+      - `card_offer_confidences`: list of float confidences per slot
+      - `unresolved_slots`: list of card slot indices without a confident catalog ID
+      - `low_card_ocr`: bool indicating ambiguous/low-confidence card OCR during card phase
+    """
+    assert_advisory_only(policy)
+    state = parse_cv_observation_stub(raw_obs, config, policy=policy)
+
+    # Preserve optional valid emblem_id for v3.0.0 observation parity
+    raw_emblem = str(raw_obs.get("emblem_id", "") or "").strip()
+    valid_emblems = {
+        str(e["id"])
+        for e in config.raw.get("emblem_archetypes", [])
+        if isinstance(e, dict) and e.get("id")
+    }
+    if raw_emblem and raw_emblem in valid_emblems:
+        state.emblem_id = raw_emblem
+
+    # Preserve optional valid current_card_rarity
+    raw_rarity = str(raw_obs.get("current_card_rarity", "") or "").strip().lower()
+    if raw_rarity in ("blue", "purple", "orange"):
+        state.current_card_rarity = raw_rarity
+
+    matching_cfg = (roi_cfg or {}).get("matching", {}) if isinstance(roi_cfg, dict) else {}
+    min_conf = float(matching_cfg.get("card_title_match_threshold", 0.68))
+
+    catalog_by_id: Dict[str, Dict[str, Any]] = {
+        str(c["id"]): c
+        for c in config.raw.get("card_catalog", [])
+        if isinstance(c, dict) and c.get("id")
+    }
+    valid_arch_keys = set(config.raw.get("card_effect_archetypes", {}).keys())
+
+    raw_ids = raw_obs.get("card_offer_ids")
+    raw_confs = raw_obs.get("card_offer_confidences")
+    resolved_ids: List[Optional[str]] = []
+    confs_out: List[float] = []
+    unresolved_slots: List[int] = []
+    low_card_ocr = False
+
+    if state.card_phase_active:
+        n_slots = max(len(state.card_offers), len(raw_ids) if isinstance(raw_ids, list) else 0)
+        n_slots = min(2, n_slots)
+        enriched_offers: List[str] = []
+        inferred_rarities: List[str] = []
+
+        for idx in range(n_slots):
+            fallback_arch = (
+                state.card_offers[idx]
+                if idx < len(state.card_offers) and state.card_offers[idx] in valid_arch_keys
+                else "combat_buff"
+            )
+            cand_id_raw = raw_ids[idx] if (isinstance(raw_ids, list) and idx < len(raw_ids)) else None
+            cand_id = str(cand_id_raw).strip() if cand_id_raw is not None else ""
+            if isinstance(raw_confs, list) and idx < len(raw_confs) and raw_confs[idx] is not None:
+                cand_conf = float(raw_confs[idx])
+            else:
+                cand_conf = 1.0 if (cand_id and cand_id in catalog_by_id) else 0.0
+
+            if cand_id and cand_id in catalog_by_id and cand_conf >= min_conf:
+                enriched_offers.append(cand_id)
+                resolved_ids.append(cand_id)
+                confs_out.append(round(cand_conf, 4))
+                c_rar = str(catalog_by_id[cand_id].get("rarity", "")).lower()
+                if c_rar in ("blue", "purple", "orange"):
+                    inferred_rarities.append(c_rar)
+            else:
+                # Never invent a false catalog ID: keep canonical archetype fallback & flag uncertainty
+                enriched_offers.append(fallback_arch)
+                resolved_ids.append(None)
+                confs_out.append(round(cand_conf, 4))
+                unresolved_slots.append(idx)
+                low_card_ocr = True
+
+        if enriched_offers:
+            state.card_offers = enriched_offers
+        if raw_rarity not in ("blue", "purple", "orange") and inferred_rarities:
+            state.current_card_rarity = inferred_rarities[0]
+
+    meta: Dict[str, Any] = {
+        "card_offer_ids_resolved": resolved_ids,
+        "card_offer_confidences": confs_out,
+        "unresolved_slots": unresolved_slots,
+        "low_card_ocr": bool(low_card_ocr),
+        "emblem_id": state.emblem_id,
+        "current_card_rarity": state.current_card_rarity,
+    }
+    return state, meta
+
+
+def recommend_action_for_state(
+    state: GameState,
+    config: MCGGConfig,
+    onnx_path: Optional[Path] = None,
+    onnx_session: Optional[Any] = None,
+    lookahead_k: int = 1,
+    lookahead_margin: float = 0.50,
+    synergy_prior_weight: float = 0.0,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    prior_min_tstat: float = 1.50,
+    prior_min_delta: float = 0.15,
+    prior_min_active: float = 0.40,
+    low_card_ocr: bool = False,
+    policy: SafetyPolicy = DEFAULT_SAFETY_POLICY,
+) -> Dict[str, Any]:
+    """Run advisory-only inference directly on an enriched `GameState` (reusing ONNX + lookahead + priors)."""
+    assert_advisory_only(policy)
+    mask = legal_action_mask(state, config)
+    obs_vec = encode_observation(state, config)
+
+    # Bypass 1-step lookahead whenever card phase OCR is uncertain
+    eff_lookahead_k = 1 if (state.card_phase_active and low_card_ocr) else max(1, int(lookahead_k))
+
+    backend = "heuristic_fallback"
+    chosen_action = smart_reroll_merge_action(state, mask, config)
+    top_actions: List[Tuple[int, float]] = [(chosen_action, 1.0)]
+
+    if onnx_session is not None or (onnx_path is not None and onnx_path.exists()):
+        try:
+            import numpy as np  # type: ignore
+
+            sess = onnx_session
+            if sess is None:
+                import onnxruntime as ort  # type: ignore
+
+                sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+
+            prev_obs_ver = config.obs_schema_version
+            resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
+            if config.obs_schema_version != prev_obs_ver:
+                obs_vec = encode_observation(state, config)
+            logits = sess.run(["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)})[0][0]
+            if len(logits) == len(mask):
+                priors = commander_synergy_priors
+                if priors is None and synergy_prior_weight > 0.0:
+                    priors = load_commander_synergy_priors(
+                        min_tstat=prior_min_tstat,
+                        min_delta=prior_min_delta,
+                        min_active=prior_min_active,
+                    )
+                chosen_action, top_actions = select_action_with_lookahead(
+                    logits=[float(x) for x in logits],
+                    mask=mask,
+                    state=state,
+                    config=config,
+                    lookahead_k=eff_lookahead_k,
+                    lookahead_margin=lookahead_margin,
+                    synergy_prior_weight=synergy_prior_weight,
+                    commander_synergy_priors=priors,
+                )
+                backend = (
+                    "onnxruntime_lookahead"
+                    if (eff_lookahead_k > 1 or synergy_prior_weight > 0.0)
+                    else "onnxruntime"
+                )
+        except Exception:
+            pass
+
+    if backend == "heuristic_fallback":
+        others = [i for i, m in enumerate(mask) if m == 1 and i != chosen_action][:2]
+        top_actions = [(chosen_action, 1.0)] + [(idx, 0.0) for idx in others]
+
+    return {
+        "advisory_only": True,
+        "backend": backend,
+        "obs_schema_version": config.obs_schema_version,
+        "obs_n": len(obs_vec),
+        "low_card_ocr": bool(low_card_ocr),
+        "effective_lookahead_k": eff_lookahead_k,
+        "action_id": chosen_action,
+        "recommendation": describe_action(chosen_action, state, config),
+        "top_3_recommendations": [
+            {
+                "action_id": act_id,
+                "recommendation": describe_action(act_id, state, config),
+                "probability": round(prob, 4),
+            }
+            for act_id, prob in top_actions
+        ],
+    }
+
+
+def recommend_action_enriched(
+    raw_obs: Dict[str, Any],
+    config: MCGGConfig,
+    onnx_path: Optional[Path] = None,
+    onnx_session: Optional[Any] = None,
+    lookahead_k: int = 1,
+    lookahead_margin: float = 0.50,
+    synergy_prior_weight: float = 0.0,
+    commander_synergy_priors: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    prior_min_tstat: float = 1.50,
+    prior_min_delta: float = 0.15,
+    prior_min_active: float = 0.40,
+    roi_cfg: Optional[Dict[str, Any]] = None,
+    policy: SafetyPolicy = DEFAULT_SAFETY_POLICY,
+) -> Dict[str, Any]:
+    """Convenience wrapper: `enrich_cv_game_state` -> `recommend_action_for_state`."""
+    state, meta = enrich_cv_game_state(raw_obs, config, policy=policy, roi_cfg=roi_cfg)
+    rec = recommend_action_for_state(
+        state=state,
+        config=config,
+        onnx_path=onnx_path,
+        onnx_session=onnx_session,
+        lookahead_k=lookahead_k,
+        lookahead_margin=lookahead_margin,
+        synergy_prior_weight=synergy_prior_weight,
+        commander_synergy_priors=commander_synergy_priors,
+        prior_min_tstat=prior_min_tstat,
+        prior_min_delta=prior_min_delta,
+        prior_min_active=prior_min_active,
+        low_card_ocr=bool(meta["low_card_ocr"]),
+        policy=policy,
+    )
+    rec["enrichment"] = meta
+    return rec
 
 
 ==================== FILE: src/lobby_bots.py ====================
@@ -34006,6 +34461,7 @@ import numpy as np
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
+from src.live_advisory import enrich_cv_game_state, recommend_action_for_state
 from src.local_infer_runner import load_commander_synergy_priors, recommend_action
 from src.meta_comps import load_meta_comps, match_best_meta_comps
 from src.state_schema import (
@@ -34099,9 +34555,16 @@ def run_headless_image(
     raw_obs = tracker.update(parsed)
     cv_conf = compute_frame_cv_confidence(parsed)
     low_cv_conf = cv_conf < float(cv_confidence_threshold)
-    rec = recommend_action(raw_obs, config, onnx_session=sess, lookahead_k=(1 if low_cv_conf else 3))
+    state_now, enrich_meta = enrich_cv_game_state(raw_obs, config, roi_cfg=adapter.roi_cfg)
+    low_card_ocr = bool(enrich_meta.get("low_card_ocr", False))
+    rec = recommend_action_for_state(
+        state_now,
+        config,
+        onnx_session=sess,
+        lookahead_k=(1 if (low_cv_conf or low_card_ocr) else 3),
+        low_card_ocr=low_card_ocr,
+    )
     eq_rec = adapter.recommend_equipment_choice(parsed.equipment_choices, raw_obs["board"]) if parsed.equipment_choices else None
-    state_now = tracker.to_game_state()
     meta_comps = load_meta_comps(config, project_root=project_root)
     comp_guide = match_best_meta_comps(
         state_now.board,
@@ -34120,6 +34583,8 @@ def run_headless_image(
         "latency_ms": parsed.latency_ms,
         "cv_confidence": cv_conf,
         "low_cv_conf": low_cv_conf,
+        "low_card_ocr": low_card_ocr,
+        "card_enrichment": enrich_meta,
         "hud": {
             "stage_round": tracker.stage_round_label,
             "round_num": tracker.round_num,
@@ -34589,17 +35054,20 @@ class MCGGOverlayApp:
                 raw_obs = self.tracker.update(parsed)
                 cv_conf = compute_frame_cv_confidence(parsed)
                 low_cv_conf = cv_conf < self.cv_confidence_threshold
-                rec = recommend_action(
-                    raw_obs,
+                state_now, enrich_meta = enrich_cv_game_state(
+                    raw_obs, self.config, roi_cfg=self.adapter.roi_cfg
+                )
+                low_card_ocr = bool(enrich_meta.get("low_card_ocr", False))
+                rec = recommend_action_for_state(
+                    state_now,
                     self.config,
                     onnx_session=self.onnx_session,
-                    lookahead_k=(1 if low_cv_conf else 3),
+                    lookahead_k=(1 if (low_cv_conf or low_card_ocr) else 3),
+                    low_card_ocr=low_card_ocr,
                 )
                 with self._last_frame_lock:
                     self._last_bgr = bgr
                     self._last_parsed = parsed
-
-                state_now = self.tracker.to_game_state()
                 syns = compute_active_synergies(state_now.board, self.config)
                 active_syns = sorted([(k, v) for k, v in syns.items() if v > 0], key=lambda kv: kv[1], reverse=True)
                 eq_rec = (
@@ -34622,6 +35090,8 @@ class MCGGOverlayApp:
                     "latency_ms": parsed.latency_ms,
                     "cv_confidence": cv_conf,
                     "low_cv_conf": low_cv_conf,
+                    "low_card_ocr": low_card_ocr,
+                    "card_offer_ids": list(enrich_meta.get("card_offer_ids_resolved", [])),
                     "stage_round": self.tracker.stage_round_label,
                     "round_num": self.tracker.round_num,
                     "hp": self.tracker.hp,
@@ -34689,13 +35159,15 @@ class MCGGOverlayApp:
                 mode = latest["mode"]
                 cmd_tag = " | [CMD READY]" if latest.get("commander_skill_ready") else ""
                 conf_tag = " | [LOW CV CONF]" if latest.get("low_cv_conf") else ""
+                card_ocr_tag = " | [LOW CARD OCR]" if latest.get("low_card_ocr") else ""
+                warn_active = bool(latest.get("low_cv_conf") or latest.get("low_card_ocr"))
                 self.status_lbl.config(
                     text=(
                         f"{mode} | {latest['stage_round']}(R{latest['round_num']}) "
                         f"| HP:{latest['hp']} | {latest['gold']}G | Lv.{latest['level']} "
-                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}{conf_tag}"
+                        f"| {latest['alive_total']}/8 | {latest['latency_ms']:.0f}ms{cmd_tag}{conf_tag}{card_ocr_tag}"
                     ),
-                    fg="#F59E0B" if latest.get("low_cv_conf") else "#E2E8F0",
+                    fg="#F59E0B" if warn_active else "#E2E8F0",
                 )
                 top3 = latest.get("top_3", [])
                 eq_rec = latest.get("equipment_rec")
@@ -34729,7 +35201,8 @@ class MCGGOverlayApp:
                         pct.config(text="")
 
                 if latest.get("card_active"):
-                    self.context_hdr.config(text=f"GO GO CARD SELECTION (Rerolls: {latest['card_rerolls']})")
+                    card_warn = " [LOW CARD OCR]" if latest.get("low_card_ocr") else ""
+                    self.context_hdr.config(text=f"GO GO CARD SELECTION (Rerolls: {latest['card_rerolls']}){card_warn}")
                     titles = latest.get("card_titles", [])
                     archs = latest.get("card_offers", [])
                     for idx, (left_l, right_l) in enumerate(self.shop_rows):
@@ -35107,11 +35580,17 @@ def _estimate_step_proxy_reward(state_t: GameState, state_t1: GameState, config:
 
 
 def _tracker_to_game_state(tracker: Any, config: MCGGConfig) -> GameState:
-    """Convert a LiveGameTracker into a validated GameState while preserving exact bench slot indices 0..7."""
+    """Convert a LiveGameTracker into a validated, enriched GameState preserving exact bench slots & real card IDs."""
+    from src.live_advisory import enrich_cv_game_state
+
     raw = dict(tracker.to_raw_obs())
-    # Preserve exact 8-slot bench indexing (including None for empty slots) for DEPLOY/SELL_BENCH_SLOT_j
-    raw["bench"] = list(tracker.bench)
-    return parse_cv_observation_stub(raw, config, policy=DEFAULT_SAFETY_POLICY)
+    state, _ = enrich_cv_game_state(
+        raw,
+        config,
+        policy=DEFAULT_SAFETY_POLICY,
+        roi_cfg=getattr(tracker, "roi_cfg", None),
+    )
+    return state
 
 
 def extract_trajectory_from_states(
@@ -35479,7 +35958,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from src.config_loader import MCGGConfig
+from src.config_loader import MCGGConfig, get_fast_bot_combat
 
 
 def resolve_commander_pool(config: MCGGConfig) -> List[str]:
@@ -35539,6 +36018,7 @@ def write_verify_ok_marker(
     config: MCGGConfig,
     project_root: Optional[Path] = None,
     git_commit: Optional[str] = None,
+    obs_schema_versions_verified: Optional[Sequence[str]] = None,
 ) -> Path:
     """Write `checkpoints/.verify_ok.json` after standalone verification succeeds."""
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -35547,6 +36027,7 @@ def write_verify_ok_marker(
         "project_version": get_project_version(config),
         "git_commit": git_commit if git_commit is not None else get_git_commit_hash(project_root),
         "utc_time": datetime.now(timezone.utc).isoformat(),
+        "obs_schema_versions_verified": list(obs_schema_versions_verified or ["2.6.3", "3.0.0"]),
     }
     marker_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     return marker_path
@@ -40819,8 +41300,11 @@ def _get_or_compute_baseline_eval(
     episodes: int,
     base_seed: int,
     stratify_commanders: bool = True,
-) -> Dict[str, Dict[str, Any]]:
-    """Load cached baseline eval from `checkpoints/baseline_cache.json` or compute and save it."""
+) -> Tuple[Dict[str, Dict[str, Any]], bool]:
+    """Load cached baseline eval from `checkpoints/baseline_cache.json` or compute and save it.
+
+    Returns `(baselines_dict, cache_hit)`.
+    """
     cache_path = ckpt_dir / "baseline_cache.json"
     cache_key = compute_baseline_cache_key(
         config=config,
@@ -40837,7 +41321,7 @@ def _get_or_compute_baseline_eval(
                 entry = cache_data.get(cache_key)
                 if isinstance(entry, dict) and isinstance(entry.get("baselines"), dict):
                     print(f"[train_ppo] Loaded cached baseline eval ({episodes} eps, seed={base_seed}) from {cache_path}")
-                    return entry["baselines"]
+                    return entry["baselines"], True
         except Exception:
             cache_data = {}
 
@@ -40861,7 +41345,7 @@ def _get_or_compute_baseline_eval(
         cache_path.write_text(json.dumps(cache_data, indent=2), encoding="utf-8")
     except Exception:
         pass
-    return baselines
+    return baselines, False
 
 
 def _select_hw_tier_defaults(
@@ -41754,7 +42238,7 @@ def train_ppo(
     self_play_min_avg_place: str | float = 4.8,
     eval_freq: int = 100_000,
     eval_episodes: int = 20,
-    final_eval_episodes: int = 111,
+    final_eval_episodes: Optional[int] = None,
     auto_unassign: bool = False,
     auto_hw: bool = False,
     share_features_extractor: bool = False,
@@ -41853,13 +42337,14 @@ def train_ppo(
 
     # Resolve baseline-relative ('auto') or explicit float quality gates
     training_cfg = config.raw.get("training", {})
-    bc_gate_margin = float(training_cfg.get("bc_gate_margin", 0.30))
-    sp_gate_margin = float(training_cfg.get("self_play_gate_margin", 0.0))
+    bc_gate_margin = float(training_cfg.get("bc_gate_margin", 0.0))
+    sp_gate_margin = float(training_cfg.get("self_play_gate_margin", 0.45))
     bc_spec = parse_gate_spec(bc_min_avg_place)
     sp_spec = parse_gate_spec(self_play_min_avg_place)
     gate_baselines: Optional[Dict[str, Dict[str, Any]]] = None
+    gate_cache_hit = False
     if bc_spec == "auto" or sp_spec == "auto":
-        gate_baselines = _get_or_compute_baseline_eval(
+        gate_baselines, gate_cache_hit = _get_or_compute_baseline_eval(
             config=config,
             ckpt_dir=ckpt_dir,
             episodes=max(1, eval_episodes),
@@ -41874,6 +42359,8 @@ def train_ppo(
     resolved_sp_min_avg_place, sp_gate_resolution = resolve_baseline_relative_gate(
         sp_spec, smart_ref, sp_gate_margin, mode="self_play"
     )
+    bc_gate_resolution["cache_hit"] = bool(gate_cache_hit)
+    sp_gate_resolution["cache_hit"] = bool(gate_cache_hit)
     print(
         f"[train_ppo] Quality Gates ({project_version}, commit={git_commit[:10]}): "
         f"BC <= {resolved_bc_min_avg_place:.3f} ({bc_gate_resolution['formula']}), "
@@ -42270,9 +42757,10 @@ def train_ppo(
     sample_env = MCGGSimEnv(config=config, seed=seed)
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
     exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
-    final_n = max(1, int(final_eval_episodes))
+    default_final_n = max(1, 3 * len(resolve_commander_pool(config))) if config.feature_flags.use_commanders else 111
+    final_n = max(1, int(final_eval_episodes)) if final_eval_episodes is not None else default_final_n
     eval_stats = _evaluate_policy(model, config, episodes=final_n, base_seed=5000, stratify_commanders=True)
-    baseline_stats = _get_or_compute_baseline_eval(
+    baseline_stats, final_baseline_cache_hit = _get_or_compute_baseline_eval(
         config=config, ckpt_dir=ckpt_dir, episodes=final_n, base_seed=5000, stratify_commanders=True
     )
 
@@ -42336,6 +42824,8 @@ def train_ppo(
         "resolved_quality_gates": {
             "bc": bc_gate_resolution,
             "self_play": sp_gate_resolution,
+            "gate_baseline_cache_hit": bool(gate_cache_hit),
+            "final_baseline_cache_hit": bool(final_baseline_cache_hit),
         },
         "self_play_quality_gate": sp_gate_info,
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
@@ -42429,7 +42919,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-play-min-avg-place", type=parse_gate_spec, default=4.8, help="Self-Play Quality Gate: float or 'auto' (SmartReroll - self_play_gate_margin); falls back to standard bots (ratio=0.0) if prior best exceeds threshold.")
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
-    parser.add_argument("--final-eval-episodes", type=int, default=111, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default 111 = 3x37).")
+    parser.add_argument("--final-eval-episodes", type=int, default=None, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default auto: 111 for v3.0.0 [3x37], 63 for v2.6.3 [3x21]).")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
@@ -46905,11 +47395,11 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     import re
     import tempfile
 
-    from src.config_loader import get_fast_bot_combat
     from src.local_infer_runner import meta_hybrid_action
     from src.rl_utils import (
         assert_verify_ok_marker,
         compute_baseline_cache_key,
+        get_fast_bot_combat,
         get_git_commit_hash,
         get_project_version,
         resolve_baseline_relative_gate,
@@ -46929,12 +47419,15 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
         "get_fast_bot_combat must default to False when key is absent",
     )
 
-    # 2. Baseline-relative 'auto' gate resolution & float passthrough
-    bc_thr, bc_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.64, margin=0.30, mode="bc")
-    sp_thr, sp_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.48, margin=0.0, mode="self_play")
-    bc_fl, _ = resolve_baseline_relative_gate(5.2, baseline_avg_place=4.64, margin=0.30, mode="bc")
-    _assert(abs(bc_thr - 4.94) < 1e-6 and bc_meta["spec"] == "auto", f"BC auto gate mismatch: {bc_thr}, {bc_meta}")
-    _assert(abs(sp_thr - 4.48) < 1e-6 and sp_meta["spec"] == "auto", f"SP auto gate mismatch: {sp_thr}, {sp_meta}")
+    # 2. Baseline-relative 'auto' gate resolution (v2.8.2 margins 0.0 / 0.45) & float passthrough
+    bc_margin = float(cfg.raw["training"]["bc_gate_margin"])
+    sp_margin = float(cfg.raw["training"]["self_play_gate_margin"])
+    _assert(abs(bc_margin - 0.0) < 1e-6 and abs(sp_margin - 0.45) < 1e-6, f"Expected v2.8.2 margins 0.0/0.45, got {bc_margin}/{sp_margin}")
+    bc_thr, bc_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.64, margin=bc_margin, mode="bc")
+    sp_thr, sp_meta = resolve_baseline_relative_gate("auto", baseline_avg_place=4.48, margin=sp_margin, mode="self_play")
+    bc_fl, _ = resolve_baseline_relative_gate(5.2, baseline_avg_place=4.64, margin=bc_margin, mode="bc")
+    _assert(abs(bc_thr - 4.64) < 1e-6 and bc_meta["spec"] == "auto", f"BC auto gate mismatch: {bc_thr}, {bc_meta}")
+    _assert(abs(sp_thr - 4.03) < 1e-6 and sp_meta["spec"] == "auto", f"SP auto gate mismatch: {sp_thr}, {sp_meta}")
     _assert(abs(bc_fl - 5.2) < 1e-6, f"Float gate passthrough mismatch: {bc_fl}")
     pa = build_arg_parser().parse_args(["--bc-min-avg-place", "auto", "--self-play-min-avg-place", "auto", "--final-eval-episodes", "111"])
     _assert(pa.bc_min_avg_place == "auto" and pa.self_play_min_avg_place == "auto" and pa.final_eval_episodes == 111, f"CLI auto gate parse failed: {pa}")
@@ -46994,9 +47487,9 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     # 5. project_version present and written to a metrics stub
     pv = get_project_version(cfg)
     git_sha = get_git_commit_hash(project_root)
-    _assert(pv == "2.8.1b", f"Expected project_version=='2.8.1b', got {pv!r}")
+    _assert(pv == "2.8.2", f"Expected project_version=='2.8.2', got {pv!r}")
     metrics_stub = {"project_version": pv, "git_commit": git_sha}
-    _assert(metrics_stub["project_version"] == "2.8.1b" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
+    _assert(metrics_stub["project_version"] == "2.8.2" and len(metrics_stub["git_commit"]) >= 7, f"Invalid metrics stub: {metrics_stub}")
 
     # 6. .verify_ok.json gate marker write/assert logic (passes on matching HEAD, raises on missing or stale commit)
     with tempfile.TemporaryDirectory() as tmp_d:
@@ -47010,7 +47503,13 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
 
         marker_p = write_verify_ok_marker(tmp_ckpt, cfg, git_commit="abc1234")
         loaded_m = assert_verify_ok_marker(tmp_ckpt, expected_git_commit="abc1234")
-        _assert(marker_p.exists() and loaded_m["project_version"] == pv and loaded_m["git_commit"] == "abc1234", f"Bad marker payload: {loaded_m}")
+        _assert(
+            marker_p.exists()
+            and loaded_m["project_version"] == pv
+            and loaded_m["git_commit"] == "abc1234"
+            and loaded_m.get("obs_schema_versions_verified") == ["2.6.3", "3.0.0"],
+            f"Bad marker payload: {loaded_m}",
+        )
 
         stale_raised = False
         try:
@@ -47095,6 +47594,226 @@ def verify_v282_prelaunch_hardening(project_root: Path) -> Dict[str, Any]:
     }
 
 
+def verify_v282_live_cv_obs_integrity(project_root: Path) -> Dict[str, Any]:
+    """Verify Group B v2.8.2 Live CV & Replay v3.0 Observation Integrity (sparse bench, real card IDs, 1759 parity)."""
+    import copy
+    import tempfile
+    import numpy as np
+
+    from src.cv_adapter import DetectedUnit, FrameParseResult, LiveGameTracker, MCGGCVAdapter
+    from src.live_advisory import enrich_cv_game_state, recommend_action_for_state
+    from src.local_infer_runner import describe_action
+    from src.replay_extractor import _tracker_to_game_state, extract_trajectory_from_states
+    from src.state_schema import (
+        GameState,
+        UnitInstance,
+        compute_active_synergies,
+        encode_observation,
+        get_action_layout,
+        get_action_space_size,
+        get_observation_size,
+        legal_action_mask,
+    )
+
+    cfg = load_config(project_root / "configs" / "mcgg_config.json")
+    adapter = MCGGCVAdapter(project_root=project_root, config=cfg)
+    layout = get_action_layout(cfg)
+    deploy_off = int(layout["deploy_offset"])
+
+    # 1. Sparse Bench Parity (physical slots 2, 4, 6 -> indices 1, 3, 5 occupied; 0, 2, 4, 6, 7 empty)
+    u_a, u_b, u_c = cfg.units[0], cfg.units[1], cfg.units[2]
+    tracker = LiveGameTracker(cfg, roi_cfg=adapter.roi_cfg)
+    tracker.commander_id = "angela"
+    tracker.emblem_id = str(cfg.raw["emblem_archetypes"][0]["id"])
+    sparse_frame = FrameParseResult(
+        screen_mode="PREP",
+        latency_ms=8.5,
+        client_size=(1280, 720),
+        stage_round_label="II-2",
+        round_num=6,
+        gold=22,
+        level=5,
+        self_hp=88,
+        alive_bots_count=7,
+        bench_units=[
+            DetectedUnit(unit_id=u_a.id, unit_name=u_a.name, star=1, slot_index=1, cx_norm=0.283, cy_norm=0.91),
+            DetectedUnit(unit_id=u_b.id, unit_name=u_b.name, star=2, slot_index=3, cx_norm=0.459, cy_norm=0.91),
+            DetectedUnit(unit_id=u_c.id, unit_name=u_c.name, star=1, slot_index=5, cx_norm=0.634, cy_norm=0.91),
+        ],
+        board_units=[
+            DetectedUnit(unit_id=cfg.units[3].id, unit_name=cfg.units[3].name, star=2, row=1, col=3, cx_norm=0.50, cy_norm=0.65),
+        ],
+    )
+    raw_sparse = tracker.update(sparse_frame)
+    _assert(len(raw_sparse["bench"]) == 8, f"Expected full 8-slot bench array, got len={len(raw_sparse['bench'])}")
+    for empty_idx in (0, 2, 4, 6, 7):
+        _assert(raw_sparse["bench"][empty_idx] is None, f"Bench slot {empty_idx} must stay None in raw_obs")
+    _assert(
+        raw_sparse["bench"][1]["unit_id"] == u_a.id
+        and raw_sparse["bench"][3]["unit_id"] == u_b.id
+        and raw_sparse["bench"][5]["unit_id"] == u_c.id,
+        f"Sparse bench unit_ids shifted: {raw_sparse['bench']}",
+    )
+    st_sparse, meta_sparse = enrich_cv_game_state(raw_sparse, cfg, roi_cfg=adapter.roi_cfg)
+    _assert(not meta_sparse["low_card_ocr"], "Prep frame must not flag low_card_ocr")
+    _assert(
+        st_sparse.bench[1] is not None and st_sparse.bench[1].unit_id == u_a.id
+        and st_sparse.bench[3] is not None and st_sparse.bench[3].unit_id == u_b.id and st_sparse.bench[3].star == 2
+        and st_sparse.bench[5] is not None and st_sparse.bench[5].unit_id == u_c.id
+        and all(st_sparse.bench[k] is None for k in (0, 2, 4, 6, 7)),
+        f"Enriched GameState failed sparse bench parity: {st_sparse.bench}",
+    )
+    mask_sparse = legal_action_mask(st_sparse, cfg)
+    for occ_idx in (1, 3, 5):
+        _assert(mask_sparse[deploy_off + occ_idx] == 1, f"Expected DEPLOY_BENCH_SLOT_{occ_idx + 1} legal")
+    for empty_idx in (0, 2, 4, 6, 7):
+        _assert(mask_sparse[deploy_off + empty_idx] == 0, f"Expected empty DEPLOY_BENCH_SLOT_{empty_idx + 1} illegal")
+    desc_slot4 = describe_action(deploy_off + 3, st_sparse, cfg)
+    _assert(
+        "DEPLOY_BENCH_SLOT_4" in desc_slot4 and u_b.name in desc_slot4,
+        f"Expected DEPLOY_BENCH_SLOT_4 targeting {u_b.name}, got {desc_slot4!r}",
+    )
+
+    # 2. Card Identity & Disambiguation (exact Blue/Purple/Orange, ambiguous tier/dual, unknown)
+    m_blue = adapter.match_card_offer("Glittering Jewels I")
+    m_purple = adapter.match_card_offer("Purest Power II")
+    m_orange = adapter.match_card_offer("Dimensional Shot III")
+    m_ambig_tier = adapter.match_card_offer("Dimensional Shot")
+    m_ambig_dual = adapter.match_card_offer("Alice's Power")
+    m_dual_self = adapter.match_card_offer("Alice's Power", commander_id="alice")
+    m_dual_other = adapter.match_card_offer("Alice's Power", commander_id="layla")
+    m_unknown = adapter.match_card_offer("Zzz Completely Unknown Card 999")
+    _assert(m_blue["card_id"] == "glittering_jewels_i" and not m_blue["ambiguous"], f"Blue match failed: {m_blue}")
+    _assert(m_purple["card_id"] == "purest_power_ii" and not m_purple["ambiguous"], f"Purple match failed: {m_purple}")
+    _assert(m_orange["card_id"] == "dimensional_shot_iii" and not m_orange["ambiguous"], f"Orange match failed: {m_orange}")
+    _assert(m_ambig_tier["card_id"] is None and m_ambig_tier["ambiguous"], f"Ambiguous tier must not guess ID: {m_ambig_tier}")
+    _assert(m_ambig_dual["card_id"] is None and m_ambig_dual["ambiguous"], f"Ambiguous dual card must not guess ID: {m_ambig_dual}")
+    _assert(m_dual_self["card_id"] == "alices_power", f"Commander-context self card failed: {m_dual_self}")
+    _assert(m_dual_other["card_id"] == "alices_power_shared", f"Commander-context shared card failed: {m_dual_other}")
+    _assert(m_unknown["card_id"] is None, f"Unknown card must not invent ID: {m_unknown}")
+
+    # 3. Simulator-to-CV v3.0.0 Feature Parity (exact np.allclose across all 1759 dims + nonzero 12-dim card blocks)
+    cfg_v3 = copy.deepcopy(cfg)
+    cfg_v3.raw["obs_schema_version"] = "3.0.0"
+    cfg_v263 = copy.deepcopy(cfg)
+    cfg_v263.raw["obs_schema_version"] = "2.6.3"
+    _assert(get_observation_size(cfg_v263) == 1712 and get_observation_size(cfg_v3) == 1759 and get_action_space_size(cfg_v3) == 65, "Dual schema dims failed")
+
+    card_frame = FrameParseResult(
+        screen_mode="GOGO_CARD_SELECT",
+        latency_ms=9.2,
+        client_size=(1280, 720),
+        stage_round_label="II-3",
+        round_num=7,
+        gold=22,
+        level=5,
+        card_phase_active=True,
+        card_titles=[m_blue["name"], m_orange["name"]],
+        card_archetypes=[m_blue["archetype"], m_orange["archetype"]],
+        card_offer_ids=[m_blue["card_id"], m_orange["card_id"]],
+        card_offer_confidences=[m_blue["confidence"], m_orange["confidence"]],
+        card_rerolls_left=2,
+    )
+    raw_card = tracker.update(card_frame)
+    _assert(
+        raw_card["card_offers"] == [m_blue["archetype"], m_orange["archetype"]]
+        and raw_card["card_offer_ids"] == ["glittering_jewels_i", "dimensional_shot_iii"],
+        f"raw_obs card_offers/card_offer_ids mismatch: {raw_card}",
+    )
+    cv_state, cv_meta = enrich_cv_game_state(raw_card, cfg_v3, roi_cfg=adapter.roi_cfg)
+    _assert(
+        not cv_meta["low_card_ocr"] and cv_state.card_offers == ["glittering_jewels_i", "dimensional_shot_iii"],
+        f"Enriched card state failed: {cv_state.card_offers}, {cv_meta}",
+    )
+
+    # Construct matching simulator GameState independently with identical semantic fields
+    sim_bench: List[Optional[UnitInstance]] = [None] * int(cfg_v3.board["bench_size"])
+    sim_bench[1] = UnitInstance(u_a.id, star=1)
+    sim_bench[3] = UnitInstance(u_b.id, star=2)
+    sim_bench[5] = UnitInstance(u_c.id, star=1)
+    sim_board = [UnitInstance(cfg_v3.units[3].id, star=2, row=1, col=3)]
+    sim_state = GameState(
+        round_num=7,
+        hp=88,
+        gold=22,
+        level=5,
+        xp=int(cfg_v3.economy["level_xp_thresholds"]["5"]),
+        shop=[None] * int(cfg_v3.economy["shop_slots"]),
+        bench=sim_bench,
+        board=sim_board,
+        pool_remaining=dict(cv_state.pool_remaining),
+        card_phase_active=True,
+        card_offers=["glittering_jewels_i", "dimensional_shot_iii"],
+        card_rerolls_left=2,
+        current_card_rarity="blue",
+        commander_id="angela",
+        emblem_id=tracker.emblem_id,
+        alive_bots_count=7,
+    )
+    sim_state.active_synergies = compute_active_synergies(sim_state.board, cfg_v3)
+
+    sim_obs_v3 = np.asarray(encode_observation(sim_state, cfg_v3), dtype=np.float32)
+    cv_obs_v3 = np.asarray(encode_observation(cv_state, cfg_v3), dtype=np.float32)
+    _assert(sim_obs_v3.shape == (1759,) and cv_obs_v3.shape == (1759,), f"Unexpected v3 obs shapes: {sim_obs_v3.shape}, {cv_obs_v3.shape}")
+    max_diff_v3 = float(np.max(np.abs(sim_obs_v3 - cv_obs_v3)))
+    _assert(np.allclose(sim_obs_v3, cv_obs_v3, atol=1e-6), f"Sim vs CV v3.0.0 observation mismatch: max_diff={max_diff_v3}")
+
+    # Verify the two 12-dim card offer blocks (immediately preceding the 7-dim emblem tail) are strictly nonzero
+    card_block_1 = cv_obs_v3[-31:-19]
+    card_block_2 = cv_obs_v3[-19:-7]
+    emblem_block = cv_obs_v3[-7:]
+    _assert(float(np.abs(card_block_1).sum()) > 0.0 and float(np.abs(card_block_2).sum()) > 0.0, "v3.0.0 12-dim card offer blocks must be nonzero")
+    _assert(abs(float(emblem_block.sum()) - 1.0) < 1e-6, "v3.0.0 7-dim emblem block must be one-hot")
+
+    # Also verify v2.6.3 backward compatibility on the exact same enriched state
+    obs_v263 = encode_observation(cv_state, cfg_v263)
+    _assert(len(obs_v263) == 1712, f"Expected v2.6.3 obs_n=1712 on enriched state, got {len(obs_v263)}")
+
+    # 4. Low-card-OCR uncertainty guard bypasses lookahead
+    raw_uncertain = copy.deepcopy(raw_card)
+    raw_uncertain["card_offer_ids"] = [None, "dimensional_shot_iii"]
+    raw_uncertain["card_offer_confidences"] = [0.42, 0.99]
+    unc_state, unc_meta = enrich_cv_game_state(raw_uncertain, cfg_v3, roi_cfg=adapter.roi_cfg)
+    _assert(unc_meta["low_card_ocr"] is True and unc_meta["unresolved_slots"] == [0], f"Low card OCR guard failed: {unc_meta}")
+    _assert(unc_state.card_offers[0] == m_blue["archetype"] and unc_state.card_offers[1] == "dimensional_shot_iii", f"Unexpected fallback slot: {unc_state.card_offers}")
+    rec_unc = recommend_action_for_state(unc_state, cfg_v3, lookahead_k=3, low_card_ocr=True)
+    _assert(rec_unc["low_card_ocr"] is True and rec_unc["effective_lookahead_k"] == 1, f"Lookahead not bypassed on low_card_ocr: {rec_unc}")
+
+    # 5. Replay Extractor Parity (sparse bench + real card catalog IDs -> BC .npz under v3.0.0)
+    st_r0 = _tracker_to_game_state(tracker, cfg_v3)
+    _assert(
+        st_r0.card_offers == ["glittering_jewels_i", "dimensional_shot_iii"]
+        and st_r0.bench[3] is not None and st_r0.bench[3].unit_id == u_b.id,
+        "Replay _tracker_to_game_state lost sparse bench or real card IDs",
+    )
+    st_r1 = copy.deepcopy(st_r0)
+    st_r1.card_phase_active = False
+    st_r1.card_offers = []
+    st_r1.gold = st_r0.gold + 4
+    with tempfile.TemporaryDirectory() as tmp_r:
+        out_j = Path(tmp_r) / "trace.jsonl"
+        out_n = Path(tmp_r) / "bc.npz"
+        extract_trajectory_from_states(
+            [(0, 0.0, "GOGO_CARD_SELECT", st_r0), (1, 0.5, "PREP", st_r1)],
+            cfg_v3,
+            output_jsonl=out_j,
+            output_bc_npz=out_n,
+        )
+        with np.load(str(out_n)) as npz_d:
+            _assert(npz_d["obs"].shape == (1, 1759), f"Replay v3.0.0 NPZ obs shape mismatch: {npz_d['obs'].shape}")
+            _assert(np.allclose(npz_d["obs"][0], sim_obs_v3, atol=1e-6), "Replay v3.0.0 NPZ obs drifted from simulator obs")
+
+    return {
+        "status": "passed",
+        "sparse_bench_indices_and_slot4_action_verified": True,
+        "card_identity_exact_and_ambiguity_guard_verified": True,
+        "sim_to_cv_v300_max_abs_diff": max_diff_v3,
+        "v300_card_blocks_nonzero_and_emblem_onehot_verified": True,
+        "low_card_ocr_lookahead_bypass_verified": True,
+        "replay_extractor_v300_sparse_and_card_id_parity_verified": True,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Standalone verification for MCGG RL pipeline (v2).")
     parser.add_argument("--project-root", type=str, default=None)
@@ -47122,6 +47841,7 @@ def main() -> None:
         "v280_v30_prep_suite": verify_v280_v30_prep_suite(project_root),
         "v281_golden_freeze": verify_v281_golden_freeze(project_root),
         "v282_prelaunch_hardening": verify_v282_prelaunch_hardening(project_root),
+        "v282_live_cv_obs_integrity": verify_v282_live_cv_obs_integrity(project_root),
         "safety_and_inference": verify_safety_guard_and_inference(project_root),
         "cv_adapter_and_overlay": verify_cv_adapter_and_overlay(project_root),
     }
