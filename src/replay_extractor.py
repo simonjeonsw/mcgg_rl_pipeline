@@ -532,14 +532,32 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--commander-id", type=str, default=None, help="Optional commander ID override for tracker.")
     parser.add_argument("--gamma", type=float, default=0.99, help="Discount factor for offline BC return estimation.")
+    parser.add_argument(
+        "--obs-schema-version",
+        type=str,
+        default=None,
+        choices=["2.6.3", "3.0.0"],
+        help="Optional observation schema version ('2.6.3'->1712, '3.0.0'->1759).",
+    )
     return parser
 
 
 def main() -> None:
+    from src.rl_utils import resolve_commander_pool
+    from src.state_schema import get_observation_size
+
     assert_advisory_only(DEFAULT_SAFETY_POLICY)
     parser = build_arg_parser()
     args = parser.parse_args()
     root = resolve_project_root(args.project_root)
+
+    cfg_preview = load_config(root / "configs" / "mcgg_config.json")
+    if args.obs_schema_version is not None:
+        cfg_preview.raw["obs_schema_version"] = str(args.obs_schema_version)
+    print(
+        f"[replay_extractor] obs_schema_version={cfg_preview.obs_schema_version} "
+        f"(obs_n={get_observation_size(cfg_preview)}, commanders={len(resolve_commander_pool(cfg_preview))})"
+    )
 
     out_jsonl = Path(args.output_jsonl)
     if not out_jsonl.is_absolute():
@@ -559,6 +577,7 @@ def main() -> None:
             output_bc_npz=out_npz,
             commander_id=args.commander_id,
             gamma=args.gamma,
+            obs_schema_version=args.obs_schema_version,
         )
     else:
         summary = extract_from_frames_dir(
@@ -569,6 +588,7 @@ def main() -> None:
             output_bc_npz=out_npz,
             commander_id=args.commander_id,
             gamma=args.gamma,
+            obs_schema_version=args.obs_schema_version,
         )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 

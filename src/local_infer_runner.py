@@ -1751,6 +1751,13 @@ def main() -> None:
         help="Optional comma-separated subset of Commander IDs (default: all Commanders in mcgg_config.json).",
     )
     parser.add_argument(
+        "--obs-schema-version",
+        type=str,
+        default=None,
+        choices=["2.6.3", "3.0.0"],
+        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
+    )
+    parser.add_argument(
         "--output-json",
         type=str,
         default=None,
@@ -1760,6 +1767,8 @@ def main() -> None:
 
     root = resolve_project_root(args.project_root)
     config = load_config(root / "configs" / "mcgg_config.json")
+    if args.obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(args.obs_schema_version)
     model_path = Path(args.model) if args.model else (root / "checkpoints" / "ppo_mcgg.zip")
     if args.onnx:
         onnx_path = Path(args.onnx)
@@ -1767,6 +1776,17 @@ def main() -> None:
         default_onnx = root / "checkpoints" / "ppo_mcgg.onnx"
         best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
         onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
+    if args.obs_schema_version is None and onnx_path.exists():
+        from src.state_schema import resolve_obs_schema_for_onnx
+
+        resolve_obs_schema_for_onnx(onnx_path, config)
+    from src.rl_utils import resolve_commander_pool
+    from src.state_schema import get_observation_size
+
+    print(
+        f"[local_infer_runner] obs_schema_version={config.obs_schema_version} "
+        f"(obs_n={get_observation_size(config)}, commanders={len(resolve_commander_pool(config))})"
+    )
 
     priors = (
         load_commander_synergy_priors(

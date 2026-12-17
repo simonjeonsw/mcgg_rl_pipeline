@@ -830,10 +830,28 @@ def main() -> None:
     parser.add_argument("--image", type=str, default=None, help="Open HUD previewing a static screenshot.")
     parser.add_argument("--headless-image", type=str, default=None, help="Run headless CV+Advisor on image and print JSON.")
     parser.add_argument("--cv-confidence-threshold", type=float, default=0.55, help="Minimum CV confidence before bypassing 1-step lookahead and showing [LOW CV CONF].")
+    parser.add_argument(
+        "--obs-schema-version",
+        type=str,
+        default=None,
+        choices=["2.6.3", "3.0.0"],
+        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
+    )
     args = parser.parse_args()
+
+    from src.rl_utils import resolve_commander_pool
 
     root = resolve_project_root(args.project_root)
     onnx_path = Path(args.onnx) if args.onnx else None
+    cfg_preview = load_config(root / "configs" / "mcgg_config.json")
+    if args.obs_schema_version is not None:
+        cfg_preview.raw["obs_schema_version"] = str(args.obs_schema_version)
+    elif onnx_path is not None and onnx_path.exists():
+        resolve_obs_schema_for_onnx(onnx_path, cfg_preview)
+    print(
+        f"[overlay_advisor] obs_schema_version={cfg_preview.obs_schema_version} "
+        f"(obs_n={get_observation_size(cfg_preview)}, commanders={len(resolve_commander_pool(cfg_preview))})"
+    )
 
     if args.headless_image:
         res = run_headless_image(

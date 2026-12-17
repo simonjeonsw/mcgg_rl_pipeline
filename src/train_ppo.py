@@ -31,8 +31,25 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
+from src.rl_utils import (
+    _arbitrate_final_best,
+    _build_lr_schedule,
+    _check_bc_quality_gate,
+    _check_self_play_quality_gate,
+    _load_bc_replay_npz,
+    _should_skip_periodic_eval,
+    _split_bc_train_val_indices,
+    compute_baseline_cache_key,
+    get_git_commit_hash,
+    get_project_version,
+    inspect_teacher_privileged_step,
+    parse_gate_spec,
+    resolve_baseline_relative_gate,
+    resolve_commander_pool,
+    resolve_max_episode_steps,
+)
 from src.sim_env import MCGGSimEnv
-from src.state_schema import get_observation_layout
+from src.state_schema import get_action_layout, get_observation_layout
 
 
 try:
@@ -387,7 +404,12 @@ def _extract_branch_features(policy: Any, obs_t: Any, branch: str = "pi") -> Any
     return extractor(obs_t)
 
 
-def _export_policy_to_onnx(model: Any, obs_dim: int, onnx_path: Path) -> Optional[str]:
+def _export_policy_to_onnx(
+    model: Any,
+    obs_dim: int,
+    onnx_path: Path,
+    metadata_props: Optional[Dict[str, str]] = None,
+) -> Optional[str]:
     """Export trained MaskablePPO actor logits network (including SlotSharedMCGGExtractor) to ONNX atomically.
 
     Deep-copies ONLY the 3 pure actor `nn.Module` submodules (`pi_features_extractor`,
@@ -395,7 +417,8 @@ def _export_policy_to_onnx(model: Any, obs_dim: int, onnx_path: Path) -> Optiona
       1) mid-training callbacks never move a live CUDA policy off GPU,
       2) post-`learn()` non-leaf autograd tensors retained on `model.policy.action_dist.distribution`
          are never deep-copied (preventing `RuntimeError: Only Tensors created explicitly by the user...`),
-      3) temp file + `os.replace` guarantees SubprocVecEnv workers never read a partial ONNX file.
+      3) temp file + `os.replace` guarantees SubprocVecEnv workers never read a partial ONNX file,
+      4) optional `metadata_props` (e.g. `project_version`, `git_commit`) are embedded into ONNX metadata.
     """
     try:
         import torch  # type: ignore
@@ -434,6 +457,23 @@ def _export_policy_to_onnx(model: Any, obs_dim: int, onnx_path: Path) -> Optiona
         tmp_path = onnx_path.with_name(f"{onnx_path.name}.tmp.{os.getpid()}")
         try:
             torch.onnx.export(actor, dummy_obs, str(tmp_path), **export_kwargs)
+            if metadata_props:
+                try:
+                    import onnx  # type: ignore
+
+                    onnx_model = onnx.load(str(tmp_path))
+                    existing = {p.key: p for p in onnx_model.metadata_props}
+                    for mk, mv in metadata_props.items():
+                        k_s, v_s = str(mk), str(mv)
+                        if k_s in existing:
+                            existing[k_s].value = v_s
+                        else:
+                            entry = onnx_model.metadata_props.add()
+                            entry.key = k_s
+                            entry.value = v_s
+                    onnx.save(onnx_model, str(tmp_path))
+                except Exception:
+                    pass
             os.replace(str(tmp_path), str(onnx_path))
         except Exception:
             if tmp_path.exists():
@@ -492,42 +532,6 @@ def _load_existing_best_state(
         "best_model_path": str(best_zip) if best_zip.exists() else data.get("best_model_path"),
         "best_onnx_path": str(best_onnx) if best_onnx.exists() else data.get("best_onnx_path"),
     }
-
-
-def _build_lr_schedule(
-    base_lr: float,
-    schedule_type: str = "constant",
-    freeze_frac: float = 0.0,
-    resume_start_frac: float = 0.0,
-) -> Callable[[float], float]:
-    """Return an SB3-compatible `progress_remaining -> lr` callable (`constant` or stage-aligned `cosine` to 0.1x).
-
-    When resuming with `reset_num_timesteps=False`, SB3 reports global `done = 1.0 - progress_remaining`
-    starting at `resume_start_frac = prior_steps / (prior_steps + stage_steps)`. Remapping onto
-    `stage_done in [0.0, 1.0]` prevents premature cosine decay and aligns `freeze_frac` with the new stage.
-    """
-    lr_f = float(base_lr)
-    ff = max(0.0, min(0.95, float(freeze_frac)))
-    rsf = max(0.0, min(0.9999, float(resume_start_frac)))
-    if schedule_type == "constant":
-        return lambda _progress_remaining: lr_f
-    if schedule_type == "cosine":
-        eta_min = lr_f * 0.1
-
-        def _cos_lr(progress_remaining: float) -> float:
-            done = max(0.0, min(1.0, 1.0 - float(progress_remaining)))
-            if rsf > 0.0:
-                stage_done = max(0.0, min(1.0, (done - rsf) / max(1e-8, 1.0 - rsf)))
-            else:
-                stage_done = done
-            if stage_done <= ff:
-                return lr_f
-            phase = (stage_done - ff) / max(1e-8, 1.0 - ff)
-            phase = max(0.0, min(1.0, phase))
-            return eta_min + 0.5 * (lr_f - eta_min) * (1.0 + math.cos(math.pi * phase))
-
-        return _cos_lr
-    raise ValueError(f"Unsupported lr_schedule: {schedule_type}")
 
 
 def _maybe_unassign_colab(auto_unassign: bool, reason: str = "completed") -> bool:
@@ -730,11 +734,17 @@ def _evaluate_policy(
     config: MCGGConfig,
     episodes: int = 50,
     base_seed: int = 5000,
+    stratify_commanders: bool = True,
 ) -> Dict[str, Any]:
     import numpy as np  # type: ignore
 
-    # Always evaluate cleanly (obs_noise=0.0, structured_obs_dropout=0.0) against the mixed competitive lobby
-    env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
+    # Always evaluate cleanly (obs_noise=0.0, structured_obs_dropout=0.0) against exact spatial bot combat
+    eval_cfg = copy.deepcopy(config)
+    eval_cfg.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
+    env = MCGGSimEnv(config=eval_cfg, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
+    cmd_pool = resolve_commander_pool(eval_cfg) if (stratify_commanders and eval_cfg.feature_flags.use_commanders) else []
+    max_steps = resolve_max_episode_steps(eval_cfg)
+
     tot_rew = 0.0
     tot_round = 0
     tot_wins = 0
@@ -743,12 +753,18 @@ def _evaluate_policy(
     win1_count = 0
     tot_2star = 0
     tot_3star = 0
+    eval_cap_hits = 0
+    cmd_places: Dict[str, List[int]] = {}
+    assigned_commanders: List[str] = []
 
     for ep in range(episodes):
-        obs, info = env.reset(seed=base_seed + ep)
+        reset_opts = {"commander_id": cmd_pool[ep % len(cmd_pool)]} if cmd_pool else None
+        obs, info = env.reset(seed=base_seed + ep, options=reset_opts)
+        ep_cmd = str(env.state.commander_id) if env.state is not None else ""
+        assigned_commanders.append(ep_cmd)
         done = False
         steps = 0
-        while not done and steps < 600:
+        while not done and steps < max_steps:
             mask = np.asarray(info["action_mask"], dtype=bool)
             action, _ = model.predict(
                 np.asarray(obs, dtype=np.float32),
@@ -759,8 +775,16 @@ def _evaluate_policy(
             tot_rew += float(r)
             done = term or trunc
             steps += 1
+        if not done:
+            eval_cap_hits += 1
+            print(
+                f"[train_ppo] WARNING: eval episode {ep} (seed={base_seed + ep}, cmd={ep_cmd}) "
+                f"hit step cap {max_steps} without terminating."
+            )
         rank = int(info.get("placement", 0)) or 8
         tot_placement += rank
+        if ep_cmd:
+            cmd_places.setdefault(ep_cmd, []).append(rank)
         if rank <= 4:
             top4_count += 1
         if rank == 1:
@@ -770,8 +794,14 @@ def _evaluate_policy(
         tot_round += int(info.get("round", 1))
         tot_wins += int(info.get("wins", 0))
 
+    per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
+    worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
+    worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
+
     return {
         "episodes": episodes,
+        "stratified_commanders": bool(cmd_pool),
+        "unique_commanders_evaluated": len(per_cmd_avg),
         "avg_placement": round(tot_placement / episodes, 3),
         "top4_rate": round(top4_count / episodes, 4),
         "win1_rate": round(win1_count / episodes, 4),
@@ -780,6 +810,10 @@ def _evaluate_policy(
         "avg_round": round(tot_round / episodes, 2),
         "avg_wins": round(tot_wins / episodes, 2),
         "avg_reward": round(tot_rew / episodes, 3),
+        "eval_cap_hits": eval_cap_hits,
+        "worst_commander_id": worst_cmd_id,
+        "worst_commander_avg_place": worst_cmd_avg,
+        "per_commander_avg_placement": per_cmd_avg,
     }
 
 
@@ -794,9 +828,15 @@ def _evaluate_baselines(
     config: MCGGConfig,
     episodes: int = 50,
     base_seed: int = 5000,
+    stratify_commanders: bool = True,
 ) -> Dict[str, Dict[str, Any]]:
-    """Evaluate MetaHybridBaseline, GreedyEconomyMergeBaseline, & SmartRerollMergeBaseline on exact same seeds as PPO."""
+    """Evaluate MetaHybridBaseline, GreedyEconomyMergeBaseline, & SmartRerollMergeBaseline on exact same seeds/commanders as PPO."""
     from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
+
+    eval_cfg = copy.deepcopy(config)
+    eval_cfg.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
+    cmd_pool = resolve_commander_pool(eval_cfg) if (stratify_commanders and eval_cfg.feature_flags.use_commanders) else []
+    max_steps = resolve_max_episode_steps(eval_cfg)
 
     results: Dict[str, Dict[str, Any]] = {}
     policies = {
@@ -805,7 +845,7 @@ def _evaluate_baselines(
         "SmartRerollMergeBaseline": smart_reroll_merge_action,
     }
     for name, fn in policies.items():
-        env = MCGGSimEnv(config=config, seed=base_seed, obs_noise_dropout_prob=0.0)
+        env = MCGGSimEnv(config=eval_cfg, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
         tot_rew = 0.0
         tot_round = 0
         tot_wins = 0
@@ -814,18 +854,30 @@ def _evaluate_baselines(
         win1_count = 0
         tot_2star = 0
         tot_3star = 0
+        eval_cap_hits = 0
+        cmd_places: Dict[str, List[int]] = {}
         for ep in range(episodes):
-            _, info = env.reset(seed=base_seed + ep)
+            reset_opts = {"commander_id": cmd_pool[ep % len(cmd_pool)]} if cmd_pool else None
+            _, info = env.reset(seed=base_seed + ep, options=reset_opts)
+            ep_cmd = str(env.state.commander_id) if env.state is not None else ""
             done = False
             steps = 0
-            while not done and steps < 600:
-                act = fn(env.state, info["action_mask"], config)
+            while not done and steps < max_steps:
+                act = fn(env.state, info["action_mask"], eval_cfg)
                 _, r, term, trunc, info = env.step(int(act))
                 tot_rew += float(r)
                 done = term or trunc
                 steps += 1
+            if not done:
+                eval_cap_hits += 1
+                print(
+                    f"[train_ppo] WARNING: baseline {name} ep {ep} (seed={base_seed + ep}, cmd={ep_cmd}) "
+                    f"hit step cap {max_steps} without terminating."
+                )
             rank = int(info.get("placement", 0)) or 8
             tot_placement += rank
+            if ep_cmd:
+                cmd_places.setdefault(ep_cmd, []).append(rank)
             if rank <= 4:
                 top4_count += 1
             if rank == 1:
@@ -834,8 +886,13 @@ def _evaluate_baselines(
             tot_3star += int(info.get("star_3_upgrades", 0))
             tot_round += int(info.get("round", 1))
             tot_wins += int(info.get("wins", 0))
+        per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
+        worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
+        worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
         results[name] = {
             "episodes": episodes,
+            "stratified_commanders": bool(cmd_pool),
+            "unique_commanders_evaluated": len(per_cmd_avg),
             "avg_placement": round(tot_placement / episodes, 3),
             "top4_rate": round(top4_count / episodes, 4),
             "win1_rate": round(win1_count / episodes, 4),
@@ -844,8 +901,63 @@ def _evaluate_baselines(
             "avg_round": round(tot_round / episodes, 2),
             "avg_wins": round(tot_wins / episodes, 2),
             "avg_reward": round(tot_rew / episodes, 3),
+            "eval_cap_hits": eval_cap_hits,
+            "worst_commander_id": worst_cmd_id,
+            "worst_commander_avg_place": worst_cmd_avg,
+            "per_commander_avg_placement": per_cmd_avg,
         }
     return results
+
+
+def _get_or_compute_baseline_eval(
+    config: MCGGConfig,
+    ckpt_dir: Path,
+    episodes: int,
+    base_seed: int,
+    stratify_commanders: bool = True,
+) -> Dict[str, Dict[str, Any]]:
+    """Load cached baseline eval from `checkpoints/baseline_cache.json` or compute and save it."""
+    cache_path = ckpt_dir / "baseline_cache.json"
+    cache_key = compute_baseline_cache_key(
+        config=config,
+        base_seed=base_seed,
+        episodes=episodes,
+        stratify_commanders=stratify_commanders,
+    )
+    cache_data: Dict[str, Any] = {}
+    if cache_path.exists():
+        try:
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cache_data = loaded
+                entry = cache_data.get(cache_key)
+                if isinstance(entry, dict) and isinstance(entry.get("baselines"), dict):
+                    print(f"[train_ppo] Loaded cached baseline eval ({episodes} eps, seed={base_seed}) from {cache_path}")
+                    return entry["baselines"]
+        except Exception:
+            cache_data = {}
+
+    print(f"[train_ppo] Computing exact-spatial baseline eval ({episodes} eps, seed={base_seed}, stratified={stratify_commanders})...")
+    baselines = _evaluate_baselines(
+        config=config,
+        episodes=episodes,
+        base_seed=base_seed,
+        stratify_commanders=stratify_commanders,
+    )
+    cache_data[cache_key] = {
+        "cached_at_utc": datetime.now(timezone.utc).isoformat(),
+        "episodes": int(episodes),
+        "base_seed": int(base_seed),
+        "obs_schema_version": config.obs_schema_version,
+        "stratify_commanders": bool(stratify_commanders),
+        "baselines": baselines,
+    }
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache_data, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return baselines
 
 
 def _select_hw_tier_defaults(
@@ -980,180 +1092,9 @@ def _compute_bc_category_accuracies(preds: Any, targets: Any) -> Dict[str, Optio
     return out
 
 
-def _check_bc_quality_gate(
-    pre_ppo_eval: Optional[Dict[str, Any]],
-    bc_min_avg_place: float,
-) -> Dict[str, Any]:
-    """Evaluate Pre-PPO BC quality gate so Stage 2 PPO aborts early if BC collapsed."""
-    enabled = float(bc_min_avg_place) > 0.0 and isinstance(pre_ppo_eval, dict)
-    obs_p = float(pre_ppo_eval["avg_placement"]) if isinstance(pre_ppo_eval, dict) and "avg_placement" in pre_ppo_eval else None
-    passed = (not enabled) or (obs_p is not None and obs_p <= float(bc_min_avg_place))
-    return {
-        "enabled": enabled,
-        "passed": passed,
-        "threshold": float(bc_min_avg_place),
-        "observed_avg_placement": obs_p,
-    }
-
-
-def _check_self_play_quality_gate(
-    ckpt_dir: Path,
-    self_play_model: Optional[str],
-    self_play_ratio: float,
-    min_avg_place: float = 4.8,
-    verbose: bool = True,
-    fallback_metrics_paths: Optional[Sequence[Path]] = None,
-) -> Tuple[Optional[str], float, Dict[str, Any]]:
-    """Gate Self-Play against train_metrics.json (with fallback paths) so PPO never self-plays against a weak policy."""
-    gate_info: Dict[str, Any] = {
-        "enabled": bool(self_play_model) and float(self_play_ratio) > 0.0,
-        "gated": False,
-        "threshold": float(min_avg_place),
-        "observed_best_avg_placement": None,
-        "metrics_source": None,
-    }
-    if not self_play_model or float(self_play_ratio) <= 0.0 or float(min_avg_place) <= 0.0:
-        return self_play_model, float(self_play_ratio), gate_info
-
-    candidates: List[Path] = [ckpt_dir / "train_metrics.json"]
-    if fallback_metrics_paths:
-        seen = {str(candidates[0])}
-        for fp in fallback_metrics_paths:
-            p = Path(fp)
-            key = str(p)
-            if key not in seen:
-                seen.add(key)
-                candidates.append(p)
-
-    best_p: Optional[float] = None
-    source_path: Optional[Path] = None
-    for metrics_path in candidates:
-        if not metrics_path.exists():
-            continue
-        try:
-            data = json.loads(metrics_path.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        best_val = data.get("best_eval_avg_placement")
-        if best_val is None:
-            best_val = (data.get("post_train_eval_50_episodes") or {}).get("avg_placement")
-        if best_val is None:
-            continue
-        try:
-            best_p = float(best_val)
-            source_path = metrics_path
-            break
-        except (TypeError, ValueError):
-            continue
-
-    if best_p is None:
-        return self_play_model, float(self_play_ratio), gate_info
-
-    gate_info["observed_best_avg_placement"] = best_p
-    gate_info["metrics_source"] = str(source_path) if source_path is not None else None
-    if best_p > float(min_avg_place):
-        gate_info["gated"] = True
-        if verbose:
-            print(
-                f"[train_ppo] WARNING: Self-Play Quality Gate triggered! "
-                f"Observed best_eval_avg_placement={best_p:.3f} > --self-play-min-avg-place={min_avg_place:.3f}. "
-                f"Falling back to self_play_ratio=0.0 (standard bot lobby)."
-            )
-        return None, 0.0, gate_info
-
-    return self_play_model, float(self_play_ratio), gate_info
-
-
-def _load_bc_replay_npz(
-    npz_path: Path,
-    obs_n: int,
-    action_n: int,
-) -> Dict[str, Any]:
-    """Load and validate an offline replay `.npz` BC dataset `(obs, masks, actions, returns)`."""
-    import numpy as np  # type: ignore
-
-    if not npz_path.exists():
-        raise FileNotFoundError(f"--bc-replay-npz file not found: {npz_path}")
-
-    with np.load(str(npz_path)) as data:
-        for req_key in ("obs", "masks", "actions", "returns"):
-            if req_key not in data:
-                raise KeyError(f"Missing required array '{req_key}' in {npz_path}")
-        obs = np.asarray(data["obs"], dtype=np.float32)
-        masks = np.asarray(data["masks"], dtype=bool)
-        actions = np.asarray(data["actions"], dtype=np.int64)
-        returns = np.asarray(data["returns"], dtype=np.float32)
-
-    if obs.ndim != 2 or obs.shape[1] != int(obs_n):
-        raise ValueError(f"Replay NPZ obs shape {obs.shape} does not match expected (*, {obs_n})")
-    if masks.ndim != 2 or masks.shape != (obs.shape[0], int(action_n)):
-        raise ValueError(f"Replay NPZ masks shape {masks.shape} does not match expected ({obs.shape[0]}, {action_n})")
-    if actions.shape != (obs.shape[0],) or returns.shape != (obs.shape[0],):
-        raise ValueError(f"Replay NPZ actions/returns shapes {actions.shape}/{returns.shape} mismatch obs count {obs.shape[0]}")
-
-    valid = (actions >= 0) & (actions < int(action_n)) & np.isfinite(returns)
-    if obs.shape[0] > 0:
-        clipped_acts = np.clip(actions, 0, int(action_n) - 1)
-        valid &= masks[np.arange(obs.shape[0]), clipped_acts]
-
-    return {
-        "obs": obs[valid],
-        "masks": masks[valid],
-        "actions": actions[valid],
-        "returns": returns[valid],
-        "raw_samples": int(obs.shape[0]),
-        "valid_samples": int(valid.sum()),
-    }
-
-
-def _split_bc_train_val_indices(
-    episode_ids: Any,
-    val_ratio: float = 0.1,
-    seed: int = 42,
-) -> Tuple[Any, Any, List[int], List[int]]:
-    """Deterministically split transition indices into train/val at episode boundaries (zero trajectory leakage)."""
-    import numpy as np  # type: ignore
-
-    ep_arr = np.asarray(episode_ids, dtype=np.int64)
-    n = int(ep_arr.shape[0])
-    if n == 0:
-        empty = np.zeros((0,), dtype=np.int64)
-        return empty, empty, [], []
-
-    vr = max(0.0, min(0.4, float(val_ratio)))
-    unique_eps = np.unique(ep_arr)
-    if vr <= 0.0 or len(unique_eps) < 2:
-        return np.arange(n, dtype=np.int64), np.zeros((0,), dtype=np.int64), [int(x) for x in unique_eps], []
-
-    rng = np.random.default_rng(int(seed) + 7919)
-    perm_eps = rng.permutation(unique_eps)
-    n_val_eps = max(1, min(len(unique_eps) - 1, int(round(len(unique_eps) * vr))))
-    val_eps_arr = perm_eps[:n_val_eps]
-    train_eps_arr = perm_eps[n_val_eps:]
-
-    val_mask = np.isin(ep_arr, val_eps_arr)
-    val_idx = np.nonzero(val_mask)[0].astype(np.int64)
-    train_idx = np.nonzero(~val_mask)[0].astype(np.int64)
-    return train_idx, val_idx, [int(x) for x in train_eps_arr], [int(x) for x in val_eps_arr]
-
-
-def _should_skip_periodic_eval(actor_freeze_cb: Optional[Any]) -> bool:
-    """Return True if periodic policy evaluation should be skipped because the actor is currently frozen."""
-    return bool(actor_freeze_cb is not None and getattr(actor_freeze_cb, "is_frozen", False))
-
-
-def _arbitrate_final_best(
-    final_eval_50: Dict[str, Any],
-    prior_best_eval_50: Optional[Dict[str, Any]],
-) -> bool:
-    """Return True if final_eval_50 beats (or replaces missing) prior_best_eval_50 on the exact same 50 seeds."""
-    if prior_best_eval_50 is None:
-        return True
-    fp = float(final_eval_50["avg_placement"])
-    fr = float(final_eval_50["avg_reward"])
-    bp = float(prior_best_eval_50["avg_placement"])
-    br = float(prior_best_eval_50["avg_reward"])
-    return (fp < bp) or (abs(fp - bp) < 1e-6 and fr > br)
+# Pure torch-free RL utilities (_check_bc_quality_gate, _check_self_play_quality_gate,
+# _load_bc_replay_npz, _split_bc_train_val_indices, _should_skip_periodic_eval,
+# _arbitrate_final_best) are defined in `src/rl_utils.py` and re-exported above.
 
 
 def _collect_bc_dataset(
@@ -1202,13 +1143,13 @@ def _collect_bc_dataset(
         "smart_reroll": smart_reroll_merge_action,
     }
 
-    cmd_pool_bc: List[str] = []
-    if stratify_commanders and config.feature_flags.use_commanders:
-        if config.obs_schema_version == "2.6.3":
-            leg_c = [str(x) for x in config.raw.get("legacy_obs_commander_ids", [])]
-            cmd_pool_bc = leg_c if leg_c else [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
-        else:
-            cmd_pool_bc = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
+    cmd_pool_bc: List[str] = resolve_commander_pool(config) if (stratify_commanders and config.feature_flags.use_commanders) else []
+    max_steps = resolve_max_episode_steps(config)
+    action_layout = get_action_layout(config)
+    bc_cap_hits = 0
+    priv_step_count = 0
+    total_step_count = 0
+    priv_field_counts: Dict[str, int] = {}
 
     for ep in range(episodes_collected):
         if teacher == "mixed_best":
@@ -1225,12 +1166,18 @@ def _collect_bc_dataset(
         ep_masks: List[Any] = []
         ep_acts: List[int] = []
         ep_rewards: List[float] = []
-        while not done and steps < 600:
+        while not done and steps < max_steps:
             mask = info["action_mask"]
             act = int(teacher_fn(env.state, mask, config))
             if act < 0 or act >= len(mask) or mask[act] != 1:
                 legal = [i for i, m in enumerate(mask) if m == 1]
                 act = legal[0] if legal else 0
+            total_step_count += 1
+            priv_fields = inspect_teacher_privileged_step(env.state, act, config, action_layout)
+            if priv_fields:
+                priv_step_count += 1
+                for pf in priv_fields:
+                    priv_field_counts[pf] = priv_field_counts.get(pf, 0) + 1
             ep_obs.append(np.asarray(obs, dtype=np.float32))
             ep_masks.append(np.asarray(mask, dtype=bool))
             ep_acts.append(act)
@@ -1238,6 +1185,8 @@ def _collect_bc_dataset(
             ep_rewards.append(float(rew))
             done = term or trunc
             steps += 1
+        if not done:
+            bc_cap_hits += 1
 
         rank = int(info.get("placement", 0)) or 8
         tot_placement_all += rank
@@ -1280,6 +1229,14 @@ def _collect_bc_dataset(
         "teacher_avg_placement": round(tot_placement_kept / kept_denom, 3),
         "teacher_avg_2star": round(tot_2star_kept / kept_denom, 3),
         "teacher_avg_3star": round(tot_3star_kept / kept_denom, 3),
+        "bc_cap_hits": bc_cap_hits,
+        "teacher_observability_report": {
+            "obs_schema_version": config.obs_schema_version,
+            "total_teacher_actions": total_step_count,
+            "privileged_action_count": priv_step_count,
+            "privileged_action_fraction": round(priv_step_count / max(1, total_step_count), 5),
+            "privileged_field_counts": dict(sorted(priv_field_counts.items())),
+        },
     }
 
 
@@ -1719,6 +1676,8 @@ def _pretrain_behavior_cloning(
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
         "critic_final_explained_var": round(critic_final_ev, 5) if critic_final_ev is not None else None,
+        "bc_cap_hits": int(dataset.get("bc_cap_hits", 0)),
+        "teacher_observability_report": dataset.get("teacher_observability_report"),
         "pre_ppo_eval": pre_ppo_eval,
     }
 
@@ -1767,10 +1726,18 @@ def evaluate_checkpoint(
         sync_config_obs_schema_for_dim(config, int(model_obs_shape[0]))
     sample_env = MCGGSimEnv(config=config, seed=seed)
 
+    project_version = get_project_version(config)
+    git_commit = get_git_commit_hash(project_root)
+    onnx_meta = {
+        "project_version": project_version,
+        "git_commit": git_commit,
+        "obs_schema_version": config.obs_schema_version,
+    }
+
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
-    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path)
-    eval_stats = _evaluate_policy(model, config, episodes=max(1, eval_episodes), base_seed=5000)
-    baseline_stats = _evaluate_baselines(config, episodes=max(1, eval_episodes), base_seed=5000)
+    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
+    eval_stats = _evaluate_policy(model, config, episodes=max(1, eval_episodes), base_seed=5000, stratify_commanders=True)
+    baseline_stats = _evaluate_baselines(config, episodes=max(1, eval_episodes), base_seed=5000, stratify_commanders=True)
 
     prior_best = _load_existing_best_state(ckpt_dir, best_dir, sample_env.obs_n, sample_env.action_n)
     best_p = float(prior_best["best_avg_placement"])
@@ -1809,12 +1776,15 @@ def evaluate_checkpoint(
         if b_zip.resolve() != ckpt_path.resolve():
             model.save(str(b_zip))
         best_model_path = str(b_zip)
-        best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx)
+        best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
         best_p = final_p
         best_r = final_r
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+        "project_version": project_version,
+        "git_commit": git_commit,
+        "obs_schema_version": config.obs_schema_version,
         "eval_only": True,
         "evaluated_checkpoint": str(ckpt_path),
         "algorithm": "MaskablePPO",
@@ -1832,6 +1802,8 @@ def evaluate_checkpoint(
         "best_eval_avg_reward": round(best_r, 3),
         "best_model_path": best_model_path,
         "best_onnx_path": best_onnx_path,
+        "worst_commander_avg_place": eval_stats.get("worst_commander_avg_place"),
+        "per_commander_avg_placement": eval_stats.get("per_commander_avg_placement"),
         "post_train_eval_50_episodes": eval_stats,
         "baseline_comparison_50_episodes": baseline_stats,
     }
@@ -1875,9 +1847,10 @@ def train_ppo(
     self_play_ratio: float = 0.5,
     self_play_refresh_freq: int = 100_000,
     self_play_pool_size: int = 4,
-    self_play_min_avg_place: float = 4.8,
+    self_play_min_avg_place: str | float = 4.8,
     eval_freq: int = 100_000,
     eval_episodes: int = 20,
+    final_eval_episodes: int = 111,
     auto_unassign: bool = False,
     auto_hw: bool = False,
     share_features_extractor: bool = False,
@@ -1892,7 +1865,7 @@ def train_ppo(
     bc_filter_top_placement: int = 0,
     bc_val_ratio: float = 0.1,
     bc_weight_decay: float = 1e-4,
-    bc_min_avg_place: float = 5.5,
+    bc_min_avg_place: str | float = 5.5,
     actor_freeze_steps: int = 0,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
@@ -1966,6 +1939,42 @@ def train_ppo(
 
     sample_env_dims = MCGGSimEnv(config=config, seed=seed)
     obs_dim = sample_env_dims.obs_n
+    project_version = get_project_version(config)
+    git_commit = get_git_commit_hash(project_root)
+    onnx_meta = {
+        "project_version": project_version,
+        "git_commit": git_commit,
+        "obs_schema_version": config.obs_schema_version,
+    }
+
+    # Resolve baseline-relative ('auto') or explicit float quality gates
+    training_cfg = config.raw.get("training", {})
+    bc_gate_margin = float(training_cfg.get("bc_gate_margin", 0.30))
+    sp_gate_margin = float(training_cfg.get("self_play_gate_margin", 0.0))
+    bc_spec = parse_gate_spec(bc_min_avg_place)
+    sp_spec = parse_gate_spec(self_play_min_avg_place)
+    gate_baselines: Optional[Dict[str, Dict[str, Any]]] = None
+    if bc_spec == "auto" or sp_spec == "auto":
+        gate_baselines = _get_or_compute_baseline_eval(
+            config=config,
+            ckpt_dir=ckpt_dir,
+            episodes=max(1, eval_episodes),
+            base_seed=6000,
+            stratify_commanders=True,
+        )
+    greedy_ref = float((gate_baselines or {}).get("GreedyEconomyMergeBaseline", {}).get("avg_placement", 4.64))
+    smart_ref = float((gate_baselines or {}).get("SmartRerollMergeBaseline", {}).get("avg_placement", 4.48))
+    resolved_bc_min_avg_place, bc_gate_resolution = resolve_baseline_relative_gate(
+        bc_spec, greedy_ref, bc_gate_margin, mode="bc"
+    )
+    resolved_sp_min_avg_place, sp_gate_resolution = resolve_baseline_relative_gate(
+        sp_spec, smart_ref, sp_gate_margin, mode="self_play"
+    )
+    print(
+        f"[train_ppo] Quality Gates ({project_version}, commit={git_commit[:10]}): "
+        f"BC <= {resolved_bc_min_avg_place:.3f} ({bc_gate_resolution['formula']}), "
+        f"Self-Play <= {resolved_sp_min_avg_place:.3f} ({sp_gate_resolution['formula']})"
+    )
 
     # Self-Play Quality Gate: fall back to standard bot lobby if prior best placement is weaker than threshold
     sp_fallback_metrics: List[Path] = []
@@ -1980,9 +1989,10 @@ def train_ppo(
         ckpt_dir=ckpt_dir,
         self_play_model=self_play_model,
         self_play_ratio=self_play_ratio,
-        min_avg_place=self_play_min_avg_place,
+        min_avg_place=resolved_sp_min_avg_place,
         fallback_metrics_paths=sp_fallback_metrics,
     )
+    sp_gate_info["resolution"] = sp_gate_resolution
 
     # Seed iterative Self-Play opponent ONNX file when Self-Play + refresh is enabled and passes gate
     effective_sp_model = gated_sp_model
@@ -1998,7 +2008,7 @@ def train_ppo(
                 effective_sp_model = str(sp_opponent_path)
             elif src_sp.exists() and src_sp.suffix.lower() == ".zip":
                 tmp_sp_model = MaskablePPO.load(str(src_sp), device="cpu")
-                _export_policy_to_onnx(tmp_sp_model, obs_dim, sp_opponent_path)
+                _export_policy_to_onnx(tmp_sp_model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
                 effective_sp_model = str(sp_opponent_path)
 
     env_fns = [
@@ -2076,7 +2086,7 @@ def train_ppo(
                         b_onnx = best_dir / "ppo_mcgg_best.onnx"
                         self.model.save(str(b_zip))
                         self.best_model_path = str(b_zip)
-                        self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx)
+                        self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx, metadata_props=onnx_meta)
                         print(
                             f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
                             f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
@@ -2095,7 +2105,7 @@ def train_ppo(
                 and (self.num_timesteps - self._last_refresh_step) >= self_play_refresh_freq
             ):
                 self._last_refresh_step = int(self.num_timesteps)
-                _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path)
+                _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
                 if int(self_play_pool_size) > 1:
                     snap_p = sp_pool_dir / f"self_play_snap_{int(self.num_timesteps)}.onnx"
                     shutil.copy2(str(sp_opponent_path), str(snap_p))
@@ -2287,7 +2297,7 @@ def train_ppo(
                     b_onnx = best_dir / "ppo_mcgg_best.onnx"
                     model.save(str(b_zip))
                     eval_refresh_cb.best_model_path = str(b_zip)
-                    eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, obs_dim, b_onnx)
+                    eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, obs_dim, b_onnx, metadata_props=onnx_meta)
                     eval_refresh_cb.best_avg_placement = bc_p
                     eval_refresh_cb.best_avg_reward = bc_r
                     print(
@@ -2295,13 +2305,21 @@ def train_ppo(
                         f"avg_place={bc_p:.3f}, avg_rew={bc_r:.3f} -> saved {b_zip}"
                     )
 
-                bc_gate_info = _check_bc_quality_gate(pre_ev, bc_min_avg_place)
+                bc_gate_info = _check_bc_quality_gate(pre_ev, resolved_bc_min_avg_place)
+                bc_gate_info["resolution"] = bc_gate_resolution
                 bc_summary["quality_gate"] = bc_gate_info
                 if not bc_gate_info["passed"]:
                     vec_env.close()
                     abort_metrics: Dict[str, Any] = {
                         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "project_version": project_version,
+                        "git_commit": git_commit,
+                        "obs_schema_version": config.obs_schema_version,
                         "aborted_by_bc_quality_gate": True,
+                        "resolved_quality_gates": {
+                            "bc": bc_gate_resolution,
+                            "self_play": sp_gate_resolution,
+                        },
                         "bc_quality_gate": bc_gate_info,
                         "bc_warmstart": bc_summary,
                         "obs_n": sample_env_dims.obs_n,
@@ -2317,7 +2335,8 @@ def train_ppo(
                     _maybe_unassign_colab(auto_unassign, reason="bc_quality_gate_aborted")
                     raise RuntimeError(
                         f"[train_ppo] Pre-PPO BC Quality Gate FAILED: "
-                        f"pre_ppo_eval avg_placement={bc_p:.3f} > --bc-min-avg-place={bc_min_avg_place:.3f}. "
+                        f"pre_ppo_eval avg_placement={bc_p:.3f} > resolved --bc-min-avg-place={resolved_bc_min_avg_place:.3f} "
+                        f"({bc_gate_resolution['formula']}). "
                         f"Saved diagnostics to {ckpt_dir / 'train_metrics.json'} and aborted before PPO rollouts."
                     )
         else:
@@ -2346,20 +2365,25 @@ def train_ppo(
 
     sample_env = MCGGSimEnv(config=config, seed=seed)
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
-    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path)
-    eval_stats = _evaluate_policy(model, config, episodes=50, base_seed=5000)
-    baseline_stats = _evaluate_baselines(config, episodes=50, base_seed=5000)
+    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
+    final_n = max(1, int(final_eval_episodes))
+    eval_stats = _evaluate_policy(model, config, episodes=final_n, base_seed=5000, stratify_commanders=True)
+    baseline_stats = _get_or_compute_baseline_eval(
+        config=config, ckpt_dir=ckpt_dir, episodes=final_n, base_seed=5000, stratify_commanders=True
+    )
 
-    # Same-seed 50-episode final arbitration for best/ (apples-to-apples on base_seed=5000..5049)
+    # Same-seed commander-stratified final arbitration for best/ (apples-to-apples on base_seed=5000)
     b_zip = best_dir / "ppo_mcgg_best.zip"
     b_onnx = best_dir / "ppo_mcgg_best.onnx"
     prior_best_eval_50: Optional[Dict[str, Any]] = None
     if b_zip.exists() and eval_refresh_cb.best_model_path is not None:
         try:
             prior_best_model = MaskablePPO.load(str(b_zip), device=device)
-            prior_best_eval_50 = _evaluate_policy(prior_best_model, config, episodes=50, base_seed=5000)
+            prior_best_eval_50 = _evaluate_policy(
+                prior_best_model, config, episodes=final_n, base_seed=5000, stratify_commanders=True
+            )
             print(
-                f"[train_ppo] Final 50-ep arbitration (seed=5000): "
+                f"[train_ppo] Final {final_n}-ep arbitration (seed=5000, stratified): "
                 f"final avg_place={eval_stats['avg_placement']:.3f} (rew={eval_stats['avg_reward']:.3f}) vs "
                 f"prior best avg_place={prior_best_eval_50['avg_placement']:.3f} (rew={prior_best_eval_50['avg_reward']:.3f})"
             )
@@ -2370,13 +2394,15 @@ def train_ppo(
     if _arbitrate_final_best(eval_stats, prior_best_eval_50):
         model.save(str(b_zip))
         eval_refresh_cb.best_model_path = str(b_zip)
-        eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx)
+        eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
         best_eval_50 = dict(eval_stats)
     else:
         assert prior_best_eval_50 is not None
         if not b_onnx.exists():
             prior_best_model_onnx = MaskablePPO.load(str(b_zip), device=device)
-            eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(prior_best_model_onnx, sample_env.obs_n, b_onnx)
+            eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
+                prior_best_model_onnx, sample_env.obs_n, b_onnx, metadata_props=onnx_meta
+            )
         eval_refresh_cb.best_model_path = str(b_zip)
         best_eval_50 = dict(prior_best_eval_50)
 
@@ -2385,6 +2411,8 @@ def train_ppo(
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+        "project_version": project_version,
+        "git_commit": git_commit,
         "algorithm": "MaskablePPO",
         "feature_extractor": "SlotSharedMCGGExtractor",
         "action_masking_enabled": True,
@@ -2399,11 +2427,17 @@ def train_ppo(
         "self_play_ratio": effective_sp_ratio,
         "self_play_refresh_freq": self_play_refresh_freq,
         "self_play_pool_size": int(self_play_pool_size),
-        "self_play_min_avg_place": self_play_min_avg_place,
+        "self_play_min_avg_place": resolved_sp_min_avg_place,
+        "bc_min_avg_place": resolved_bc_min_avg_place,
+        "resolved_quality_gates": {
+            "bc": bc_gate_resolution,
+            "self_play": sp_gate_resolution,
+        },
         "self_play_quality_gate": sp_gate_info,
         "self_play_refreshes_done": eval_refresh_cb.refresh_count,
         "eval_freq": eval_freq,
         "eval_episodes": eval_episodes,
+        "final_eval_episodes": final_n,
         "skipped_frozen_evals": eval_refresh_cb.skipped_frozen_evals,
         "resumed_from": resumed_from,
         "resume_checkpoint": resume_checkpoint,
@@ -2433,6 +2467,10 @@ def train_ppo(
         "onnx_path": exported_onnx,
         "best_eval_avg_placement": round(eval_refresh_cb.best_avg_placement, 3),
         "best_eval_avg_reward": round(eval_refresh_cb.best_avg_reward, 3),
+        "worst_commander_id": best_eval_50.get("worst_commander_id"),
+        "worst_commander_avg_place": best_eval_50.get("worst_commander_avg_place"),
+        "per_commander_avg_placement": best_eval_50.get("per_commander_avg_placement"),
+        "eval_cap_hits": int(best_eval_50.get("eval_cap_hits", 0)),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
         "best_eval_50_episodes": best_eval_50,
@@ -2484,9 +2522,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-play-ratio", type=float, default=0.5, help="Fraction of 7 lobby bots driven by Self-Play policy (default 0.5 for ~3x faster Stage 2 & opponent diversity).")
     parser.add_argument("--self-play-refresh-freq", type=int, default=100_000, help="Refresh checkpoints/self_play_opponent.onnx every N steps (0 to disable).")
     parser.add_argument("--self-play-pool-size", type=int, default=4, help="Multi-checkpoint Self-Play opponent pool size (best + rolling snapshots; default 4).")
-    parser.add_argument("--self-play-min-avg-place", type=float, default=4.8, help="Self-Play Quality Gate: fall back to standard bots (ratio=0.0) if prior best avg placement exceeds this threshold.")
+    parser.add_argument("--self-play-min-avg-place", type=parse_gate_spec, default=4.8, help="Self-Play Quality Gate: float or 'auto' (SmartReroll - self_play_gate_margin); falls back to standard bots (ratio=0.0) if prior best exceeds threshold.")
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
+    parser.add_argument("--final-eval-episodes", type=int, default=111, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default 111 = 3x37).")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
@@ -2498,7 +2537,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bc-teacher", type=str, default="meta_hybrid", choices=["meta_hybrid", "smart_reroll", "greedy_economy", "mixed_best"], help="Teacher baseline(s) for Behavior Cloning warm-start (default meta_hybrid).")
     parser.add_argument("--bc-replay-npz", type=str, default=None, help="Optional offline replay .npz dataset (from src/replay_extractor.py) to concatenate with synthetic BC transitions.")
     parser.add_argument("--bc-end-prep-weight", type=float, default=1.0, help="Optional loss weight for action=0 (END_PREP) during BC cross-entropy (default 1.0 unbiased; <1.0 reduces early END_PREP).")
-    parser.add_argument("--bc-min-avg-place", type=float, default=5.5, help="Pre-PPO BC Quality Gate: abort before PPO if Pre-PPO BC eval avg placement exceeds this threshold (0 to disable).")
+    parser.add_argument("--bc-min-avg-place", type=parse_gate_spec, default=5.5, help="Pre-PPO BC Quality Gate: float or 'auto' (GreedyEconomy + bc_gate_margin); abort before PPO if Pre-PPO BC eval exceeds threshold (0 to disable).")
     parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 100000 with BC).")
     parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics (and on BC gate abort).")
     parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
@@ -2553,6 +2592,7 @@ def main() -> None:
         self_play_min_avg_place=args.self_play_min_avg_place,
         eval_freq=args.eval_freq,
         eval_episodes=args.eval_episodes,
+        final_eval_episodes=args.final_eval_episodes,
         auto_unassign=args.auto_unassign,
         auto_hw=args.auto_hw,
         share_features_extractor=args.share_features_extractor,

@@ -545,18 +545,23 @@ def run_synergy_experiment(
     output_path: Optional[Path] = None,
     commander_filter: Optional[List[str]] = None,
     synergy_filter: Optional[List[str]] = None,
+    obs_schema_version: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute full 2-Stage CRN Commander x Synergy parallel experiment and write JSON report."""
+    from src.rl_utils import resolve_commander_pool
+
     t0 = time.perf_counter()
     config_path = project_root / "configs" / "mcgg_config.json"
     config = load_config(config_path)
+    if obs_schema_version is not None:
+        config.raw["obs_schema_version"] = str(obs_schema_version)
 
     # Pre-flight validate ONNX model dimensions in main process before spawning workers
     obs_n, action_n = _preflight_validate_onnx(onnx_path, config)
 
     cmd_defs = [c for c in config.raw.get("commander_archetypes", []) if isinstance(c, dict) and c.get("id")]
     cmd_name_map = {str(c["id"]): str(c.get("name", c["id"])) for c in cmd_defs}
-    all_cmd_ids = [str(c["id"]) for c in cmd_defs]
+    all_cmd_ids = resolve_commander_pool(config) or [str(c["id"]) for c in cmd_defs]
 
     raw_syn_names = {
         str(s["id"]): str(s.get("name", str(s["id"]).replace("_", " ").title()))
@@ -587,7 +592,7 @@ def run_synergy_experiment(
 
     p2_base_seed = int(base_seed) + 10_000
     print(
-        f"[synergy_experiment] Preflight OK (obs_n={obs_n}, action_n={action_n}) | "
+        f"[synergy_experiment] Preflight OK (obs_schema_version={config.obs_schema_version}, obs_n={obs_n}, action_n={action_n}) | "
         f"commanders={len(cmd_ids)}, synergies={len(syn_ids)}, workers={workers}, "
         f"smart_bot_ratio={smart_bot_ratio}, logit_bias={logit_bias}"
     )
@@ -916,6 +921,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional comma-separated subset of synergy IDs (default: all 20).",
     )
+    parser.add_argument(
+        "--obs-schema-version",
+        type=str,
+        default=None,
+        choices=["2.6.3", "3.0.0"],
+        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
+    )
     return parser
 
 
@@ -945,6 +957,7 @@ def main() -> None:
         output_path=out_path,
         commander_filter=cmd_filter,
         synergy_filter=syn_filter,
+        obs_schema_version=args.obs_schema_version,
     )
 
 
