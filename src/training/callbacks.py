@@ -23,6 +23,26 @@ except ImportError:
             self.locals: Dict[str, Any] = {}
 
 
+
+def _get_callback_training_env(callback: Any) -> Any:
+    """Safely resolve a callback's VecEnv across SB3 versions (including 2.9+ read-only property)."""
+    override = getattr(callback, "_training_env", None)
+    if override is not None:
+        return override
+    model = getattr(callback, "model", None)
+    if model is not None and hasattr(model, "get_env"):
+        try:
+            env = model.get_env()
+            if env is not None:
+                return env
+        except Exception:
+            pass
+    try:
+        return getattr(callback, "training_env", None)
+    except (AttributeError, AssertionError):
+        return None
+
+
 class ActorFreezeWarmupCallback(_SB3BaseCallback):
     """Freeze actor modules for the first `freeze_steps` of `model.learn()` so the critic calibrates on-policy.
 
@@ -125,9 +145,10 @@ class AuxRewardAnnealCallback(_SB3BaseCallback):
 
     def _apply_scale(self, scale: float) -> None:
         self.current_scale = max(0.0, min(1.0, float(scale)))
-        if self.training_env is not None and hasattr(self.training_env, "env_method"):
+        _env = _get_callback_training_env(self)
+        if _env is not None and hasattr(_env, "env_method"):
             try:
-                self.training_env.env_method("set_aux_reward_scale", self.current_scale)
+                _env.env_method("set_aux_reward_scale", self.current_scale)
                 self.ipc_failure_count = 0
             except Exception as exc:
                 self.ipc_failure_count += 1
@@ -265,9 +286,10 @@ class AdaptiveCommanderCurriculumCallback(_SB3BaseCallback):
             self._last_update_episodes = self.total_episodes
             self.update_count += 1
             weights = self.compute_weights()
-            if self.training_env is not None and hasattr(self.training_env, "env_method"):
+            _env = _get_callback_training_env(self)
+            if _env is not None and hasattr(_env, "env_method"):
                 try:
-                    self.training_env.env_method("set_commander_sampling_weights", weights)
+                    _env.env_method("set_commander_sampling_weights", weights)
                     self.ipc_failure_count = 0
                 except Exception as exc:
                     self.ipc_failure_count += 1

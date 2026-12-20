@@ -5474,7 +5474,16 @@ def verify_v283_p0_bugfixes(project_root: Path) -> Dict[str, Any]:
     class _FailingEnv:
         def env_method(self, *args, **kwargs):
             raise RuntimeError("boom")
-    cb.training_env = _FailingEnv()
+
+    def _attach_callback_env(cb_obj: Any, env_obj: Any) -> None:
+        cb_obj._training_env = env_obj
+        cb_obj.model = type("_DummyCallbackModel", (), {"get_env": staticmethod(lambda e=env_obj: e)})()
+        try:
+            cb_obj.training_env = env_obj
+        except AttributeError:
+            pass
+
+    _attach_callback_env(cb, _FailingEnv())
     cb._on_step()
     assert cb.update_count == 1 and cb._last_update_episodes == 6 and cb.ipc_failure_count == 1
     raised = False
@@ -5495,7 +5504,7 @@ def verify_v283_p0_bugfixes(project_root: Path) -> Dict[str, Any]:
 
     # AuxRewardAnnealCallback fail-loud IPC tracking
     aux_cb = AuxRewardAnnealCallback(total_timesteps=100, start_scale=1.0, end_scale=0.5, max_ipc_failures=2, verbose=0)
-    aux_cb.training_env = _FailingEnv()
+    _attach_callback_env(aux_cb, _FailingEnv())
     aux_cb._apply_scale(0.8)
     assert aux_cb.ipc_failure_count == 1
     aux_raised = False
@@ -6311,7 +6320,10 @@ def verify_v310_remediation_integrity(project_root: Path) -> Dict[str, Any]:
     from src.rl_utils import SelfPlayLeagueManager as _LeagueMgr
     from src.sim_env import MCGGSimEnv as _SimEnv
     from src.state_schema import get_action_layout as _get_act_layout, legal_action_mask as _legal_mask
-    from src.training.buffers import RoundAwareMaskableRolloutBuffer as _RoundBuf
+    from src.training.buffers import (
+        HAS_SB3_MASKABLE_BUFFER as _HAS_SB3_BUF,
+        RoundAwareMaskableRolloutBuffer as _RoundBuf,
+    )
     from src.training.callbacks import (
         ActorFreezeWarmupCallback as _FreezeCb,
         AdaptiveCommanderCurriculumCallback as _CurrCb,
@@ -6402,7 +6414,23 @@ def verify_v310_remediation_integrity(project_root: Path) -> Dict[str, Any]:
         missing_onnx_raised = True
     _assert(missing_onnx_raised, "Track-2 _evaluate_policy silently fell back on missing ONNX instead of raising")
 
-    rbuf = _RoundBuf(buffer_size=4, n_envs=1, gae_lambda=1.0, gamma=0.996, round_gamma=0.5, prep_gamma=1.0)
+    if _HAS_SB3_BUF:
+        from gymnasium import spaces as _gym_spaces
+        import torch as _torch_rb
+
+        rbuf = _RoundBuf(
+            buffer_size=4,
+            observation_space=_gym_spaces.Box(low=-1.0, high=1.0, shape=(4,), dtype=_np.float32),
+            action_space=_gym_spaces.Discrete(3),
+            device="cpu",
+            n_envs=1,
+            gae_lambda=1.0,
+            gamma=0.996,
+            round_gamma=0.5,
+            prep_gamma=1.0,
+        )
+    else:
+        rbuf = _RoundBuf(buffer_size=4, n_envs=1, gae_lambda=1.0, gamma=0.996, round_gamma=0.5, prep_gamma=1.0)
     rbuf_unpickled = _pickle.loads(_pickle.dumps(rbuf))
     _assert(
         isinstance(rbuf_unpickled, _RoundBuf)
@@ -6410,14 +6438,29 @@ def verify_v310_remediation_integrity(project_root: Path) -> Dict[str, Any]:
         and abs(rbuf_unpickled.prep_gamma - 1.0) < 1e-6,
         "RoundAwareMaskableRolloutBuffer failed top-level pickle round-trip",
     )
+
+    def _add_rbuf_step(buf: Any, reward_v: float, ep_start_v: float, val_v: float) -> None:
+        if _HAS_SB3_BUF:
+            buf.add(
+                obs=_np.zeros((1, 4), dtype=_np.float32),
+                action=_np.zeros((1, 1), dtype=_np.int64),
+                reward=_np.array([reward_v], dtype=_np.float32),
+                episode_start=_np.array([ep_start_v], dtype=_np.float32),
+                value=_torch_rb.tensor([val_v], dtype=_torch_rb.float32),
+                log_prob=_torch_rb.tensor([0.0], dtype=_torch_rb.float32),
+                action_masks=_np.ones((1, 3), dtype=bool),
+            )
+        else:
+            buf.add(reward=reward_v, episode_start=ep_start_v, value=val_v)
+
     rbuf.reset()
-    rbuf.add(reward=0.0, episode_start=1.0, value=0.0)
+    _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=1.0, val_v=0.0)
     rbuf.update_last_step_gammas_from_infos([{"round_ended": False}])
-    rbuf.add(reward=0.0, episode_start=0.0, value=0.0)
+    _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=0.0, val_v=0.0)
     rbuf.update_last_step_gammas_from_infos([{"round_ended": True}])
-    rbuf.add(reward=0.0, episode_start=0.0, value=0.0)
+    _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=0.0, val_v=0.0)
     rbuf.update_last_step_gammas_from_infos([{"round_ended": False}])
-    rbuf.add(reward=10.0, episode_start=0.0, value=0.0)
+    _add_rbuf_step(rbuf, reward_v=10.0, ep_start_v=0.0, val_v=0.0)
     rbuf.update_last_step_gammas_from_infos([{"round_ended": True}])
     _assert(
         abs(float(rbuf.step_gammas[0, 0]) - 1.0) < 1e-6
