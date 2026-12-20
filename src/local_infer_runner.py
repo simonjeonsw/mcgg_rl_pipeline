@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import logging
+
+logger = logging.getLogger(__name__)
 import json
 import math
 from datetime import datetime, timezone
@@ -1071,6 +1074,25 @@ def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
     ling_stack_val = 18.0 * float(sum(int(u.ling_duel_stacks) for u in state.board))
     free_buys_val = 10.0 * float(state.free_shop_buys_left)
 
+    # Moskov Shadow Ritual completion & next-cost lookahead bonus
+    moskov_ritual_val = 0.0
+    if str(cmd_def.get("skill_type", "")) == "shadow_ritual":
+        cs = state.commander_state or {}
+        if bool(cs.get("moskov_done", False)):
+            moskov_ritual_val = 55.0
+        else:
+            costs_req = [int(c) for c in cmd_def.get("ritual_costs", [1, 2, 3, 4])]
+            step_idx = int(cs.get("moskov_step", 0))
+            moskov_ritual_val += 14.0 * float(step_idx)
+            if step_idx < len(costs_req):
+                need_cost = costs_req[step_idx]
+                has_board_cost = any(
+                    (unit_map.get(u.unit_id) is not None and unit_map[u.unit_id].cost == need_cost)
+                    for u in state.board
+                )
+                if has_board_cost:
+                    moskov_ritual_val += 18.0
+
     return (
         board_power
         + 18.0 * reached_tiers
@@ -1084,6 +1106,7 @@ def _evaluate_prep_board_value(state: GameState, config: MCGGConfig) -> float:
         + alice_stack_val
         + ling_stack_val
         + free_buys_val
+        + moskov_ritual_val
     )
 
 
@@ -1354,6 +1377,115 @@ def select_action_with_lookahead(
     return best_act, ranked_top3
 
 
+
+class OnnxPolicyRunner:
+    """Reusable, parameterized ONNX Runtime policy wrapper supporting single & batched masked action selection."""
+
+    def __init__(
+        self,
+        onnx_path: Optional[str | Path] = None,
+        *,
+        expected_obs_dim: Optional[int] = None,
+        expected_action_dim: Optional[int] = None,
+        deterministic: bool = True,
+        temperature: float = 1.0,
+        seed: int = 0,
+        intra_op_threads: int = 1,
+        inter_op_threads: int = 1,
+        session: Optional[Any] = None,
+    ) -> None:
+        import numpy as np  # type: ignore
+
+        self.onnx_path = Path(onnx_path) if onnx_path is not None else None
+        self.deterministic = bool(deterministic)
+        self.temperature = max(1e-4, float(temperature))
+        self.rng = np.random.default_rng(int(seed))
+
+        if session is not None:
+            self.session = session
+        else:
+            if self.onnx_path is None or not self.onnx_path.exists():
+                raise FileNotFoundError(f"ONNX policy model not found: {self.onnx_path}")
+            import onnxruntime as ort  # type: ignore
+
+            so = ort.SessionOptions()
+            so.intra_op_num_threads = max(1, int(intra_op_threads))
+            so.inter_op_num_threads = max(1, int(inter_op_threads))
+            self.session = ort.InferenceSession(
+                str(self.onnx_path),
+                sess_options=so,
+                providers=["CPUExecutionProvider"],
+            )
+
+        self.input_name = str(self.session.get_inputs()[0].name)
+        self.output_name = str(self.session.get_outputs()[0].name)
+        in_shape = self.session.get_inputs()[0].shape
+        out_shape = self.session.get_outputs()[0].shape
+        self.obs_dim = int(in_shape[-1]) if isinstance(in_shape[-1], int) else None
+        self.action_dim = int(out_shape[-1]) if isinstance(out_shape[-1], int) else None
+
+        if expected_obs_dim is not None and self.obs_dim is not None and self.obs_dim != int(expected_obs_dim):
+            raise ValueError(
+                f"ONNX obs_dim mismatch for {self.onnx_path}: expected {int(expected_obs_dim)}, got {self.obs_dim}"
+            )
+        if expected_action_dim is not None and self.action_dim is not None and self.action_dim != int(expected_action_dim):
+            raise ValueError(
+                f"ONNX action_dim mismatch for {self.onnx_path}: expected {int(expected_action_dim)}, got {self.action_dim}"
+            )
+
+    def predict_logits(self, obs_batch: Any) -> Any:
+        import numpy as np  # type: ignore
+
+        arr = np.asarray(obs_batch, dtype=np.float32)
+        if arr.ndim == 1:
+            arr = arr[None, :]
+        if self.obs_dim is not None and arr.shape[-1] != self.obs_dim:
+            raise ValueError(f"Input obs width {arr.shape[-1]} != ONNX obs_dim {self.obs_dim}")
+        return np.asarray(self.session.run([self.output_name], {self.input_name: arr})[0], dtype=np.float32)
+
+    def _select_from_logits(self, logits: Any, mask: Any, deterministic: Optional[bool] = None) -> int:
+        import numpy as np  # type: ignore
+
+        mask_b = np.asarray(mask, dtype=bool)
+        if mask_b.ndim != 1 or not mask_b.any():
+            return 0
+        det = self.deterministic if deterministic is None else bool(deterministic)
+        masked = np.where(mask_b, np.asarray(logits, dtype=np.float32), -1e9)
+        if det:
+            return int(np.argmax(masked))
+        scaled = masked / self.temperature
+        shifted = scaled - float(np.max(scaled))
+        exps = np.where(mask_b, np.exp(np.clip(shifted, -50.0, 0.0)), 0.0)
+        denom = float(np.sum(exps))
+        if denom <= 0.0 or not math.isfinite(denom):
+            return int(np.argmax(masked))
+        probs = exps / denom
+        return int(self.rng.choice(len(probs), p=probs))
+
+    def predict_action(self, obs_vec: Any, mask_vec: Any, deterministic: Optional[bool] = None) -> int:
+        logits = self.predict_logits(obs_vec)[0]
+        return self._select_from_logits(logits, mask_vec, deterministic=deterministic)
+
+    def predict_actions_batch(
+        self,
+        obs_batch: Any,
+        mask_batch: Any,
+        deterministic: Optional[bool] = None,
+    ) -> List[int]:
+        import numpy as np  # type: ignore
+
+        obs_arr = np.asarray(obs_batch, dtype=np.float32)
+        if obs_arr.ndim == 1:
+            obs_arr = obs_arr[None, :]
+        if obs_arr.shape[0] == 0:
+            return []
+        logits_batch = self.predict_logits(obs_arr)
+        masks_arr = np.asarray(mask_batch, dtype=bool)
+        return [
+            self._select_from_logits(logits_batch[i], masks_arr[i], deterministic=deterministic)
+            for i in range(int(obs_arr.shape[0]))
+        ]
+
 def recommend_action(
     raw_obs: Dict[str, Any],
     config: MCGGConfig,
@@ -1414,8 +1546,8 @@ def recommend_action(
                     commander_synergy_priors=priors,
                 )
                 backend = "onnxruntime_lookahead" if (lookahead_k > 1 or synergy_prior_weight > 0.0) else "onnxruntime"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("local_infer_runner suppressed error: %s", exc)
 
     # 2. Fall back to MaskablePPO / PPO .zip checkpoint if ONNX wasn't used
     if backend == "heuristic_fallback" and model_path is not None and model_path.exists():
@@ -1454,8 +1586,8 @@ def recommend_action(
                         chosen_action = candidate
                         top_actions = [(chosen_action, 1.0)]
                         backend = "ppo_checkpoint"
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("local_infer_runner suppressed error: %s", exc)
 
     if backend == "heuristic_fallback":
         # Populate up to 3 legal entries for consistent schema
@@ -1692,6 +1824,24 @@ def main() -> None:
     parser.add_argument("--model", type=str, default=None, help="Optional PPO .zip path.")
     parser.add_argument("--onnx", type=str, default=None, help="Optional ONNX model path.")
     parser.add_argument(
+        "--prefer-best-model",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="When --onnx is omitted, prefer checkpoints/best/ppo_mcgg_best.onnx over checkpoints/ppo_mcgg.onnx (default: True).",
+    )
+    parser.add_argument(
+        "--self-play-max-prep-steps",
+        type=int,
+        default=None,
+        help="Optional in-memory override for lobby_bots.self_play_max_prep_steps (never modifies config on disk).",
+    )
+    parser.add_argument(
+        "--bot-reroll-budget",
+        type=int,
+        default=None,
+        help="Optional in-memory override for lobby_bots.bot_reroll_budget_per_round (never modifies config on disk).",
+    )
+    parser.add_argument(
         "--lookahead-k",
         type=int,
         default=1,
@@ -1754,8 +1904,8 @@ def main() -> None:
         "--obs-schema-version",
         type=str,
         default=None,
-        choices=["2.6.3", "3.0.0"],
-        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
+        choices=["3.0.0"],
+        help="Canonical observation schema version ('3.0.0'->1759); non-1759 ONNX models fail fast.",
     )
     parser.add_argument(
         "--output-json",
@@ -1767,19 +1917,25 @@ def main() -> None:
 
     root = resolve_project_root(args.project_root)
     config = load_config(root / "configs" / "mcgg_config.json")
-    if args.obs_schema_version is not None:
-        config.raw["obs_schema_version"] = str(args.obs_schema_version)
     model_path = Path(args.model) if args.model else (root / "checkpoints" / "ppo_mcgg.zip")
-    if args.onnx:
-        onnx_path = Path(args.onnx)
-    else:
-        default_onnx = root / "checkpoints" / "ppo_mcgg.onnx"
-        best_onnx = root / "checkpoints" / "best" / "ppo_mcgg_best.onnx"
-        onnx_path = default_onnx if default_onnx.exists() else (best_onnx if best_onnx.exists() else default_onnx)
-    if args.obs_schema_version is None and onnx_path.exists():
-        from src.state_schema import resolve_obs_schema_for_onnx
+    from src.rl_utils import resolve_default_onnx_path
 
-        resolve_obs_schema_for_onnx(onnx_path, config)
+    onnx_path = resolve_default_onnx_path(
+        root,
+        explicit_onnx=args.onnx,
+        prefer_best=bool(args.prefer_best_model),
+    )
+    if args.self_play_max_prep_steps is not None:
+        config.raw.setdefault("lobby_bots", {})["self_play_max_prep_steps"] = int(args.self_play_max_prep_steps)
+    if args.bot_reroll_budget is not None:
+        config.raw.setdefault("lobby_bots", {})["bot_reroll_budget_per_round"] = int(args.bot_reroll_budget)
+    from src.visual_db import detect_onnx_obs_schema
+
+    detect_onnx_obs_schema(
+        onnx_path if onnx_path.exists() else None,
+        config=config,
+        explicit_version=args.obs_schema_version,
+    )
     from src.rl_utils import resolve_commander_pool
     from src.state_schema import get_observation_size
 

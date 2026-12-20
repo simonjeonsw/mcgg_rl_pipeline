@@ -9,11 +9,15 @@ Strict Safety Policy:
 from __future__ import annotations
 
 import ctypes
+import logging
+
+logger = logging.getLogger(__name__)
 import difflib
 import json
 import re
 import time
 from dataclasses import dataclass, field
+from collections import Counter, deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -30,6 +34,18 @@ from src.cv_stub_and_guard import (
     parse_cv_observation_stub,
 )
 from src.state_schema import GameState, can_buy_and_merge, get_merge_count_for_unit
+from src.visual_db import (
+    CardVisualDB,
+    DigitTemplateDB,
+    DualRapidOCRAdapter,
+    ROIChangeCache,
+    StageLatencyProfiler,
+    SynergyIconDB,
+    build_hero_lookup_by_cost_synergies,
+    classify_screen_mode_fast,
+    load_visual_db_config,
+    resolve_hero_by_cost_and_synergies,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -114,8 +130,8 @@ class MCGGScreenCapturer:
         if self._mss is not None:
             try:
                 self._mss.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("cv_adapter suppressed error: %s", exc)
             self._mss = None
 
 
@@ -205,12 +221,46 @@ class MCGGCVAdapter:
         self.color_cfg: Dict[str, Any] = self.roi_cfg["color_detectors"]
         self.star_cfg: Dict[str, Any] = self.roi_cfg.get("star_detection", {})
 
+        self.visual_cfg: Dict[str, Any] = load_visual_db_config(self.project_root)
+        ocr_cfg = self.visual_cfg.get("ocr", {})
+        self.ocr_threads = max(1, int(ocr_cfg.get("ocr_threads", 2)))
+        self.ocr_use_cls = bool(ocr_cfg.get("use_cls", False))
+        self._dual_ocr = DualRapidOCRAdapter(
+            use_cls=self.ocr_use_cls,
+            ocr_threads=self.ocr_threads,
+            preferred=ocr_cfg.get("preferred_backends", ["rapidocr", "rapidocr_onnxruntime"]),
+        )
+        cache_cfg = self.visual_cfg.get("roi_change_cache", {})
+        self.roi_cache = ROIChangeCache(
+            diff_threshold=float(cache_cfg.get("diff_threshold", 3.5)),
+            max_cache_age_ms=float(cache_cfg.get("max_cache_age_ms", 1200.0)),
+            thumb_size=(int(cache_cfg.get("thumb_width", 64)), int(cache_cfg.get("thumb_height", 32))),
+        )
+        self.profiler = StageLatencyProfiler()
+        vpaths = self.visual_cfg.get("paths", {})
+        self.synergy_icon_db = SynergyIconDB(
+            [s.id for s in self.config.synergies],
+            visual_cfg=self.visual_cfg,
+            icon_dir=self.project_root / str(vpaths.get("synergy_icons_dir", "assets/synergy_icons")),
+        )
+        self.card_visual_db = CardVisualDB(
+            db_dir=self.project_root / str(vpaths.get("card_artwork_db_dir", "assets/card_visual_db")),
+            visual_cfg=self.visual_cfg,
+        )
+        dt_cfg = self.visual_cfg.get("digit_templates", {})
+        self.digit_db = DigitTemplateDB(
+            templates_dir=self.project_root / str(vpaths.get("digit_templates_dir", "assets/digit_templates")),
+            match_threshold=float(dt_cfg.get("match_threshold", 0.72)),
+        )
+        self._prev_board_units: Dict[str, int] = {}
+
         self._ocr = None
         self.templates: Dict[str, np.ndarray] = {}
         self._scaled_template_cache: Dict[int, Dict[str, np.ndarray]] = {}
         self._load_synergy_templates()
 
-        # Build hero lookup maps from mcgg_config.json
+        # Build hero lookup maps from mcgg_config.json (v2.8.2c: exact (cost, frozenset(synergies)) index)
+        self._cost_syns_to_hero: Dict[Tuple[int, frozenset], List[str]] = build_hero_lookup_by_cost_synergies(self.config)
         self._syns_to_hero: Dict[frozenset[str], str] = {}
         self._hero_syns: Dict[str, frozenset[str]] = {}
         for u in self.config.units:
@@ -285,8 +335,8 @@ class MCGGCVAdapter:
                         nn = re.sub(r"[^a-z0-9]+", "", name.lower())
                         desc_by_rarity_norm[(rar, nn)] = eff
                         desc_by_norm.setdefault(nn, eff)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("cv_adapter suppressed error: %s", exc)
 
         cfg_catalog = self.config.raw.get("card_catalog", [])
         if isinstance(cfg_catalog, list) and cfg_catalog:
@@ -341,8 +391,8 @@ class MCGGCVAdapter:
                                 "exclude_commander_id": "",
                             }
                         )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("cv_adapter suppressed error: %s", exc)
 
     def _normalize_card_archetype(self, parsed_type: str, effect_text: str) -> str:
         valid = set(self.config.raw.get("card_effect_archetypes", {}).keys())
@@ -379,8 +429,8 @@ class MCGGCVAdapter:
                             "effect": eff.lower(),
                         }
                     )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("cv_adapter suppressed error: %s", exc)
 
     def map_item_text_to_archetype(self, name_text: str, desc_text: str) -> Tuple[str, str, float]:
         """Match OCR'd item name + stats to (matched_item_name, item_archetype_id, match_ratio)."""
@@ -1409,9 +1459,10 @@ class LiveGameTracker:
         self.config = config
         self.roi_cfg = roi_cfg or {}
         self.commander_id: str = ""
-        self.reset()
+        self.emblem_id: str = ""
+        self.reset(preserve_selection=True)
 
-    def reset(self) -> None:
+    def reset(self, preserve_selection: bool = True) -> None:
         self.round_num: int = 1
         self.stage_round_label: str = "I-1"
         self.hp: int = int(self.config.board["starting_hp"])
@@ -1432,13 +1483,51 @@ class LiveGameTracker:
         self.card_offer_ids: List[Optional[str]] = []
         self.card_offer_confidences: List[float] = []
         self.current_card_rarity: str = "blue"
-        self.emblem_id: str = ""
+        if not preserve_selection:
+            self.commander_id = ""
+            self.emblem_id = ""
+        else:
+            self.commander_id = str(getattr(self, "commander_id", "") or "")
+            self.emblem_id = str(getattr(self, "emblem_id", "") or "")
         self.card_rerolls_left: int = 0
         self.equipment_choices: List[Dict[str, Any]] = []
         self.last_screen_mode: str = "WAITING"
         self.commander_skill_ready_hint: bool = False
         self._empty_bench_streak: int = 0
         self._empty_board_streak: int = 0
+        ts_cfg = self.roi_cfg.get("temporal_smoothing", {})
+        self._ts_enabled: bool = bool(ts_cfg.get("enabled", True))
+        self._ts_scalar_win: int = max(1, int(ts_cfg.get("scalar_window_frames", 3)))
+        self._ts_card_confirm: int = max(1, int(ts_cfg.get("card_confirm_frames", 2)))
+        self._gold_win: Any = deque(maxlen=self._ts_scalar_win)
+        self._hp_win: Any = deque(maxlen=self._ts_scalar_win)
+        self._level_win: Any = deque(maxlen=self._ts_scalar_win)
+        self._round_win: Any = deque(maxlen=self._ts_scalar_win)
+        self._card_id_history: Any = deque(maxlen=self._ts_card_confirm)
+        self._confirmed_card_offer_ids: List[Optional[str]] = []
+
+    def _flush_scalar_windows(self) -> None:
+        self._gold_win.clear()
+        self._hp_win.clear()
+        self._level_win.clear()
+        self._round_win.clear()
+
+    @staticmethod
+    def _window_median_int(win: Any) -> int:
+        vals = sorted(int(v) for v in win)
+        mid = len(vals) // 2
+        return vals[mid]
+
+    @staticmethod
+    def _window_majority_int(win: Any) -> int:
+        vals = [int(v) for v in win]
+        counts = Counter(vals)
+        max_c = max(counts.values())
+        # Break ties in favor of the most recent reading so real transitions aren't delayed
+        for v in reversed(vals):
+            if counts[v] == max_c:
+                return v
+        return vals[-1]
 
     def update(self, parsed: FrameParseResult) -> Dict[str, Any]:
         """Merge a new FrameParseResult without letting occluded panels wipe valid state."""
@@ -1446,23 +1535,45 @@ class LiveGameTracker:
         if parsed.screen_mode in ("PREP", "COMBAT", "SHOP_OPEN"):
             self.commander_skill_ready_hint = bool(parsed.commander_skill_ready_hint)
 
+        round_advanced = False
         if parsed.round_num is not None:
-            if parsed.round_num > self.round_num:
-                # New round auto-refreshes shop in MCGG; clear stale previous-round shop offers
+            if self._ts_enabled and self._ts_scalar_win > 1:
+                self._round_win.append(int(parsed.round_num))
+                eff_round = self._window_majority_int(self._round_win)
+            else:
+                eff_round = int(parsed.round_num)
+            if eff_round > self.round_num:
+                # New round auto-refreshes shop in MCGG; clear stale shop offers & flush scalar windows
                 self.shop = [None] * int(self.config.economy["shop_slots"])
                 self.last_shop_slots = []
-            self.round_num = parsed.round_num
+                self._flush_scalar_windows()
+                self._round_win.append(eff_round)
+                round_advanced = True
+            self.round_num = eff_round
         if parsed.stage_round_label is not None:
             self.stage_round_label = parsed.stage_round_label
         if parsed.gold is not None:
-            self.gold = parsed.gold
+            if self._ts_enabled and self._ts_scalar_win > 1:
+                self._gold_win.append(int(parsed.gold))
+                self.gold = self._window_median_int(self._gold_win)
+            else:
+                self.gold = parsed.gold
         if parsed.level is not None:
-            self.level = parsed.level
+            if self._ts_enabled and self._ts_scalar_win > 1:
+                self._level_win.append(int(parsed.level))
+                self.level = self._window_majority_int(self._level_win)
+            else:
+                self.level = parsed.level
             # Approximate baseline XP from level threshold
             thresholds = self.config.economy.get("level_xp_thresholds", {})
             self.xp = max(self.xp, int(thresholds.get(str(self.level), 0)))
         if parsed.self_hp is not None:
-            self.hp = parsed.self_hp
+            if self._ts_enabled and self._ts_scalar_win > 1:
+                self._hp_win.append(int(parsed.self_hp))
+                self.hp = self._window_median_int(self._hp_win)
+            else:
+                self.hp = parsed.self_hp
+        _ = round_advanced
         if parsed.alive_bots_count is not None:
             self.alive_bots_count = parsed.alive_bots_count
 
@@ -1470,7 +1581,22 @@ class LiveGameTracker:
             self.card_phase_active = True
             self.card_offers = list(parsed.card_archetypes[:2])
             self.card_titles = list(parsed.card_titles[:2])
-            self.card_offer_ids = list(parsed.card_offer_ids[:2])
+            raw_ids = tuple(parsed.card_offer_ids[:2])
+            if self._ts_enabled and self._ts_card_confirm > 1:
+                self._card_id_history.append(raw_ids)
+                if (
+                    len(self._card_id_history) >= self._ts_card_confirm
+                    and all(h == raw_ids for h in self._card_id_history)
+                ):
+                    self._confirmed_card_offer_ids = list(raw_ids)
+                self.card_offer_ids = (
+                    list(self._confirmed_card_offer_ids)
+                    if self._confirmed_card_offer_ids
+                    else list(raw_ids)
+                )
+            else:
+                self._confirmed_card_offer_ids = list(raw_ids)
+                self.card_offer_ids = list(raw_ids)
             self.card_offer_confidences = [float(x) for x in parsed.card_offer_confidences[:2]]
             self.card_rerolls_left = parsed.card_rerolls_left
         else:
@@ -1480,6 +1606,8 @@ class LiveGameTracker:
             self.card_offer_ids = []
             self.card_offer_confidences = []
             self.card_rerolls_left = 0
+            self._card_id_history.clear()
+            self._confirmed_card_offer_ids = []
 
         self.equipment_choices = list(parsed.equipment_choices) if parsed.screen_mode == "PREP" else []
 
@@ -1731,3 +1859,94 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# --- MCGG v2.8.2c Image-First Visual DB Helpers & Temporal Guards ---
+def apply_v282c_temporal_guards(
+    prev_state: Dict[str, Any],
+    parsed_mode: str,
+    raw_hp: Optional[int],
+    raw_gold: Optional[int],
+    raw_round: Optional[int],
+    gold_zero_streak: int = 0,
+) -> Tuple[Dict[str, Any], int]:
+    """Apply v2.8.2c temporal state guards:
+    - Freeze HP during SHOP_OPEN and GOGO_CARD_SELECT.
+    - Freeze ALL state (hp, gold, round_num) during GO_GO_BOX.
+    - Monotonic round guard (never regress round backward).
+    - Single-frame GOLD=0 glow-flash guard.
+    """
+    mode = str(parsed_mode or "").upper()
+    prev_hp = prev_state.get("hp", 100)
+    prev_gold = prev_state.get("gold", 0)
+    prev_round = prev_state.get("round_num", 1)
+
+    if mode == "GO_GO_BOX":
+        return {"hp": prev_hp, "gold": prev_gold, "round_num": prev_round, "frozen": "all"}, gold_zero_streak
+
+    hp = prev_hp
+    if mode not in ("SHOP_OPEN", "GOGO_CARD_SELECT") and raw_hp is not None:
+        hp = int(raw_hp)
+
+    new_streak = gold_zero_streak
+    gold = prev_gold
+    if raw_gold is not None:
+        if int(raw_gold) == 0 and int(prev_gold) > 0:
+            new_streak += 1
+            if new_streak < 2:
+                gold = int(prev_gold)
+            else:
+                gold = 0
+        else:
+            new_streak = 0
+            gold = int(raw_gold)
+
+    round_num = prev_round
+    if raw_round is not None:
+        round_num = max(int(prev_round), int(raw_round))
+
+    frozen = "hp" if mode in ("SHOP_OPEN", "GOGO_CARD_SELECT") else "none"
+    return {"hp": hp, "gold": gold, "round_num": round_num, "frozen": frozen}, new_streak
+
+
+def _attach_v282c_adapter_methods() -> None:
+    def classify_mode_fast(self: MCGGCVAdapter, client_bgr: np.ndarray) -> str:
+        return classify_screen_mode_fast(client_bgr, visual_cfg=self.visual_cfg)
+
+    def lookup_hero_by_cost_synergies(self: MCGGCVAdapter, cost: int, synergies: List[str]) -> Optional[str]:
+        return resolve_hero_by_cost_and_synergies(self._cost_syns_to_hero, cost, synergies)
+
+    def track_purchase_delta(self: MCGGCVAdapter, current_units: Dict[str, int]) -> Dict[str, int]:
+        deltas: Dict[str, int] = {}
+        for uid, cnt in current_units.items():
+            prev = self._prev_board_units.get(uid, 0)
+            if cnt > prev:
+                deltas[uid] = cnt - prev
+        self._prev_board_units = dict(current_units)
+        return deltas
+
+    def recognize_shop_slot_visual(
+        self: MCGGCVAdapter,
+        slot_bgr: np.ndarray,
+        detected_cost: int,
+        icon_crops: List[np.ndarray],
+    ) -> Optional[str]:
+        syns: List[str] = []
+        for ic in icon_crops:
+            sid, _score, _active = self.synergy_icon_db.match_icon(ic, context="shop")
+            if sid and sid not in syns:
+                syns.append(sid)
+        return self.lookup_hero_by_cost_synergies(detected_cost, syns)
+
+    def set_ocr_threads(self: MCGGCVAdapter, threads: int) -> None:
+        self.ocr_threads = max(1, int(threads))
+        self._dual_ocr.ocr_threads = self.ocr_threads
+
+    MCGGCVAdapter.classify_mode_fast = classify_mode_fast  # type: ignore[attr-defined]
+    MCGGCVAdapter.lookup_hero_by_cost_synergies = lookup_hero_by_cost_synergies  # type: ignore[attr-defined]
+    MCGGCVAdapter.track_purchase_delta = track_purchase_delta  # type: ignore[attr-defined]
+    MCGGCVAdapter.recognize_shop_slot_visual = recognize_shop_slot_visual  # type: ignore[attr-defined]
+    MCGGCVAdapter.set_ocr_threads = set_ocr_threads  # type: ignore[attr-defined]
+
+
+_attach_v282c_adapter_methods()

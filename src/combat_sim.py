@@ -1141,6 +1141,8 @@ def resolve_spatial_combat_detailed(
             "player_enemy_kills": 0,
             "opponent_enemy_kills": 0,
             "mechanics_triggered": [],
+        "combat_backend": "python",
+            "combat_backend": "python",
         }
     if not player_board:
         return {
@@ -1157,6 +1159,8 @@ def resolve_spatial_combat_detailed(
             "player_enemy_kills": 0,
             "opponent_enemy_kills": 0,
             "mechanics_triggered": [],
+        "combat_backend": "python",
+            "combat_backend": "python",
         }
     if not opponent_board:
         return {
@@ -1173,6 +1177,8 @@ def resolve_spatial_combat_detailed(
             "player_enemy_kills": 0,
             "opponent_enemy_kills": 0,
             "mechanics_triggered": [],
+        "combat_backend": "python",
+            "combat_backend": "python",
         }
 
     sc_cfg = config.raw.get("spatial_combat", {})
@@ -1262,6 +1268,53 @@ def resolve_spatial_combat_detailed(
                         occupied.discard((target_j.row, target_j.col))
                         team_enemy_kills[t_idx] += 1
                 mechanics_triggered.add("cmd_johnson_charge")
+
+    requested_backend = str(sc_cfg.get("backend", "auto")).strip().lower()
+    has_team_periodic_hooks = (
+        any(rc is not None for rc in team_rain_cfgs)
+        or any(
+            str((cfg_t or {}).get("skill_type", ""))
+            in (
+                "combat_hologram_laser",
+                "combat_love_protection",
+                "passive_mana_shield_pulse",
+                "combat_tiger_pounce",
+                "combat_lunar_longbow",
+                "passive_archer_volley",
+            )
+            for cfg_t in cmd_cfgs
+        )
+    )
+    if requested_backend in ("numba", "auto", "soa_python") and not has_team_periodic_hooks:
+        from src.combat_sim_fast import resolve_spatial_combat_backend, run_spatial_combat_soa
+
+        eff_backend = (
+            "python"
+            if requested_backend == "soa_python"
+            else resolve_spatial_combat_backend(requested_backend, warn_fallback=True)
+        )
+        if eff_backend == "numba" or requested_backend == "soa_python":
+            soa_res = run_spatial_combat_soa(
+                actors=all_actors,
+                max_ticks=max_ticks,
+                dt=dt,
+                max_attacks_per_tick=max_attacks_per_tick,
+                mana_per_atk=mana_per_atk,
+                mana_per_hit_taken=mana_per_hit_taken,
+                skill_mult=skill_mult,
+                def_const=def_const,
+                total_rows=total_rows,
+                cols=cols,
+                base_dmg=base_dmg,
+                rng=rng,
+                backend=eff_backend,
+                collision_detected=collision_detected,
+            )
+            soa_res["player_enemy_kills"] = int(soa_res["player_enemy_kills"]) + int(team_enemy_kills[0])
+            soa_res["opponent_enemy_kills"] = int(soa_res["opponent_enemy_kills"]) + int(team_enemy_kills[1])
+            mechanics_triggered.update(soa_res.get("mechanics_triggered", []))
+            soa_res["mechanics_triggered"] = sorted(mechanics_triggered)
+            return soa_res
 
     in_overtime: bool = False
 
@@ -1861,6 +1914,8 @@ def resolve_spatial_combat_detailed(
             "opponent_total_attacks": e_total_attacks,
             "ticks_elapsed": tick + 1 if max_ticks > 0 else 0,
             "mechanics_triggered": sorted(mechanics_triggered),
+        "combat_backend": "python",
+            "combat_backend": "python",
         }
 
     player_dmg = base_dmg + sum(a.star for a in e_alive if not a.is_summon)
@@ -1881,6 +1936,7 @@ def resolve_spatial_combat_detailed(
         "opponent_total_attacks": e_total_attacks,
         "ticks_elapsed": tick + 1 if max_ticks > 0 else 0,
         "mechanics_triggered": sorted(mechanics_triggered),
+        "combat_backend": "python",
     }
 
 

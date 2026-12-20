@@ -11,6 +11,9 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 import queue
 import threading
 import time
@@ -25,6 +28,8 @@ except ImportError:  # pragma: no cover
 import numpy as np
 
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
+import tempfile
+from src.visual_db import detect_onnx_obs_schema, load_visual_db_config
 from src.cv_adapter import FrameParseResult, LiveGameTracker, MCGGCVAdapter, MCGGScreenCapturer
 from src.cv_stub_and_guard import DEFAULT_SAFETY_POLICY, assert_advisory_only
 from src.live_advisory import enrich_cv_game_state, recommend_action_for_state
@@ -90,10 +95,24 @@ def load_validated_onnx_session(onnx_path: Path, config: MCGGConfig) -> Tuple[Op
         exp_act = get_action_space_size(config)
         in_dim = in_shape[-1] if isinstance(in_shape, list) and len(in_shape) >= 2 else None
         out_dim = out_shape[-1] if isinstance(out_shape, list) and len(out_shape) >= 2 else None
+        explicit_ver = getattr(config, "explicit_obs_schema_version", None)
+        det = (
+            detect_onnx_obs_schema(
+                onnx_path,
+                config=config,
+                explicit_version=explicit_ver,
+                known_in_dim=in_dim,
+                known_out_dim=out_dim,
+            )
+            if in_dim is not None
+            else None
+        )
         resolve_obs_schema_for_onnx(onnx_path, config, onnx_session=sess)
         exp_obs = get_observation_size(config)
         if in_dim != exp_obs or out_dim != exp_act:
             return None, f"HEURISTIC (ONNX mismatch {in_dim}->{out_dim} != {exp_obs}->{exp_act})"
+        if det is not None:
+            return sess, det["hud_badge"]
         return sess, f"ONNX v{config.obs_schema_version}"
     except Exception as exc:
         return None, f"HEURISTIC ({exc.__class__.__name__})"
@@ -170,7 +189,7 @@ def run_headless_image(
             }
             for sl in tracker.last_shop_slots
         ],
-        "bench_count": sum(1 for b in raw_obs["bench"] if b is not None),
+        "bench_count": len(raw_obs["bench"]),
         "board_count": len(raw_obs["board"]),
         "cards": {
             "active": tracker.card_phase_active,
@@ -225,6 +244,7 @@ class MCGGOverlayApp:
         self.stop_event = threading.Event()
         self.ui_queue: "queue.Queue[Dict[str, Any]]" = queue.Queue(maxsize=4)
         self._last_frame_lock = threading.Lock()
+        self._tracker_lock = threading.Lock()
         self._last_bgr: Optional[np.ndarray] = None
         self._last_parsed: Optional[FrameParseResult] = None
         self._prev_key_down: Dict[int, bool] = {_VK_F7: False, _VK_F8: False, _VK_F9: False, _VK_F10: False}
@@ -235,6 +255,7 @@ class MCGGOverlayApp:
         self._worker_thread.start()
 
     def _build_ui(self, pos_x: int, pos_y: int) -> None:
+        enable_windows_dpi_awareness()
         tk = self.tk
         self.root = tk.Tk()
         self.root.title("MCGG RL Advisor Overlay")
@@ -242,7 +263,9 @@ class MCGGOverlayApp:
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", 0.89)
         self.root.configure(bg="#0F172A")
-        self.root.geometry(f"378x575+{pos_x}+{pos_y}")
+        hud_w = int(getattr(self, "hud_width", 460))
+        max_h = int(self.root.winfo_screenheight() * float(getattr(self, "hud_max_height_ratio", 0.90)))
+        self.root.geometry(f"{hud_w}x{min(680, max(480, max_h))}+{pos_x}+{pos_y}")
 
         # Outer border frame
         outer = tk.Frame(self.root, bg="#1E293B", padx=1, pady=1)
@@ -295,6 +318,24 @@ class MCGGOverlayApp:
         )
         cmd_menu["menu"].config(bg="#1E293B", fg="#E2E8F0", font=("Segoe UI", 8))
         cmd_menu.pack(side="left", padx=(6, 0))
+        tk.Label(cmd_row, text="Emblem:", fg="#94A3B8", bg="#0F172A", font=("Segoe UI", 8, "bold")).pack(side="left", padx=(10, 0))
+        emb_entries = self.config.raw.get("emblem_archetypes", [])
+        self._emblem_label_to_id: Dict[str, str] = {"None": ""}
+        emb_labels: List[str] = ["None"]
+        for e_raw in emb_entries:
+            eid = str(e_raw.get("id", ""))
+            ename = str(e_raw.get("name", eid))
+            if eid:
+                self._emblem_label_to_id[ename] = eid
+                emb_labels.append(ename)
+        self._emblem_var = tk.StringVar(value=emb_labels[0])
+        emb_menu = tk.OptionMenu(cmd_row, self._emblem_var, *emb_labels, command=self._on_emblem_selected)
+        emb_menu.config(
+            bg="#1E293B", fg="#E2E8F0", activebackground="#334155", activeforeground="#FFFFFF",
+            bd=0, highlightthickness=0, font=("Segoe UI", 8), padx=6, pady=1,
+        )
+        emb_menu["menu"].config(bg="#1E293B", fg="#E2E8F0", font=("Segoe UI", 8))
+        emb_menu.pack(side="left", padx=(6, 0))
 
         # Commander empirical Top-3 synergy bar (loaded from checkpoints/synergy_experiment.json if present)
         self.cmd_syn_lbl = tk.Label(
@@ -510,9 +551,24 @@ class MCGGOverlayApp:
 
     def _on_commander_selected(self, label: str) -> None:
         cid = self._cmd_label_to_id.get(label, "")
-        self.tracker.commander_id = cid
+        lock = getattr(self, "_tracker_lock", None)
+        if lock is not None:
+            with lock:
+                self.tracker.commander_id = cid
+        else:
+            self.tracker.commander_id = cid
         self.cmd_syn_lbl.config(text=self._format_commander_top_synergies(cid))
         self.footer_note.config(text=f"Commander set: {label} ({cid or 'none'})")
+
+    def _on_emblem_selected(self, label: str) -> None:
+        eid = self._emblem_label_to_id.get(label, "")
+        lock = getattr(self, "_tracker_lock", None)
+        if lock is not None:
+            with lock:
+                self.tracker.emblem_id = eid
+        else:
+            self.tracker.emblem_id = eid
+        self.footer_note.config(text=f"Emblem set: {label} ({eid or 'none'})")
 
     def _start_drag(self, event: Any) -> None:
         if not self.click_through:
@@ -535,8 +591,8 @@ class MCGGOverlayApp:
             else:
                 style = (style | _WS_EX_LAYERED) & ~_WS_EX_TRANSPARENT
             ctypes.windll.user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, style)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Overlay non-fatal error: %s", exc)
 
     def toggle_click_through(self) -> None:
         self.click_through = not self.click_through
@@ -557,7 +613,8 @@ class MCGGOverlayApp:
         )
 
     def reset_match(self) -> None:
-        self.tracker.reset()
+        with self._tracker_lock:
+            self.tracker.reset(preserve_selection=True)
         self.footer_note.config(text="Match tracker reset for new game.")
 
     def save_debug_snapshot(self) -> None:
@@ -567,15 +624,32 @@ class MCGGOverlayApp:
         if bgr is None or parsed is None:
             self.footer_note.config(text="No captured frame yet to snapshot.")
             return
-        snap_dir = self.project_root / "debug_snapshots"
-        snap_dir.mkdir(parents=True, exist_ok=True)
+        import tempfile as _tempfile
+
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        out_path = snap_dir / f"snap_{ts}_{parsed.screen_mode}.png"
+        fname = f"snap_{ts}_{parsed.screen_mode}.png"
         vis = self.adapter.draw_debug_overlay(bgr, parsed)
         ok, buf = cv2.imencode(".png", vis)
-        if ok:
-            out_path.write_bytes(buf.tobytes())
-            self.footer_note.config(text=f"Saved debug snapshot: {out_path.name}")
+        if not ok:
+            self.footer_note.config(text="Failed to encode debug snapshot PNG.")
+            return
+        raw_png = buf.tobytes()
+        primary_dir = self.project_root / "debug_snapshots"
+        fallback_dir = Path(_tempfile.gettempdir()) / "mcgg_debug_snapshots"
+        saved_path: Optional[Path] = None
+        for target_dir in (primary_dir, fallback_dir):
+            try:
+                target_dir.mkdir(parents=True, exist_ok=True)
+                out_path = target_dir / fname
+                out_path.write_bytes(raw_png)
+                saved_path = out_path
+                break
+            except OSError as snap_exc:
+                logger.warning("Debug snapshot write failed in %s: %s", target_dir, snap_exc)
+        if saved_path is not None:
+            self.footer_note.config(text=f"Saved debug snapshot: {saved_path}")
+        else:
+            self.footer_note.config(text="Failed to save debug snapshot (primary & temp dirs unavailable).")
 
     def _poll_global_hotkeys(self) -> None:
         if not hasattr(ctypes, "windll"):
@@ -617,7 +691,26 @@ class MCGGOverlayApp:
 
             try:
                 parsed = self.adapter.parse_frame(bgr)
-                raw_obs = self.tracker.update(parsed)
+                with self._tracker_lock:
+                    raw_obs = self.tracker.update(parsed)
+                    tracker_snap = {
+                        "commander_id": self.tracker.commander_id,
+                        "stage_round_label": self.tracker.stage_round_label,
+                        "round_num": self.tracker.round_num,
+                        "hp": self.tracker.hp,
+                        "gold": self.tracker.gold,
+                        "level": self.tracker.level,
+                        "alive_bots_count": self.tracker.alive_bots_count,
+                        "commander_skill_ready_hint": bool(self.tracker.commander_skill_ready_hint),
+                        "card_phase_active": bool(self.tracker.card_phase_active),
+                        "card_titles": list(self.tracker.card_titles),
+                        "card_offers": list(self.tracker.card_offers),
+                        "card_rerolls_left": self.tracker.card_rerolls_left,
+                        "last_shop_slots": [
+                            (sl.slot_index + 1, sl.unit_name, sl.cost, sl.pool_remaining, sl.pool_total, sl.alert)
+                            for sl in self.tracker.last_shop_slots
+                        ],
+                    }
                 cv_conf = compute_frame_cv_confidence(parsed)
                 low_cv_conf = cv_conf < self.cv_confidence_threshold
                 state_now, enrich_meta = enrich_cv_game_state(
@@ -646,7 +739,7 @@ class MCGGOverlayApp:
                     state_now.bench,
                     self.config,
                     meta_comps=self.meta_comps,
-                    commander_id=self.tracker.commander_id,
+                    commander_id=tracker_snap["commander_id"],
                     top_k=2,
                 )
 
@@ -658,24 +751,21 @@ class MCGGOverlayApp:
                     "low_cv_conf": low_cv_conf,
                     "low_card_ocr": low_card_ocr,
                     "card_offer_ids": list(enrich_meta.get("card_offer_ids_resolved", [])),
-                    "stage_round": self.tracker.stage_round_label,
-                    "round_num": self.tracker.round_num,
-                    "hp": self.tracker.hp,
-                    "gold": self.tracker.gold,
-                    "level": self.tracker.level,
-                    "alive_total": self.tracker.alive_bots_count + (1 if self.tracker.hp > 0 else 0),
+                    "stage_round": tracker_snap["stage_round_label"],
+                    "round_num": tracker_snap["round_num"],
+                    "hp": tracker_snap["hp"],
+                    "gold": tracker_snap["gold"],
+                    "level": tracker_snap["level"],
+                    "alive_total": tracker_snap["alive_bots_count"] + (1 if tracker_snap["hp"] > 0 else 0),
                     "top_3": rec.get("top_3_recommendations", []),
                     "equipment_rec": eq_rec,
                     "equipment_choices": list(parsed.equipment_choices),
-                    "commander_skill_ready": bool(self.tracker.commander_skill_ready_hint),
-                    "card_active": self.tracker.card_phase_active,
-                    "card_titles": list(self.tracker.card_titles),
-                    "card_offers": list(self.tracker.card_offers),
-                    "card_rerolls": self.tracker.card_rerolls_left,
-                    "shop_slots": [
-                        (sl.slot_index + 1, sl.unit_name, sl.cost, sl.pool_remaining, sl.pool_total, sl.alert)
-                        for sl in self.tracker.last_shop_slots
-                    ],
+                    "commander_skill_ready": tracker_snap["commander_skill_ready_hint"],
+                    "card_active": tracker_snap["card_phase_active"],
+                    "card_titles": tracker_snap["card_titles"],
+                    "card_offers": tracker_snap["card_offers"],
+                    "card_rerolls": tracker_snap["card_rerolls_left"],
+                    "shop_slots": tracker_snap["last_shop_slots"],
                     "board_names": [
                         f"{self.config.unit_by_id[u.unit_id].name}({u.star}★)"
                         for u in state_now.board
@@ -700,8 +790,8 @@ class MCGGOverlayApp:
             while self.ui_queue.full():
                 self.ui_queue.get_nowait()
             self.ui_queue.put_nowait(payload)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Overlay non-fatal error: %s", exc)
 
     def _ui_tick(self) -> None:
         if self.stop_event.is_set():
@@ -827,8 +917,8 @@ class MCGGOverlayApp:
         self.capturer.close()
         try:
             self.root.destroy()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Overlay non-fatal error: %s", exc)
 
     def run(self) -> None:
         try:
@@ -842,25 +932,37 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="MCGG Advisory-Only Real-Time HUD Overlay.")
     parser.add_argument("--project-root", type=str, default=None)
     parser.add_argument("--onnx", type=str, default=None, help="Optional path to v2 ppo_mcgg.onnx.")
+    parser.add_argument(
+        "--prefer-best-model",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="When --onnx is omitted, prefer checkpoints/best/ppo_mcgg_best.onnx over checkpoints/ppo_mcgg.onnx (default: True).",
+    )
+    parser.add_argument("--obs-schema-version", type=str, default=None, choices=["3.0.0", "3.0.0"])
+    parser.add_argument("--ocr-threads", type=int, default=2)
+    parser.add_argument("--lookahead-skip-prob", type=float, default=0.85)
+    parser.add_argument("--hud-width", type=int, default=460)
+    parser.add_argument("--hud-font-scale", type=float, default=1.0)
+    parser.add_argument("--hud-max-height-ratio", type=float, default=0.90)
+    parser.add_argument("--snapshot-fresh-capture", action="store_true", default=True)
     parser.add_argument("--interval-ms", type=int, default=350, help="Screen capture polling interval in ms.")
     parser.add_argument("--x", type=int, default=16, help="Initial overlay X position.")
     parser.add_argument("--y", type=int, default=60, help="Initial overlay Y position.")
     parser.add_argument("--image", type=str, default=None, help="Open HUD previewing a static screenshot.")
     parser.add_argument("--headless-image", type=str, default=None, help="Run headless CV+Advisor on image and print JSON.")
     parser.add_argument("--cv-confidence-threshold", type=float, default=0.55, help="Minimum CV confidence before bypassing 1-step lookahead and showing [LOW CV CONF].")
-    parser.add_argument(
-        "--obs-schema-version",
-        type=str,
-        default=None,
-        choices=["2.6.3", "3.0.0"],
-        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
-    )
     args = parser.parse_args()
 
     from src.rl_utils import resolve_commander_pool
 
+    from src.rl_utils import resolve_default_onnx_path
+
     root = resolve_project_root(args.project_root)
-    onnx_path = Path(args.onnx) if args.onnx else None
+    onnx_path = resolve_default_onnx_path(
+        root,
+        explicit_onnx=args.onnx,
+        prefer_best=bool(args.prefer_best_model),
+    )
     cfg_preview = load_config(root / "configs" / "mcgg_config.json")
     if args.obs_schema_version is not None:
         cfg_preview.raw["obs_schema_version"] = str(args.obs_schema_version)
@@ -895,3 +997,93 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# --- MCGG v2.8.2c Responsive DPI-Safe HUD & Fresh Snapshot Helpers ---
+def enable_windows_dpi_awareness() -> bool:
+    """Enable Windows Per-Monitor DPI awareness BEFORE tk.Tk() initialization."""
+    if not hasattr(ctypes, "windll"):
+        return False
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        return True
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+            return True
+        except Exception:
+            return False
+
+
+def format_v282c_status_lines(
+    mode: str,
+    round_num: int,
+    hp: int,
+    gold: int,
+    onnx_badge: str,
+    active_syns: Optional[List[str]] = None,
+    inactive_syns: Optional[List[str]] = None,
+) -> Tuple[str, str]:
+    """Build compact 2-line HUD status bar separating match state and active/inactive synergies."""
+    m_lbl = "IDLE / MATCH ENDED" if str(mode).upper() in ("IDLE", "POST_MATCH") else str(mode).upper()
+    line1 = f"{onnx_badge}  {m_lbl}  |  R{round_num}  HP {hp}  G {gold}"
+    act = ",".join(active_syns[:4]) if active_syns else "-"
+    ina = ",".join(inactive_syns[:3]) if inactive_syns else "-"
+    line2 = f"Active: {act}  |  Inactive: {ina}"
+    return line1, line2
+
+
+def should_skip_lookahead(skip_prob: float, rng_val: float) -> bool:
+    """Lookahead skip gate (default --lookahead-skip-prob 0.85)."""
+    p = max(0.0, min(1.0, float(skip_prob)))
+    return float(rng_val) < p
+
+
+def write_fresh_debug_snapshot(
+    project_root: Path,
+    raw_bgr: np.ndarray,
+    annotated_bgr: np.ndarray,
+    meta: Dict[str, Any],
+    primary_dir: Optional[Path] = None,
+    fallback_dir: Optional[Path] = None,
+) -> Dict[str, str]:
+    """Save annotated PNG + _raw.png + _meta.json, falling back to temp dir on PermissionError/FileNotFoundError."""
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    mode = str(meta.get("screen_mode", "UNKNOWN"))
+    stem = f"snap_{ts}_{mode}"
+    target_dir = primary_dir if primary_dir is not None else (project_root / "debug_snapshots")
+    fb_dir = fallback_dir if fallback_dir is not None else (Path(tempfile.gettempdir()) / "mcgg_debug_snapshots")
+
+    used_fallback = False
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        test_probe = target_dir / f".write_test_{ts}"
+        test_probe.write_bytes(b"ok")
+        test_probe.unlink(missing_ok=True)
+        out_dir = target_dir
+    except (PermissionError, FileNotFoundError, OSError):
+        fb_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = fb_dir
+        used_fallback = True
+
+    ann_path = out_dir / f"{stem}.png"
+    raw_path = out_dir / f"{stem}_raw.png"
+    meta_path = out_dir / f"{stem}_meta.json"
+
+    if cv2 is not None:
+        ok_a, buf_a = cv2.imencode(".png", annotated_bgr)
+        if ok_a:
+            ann_path.write_bytes(buf_a.tobytes())
+        ok_r, buf_r = cv2.imencode(".png", raw_bgr)
+        if ok_r:
+            raw_path.write_bytes(buf_r.tobytes())
+    meta_out = dict(meta)
+    meta_out["used_fallback_dir"] = used_fallback
+    meta_path.write_text(json.dumps(meta_out, indent=2, ensure_ascii=False), encoding="utf-8")
+    return {
+        "dir": str(out_dir),
+        "annotated_png": str(ann_path),
+        "raw_png": str(raw_path),
+        "meta_json": str(meta_path),
+        "used_fallback": str(used_fallback),
+    }

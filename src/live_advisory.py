@@ -6,7 +6,7 @@ Sits cleanly outside the immutable `src/cv_stub_and_guard.py`:
   2. Enriches the parsed `GameState` with validated real `card_catalog` IDs (from
      `raw_obs["card_offer_ids"]`), inferred `current_card_rarity`, and `emblem_id`
      so `v3.0.0` (`obs_n=1759`) receives true 12-dim card offer features and 7-dim
-     emblem features while `v2.6.3` (`obs_n=1712`) remains 100% compatible.
+     emblem features under canonical `v3.0.0` (`obs_n=1759`, 37 commanders).
   3. Flags `low_card_ocr` whenever a card-selection screen has missing, ambiguous,
      or low-confidence card IDs — never inventing a false ID and bypassing 1-step
      lookahead safely.
@@ -202,8 +202,8 @@ def recommend_action_for_state(
                     if (eff_lookahead_k > 1 or synergy_prior_weight > 0.0)
                     else "onnxruntime"
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("live_advisory suppressed error: %s", exc)
 
     if backend == "heuristic_fallback":
         others = [i for i, m in enumerate(mask) if m == 1 and i != chosen_action][:2]

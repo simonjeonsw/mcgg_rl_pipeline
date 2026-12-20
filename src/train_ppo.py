@@ -18,7 +18,11 @@ from __future__ import annotations
 import argparse
 import copy
 import inspect
+from collections import deque
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 import math
 import os
 import re
@@ -33,6 +37,8 @@ os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 from src.config_loader import MCGGConfig, load_config, resolve_project_root
 from src.rl_utils import (
     SUPPORTED_OBS_SCHEMAS,
+    SelfPlayLeagueManager,
+    _atomic_copy_file,
     _arbitrate_final_best,
     _build_lr_schedule,
     _check_bc_quality_gate,
@@ -86,6 +92,7 @@ try:
             tail_offset: int = 1601,
             tail_dim: int = 90,
             slot_hidden: int = 64,
+            slot_proj_dims: Optional[Dict[str, int]] = None,
             use_layer_norm: bool = True,
             mask_empty_slots: bool = True,
         ) -> None:
@@ -116,14 +123,18 @@ try:
                 layers.append(nn.ReLU())
                 return nn.Sequential(*layers)
 
+            _proj = slot_proj_dims or {"shop": 16, "bench": 12, "board": 8}
+            self.shop_proj_dim = int(_proj.get("shop", 16))
+            self.bench_proj_dim = int(_proj.get("bench", 12))
+            self.board_proj_dim = int(_proj.get("board", 8))
             self.shop_enc = _make_slot_enc(shop_slot_dim)
-            self.shop_slot_proj = nn.Linear(slot_hidden, 16)
+            self.shop_slot_proj = nn.Linear(slot_hidden, self.shop_proj_dim)
 
             self.bench_enc = _make_slot_enc(bench_slot_dim)
-            self.bench_slot_proj = nn.Linear(slot_hidden, 12)
+            self.bench_slot_proj = nn.Linear(slot_hidden, self.bench_proj_dim)
 
             self.board_enc = _make_slot_enc(board_slot_dim)
-            self.board_slot_proj = nn.Linear(slot_hidden, 8)
+            self.board_slot_proj = nn.Linear(slot_hidden, self.board_proj_dim)
 
             global_in = base_dim + max(0, tail_dim)
             global_layers: List[nn.Module] = [nn.Linear(global_in, 128)]
@@ -133,9 +144,9 @@ try:
             self.global_enc = nn.Sequential(*global_layers)
 
             fused_dim = (
-                (slot_hidden * 2 + shop_slots * 16)
-                + (slot_hidden * 2 + bench_size * 12)
-                + (slot_hidden * 2 + max_board_slots * 8)
+                (slot_hidden * 2 + shop_slots * self.shop_proj_dim)
+                + (slot_hidden * 2 + bench_size * self.bench_proj_dim)
+                + (slot_hidden * 2 + max_board_slots * self.board_proj_dim)
                 + 128
             )
             fusion_layers: List[nn.Module] = [nn.Linear(fused_dim, features_dim)]
@@ -175,9 +186,9 @@ try:
                     s_proj = proj(h)
                 return torch.cat([s_mean, s_max, s_proj.reshape(batch_n, n_slots * proj_dim)], dim=1)
 
-            shop_feat = _encode_slot_group(shop, self.shop_slots, self.shop_slot_dim, self.shop_enc, self.shop_slot_proj, 16)
-            bench_feat = _encode_slot_group(bench, self.bench_size, self.bench_slot_dim, self.bench_enc, self.bench_slot_proj, 12)
-            board_feat = _encode_slot_group(board, self.max_board_slots, self.board_slot_dim, self.board_enc, self.board_slot_proj, 8)
+            shop_feat = _encode_slot_group(shop, self.shop_slots, self.shop_slot_dim, self.shop_enc, self.shop_slot_proj, self.shop_proj_dim)
+            bench_feat = _encode_slot_group(bench, self.bench_size, self.bench_slot_dim, self.bench_enc, self.bench_slot_proj, self.bench_proj_dim)
+            board_feat = _encode_slot_group(board, self.max_board_slots, self.board_slot_dim, self.board_enc, self.board_slot_proj, self.board_proj_dim)
 
             glob_in = torch.cat([base, tail], dim=1) if self.tail_dim > 0 else base
             glob_feat = self.global_enc(glob_in)
@@ -198,291 +209,156 @@ except ImportError:
             self.num_timesteps: int = 0
 
 
-class ActorFreezeWarmupCallback(_SB3BaseCallback):
-    """Freeze actor modules for the first `freeze_steps` of `model.learn()` so the critic calibrates on-policy.
-
-    Freezes `pi_features_extractor`, `mlp_extractor.policy_net`, and `action_net` (`requires_grad=False`)
-    so early PPO `value_loss` updates calibrate `mlp_extractor.value_net` + `value_net` (and any unshared
-    `vf_features_extractor`) without catastrophic forgetting of the BC-pretrained actor, then cleanly restores
-    original `requires_grad` flags once `freeze_steps` have elapsed or when training ends.
-    """
-
-    def __init__(self, freeze_steps: int = 0, verbose: int = 1) -> None:
-        super().__init__(verbose=verbose)
-        self.freeze_steps: int = max(0, int(freeze_steps))
-        self._start_timesteps: int = 0
-        self.is_frozen: bool = False
-        self._saved_grad_flags: List[Tuple[Any, bool]] = []
-        self.unfreeze_count: int = 0
-
-    def _actor_modules(self) -> List[Any]:
-        if self.model is None or getattr(self.model, "policy", None) is None:
-            return []
-        policy = self.model.policy
-        mods: List[Any] = []
-        for mod in (
-            getattr(policy, "pi_features_extractor", None),
-            getattr(getattr(policy, "mlp_extractor", None), "policy_net", None),
-            getattr(policy, "action_net", None),
-        ):
-            if mod is not None:
-                mods.append(mod)
-        return mods
-
-    def freeze(self) -> None:
-        if self.is_frozen:
-            return
-        seen: set[int] = set()
-        self._saved_grad_flags = []
-        for mod in self._actor_modules():
-            for p in mod.parameters():
-                if id(p) not in seen:
-                    seen.add(id(p))
-                    self._saved_grad_flags.append((p, bool(p.requires_grad)))
-                    p.requires_grad = False
-        self.is_frozen = True
-        if self.verbose:
-            print(
-                f"[train_ppo] ActorFreezeWarmupCallback: froze {len(self._saved_grad_flags)} actor tensors "
-                f"for first {self.freeze_steps:,} steps (on-policy critic calibration)."
-            )
-
-    def unfreeze(self) -> None:
-        if not self.is_frozen and not self._saved_grad_flags:
-            return
-        for p, orig_flag in self._saved_grad_flags:
-            p.requires_grad = orig_flag
-        restored = len(self._saved_grad_flags)
-        self._saved_grad_flags = []
-        was_frozen = self.is_frozen
-        self.is_frozen = False
-        if was_frozen:
-            self.unfreeze_count += 1
-            if self.verbose:
-                print(
-                    f"[train_ppo] ActorFreezeWarmupCallback: unfroze {restored} actor tensors "
-                    f"@ {int(self.num_timesteps):,} steps."
-                )
-
-    def _on_training_start(self) -> None:
-        self._start_timesteps = int(self.num_timesteps)
-        if self.freeze_steps > 0:
-            self.freeze()
-
-    def _on_step(self) -> bool:
-        if self.is_frozen and (int(self.num_timesteps) - self._start_timesteps) >= self.freeze_steps:
-            self.unfreeze()
-        return True
-
-    def _on_training_end(self) -> None:
-        self.unfreeze()
+from src.training.callbacks import (
+    ActorFreezeWarmupCallback,
+    AuxRewardAnnealCallback,
+)
 
 
-class AuxRewardAnnealCallback(_SB3BaseCallback):
-    """Linearly anneal non-terminal auxiliary shaping weight (`aux_reward_scale`) across training steps."""
-
-    def __init__(
-        self,
-        total_timesteps: int,
-        start_scale: float = 1.0,
-        end_scale: float = 1.0,
-        update_every_steps: int = 4096,
-        verbose: int = 1,
-    ) -> None:
-        super().__init__(verbose=verbose)
-        self.total_timesteps = max(1, int(total_timesteps))
-        self.start_scale = max(0.0, min(1.0, float(start_scale)))
-        self.end_scale = max(0.0, min(1.0, float(end_scale)))
-        self.update_every_steps = max(1, int(update_every_steps))
-        self._start_timesteps = 0
-        self._last_update_step = 0
-        self.current_scale = self.start_scale
-
-    def compute_scale(self, steps_elapsed: int) -> float:
-        frac = max(0.0, min(1.0, float(steps_elapsed) / float(self.total_timesteps)))
-        return self.start_scale + (self.end_scale - self.start_scale) * frac
-
-    def _apply_scale(self, scale: float) -> None:
-        self.current_scale = max(0.0, min(1.0, float(scale)))
-        if self.training_env is not None and hasattr(self.training_env, "env_method"):
-            try:
-                self.training_env.env_method("set_aux_reward_scale", self.current_scale)
-            except Exception:
-                pass
-
-    def _on_training_start(self) -> None:
-        self._start_timesteps = int(self.num_timesteps)
-        self._last_update_step = int(self.num_timesteps)
-        self._apply_scale(self.start_scale)
-
-    def _on_step(self) -> bool:
-        if abs(self.end_scale - self.start_scale) < 1e-6:
-            return True
-        if (int(self.num_timesteps) - self._last_update_step) >= self.update_every_steps:
-            self._last_update_step = int(self.num_timesteps)
-            self._apply_scale(self.compute_scale(int(self.num_timesteps) - self._start_timesteps))
-        return True
 
 
-class AdaptiveCommanderCurriculumCallback(_SB3BaseCallback):
-    """Up-weight bottom-quartile Commanders during training rollouts while keeping evaluation strictly uniform."""
 
-    def __init__(
-        self,
-        commander_ids: Sequence[str],
-        update_every_episodes: int = 60,
-        max_weight: float = 2.0,
-        verbose: int = 1,
-    ) -> None:
-        super().__init__(verbose=verbose)
-        self.commander_ids = [str(c) for c in commander_ids]
-        self.update_every_episodes = max(10, int(update_every_episodes))
-        self.max_weight = max(1.0, float(max_weight))
-        self.placement_sums: Dict[str, float] = {cid: 0.0 for cid in self.commander_ids}
-        self.episode_counts: Dict[str, int] = {cid: 0 for cid in self.commander_ids}
-        self.total_episodes = 0
-        self.last_weights: Dict[str, float] = {cid: 1.0 for cid in self.commander_ids}
-
-    def record_episode(self, commander_id: str, placement: int) -> None:
-        if commander_id not in self.placement_sums:
-            return
-        self.placement_sums[commander_id] += float(max(1, min(8, int(placement))))
-        self.episode_counts[commander_id] += 1
-        self.total_episodes += 1
-
-    def compute_weights(self) -> Dict[str, float]:
-        observed = [
-            (cid, self.placement_sums[cid] / self.episode_counts[cid])
-            for cid in self.commander_ids
-            if self.episode_counts.get(cid, 0) > 0
-        ]
-        if len(observed) < 4:
-            return {cid: 1.0 for cid in self.commander_ids}
-        observed.sort(key=lambda pair: pair[1], reverse=True)
-        bottom_q = max(1, len(observed) // 4)
-        worst_set = {cid for cid, _ in observed[:bottom_q]}
-        weights = {cid: (self.max_weight if cid in worst_set else 1.0) for cid in self.commander_ids}
-        self.last_weights = weights
-        return weights
-
-    def _on_step(self) -> bool:
-        infos = self.locals.get("infos", []) if isinstance(self.locals, dict) else []
-        dones = self.locals.get("dones", []) if isinstance(self.locals, dict) else []
-        for idx, info in enumerate(infos):
-            is_done = bool(dones[idx]) if idx < len(dones) else False
-            if is_done and isinstance(info, dict):
-                cid = str(info.get("commander_id", ""))
-                pl = int(info.get("placement", 0))
-                if cid and pl > 0:
-                    self.record_episode(cid, pl)
-        if self.total_episodes > 0 and (self.total_episodes % self.update_every_episodes) == 0:
-            weights = self.compute_weights()
-            if self.training_env is not None and hasattr(self.training_env, "env_method"):
-                try:
-                    self.training_env.env_method("set_commander_sampling_weights", weights)
-                except Exception:
-                    pass
-        return True
+from src.training.buffers import (
+    HAS_SB3_MASKABLE_BUFFER,
+    RoundAwareMaskableRolloutBuffer,
+    compute_round_aware_gae,
+    resolve_round_ended_flags,
+)
 
 
-def _extract_branch_features(policy: Any, obs_t: Any, branch: str = "pi") -> Any:
-    """Extract features for a single policy branch ('pi' or 'vf') without tuple-return or UserWarning.
-
-    In SB3 / `sb3-contrib`, `ActorCriticPolicy.extract_features(obs, features_extractor)` returns a
-    `(pi_features, vf_features)` tuple and emits a `UserWarning` whenever `share_features_extractor=False`.
-    Dispatching through `BaseModel.extract_features(policy, obs_t, extractor)` runs ONLY the requested
-    branch's extractor, always returns a single Tensor for both shared and decoupled policies, and emits
-    zero warnings. Falls back cleanly to `extractor(obs_t)` when `policy` is a lightweight mock or SB3 is absent.
-    """
-    if branch not in ("pi", "vf"):
-        raise ValueError(f"Unsupported policy branch '{branch}'; expected 'pi' or 'vf'.")
-    extractor = policy.pi_features_extractor if branch == "pi" else policy.vf_features_extractor
-    try:
-        from stable_baselines3.common.policies import BaseModel  # type: ignore
-
-        if isinstance(policy, BaseModel):
-            return BaseModel.extract_features(policy, obs_t, extractor)
-    except ImportError:
-        pass
-    return extractor(obs_t)
-
-
-def _export_policy_to_onnx(
-    model: Any,
-    obs_dim: int,
-    onnx_path: Path,
-    metadata_props: Optional[Dict[str, str]] = None,
-) -> Optional[str]:
-    """Export trained MaskablePPO actor logits network (including SlotSharedMCGGExtractor) to ONNX atomically.
-
-    Deep-copies ONLY the 3 pure actor `nn.Module` submodules (`pi_features_extractor`,
-    `mlp_extractor.policy_net`, `action_net`) on CPU inside `torch.no_grad()` so:
-      1) mid-training callbacks never move a live CUDA policy off GPU,
-      2) post-`learn()` non-leaf autograd tensors retained on `model.policy.action_dist.distribution`
-         are never deep-copied (preventing `RuntimeError: Only Tensors created explicitly by the user...`),
-      3) temp file + `os.replace` guarantees SubprocVecEnv workers never read a partial ONNX file,
-      4) optional `metadata_props` (e.g. `project_version`, `git_commit`) are embedded into ONNX metadata.
-    """
-    try:
-        import torch  # type: ignore
-        import torch.nn as nn  # type: ignore
-    except ImportError:
+def build_round_aware_rollout_buffer_cls(
+    round_gamma: float = 0.96,
+    prep_gamma: float = 1.0,
+) -> Optional[type]:
+    """Return top-level picklable `RoundAwareMaskableRolloutBuffer` when `sb3_contrib` is installed."""
+    _ = (round_gamma, prep_gamma)
+    if not HAS_SB3_MASKABLE_BUFFER:
         return None
+    return RoundAwareMaskableRolloutBuffer
 
-    class OnnxableActor(nn.Module):
-        def __init__(self, feat_ext: nn.Module, pi_net: nn.Module, act_net: nn.Module) -> None:
-            super().__init__()
-            self.feat_ext = feat_ext
-            self.pi_net = pi_net
-            self.act_net = act_net
 
-        def forward(self, obs: "torch.Tensor") -> "torch.Tensor":
-            features = self.feat_ext(obs)
-            latent_pi = self.pi_net(features)
-            return self.act_net(latent_pi)
+def _build_load_custom_objects(
+    discount_mode: Optional[str] = None,
+    round_gamma: Optional[float] = None,
+    prep_gamma: Optional[float] = None,
+    extra: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Provide safe custom class bindings for `MaskablePPO.load()` across architectures & buffers.
 
-    with torch.no_grad():
-        feat_ext = copy.deepcopy(model.policy.pi_features_extractor).eval().cpu()
-        pi_net = copy.deepcopy(model.policy.mlp_extractor.policy_net).eval().cpu()
-        act_net = copy.deepcopy(model.policy.action_net).eval().cpu()
-        actor = OnnxableActor(feat_ext, pi_net, act_net).eval()
-        dummy_obs = torch.zeros((1, obs_dim), dtype=torch.float32)
-        export_kwargs: Dict[str, Any] = {
-            "opset_version": 17,
-            "input_names": ["obs"],
-            "output_names": ["action_logits"],
-            "dynamic_axes": {"obs": {0: "batch"}, "action_logits": {0: "batch"}},
-        }
-        if "dynamo" in inspect.signature(torch.onnx.export).parameters:
-            export_kwargs["dynamo"] = False
-
-        onnx_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = onnx_path.with_name(f"{onnx_path.name}.tmp.{os.getpid()}")
+    Never unconditionally overrides `rollout_buffer_class` with `RoundAwareMaskableRolloutBuffer`.
+    Only binds `RoundAwareMaskableRolloutBuffer` (and `rollout_buffer_kwargs`) when
+    `discount_mode == "round_boundary"`. When `discount_mode == "step"`, explicitly binds
+    standard `MaskableRolloutBuffer` when available so resumed step-mode runs preserve `gamma`.
+    """
+    custom: Dict[str, Any] = {}
+    eff_mode = str(discount_mode).strip().lower() if discount_mode is not None else None
+    if eff_mode == "round_boundary":
+        if HAS_SB3_MASKABLE_BUFFER:
+            custom["rollout_buffer_class"] = RoundAwareMaskableRolloutBuffer
+            buf_kwargs: Dict[str, Any] = {}
+            if round_gamma is not None:
+                buf_kwargs["round_gamma"] = float(round_gamma)
+            if prep_gamma is not None:
+                buf_kwargs["prep_gamma"] = float(prep_gamma)
+            if buf_kwargs:
+                custom["rollout_buffer_kwargs"] = buf_kwargs
+    elif eff_mode == "step":
         try:
-            torch.onnx.export(actor, dummy_obs, str(tmp_path), **export_kwargs)
-            if metadata_props:
-                try:
-                    import onnx  # type: ignore
+            from sb3_contrib.common.maskable.buffers import MaskableRolloutBuffer as _StdMaskableRolloutBuffer  # type: ignore
 
-                    onnx_model = onnx.load(str(tmp_path))
-                    existing = {p.key: p for p in onnx_model.metadata_props}
-                    for mk, mv in metadata_props.items():
-                        k_s, v_s = str(mk), str(mv)
-                        if k_s in existing:
-                            existing[k_s].value = v_s
-                        else:
-                            entry = onnx_model.metadata_props.add()
-                            entry.key = k_s
-                            entry.value = v_s
-                    onnx.save(onnx_model, str(tmp_path))
-                except Exception:
-                    pass
-            os.replace(str(tmp_path), str(onnx_path))
-        except Exception:
-            if tmp_path.exists():
-                tmp_path.unlink(missing_ok=True)
-            raise
-    return str(onnx_path)
+            custom["rollout_buffer_class"] = _StdMaskableRolloutBuffer
+            custom["rollout_buffer_kwargs"] = {}
+        except ImportError:
+            pass
+    try:
+        from src.models import (
+            EntityPointerMaskablePolicy,
+            EntityTransformerExtractor,
+            SlotSharedMCGGExtractor,
+        )
+
+        if EntityPointerMaskablePolicy is not None:
+            custom["EntityPointerMaskablePolicy"] = EntityPointerMaskablePolicy
+        if EntityTransformerExtractor is not None:
+            custom["EntityTransformerExtractor"] = EntityTransformerExtractor
+        if SlotSharedMCGGExtractor is not None:
+            custom["SlotSharedMCGGExtractor"] = SlotSharedMCGGExtractor
+    except Exception as load_exc:
+        logger.debug("Optional model class binding skipped for load custom_objects: %s", load_exc)
+    if extra:
+        custom.update(extra)
+    return custom
+
+
+def _load_maskable_ppo(
+    checkpoint_path: Any,
+    *,
+    device: Any,
+    env: Any = None,
+    discount_mode: Optional[str] = None,
+    round_gamma: Optional[float] = None,
+    prep_gamma: Optional[float] = None,
+    extra_custom_objects: Optional[Dict[str, Any]] = None,
+) -> Any:
+    """Unified `MaskablePPO.load()` wrapper binding architecture classes and discount-mode buffer safely."""
+    from sb3_contrib import MaskablePPO  # type: ignore
+
+    custom_objs = _build_load_custom_objects(
+        discount_mode=discount_mode,
+        round_gamma=round_gamma,
+        prep_gamma=prep_gamma,
+        extra=extra_custom_objects,
+    )
+    load_kwargs: Dict[str, Any] = {"device": device, "custom_objects": custom_objs}
+    if env is not None:
+        load_kwargs["env"] = env
+    return MaskablePPO.load(str(checkpoint_path), **load_kwargs)
+
+
+from src.training.evaluator import (
+    _compute_best_selection_score,
+    compute_model_selection_score,
+)
+
+
+def _resolve_anchor_onnx_path(
+    ckpt_dir: Path,
+    best_dir: Path,
+    sp_pool_dir: Optional[Path] = None,
+    explicit_self_play_model: Optional[str] = None,
+) -> Optional[str]:
+    """Resolve frozen anchor ONNX path for Track 2 AI-league evaluation."""
+    candidates: List[Path] = []
+    if sp_pool_dir is not None:
+        candidates.append(sp_pool_dir / "self_play_best_anchor.onnx")
+    candidates.append(best_dir / "ppo_mcgg_best.onnx")
+    if explicit_self_play_model:
+        sp_p = Path(explicit_self_play_model)
+        candidates.append(sp_p if sp_p.suffix.lower() == ".onnx" else sp_p.with_suffix(".onnx"))
+    candidates.append(ckpt_dir / "self_play_opponent.onnx")
+    for cand in candidates:
+        if cand.exists():
+            return str(cand)
+    return None
+
+
+from src.training.evaluator import _normalize_eval_summary
+
+from src.training.callbacks import (
+    AdaptiveCommanderCurriculumCallback,
+    should_refresh_self_play_pool,
+)
+
+
+from src.training.onnx_exporter import (
+    _export_policy_to_onnx,
+    _extract_branch_features,
+    _policy_uses_pointer_head,
+    forward_actor_logits,
+    forward_critic_values,
+    get_actor_modules,
+    get_critic_modules,
+)
 
 
 def _load_existing_best_state(
@@ -494,6 +370,8 @@ def _load_existing_best_state(
     """Load prior best checkpoint placement/reward from checkpoints/train_metrics.json if dimensions match."""
     default_state: Dict[str, Any] = {
         "best_avg_placement": float("inf"),
+        "best_selection_score": float("inf"),
+        "best_selection_metric": None,
         "best_avg_reward": float("-inf"),
         "best_model_path": None,
         "best_onnx_path": None,
@@ -529,8 +407,15 @@ def _load_existing_best_state(
             best_r_val = post_ev.get("avg_reward")
     best_r_f = float(best_r_val) if best_r_val is not None else float("-inf")
 
+    best_sel_val = data.get("best_selection_score")
+    try:
+        best_sel_f = float(best_sel_val) if best_sel_val is not None else best_p_f
+    except (TypeError, ValueError):
+        best_sel_f = best_p_f
     return {
         "best_avg_placement": best_p_f,
+        "best_selection_score": best_sel_f,
+        "best_selection_metric": data.get("best_selection_metric"),
         "best_avg_reward": best_r_f,
         "best_model_path": str(best_zip) if best_zip.exists() else data.get("best_model_path"),
         "best_onnx_path": str(best_onnx) if best_onnx.exists() else data.get("best_onnx_path"),
@@ -606,6 +491,7 @@ def _make_masked_env(
     self_play_ratio: float = 0.5,
     obs_noise_dropout_prob: float = 0.0,
     structured_obs_dropout: float = 0.0,
+    cv_episode_dropout_prob: Optional[float] = None,
     aux_reward_scale: float = 1.0,
     self_play_pool_dir: Optional[str] = None,
     self_play_pool_size: int = 4,
@@ -618,11 +504,17 @@ def _make_masked_env(
         def mask_fn(env: Any) -> "np.ndarray":
             return np.asarray(env.unwrapped.current_action_mask(), dtype=bool)
 
+        eff_cv_drop = (
+            float(cv_episode_dropout_prob)
+            if cv_episode_dropout_prob is not None
+            else float(config.raw.get("training", {}).get("cv_episode_dropout_prob", 0.0))
+        )
         base_env = MCGGSimEnv(
             config=config,
             seed=seed,
             obs_noise_dropout_prob=obs_noise_dropout_prob,
             structured_obs_dropout=structured_obs_dropout,
+            cv_episode_dropout_prob=eff_cv_drop,
             aux_reward_scale=aux_reward_scale,
         )
         reload_hook: Optional[Callable[[], None]] = None
@@ -654,56 +546,123 @@ def _make_masked_env(
                             "pool_cache": {str(onnx_cand): (float(onnx_cand.stat().st_mtime), sess)},
                         }
 
+                        def _get_or_load_cached_session(cand_p: Path) -> Any:
+                            c_key = str(cand_p)
+                            cur_mt = float(cand_p.stat().st_mtime)
+                            cached = sp_state["pool_cache"].get(c_key)
+                            if cached is None or cur_mt > cached[0]:
+                                new_s = _load_ort_session(cand_p)
+                                sp_state["pool_cache"][c_key] = (cur_mt, new_s)
+                            return sp_state["pool_cache"][c_key][1]
+
+                        def _prune_stale_pool_cache(allowed_paths: Optional[set] = None) -> None:
+                            cache = sp_state.get("pool_cache")
+                            if not isinstance(cache, dict):
+                                return
+                            for ck in list(cache.keys()):
+                                cp = Path(ck)
+                                if (not cp.exists()) or (allowed_paths is not None and ck not in allowed_paths):
+                                    cache.pop(ck, None)
+
                         def _maybe_reload_onnx() -> None:
                             try:
-                                candidates: List[Path] = []
-                                if onnx_cand.exists():
-                                    candidates.append(onnx_cand)
+                                _prune_stale_pool_cache()
+                                chosen_path: Optional[Path] = None
+                                allowed_keys: Optional[set] = None
                                 if pool_dir_p is not None and pool_dir_p.exists() and pool_cap > 1:
-                                    snaps = sorted(
-                                        pool_dir_p.glob("self_play_snap_*.onnx"),
-                                        key=lambda fp: fp.stat().st_mtime,
-                                        reverse=True,
-                                    )[: max(0, pool_cap - 1)]
-                                    candidates.extend(snaps)
-                                valid_sessions: List[Any] = []
-                                for cand_p in candidates:
-                                    c_key = str(cand_p)
-                                    cur_mt = float(cand_p.stat().st_mtime)
-                                    cached = sp_state["pool_cache"].get(c_key)
-                                    if cached is None or cur_mt > cached[0]:
-                                        new_s = _load_ort_session(cand_p)
-                                        sp_state["pool_cache"][c_key] = (cur_mt, new_s)
-                                    valid_sessions.append(sp_state["pool_cache"][c_key][1])
-                                if valid_sessions:
-                                    chosen_i = int(sp_rng.integers(0, len(valid_sessions)))
-                                    sp_state["sess"] = valid_sessions[chosen_i]
-                            except Exception:
-                                pass
+                                    manifest_p = pool_dir_p / "league_manifest.json"
+                                    if manifest_p.is_file():
+                                        league_cfg = config.raw.get("training", {}).get("self_play_league", {})
+                                        lm = SelfPlayLeagueManager(
+                                            pool_dir=pool_dir_p,
+                                            max_historical=int(league_cfg.get("max_historical", max(1, pool_cap - 1))),
+                                            max_regression_margin=float(league_cfg.get("max_regression_margin", 0.15)),
+                                            anchor_prob=float(league_cfg.get("anchor_prob", 0.35)),
+                                            latest_prob=float(league_cfg.get("latest_prob", 0.35)),
+                                            historical_prob=float(league_cfg.get("historical_prob", 0.30)),
+                                            read_only=True,
+                                        )
+                                        allowed_keys = {str(onnx_cand)} | lm.get_active_paths()
+                                        selected_p = lm.select_opponent_path(rng=sp_rng)
+                                        if selected_p is not None and selected_p.exists():
+                                            chosen_path = selected_p
+                                            if allowed_keys is not None:
+                                                allowed_keys.add(str(selected_p))
+                                    _prune_stale_pool_cache(allowed_paths=allowed_keys)
 
-                        def _onnx_self_play_fn(obs_vec: List[float], mask: List[int]) -> int:
-                            logits = sp_state["sess"].run(
-                                ["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)}
-                            )[0][0]
+                                if chosen_path is not None:
+                                    sp_state["sess"] = _get_or_load_cached_session(chosen_path)
+                                    sp_state["session_failures"] = 0
+                                else:
+                                    candidates: List[Path] = []
+                                    if onnx_cand.exists():
+                                        candidates.append(onnx_cand)
+                                    if pool_dir_p is not None and pool_dir_p.exists() and pool_cap > 1:
+                                        anchor_p = pool_dir_p / "self_play_best_anchor.onnx"
+                                        if anchor_p.exists():
+                                            candidates.append(anchor_p)
+                                        snaps = sorted(
+                                            pool_dir_p.glob("self_play_snap_*.onnx"),
+                                            key=lambda fp: fp.stat().st_mtime,
+                                            reverse=True,
+                                        )[: max(0, pool_cap - 1)]
+                                        candidates.extend(snaps)
+                                    _prune_stale_pool_cache(allowed_paths={str(cp) for cp in candidates})
+                                    valid_sessions = [_get_or_load_cached_session(cp) for cp in candidates]
+                                    if valid_sessions:
+                                        chosen_i = int(sp_rng.integers(0, len(valid_sessions)))
+                                        sp_state["sess"] = valid_sessions[chosen_i]
+                                        sp_state["session_failures"] = 0
+                            except Exception as sp_exc:
+                                sp_state["session_failures"] = int(sp_state.get("session_failures", 0)) + 1
+                                max_sp_fail = int(config.raw.get("training", {}).get("callback_ipc_max_failures", 3))
+                                logger.warning("Self-play ONNX session reload failed (%d/%d): %s", sp_state["session_failures"], max_sp_fail, sp_exc)
+                                if sp_state["session_failures"] >= max_sp_fail:
+                                    raise RuntimeError(f"Self-play session failed {sp_state['session_failures']} consecutive times: {sp_exc}") from sp_exc
+
+                        def _sample_action_from_logits(logits: Any, mask: Any) -> int:
                             mask_b = np.asarray(mask, dtype=bool)
                             if not mask_b.any():
                                 return 0
                             masked = np.where(mask_b, logits, -1e9)
                             shifted = masked - float(masked.max())
                             exps = np.where(mask_b, np.exp(np.clip(shifted, -50.0, 0.0)), 0.0)
-                            probs = exps / float(exps.sum() or 1.0)
+                            denom = float(exps.sum())
+                            if denom <= 0.0:
+                                return int(np.argmax(masked))
+                            probs = exps / denom
                             return int(sp_rng.choice(len(probs), p=probs))
 
-                        base_env.lobby.bot_policy_fn = _onnx_self_play_fn
+                        def _onnx_self_play_fn(obs_vec: List[float], mask: List[int]) -> int:
+                            logits = sp_state["sess"].run(
+                                ["action_logits"], {"obs": np.asarray([obs_vec], dtype=np.float32)}
+                            )[0][0]
+                            return _sample_action_from_logits(logits, mask)
+
+                        def _onnx_self_play_batch_fn(obs_batch: Any, mask_batch: Any) -> List[int]:
+                            obs_arr = np.asarray(obs_batch, dtype=np.float32)
+                            if obs_arr.ndim == 1:
+                                obs_arr = obs_arr[None, :]
+                            if obs_arr.shape[0] == 0:
+                                return []
+                            logits_batch = sp_state["sess"].run(["action_logits"], {"obs": obs_arr})[0]
+                            return [
+                                _sample_action_from_logits(logits_batch[i], mask_batch[i])
+                                for i in range(int(obs_arr.shape[0]))
+                            ]
+
+                        base_env.set_self_play_policy(
+                            _onnx_self_play_fn,
+                            ratio=float(self_play_ratio),
+                            batch_policy_fn=_onnx_self_play_batch_fn,
+                        )
                         reload_hook = _maybe_reload_onnx
                         used_onnx = True
                 except Exception:
                     used_onnx = False
 
             if not used_onnx:
-                from sb3_contrib import MaskablePPO  # type: ignore
-
-                sp_model = MaskablePPO.load(str(sp_path), device="cpu")
+                sp_model = _load_maskable_ppo(sp_path, device="cpu")
 
                 def _self_play_policy_fn(obs_vec: List[float], mask: List[int]) -> int:
                     act, _ = sp_model.predict(
@@ -713,7 +672,7 @@ def _make_masked_env(
                     )
                     return int(act)
 
-                base_env.lobby.bot_policy_fn = _self_play_policy_fn
+                base_env.set_self_play_policy(_self_play_policy_fn, ratio=float(self_play_ratio))
 
         wrapped_env: Any = base_env
         if reload_hook is not None:
@@ -732,192 +691,13 @@ def _make_masked_env(
     return _init
 
 
-def _evaluate_policy(
-    model: Any,
-    config: MCGGConfig,
-    episodes: int = 50,
-    base_seed: int = 5000,
-    stratify_commanders: bool = True,
-) -> Dict[str, Any]:
-    import numpy as np  # type: ignore
-
-    # Always evaluate cleanly (obs_noise=0.0, structured_obs_dropout=0.0) against exact spatial bot combat
-    eval_cfg = copy.deepcopy(config)
-    eval_cfg.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
-    env = MCGGSimEnv(config=eval_cfg, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
-    cmd_pool = resolve_commander_pool(eval_cfg) if (stratify_commanders and eval_cfg.feature_flags.use_commanders) else []
-    max_steps = resolve_max_episode_steps(eval_cfg)
-
-    tot_rew = 0.0
-    tot_round = 0
-    tot_wins = 0
-    tot_placement = 0
-    top4_count = 0
-    win1_count = 0
-    tot_2star = 0
-    tot_3star = 0
-    eval_cap_hits = 0
-    cmd_places: Dict[str, List[int]] = {}
-    assigned_commanders: List[str] = []
-
-    for ep in range(episodes):
-        reset_opts = {"commander_id": cmd_pool[ep % len(cmd_pool)]} if cmd_pool else None
-        obs, info = env.reset(seed=base_seed + ep, options=reset_opts)
-        ep_cmd = str(env.state.commander_id) if env.state is not None else ""
-        assigned_commanders.append(ep_cmd)
-        done = False
-        steps = 0
-        while not done and steps < max_steps:
-            mask = np.asarray(info["action_mask"], dtype=bool)
-            action, _ = model.predict(
-                np.asarray(obs, dtype=np.float32),
-                action_masks=mask,
-                deterministic=True,
-            )
-            obs, r, term, trunc, info = env.step(int(action))
-            tot_rew += float(r)
-            done = term or trunc
-            steps += 1
-        if not done:
-            eval_cap_hits += 1
-            print(
-                f"[train_ppo] WARNING: eval episode {ep} (seed={base_seed + ep}, cmd={ep_cmd}) "
-                f"hit step cap {max_steps} without terminating."
-            )
-        rank = int(info.get("placement", 0)) or 8
-        tot_placement += rank
-        if ep_cmd:
-            cmd_places.setdefault(ep_cmd, []).append(rank)
-        if rank <= 4:
-            top4_count += 1
-        if rank == 1:
-            win1_count += 1
-        tot_2star += int(info.get("star_2_upgrades", 0))
-        tot_3star += int(info.get("star_3_upgrades", 0))
-        tot_round += int(info.get("round", 1))
-        tot_wins += int(info.get("wins", 0))
-
-    per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
-    worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
-    worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
-    cmd_unc = compute_commander_uncertainty_stats(cmd_places)
-
-    return {
-        "episodes": episodes,
-        "stratified_commanders": bool(cmd_pool),
-        "unique_commanders_evaluated": len(per_cmd_avg),
-        "avg_placement": round(tot_placement / episodes, 3),
-        "top4_rate": round(top4_count / episodes, 4),
-        "win1_rate": round(win1_count / episodes, 4),
-        "avg_3star_units_per_game": round(tot_3star / episodes, 3),
-        "avg_2star_units_per_game": round(tot_2star / episodes, 3),
-        "avg_round": round(tot_round / episodes, 2),
-        "avg_wins": round(tot_wins / episodes, 2),
-        "avg_reward": round(tot_rew / episodes, 3),
-        "eval_cap_hits": eval_cap_hits,
-        "worst_commander_id": worst_cmd_id,
-        "worst_commander_avg_place": worst_cmd_avg,
-        "worst_commander_noise_floor": cmd_unc["worst_commander_noise_floor"],
-        "per_commander_avg_placement": per_cmd_avg,
-        "per_commander_n": cmd_unc["per_commander_n"],
-        "per_commander_se": cmd_unc["per_commander_se"],
-    }
+from src.training.evaluator import (
+    _evaluate_baselines,
+    _evaluate_policy,
+    _greedy_economy_merge_action,
+)
 
 
-def _greedy_economy_merge_action(state: Any, mask: List[int], config: MCGGConfig) -> int:
-    """Single-source-of-truth alias delegating to `_heuristic_fallback_action` in `src/local_infer_runner.py`."""
-    from src.local_infer_runner import _heuristic_fallback_action
-
-    return int(_heuristic_fallback_action(state, mask, config))
-
-
-def _evaluate_baselines(
-    config: MCGGConfig,
-    episodes: int = 50,
-    base_seed: int = 5000,
-    stratify_commanders: bool = True,
-) -> Dict[str, Dict[str, Any]]:
-    """Evaluate MetaHybridBaseline, GreedyEconomyMergeBaseline, & SmartRerollMergeBaseline on exact same seeds/commanders as PPO."""
-    from src.local_infer_runner import meta_hybrid_action, smart_reroll_merge_action
-
-    eval_cfg = copy.deepcopy(config)
-    eval_cfg.raw.setdefault("lobby_bots", {})["fast_bot_vs_bot_combat"] = False
-    cmd_pool = resolve_commander_pool(eval_cfg) if (stratify_commanders and eval_cfg.feature_flags.use_commanders) else []
-    max_steps = resolve_max_episode_steps(eval_cfg)
-
-    results: Dict[str, Dict[str, Any]] = {}
-    policies = {
-        "MetaHybridBaseline": meta_hybrid_action,
-        "GreedyEconomyMergeBaseline": _greedy_economy_merge_action,
-        "SmartRerollMergeBaseline": smart_reroll_merge_action,
-    }
-    for name, fn in policies.items():
-        env = MCGGSimEnv(config=eval_cfg, seed=base_seed, obs_noise_dropout_prob=0.0, structured_obs_dropout=0.0)
-        tot_rew = 0.0
-        tot_round = 0
-        tot_wins = 0
-        tot_placement = 0
-        top4_count = 0
-        win1_count = 0
-        tot_2star = 0
-        tot_3star = 0
-        eval_cap_hits = 0
-        cmd_places: Dict[str, List[int]] = {}
-        for ep in range(episodes):
-            reset_opts = {"commander_id": cmd_pool[ep % len(cmd_pool)]} if cmd_pool else None
-            _, info = env.reset(seed=base_seed + ep, options=reset_opts)
-            ep_cmd = str(env.state.commander_id) if env.state is not None else ""
-            done = False
-            steps = 0
-            while not done and steps < max_steps:
-                act = fn(env.state, info["action_mask"], eval_cfg)
-                _, r, term, trunc, info = env.step(int(act))
-                tot_rew += float(r)
-                done = term or trunc
-                steps += 1
-            if not done:
-                eval_cap_hits += 1
-                print(
-                    f"[train_ppo] WARNING: baseline {name} ep {ep} (seed={base_seed + ep}, cmd={ep_cmd}) "
-                    f"hit step cap {max_steps} without terminating."
-                )
-            rank = int(info.get("placement", 0)) or 8
-            tot_placement += rank
-            if ep_cmd:
-                cmd_places.setdefault(ep_cmd, []).append(rank)
-            if rank <= 4:
-                top4_count += 1
-            if rank == 1:
-                win1_count += 1
-            tot_2star += int(info.get("star_2_upgrades", 0))
-            tot_3star += int(info.get("star_3_upgrades", 0))
-            tot_round += int(info.get("round", 1))
-            tot_wins += int(info.get("wins", 0))
-        per_cmd_avg = {cid: round(sum(ps) / len(ps), 3) for cid, ps in sorted(cmd_places.items())}
-        worst_cmd_id = max(per_cmd_avg, key=lambda k: per_cmd_avg[k]) if per_cmd_avg else None
-        worst_cmd_avg = per_cmd_avg[worst_cmd_id] if worst_cmd_id is not None else None
-        cmd_unc = compute_commander_uncertainty_stats(cmd_places)
-        results[name] = {
-            "episodes": episodes,
-            "stratified_commanders": bool(cmd_pool),
-            "unique_commanders_evaluated": len(per_cmd_avg),
-            "avg_placement": round(tot_placement / episodes, 3),
-            "top4_rate": round(top4_count / episodes, 4),
-            "win1_rate": round(win1_count / episodes, 4),
-            "avg_3star_units_per_game": round(tot_3star / episodes, 3),
-            "avg_2star_units_per_game": round(tot_2star / episodes, 3),
-            "avg_round": round(tot_round / episodes, 2),
-            "avg_wins": round(tot_wins / episodes, 2),
-            "avg_reward": round(tot_rew / episodes, 3),
-            "eval_cap_hits": eval_cap_hits,
-            "worst_commander_id": worst_cmd_id,
-            "worst_commander_avg_place": worst_cmd_avg,
-            "worst_commander_noise_floor": cmd_unc["worst_commander_noise_floor"],
-            "per_commander_avg_placement": per_cmd_avg,
-            "per_commander_n": cmd_unc["per_commander_n"],
-            "per_commander_se": cmd_unc["per_commander_se"],
-        }
-    return results
 
 
 def _get_or_compute_baseline_eval(
@@ -969,8 +749,8 @@ def _get_or_compute_baseline_eval(
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(cache_data, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+    except Exception as cache_exc:
+        logger.warning("Failed to write baseline eval cache %s: %s", cache_path, cache_exc)
     return baselines, False
 
 
@@ -1120,6 +900,9 @@ def _collect_bc_dataset(
     gamma: float = 0.99,
     filter_top_placement: int = 0,
     stratify_commanders: bool = True,
+    discount_mode: str = "step",
+    round_gamma: Optional[float] = None,
+    prep_gamma: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Collect (obs, action_mask, teacher_action, discounted_return, episode_ids) transitions from heuristic teacher(s).
 
@@ -1180,6 +963,7 @@ def _collect_bc_dataset(
         ep_masks: List[Any] = []
         ep_acts: List[int] = []
         ep_rewards: List[float] = []
+        ep_round_ended: List[bool] = []
         while not done and steps < max_steps:
             mask = info["action_mask"]
             act = int(teacher_fn(env.state, mask, config))
@@ -1197,6 +981,7 @@ def _collect_bc_dataset(
             ep_acts.append(act)
             obs, rew, term, trunc, info = env.step(act)
             ep_rewards.append(float(rew))
+            ep_round_ended.append(bool(info.get("round_ended", False)))
             done = term or trunc
             steps += 1
         if not done:
@@ -1207,11 +992,15 @@ def _collect_bc_dataset(
         if max_rank > 0 and rank > max_rank:
             continue
 
-        # Compute discounted Monte-Carlo returns G_t matching PPO gamma
+        # Compute discounted Monte-Carlo returns G_t matching PPO discount mode
+        eff_bc_mode = str(discount_mode or "step").strip().lower()
+        eff_bc_round_g = float(round_gamma if round_gamma is not None else config.raw.get("training", {}).get("round_gamma", 0.96))
+        eff_bc_prep_g = float(prep_gamma if prep_gamma is not None else config.raw.get("training", {}).get("prep_gamma", 1.0))
         running_g = 0.0
         ep_returns = [0.0] * len(ep_rewards)
         for t in range(len(ep_rewards) - 1, -1, -1):
-            running_g = ep_rewards[t] + float(gamma) * running_g
+            g_t = (eff_bc_round_g if ep_round_ended[t] else eff_bc_prep_g) if eff_bc_mode == "round_boundary" else float(gamma)
+            running_g = ep_rewards[t] + g_t * running_g
             ep_returns[t] = running_g
 
         obs_list.extend(ep_obs)
@@ -1272,6 +1061,9 @@ def _pretrain_behavior_cloning(
     seed: int = 42,
     eval_episodes: int = 30,
     gamma: float = 0.99,
+    discount_mode: str = "step",
+    round_gamma: Optional[float] = None,
+    prep_gamma: Optional[float] = None,
     verbose: bool = True,
 ) -> Dict[str, Any]:
     """Warm-start MaskablePPO actor head (episode-level val split, AdamW, cosine LR, best-val restore) + critic head.
@@ -1317,6 +1109,9 @@ def _pretrain_behavior_cloning(
             obs_noise_dropout_prob=0.0,
             gamma=gamma,
             filter_top_placement=bc_filter_top_placement,
+            discount_mode=discount_mode,
+            round_gamma=round_gamma,
+            prep_gamma=prep_gamma,
         )
         if int(dataset["obs"].shape[0]) > 0:
             obs_parts.append(dataset["obs"])
@@ -1402,11 +1197,7 @@ def _pretrain_behavior_cloning(
         print(f"[train_ppo] BC Episode-Level Split: train={n_train:,} samples, val={n_val:,} samples (val_ratio={vr:.2f})")
 
     device = model.device
-    actor_modules = (
-        model.policy.pi_features_extractor,
-        model.policy.mlp_extractor.policy_net,
-        model.policy.action_net,
-    )
+    actor_modules = list(get_actor_modules(model.policy))
     actor_params: List[Any] = []
     seen_ids: set[int] = set()
     for mod in actor_modules:
@@ -1440,9 +1231,7 @@ def _pretrain_behavior_cloning(
                 ob = torch.as_tensor(obs_arr[sl], dtype=torch.float32, device=device)
                 mb = torch.as_tensor(mask_arr[sl], dtype=torch.bool, device=device)
                 ab = torch.as_tensor(act_arr[sl], dtype=torch.long, device=device)
-                feats = _extract_branch_features(model.policy, ob, branch="pi")
-                l_pi = model.policy.mlp_extractor.forward_actor(feats)
-                ml = model.policy.action_net(l_pi).masked_fill(~mb, -1e8)
+                ml = forward_actor_logits(model.policy, ob).masked_fill(~mb, -1e8)
                 l_val = F.cross_entropy(ml, ab)
                 loss_sum += float(l_val.item()) * int(ab.shape[0])
                 pr = ml.argmax(dim=-1)
@@ -1453,7 +1242,7 @@ def _pretrain_behavior_cloning(
     best_val_loss: Optional[float] = None
     best_val_acc: Optional[float] = None
     best_val_epoch: Optional[int] = None
-    best_actor_snapshot: Optional[Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]] = None
+    best_actor_snapshot: Optional[List[Dict[str, Any]]] = None
 
     for ep in range(1, n_actor_epochs + 1):
         model.policy.set_training_mode(True)
@@ -1467,9 +1256,7 @@ def _pretrain_behavior_cloning(
             mask_b = torch.as_tensor(mask_arr[idx], dtype=torch.bool, device=device)
             act_b = torch.as_tensor(act_arr[idx], dtype=torch.long, device=device)
 
-            features = _extract_branch_features(model.policy, obs_b, branch="pi")
-            latent_pi = model.policy.mlp_extractor.forward_actor(features)
-            logits = model.policy.action_net(latent_pi)
+            logits = forward_actor_logits(model.policy, obs_b)
             masked_logits = logits.masked_fill(~mask_b, -1e8)
             if abs(end_prep_w - 1.0) > 1e-6:
                 per_sample = F.cross_entropy(masked_logits, act_b, reduction="none")
@@ -1504,11 +1291,10 @@ def _pretrain_behavior_cloning(
                 best_val_loss = v_loss
                 best_val_acc = v_acc
                 best_val_epoch = ep
-                best_actor_snapshot = (
-                    {k: v.detach().cpu().clone() for k, v in model.policy.pi_features_extractor.state_dict().items()},
-                    {k: v.detach().cpu().clone() for k, v in model.policy.mlp_extractor.policy_net.state_dict().items()},
-                    {k: v.detach().cpu().clone() for k, v in model.policy.action_net.state_dict().items()},
-                )
+                best_actor_snapshot = [
+                    {k: v.detach().cpu().clone() for k, v in mod.state_dict().items()}
+                    for mod in actor_modules
+                ]
 
         if verbose:
             print(
@@ -1518,24 +1304,15 @@ def _pretrain_behavior_cloning(
 
     model.policy.zero_grad(set_to_none=True)
 
-    # Restore best-val actor weights before computing final diagnostics and before critic warm-up
     if best_actor_snapshot is not None:
-        model.policy.pi_features_extractor.load_state_dict(
-            {k: v.to(device) for k, v in best_actor_snapshot[0].items()}
-        )
-        model.policy.mlp_extractor.policy_net.load_state_dict(
-            {k: v.to(device) for k, v in best_actor_snapshot[1].items()}
-        )
-        model.policy.action_net.load_state_dict(
-            {k: v.to(device) for k, v in best_actor_snapshot[2].items()}
-        )
+        for mod, sd in zip(actor_modules, best_actor_snapshot):
+            mod.load_state_dict({k: v.to(device) for k, v in sd.items()})
         if verbose:
             print(
                 f"[train_ppo] Restored best-val BC actor from epoch {best_val_epoch} "
                 f"(val_loss={best_val_loss:.4f}, val_acc={(best_val_acc or 0.0) * 100:.2f}%)."
             )
 
-    # Compute per-category BC accuracy diagnostics on train and val splits
     _, _, train_preds = _eval_actor_subset(train_idx)
     train_category_accuracies = _compute_bc_category_accuracies(train_preds, act_arr[train_idx])
     val_category_accuracies: Optional[Dict[str, Optional[float]]] = None
@@ -1548,8 +1325,6 @@ def _pretrain_behavior_cloning(
         if val_category_accuracies is not None:
             print(f"[train_ppo] BC Val   Category Acc: {json.dumps(val_category_accuracies)}")
 
-    # When critic uses a decoupled feature extractor, initialize it from the BC-trained actor extractor
-    # so critic warm-up starts from rich slot representations instead of random weights.
     extractors_shared = model.policy.vf_features_extractor is model.policy.pi_features_extractor
     if not extractors_shared:
         model.policy.vf_features_extractor.load_state_dict(
@@ -1558,43 +1333,43 @@ def _pretrain_behavior_cloning(
         if verbose:
             print("[train_ppo] Initialized decoupled vf_features_extractor from BC-pretrained pi_features_extractor.")
 
-    # Pretrain Critic (value_net) against discounted returns.
-    # Freeze pi_features_extractor always; if vf_features_extractor is decoupled, allow it to adapt cleanly!
     critic_init_mse: Optional[float] = None
     critic_final_mse: Optional[float] = None
     critic_init_ev: Optional[float] = None
     critic_final_ev: Optional[float] = None
+    critic_best_val_mse: Optional[float] = None
+    critic_best_val_ev: Optional[float] = None
+    critic_best_val_epoch: Optional[int] = None
+    critic_final_val_mse: Optional[float] = None
+    critic_final_val_ev: Optional[float] = None
     if int(bc_critic_epochs) > 0:
-        ret_var = float(np.var(ret_arr))
-
-        def _eval_critic_metrics() -> Tuple[float, float]:
+        def _eval_critic_subset(subset_idx: Any) -> Tuple[float, float]:
+            sub_n = int(subset_idx.shape[0])
+            if sub_n == 0:
+                return 0.0, 0.0
+            sub_var = float(np.var(ret_arr[subset_idx]))
             sq_err_sum = 0.0
             with torch.no_grad():
-                for st in range(0, n_samples, bs):
-                    ob = torch.as_tensor(obs_arr[st : st + bs], dtype=torch.float32, device=device)
-                    rb = torch.as_tensor(ret_arr[st : st + bs], dtype=torch.float32, device=device)
-                    vf_feat = _extract_branch_features(model.policy, ob, branch="vf")
-                    lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
-                    vals = model.policy.value_net(lat_vf).squeeze(-1)
+                for st in range(0, sub_n, bs):
+                    sl = subset_idx[st : st + bs]
+                    ob = torch.as_tensor(obs_arr[sl], dtype=torch.float32, device=device)
+                    rb = torch.as_tensor(ret_arr[sl], dtype=torch.float32, device=device)
+                    vals = forward_critic_values(model.policy, ob, detach_extractor=True)
                     sq_err_sum += float(((vals - rb) ** 2).sum().item())
-            mse = sq_err_sum / n_samples
-            ev = (1.0 - mse / ret_var) if ret_var > 1e-8 else 0.0
+            mse = sq_err_sum / sub_n
+            ev = (1.0 - mse / sub_var) if sub_var > 1e-8 else 0.0
             return mse, ev
 
         model.policy.set_training_mode(False)
-        critic_init_mse, critic_init_ev = _eval_critic_metrics()
+        critic_init_mse, critic_init_ev = _eval_critic_subset(train_idx)
 
         saved_grad_flags: List[Tuple[Any, bool]] = []
         try:
-            # Always freeze pi_features_extractor (which also freezes vf_features_extractor if shared)
             for p in model.policy.pi_features_extractor.parameters():
                 saved_grad_flags.append((p, bool(p.requires_grad)))
                 p.requires_grad = False
 
-            critic_mods: List[Any] = [model.policy.mlp_extractor.value_net, model.policy.value_net]
-            if not extractors_shared:
-                critic_mods.insert(0, model.policy.vf_features_extractor)
-
+            critic_mods = list(get_critic_modules(model.policy, include_vf_extractor=(not extractors_shared)))
             critic_params: List[Any] = []
             c_seen: set[int] = set()
             for mod in critic_mods:
@@ -1604,21 +1379,16 @@ def _pretrain_behavior_cloning(
                         c_seen.add(id(p))
 
             critic_opt = torch.optim.Adam(critic_params, lr=float(bc_lr))
-            model.policy.set_training_mode(True)
-            for _ in range(1, int(bc_critic_epochs) + 1):
-                perm = rng.permutation(n_samples)
-                for start in range(0, n_samples, bs):
+            best_critic_snapshot: Optional[List[Dict[str, Any]]] = None
+            for c_ep in range(1, int(bc_critic_epochs) + 1):
+                model.policy.set_training_mode(True)
+                perm = train_idx[rng.permutation(n_train)]
+                for start in range(0, n_train, bs):
                     idx = perm[start : start + bs]
                     obs_b = torch.as_tensor(obs_arr[idx], dtype=torch.float32, device=device)
                     ret_b = torch.as_tensor(ret_arr[idx], dtype=torch.float32, device=device)
 
-                    if extractors_shared:
-                        with torch.no_grad():
-                            vf_feat = _extract_branch_features(model.policy, obs_b, branch="vf")
-                    else:
-                        vf_feat = _extract_branch_features(model.policy, obs_b, branch="vf")
-                    lat_vf = model.policy.mlp_extractor.forward_critic(vf_feat)
-                    vals = model.policy.value_net(lat_vf).squeeze(-1)
+                    vals = forward_critic_values(model.policy, obs_b, detach_extractor=extractors_shared)
                     c_loss = F.smooth_l1_loss(vals, ret_b)
 
                     critic_opt.zero_grad(set_to_none=True)
@@ -1626,14 +1396,39 @@ def _pretrain_behavior_cloning(
                     torch.nn.utils.clip_grad_norm_(critic_params, max_norm=1.0)
                     critic_opt.step()
 
+                if n_val > 0:
+                    model.policy.set_training_mode(False)
+                    v_mse, v_ev = _eval_critic_subset(val_idx)
+                    critic_final_val_mse = v_mse
+                    critic_final_val_ev = v_ev
+                    if critic_best_val_mse is None or v_mse < critic_best_val_mse:
+                        critic_best_val_mse = v_mse
+                        critic_best_val_ev = v_ev
+                        critic_best_val_epoch = c_ep
+                        best_critic_snapshot = [
+                            {k: v.detach().cpu().clone() for k, v in mod.state_dict().items()}
+                            for mod in critic_mods
+                        ]
+
+            if best_critic_snapshot is not None:
+                for mod, sd in zip(critic_mods, best_critic_snapshot):
+                    mod.load_state_dict({k: v.to(device) for k, v in sd.items()})
+                critic_final_val_mse = critic_best_val_mse
+                critic_final_val_ev = critic_best_val_ev
+
             model.policy.set_training_mode(False)
-            critic_final_mse, critic_final_ev = _eval_critic_metrics()
+            critic_final_mse, critic_final_ev = _eval_critic_subset(train_idx)
             if verbose:
                 mode_lbl = "frozen shared extractor" if extractors_shared else "decoupled vf_extractor"
+                val_c_msg = (
+                    f", best_val_mse={critic_best_val_mse:.4f} (ev={critic_best_val_ev:.3f} @ ep {critic_best_val_epoch})"
+                    if critic_best_val_mse is not None and critic_best_val_ev is not None
+                    else ""
+                )
                 print(
                     f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, {mode_lbl}): "
-                    f"mse {critic_init_mse:.4f} -> {critic_final_mse:.4f}, "
-                    f"explained_var {critic_init_ev:.3f} -> {critic_final_ev:.3f}"
+                    f"train_mse {critic_init_mse:.4f} -> {critic_final_mse:.4f}, "
+                    f"explained_var {critic_init_ev:.3f} -> {critic_final_ev:.3f}{val_c_msg}"
                 )
         finally:
             for p, orig_flag in saved_grad_flags:
@@ -1690,6 +1485,11 @@ def _pretrain_behavior_cloning(
         "critic_final_mse": round(critic_final_mse, 5) if critic_final_mse is not None else None,
         "critic_initial_explained_var": round(critic_init_ev, 5) if critic_init_ev is not None else None,
         "critic_final_explained_var": round(critic_final_ev, 5) if critic_final_ev is not None else None,
+        "critic_best_val_mse": round(critic_best_val_mse, 5) if critic_best_val_mse is not None else None,
+        "critic_best_val_ev": round(critic_best_val_ev, 5) if critic_best_val_ev is not None else None,
+        "critic_best_val_epoch": critic_best_val_epoch,
+        "critic_final_val_mse": round(critic_final_val_mse, 5) if critic_final_val_mse is not None else None,
+        "critic_final_val_ev": round(critic_final_val_ev, 5) if critic_final_val_ev is not None else None,
         "bc_cap_hits": int(dataset.get("bc_cap_hits", 0)),
         "teacher_observability_report": dataset.get("teacher_observability_report"),
         "pre_ppo_eval": pre_ppo_eval,
@@ -1704,6 +1504,9 @@ def evaluate_checkpoint(
     eval_episodes: int = 50,
     auto_unassign: bool = False,
     obs_schema_version: Optional[str] = None,
+    eval_self_play_anchor: bool = False,
+    eval_cv_occluded: bool = False,
+    best_selection_metric: str = "heuristic",
 ) -> Path:
     """Load an existing MaskablePPO .zip checkpoint, export ONNX, run 50-ep PPO + Baseline evals, and write train_metrics.json."""
     try:
@@ -1732,7 +1535,12 @@ def evaluate_checkpoint(
         raise FileNotFoundError(f"Checkpoint not found for --eval-only: {ckpt_path}")
 
     print(f"[train_ppo] --eval-only loading checkpoint: {ckpt_path} (device={resolved_device})")
-    model = MaskablePPO.load(str(ckpt_path), device=resolved_device)
+    eff_eval_discount_mode = str(config.raw.get("training", {}).get("discount_mode", "step")).strip().lower()
+    model = _load_maskable_ppo(
+        ckpt_path,
+        device=resolved_device,
+        discount_mode=eff_eval_discount_mode,
+    )
     model_obs_shape = getattr(model.observation_space, "shape", None)
     if isinstance(model_obs_shape, tuple) and len(model_obs_shape) == 1:
         from src.state_schema import sync_config_obs_schema_for_dim
@@ -1755,6 +1563,7 @@ def evaluate_checkpoint(
 
     prior_best = _load_existing_best_state(ckpt_dir, best_dir, sample_env.obs_n, sample_env.action_n)
     best_p = float(prior_best["best_avg_placement"])
+    best_sel_score = float(prior_best.get("best_selection_score", best_p))
     best_r = float(prior_best["best_avg_reward"])
     best_model_path = prior_best["best_model_path"]
     best_onnx_path = prior_best["best_onnx_path"]
@@ -1764,13 +1573,18 @@ def evaluate_checkpoint(
 
     if best_p == float("inf") and b_zip.exists() and b_zip.resolve() != ckpt_path.resolve():
         try:
-            existing_best_model = MaskablePPO.load(str(b_zip), device=resolved_device)
+            existing_best_model = _load_maskable_ppo(
+                b_zip,
+                device=resolved_device,
+                discount_mode=eff_eval_discount_mode,
+            )
             obs_ok = getattr(existing_best_model.observation_space, "shape", None) == (sample_env.obs_n,)
             act_ok = getattr(existing_best_model.action_space, "n", None) == sample_env.action_n
             if obs_ok and act_ok:
                 print(f"[train_ppo] Evaluating existing best checkpoint to preserve best/: {b_zip}")
                 b_eval = _evaluate_policy(existing_best_model, config, episodes=max(1, eval_episodes), base_seed=5000)
                 best_p = float(b_eval["avg_placement"])
+                best_sel_score = best_p
                 best_r = float(b_eval["avg_reward"])
                 best_model_path = str(b_zip)
                 best_onnx_path = (
@@ -1778,13 +1592,44 @@ def evaluate_checkpoint(
                     if b_onnx.exists()
                     else _export_policy_to_onnx(existing_best_model, sample_env.obs_n, b_onnx)
                 )
-        except Exception:
-            pass
+        except Exception as best_exc:
+            logger.warning("Failed to preload prior best ONNX checkpoint %s: %s", b_onnx, best_exc)
 
+    league_eval_stats: Optional[Dict[str, Any]] = None
+    if eval_self_play_anchor:
+        anchor_path = _resolve_anchor_onnx_path(ckpt_dir, best_dir, ckpt_dir / "self_play_pool")
+        if anchor_path:
+            league_eval_stats = _evaluate_policy(
+                model,
+                config,
+                episodes=eval_episodes,
+                base_seed=5000,
+                stratify_commanders=True,
+                opponent_onnx_path=anchor_path,
+                opponent_ratio=1.0,
+            )
+        else:
+            logger.warning("--eval-self-play-anchor requested, but no anchor ONNX found.")
+
+    cv_occluded_stats: Optional[Dict[str, Any]] = None
+    sim_to_real_drop: Optional[float] = None
+    if eval_cv_occluded:
+        cv_occluded_stats = _evaluate_policy(
+            model,
+            config,
+            episodes=eval_episodes,
+            base_seed=5000,
+            stratify_commanders=True,
+            cv_occluded_mode=True,
+        )
+        sim_to_real_drop = round(float(cv_occluded_stats["avg_placement"]) - float(eval_stats["avg_placement"]), 4)
+
+    final_score = compute_model_selection_score(eval_stats, league_eval_stats, metric=best_selection_metric)
     final_p = float(eval_stats["avg_placement"])
     final_r = float(eval_stats["avg_reward"])
     best_missing = (not b_zip.exists()) or (not b_onnx.exists()) or (best_model_path is None)
-    is_better = (final_p < best_p) or (abs(final_p - best_p) < 1e-6 and final_r > best_r)
+    compare_best = best_sel_score if best_selection_metric in ("league", "composite") else best_p
+    is_better = (final_score < compare_best) or (abs(final_score - compare_best) < 1e-6 and final_r > best_r)
 
     if best_missing or is_better:
         if b_zip.resolve() != ckpt_path.resolve():
@@ -1792,6 +1637,7 @@ def evaluate_checkpoint(
         best_model_path = str(b_zip)
         best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
         best_p = final_p
+        best_sel_score = float(final_score)
         best_r = final_r
 
     metrics: Dict[str, Any] = {
@@ -1802,7 +1648,17 @@ def evaluate_checkpoint(
         "eval_only": True,
         "evaluated_checkpoint": str(ckpt_path),
         "algorithm": "MaskablePPO",
-        "feature_extractor": "SlotSharedMCGGExtractor",
+        "feature_extractor": type(getattr(model.policy, "pi_features_extractor", object())).__name__,
+        "architecture": str(config.raw.get("model", {}).get("architecture", "slot_shared")),
+        "discount_mode": str(config.raw.get("training", {}).get("discount_mode", "step")),
+        "best_selection_metric": str(best_selection_metric),
+        "best_selection_score": round(best_sel_score, 4) if best_sel_score < float("inf") else None,
+        "eval_self_play_anchor": bool(eval_self_play_anchor),
+        "eval_cv_occluded": bool(eval_cv_occluded),
+        "final_eval_summary": _normalize_eval_summary(eval_stats, "heuristic"),
+        "league_eval_summary": _normalize_eval_summary(league_eval_stats, "frozen_ai_league"),
+        "cv_occluded_eval_summary": _normalize_eval_summary(cv_occluded_stats, "cv_occluded"),
+        "sim_to_real_drop": sim_to_real_drop,
         "action_masking_enabled": True,
         "smart_bot_ratio": float(config.raw.get("lobby_bots", {}).get("smart_bot_ratio", 0.4)),
         "obs_n": sample_env.obs_n,
@@ -1885,6 +1741,13 @@ def train_ppo(
     bc_weight_decay: float = 1e-4,
     bc_min_avg_place: str | float = 5.5,
     actor_freeze_steps: int = 0,
+    eval_self_play_anchor: bool = False,
+    eval_cv_occluded: bool = False,
+    best_selection_metric: str = "heuristic",
+    discount_mode: Optional[str] = None,
+    round_gamma: Optional[float] = None,
+    prep_gamma: Optional[float] = None,
+    architecture: Optional[str] = None,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
     try:
@@ -1948,6 +1811,21 @@ def train_ppo(
     periodic_dir = ckpt_dir / "periodic"
     best_dir = ckpt_dir / "best"
     log_dir = ckpt_dir / "logs"
+    training_cfg = config.raw.get("training", {})
+    sp_regression_margin = float(training_cfg.get("self_play_regression_margin", 0.25))
+    eff_discount_mode = str(
+        discount_mode if discount_mode is not None else training_cfg.get("discount_mode", "step")
+    ).strip().lower()
+    if eff_discount_mode not in ("step", "round_boundary"):
+        raise ValueError(f"Unsupported discount_mode={eff_discount_mode!r}; expected 'step' or 'round_boundary'.")
+    eff_round_gamma = float(round_gamma if round_gamma is not None else training_cfg.get("round_gamma", 0.96))
+    eff_prep_gamma = float(prep_gamma if prep_gamma is not None else training_cfg.get("prep_gamma", 1.0))
+    eff_cv_episode_dropout_prob = float(training_cfg.get("cv_episode_dropout_prob", 0.0))
+    eff_best_selection_metric = str(best_selection_metric or "heuristic").strip().lower()
+    if eff_best_selection_metric not in ("heuristic", "league", "composite"):
+        raise ValueError(
+            f"Unsupported best_selection_metric={eff_best_selection_metric!r}; expected 'heuristic', 'league', or 'composite'."
+        )
     sp_pool_dir = ckpt_dir / "self_play_pool"
     periodic_dir.mkdir(parents=True, exist_ok=True)
     best_dir.mkdir(parents=True, exist_ok=True)
@@ -1981,10 +1859,32 @@ def train_ppo(
     obs_dim = sample_env_dims.obs_n
     project_version = get_project_version(config)
     git_commit = get_git_commit_hash(project_root)
+    from src.models import EXTRACTOR_REGISTRY, build_extractor_spec, resolve_policy_entry
+
+    extractor_spec = build_extractor_spec(
+        config,
+        obs_schema_version=config.obs_schema_version,
+        architecture_override=architecture,
+    )
+    eff_arch = str(extractor_spec["architecture"])
+    eff_use_pointer_head = bool(extractor_spec.get("use_pointer_head", False))
+    eff_extractor_cls = EXTRACTOR_REGISTRY[eff_arch]
+    if eff_extractor_cls is None:
+        raise RuntimeError(f"Extractor class for architecture={eff_arch!r} is unavailable in this environment.")
+    eff_policy_entry = resolve_policy_entry(eff_arch, use_pointer_head=eff_use_pointer_head)
+    if eff_policy_entry is None:
+        raise RuntimeError(
+            f"Policy class for architecture={eff_arch!r} (use_pointer_head={eff_use_pointer_head}) "
+            "is unavailable in this environment."
+        )
+    eff_extractor_name = getattr(eff_extractor_cls, "__name__", eff_arch)
+
     onnx_meta = {
         "project_version": project_version,
         "git_commit": git_commit,
         "obs_schema_version": config.obs_schema_version,
+        "architecture": eff_arch,
+        "use_pointer_head": str(eff_use_pointer_head).lower(),
     }
 
     # Resolve baseline-relative ('auto') or explicit float quality gates
@@ -2050,7 +1950,7 @@ def train_ppo(
                     shutil.copy2(str(src_onnx), str(sp_opponent_path))
                 effective_sp_model = str(sp_opponent_path)
             elif src_sp.exists() and src_sp.suffix.lower() == ".zip":
-                tmp_sp_model = MaskablePPO.load(str(src_sp), device="cpu")
+                tmp_sp_model = _load_maskable_ppo(src_sp, device="cpu")
                 _export_policy_to_onnx(tmp_sp_model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
                 effective_sp_model = str(sp_opponent_path)
 
@@ -2063,6 +1963,7 @@ def train_ppo(
             self_play_ratio=effective_sp_ratio,
             obs_noise_dropout_prob=obs_noise,
             structured_obs_dropout=structured_obs_dropout,
+            cv_episode_dropout_prob=eff_cv_episode_dropout_prob,
             aux_reward_scale=1.0,
             self_play_pool_dir=(str(sp_pool_dir) if int(self_play_pool_size) > 1 else None),
             self_play_pool_size=int(self_play_pool_size),
@@ -2070,6 +1971,14 @@ def train_ppo(
         for i in range(max(1, n_envs))
     ]
     use_subproc = (vec_env_type == "subproc") or (vec_env_type == "auto" and n_envs > 1)
+    if use_subproc:
+        try:
+            from src.combat_sim_fast import warmup_numba_combat_kernels
+
+            _numba_warm = warmup_numba_combat_kernels(config=train_config)
+            print(f"[train_ppo] Numba combat warmup: {_numba_warm}")
+        except Exception as _nw_exc:
+            logger.debug("Numba warmup skipped: %s", _nw_exc)
     vec_env = SubprocVecEnv(env_fns) if use_subproc else DummyVecEnv(env_fns)
 
     checkpoint_callback = CheckpointCallback(
@@ -2092,6 +2001,7 @@ def train_ppo(
             self._actor_freeze_cb = actor_freeze_cb
             init = initial_best or {}
             self.best_avg_placement: float = float(init.get("best_avg_placement", float("inf")))
+            self.best_selection_score: float = float(init.get("best_selection_score", self.best_avg_placement))
             self.best_avg_reward: float = float(init.get("best_avg_reward", float("-inf")))
             self.best_model_path: Optional[str] = init.get("best_model_path")
             self.best_onnx_path: Optional[str] = init.get("best_onnx_path")
@@ -2116,14 +2026,31 @@ def train_ppo(
                     self._last_eval_step = int(self.num_timesteps)
                     ev = _evaluate_policy(self.model, config, episodes=max(1, eval_episodes), base_seed=6000)
                     ev["timesteps"] = int(self.num_timesteps)
+                    league_ev: Optional[Dict[str, Any]] = None
+                    if eval_self_play_anchor:
+                        anchor_p = _resolve_anchor_onnx_path(
+                            ckpt_dir, best_dir, sp_pool_dir if int(self_play_pool_size) > 1 else None, effective_sp_model
+                        )
+                        if anchor_p:
+                            league_ev = _evaluate_policy(
+                                self.model,
+                                config,
+                                episodes=max(1, eval_episodes),
+                                base_seed=6000,
+                                opponent_onnx_path=anchor_p,
+                                opponent_ratio=1.0,
+                            )
+                            ev["league_avg_placement"] = league_ev.get("avg_placement")
                     self.eval_history.append(ev)
                     avg_p = float(ev["avg_placement"])
                     avg_r = float(ev["avg_reward"])
-                    is_better = (avg_p < self.best_avg_placement) or (
-                        abs(avg_p - self.best_avg_placement) < 1e-6 and avg_r > self.best_avg_reward
+                    sel_score = compute_model_selection_score(ev, league_ev, metric=eff_best_selection_metric)
+                    is_better = (sel_score < self.best_selection_score) or (
+                        abs(sel_score - self.best_selection_score) < 1e-6 and avg_r > self.best_avg_reward
                     )
                     if is_better:
                         self.best_avg_placement = avg_p
+                        self.best_selection_score = sel_score
                         self.best_avg_reward = avg_r
                         b_zip = best_dir / "ppo_mcgg_best.zip"
                         b_onnx = best_dir / "ppo_mcgg_best.onnx"
@@ -2148,22 +2075,56 @@ def train_ppo(
                 and (self.num_timesteps - self._last_refresh_step) >= self_play_refresh_freq
             ):
                 self._last_refresh_step = int(self.num_timesteps)
-                _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
-                if int(self_play_pool_size) > 1:
-                    snap_p = sp_pool_dir / f"self_play_snap_{int(self.num_timesteps)}.onnx"
-                    shutil.copy2(str(sp_opponent_path), str(snap_p))
-                    all_snaps = sorted(
-                        sp_pool_dir.glob("self_play_snap_*.onnx"),
-                        key=lambda fp: fp.stat().st_mtime,
-                        reverse=True,
+                cand_avg_p = float(self.eval_history[-1]["avg_placement"]) if self.eval_history else None
+                if should_refresh_self_play_pool(cand_avg_p, self.best_avg_placement, regression_margin=sp_regression_margin):
+                    _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
+                    if int(self_play_pool_size) > 1:
+                        lm_managed = False
+                        try:
+                            league_cfg = config.raw.get("training", {}).get("self_play_league", {})
+                            lm = SelfPlayLeagueManager(
+                                pool_dir=sp_pool_dir,
+                                max_historical=int(league_cfg.get("max_historical", max(1, int(self_play_pool_size) - 1))),
+                                max_regression_margin=float(league_cfg.get("max_regression_margin", sp_regression_margin)),
+                                anchor_prob=float(league_cfg.get("anchor_prob", 0.35)),
+                                latest_prob=float(league_cfg.get("latest_prob", 0.35)),
+                                historical_prob=float(league_cfg.get("historical_prob", 0.30)),
+                            )
+                            if self.best_onnx_path and Path(self.best_onnx_path).exists():
+                                lm.pin_anchor(Path(self.best_onnx_path), avg_placement=self.best_avg_placement)
+                            lm.maybe_admit_snapshot(
+                                sp_opponent_path,
+                                timesteps=int(self.num_timesteps),
+                                avg_placement=float(cand_avg_p if cand_avg_p is not None else self.best_avg_placement),
+                                best_avg_placement=self.best_avg_placement,
+                            )
+                            lm_managed = True
+                        except Exception as lm_exc:
+                            print(f"[train_ppo] Warning: SelfPlayLeagueManager update skipped ({lm_exc}).")
+                        if not lm_managed:
+                            if self.best_onnx_path and Path(self.best_onnx_path).exists():
+                                anchor_p = sp_pool_dir / "self_play_best_anchor.onnx"
+                                _atomic_copy_file(Path(self.best_onnx_path), anchor_p)
+                            snap_p = sp_pool_dir / f"self_play_snap_{int(self.num_timesteps)}.onnx"
+                            _atomic_copy_file(sp_opponent_path, snap_p)
+                            all_snaps = sorted(
+                                sp_pool_dir.glob("self_play_snap_*.onnx"),
+                                key=lambda fp: fp.stat().st_mtime,
+                                reverse=True,
+                            )
+                            for stale in all_snaps[max(1, int(self_play_pool_size) - 1) :]:
+                                stale.unlink(missing_ok=True)
+                    self.refresh_count += 1
+                    print(
+                        f"[train_ppo] Gated Self-Play opponent refreshed (#{self.refresh_count}) "
+                        f"@ {self.num_timesteps:,} steps -> {sp_opponent_path} (pool_size={int(self_play_pool_size)}, "
+                        f"margin={sp_regression_margin:.2f})"
                     )
-                    for stale in all_snaps[max(1, int(self_play_pool_size) - 1) :]:
-                        stale.unlink(missing_ok=True)
-                self.refresh_count += 1
-                print(
-                    f"[train_ppo] Iterative Self-Play opponent refreshed (#{self.refresh_count}) "
-                    f"@ {self.num_timesteps:,} steps -> {sp_opponent_path} (pool_size={int(self_play_pool_size)})"
-                )
+                else:
+                    print(
+                        f"[train_ppo] Self-Play refresh SKIPPED (quality gate) @ {self.num_timesteps:,} steps: "
+                        f"cand={cand_avg_p} > best={self.best_avg_placement:.3f} + margin={sp_regression_margin:.2f}"
+                    )
             return True
 
     resumed_from: Optional[str] = None
@@ -2198,7 +2159,32 @@ def train_ppo(
                 custom_objects["batch_size"] = int(resolved_batch_size)
             if auto_hw or n_epochs is not None:
                 custom_objects["n_epochs"] = int(resolved_n_epochs)
-            model = MaskablePPO.load(str(latest_ckpt), env=vec_env, device=device, custom_objects=custom_objects)
+            model = _load_maskable_ppo(
+                latest_ckpt,
+                env=vec_env,
+                device=device,
+                discount_mode=eff_discount_mode,
+                round_gamma=eff_round_gamma,
+                prep_gamma=eff_prep_gamma,
+                extra_custom_objects=custom_objects,
+            )
+            _loaded_buf = getattr(model, "rollout_buffer", None)
+            if eff_discount_mode == "round_boundary":
+                assert isinstance(_loaded_buf, RoundAwareMaskableRolloutBuffer), (
+                    f"Expected RoundAwareMaskableRolloutBuffer for discount_mode='round_boundary', "
+                    f"got {type(_loaded_buf).__name__}"
+                )
+            elif eff_discount_mode == "step":
+                assert not isinstance(_loaded_buf, RoundAwareMaskableRolloutBuffer), (
+                    f"Expected standard MaskableRolloutBuffer for discount_mode='step', "
+                    f"got {type(_loaded_buf).__name__}"
+                )
+            print(
+                f"[train_ppo] Resumed buffer verified: buffer={type(_loaded_buf).__name__}, "
+                f"discount_mode={eff_discount_mode}, gamma={getattr(model, 'gamma', None)}, "
+                f"round_gamma={getattr(_loaded_buf, 'round_gamma', None)}, "
+                f"prep_gamma={getattr(_loaded_buf, 'prep_gamma', None)}"
+            )
             prior_steps = max(0, int(getattr(model, "num_timesteps", 0)))
             resume_start_frac = (
                 float(prior_steps) / float(max(1, prior_steps + int(total_timesteps)))
@@ -2237,7 +2223,20 @@ def train_ppo(
     actor_freeze_cb = ActorFreezeWarmupCallback(freeze_steps=max(0, int(actor_freeze_steps)))
     eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best, actor_freeze_cb=actor_freeze_cb)
     # Place actor_freeze_cb BEFORE eval_refresh_cb so unfreezing happens prior to periodic eval check
+    class _RoundBoundaryGammaCallback(BaseCallback):
+        def _on_step(self) -> bool:
+            infos = self.locals.get("infos")
+            buf = getattr(self.model, "rollout_buffer", None)
+            if infos is not None and buf is not None:
+                if hasattr(buf, "update_last_step_gammas_from_infos"):
+                    buf.update_last_step_gammas_from_infos(infos)
+                elif hasattr(buf, "set_pending_round_ended_from_infos"):
+                    buf.set_pending_round_ended_from_infos(infos)
+            return True
+
     cb_list: List[Any] = [checkpoint_callback]
+    if eff_discount_mode == "round_boundary":
+        cb_list.append(_RoundBoundaryGammaCallback())
     if actor_freeze_cb.freeze_steps > 0:
         cb_list.append(actor_freeze_cb)
     if abs(float(aux_reward_scale_end) - 1.0) > 1e-6:
@@ -2246,11 +2245,12 @@ def train_ppo(
                 total_timesteps=total_timesteps,
                 start_scale=1.0,
                 end_scale=float(aux_reward_scale_end),
+                max_ipc_failures=int(training_cfg.get("callback_ipc_max_failures", 3)),
             )
         )
     if commander_sampling == "adaptive" and config.feature_flags.use_commanders:
-        cmd_ids_all = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
-        cb_list.append(AdaptiveCommanderCurriculumCallback(commander_ids=cmd_ids_all))
+        cmd_ids_schema = resolve_commander_pool(config)
+        cb_list.append(AdaptiveCommanderCurriculumCallback.from_config(cmd_ids_schema, config))
     cb_list.append(eval_refresh_cb)
     combined_callbacks = CallbackList(cb_list)
 
@@ -2261,39 +2261,87 @@ def train_ppo(
     )
 
     if model is None:
-        extractor_kwargs = {
-            "features_dim": 256,
-            "base_dim": obs_layout["base_dim"],
-            "shop_offset": obs_layout["shop_offset"],
-            "shop_slots": obs_layout["shop_slots"],
-            "shop_slot_dim": obs_layout["shop_slot_dim"],
-            "bench_offset": obs_layout["bench_offset"],
-            "bench_size": obs_layout["bench_size"],
-            "bench_slot_dim": obs_layout["bench_slot_dim"],
-            "board_offset": obs_layout["board_offset"],
-            "max_board_slots": obs_layout["max_board_slots"],
-            "board_slot_dim": obs_layout["board_slot_dim"],
-            "tail_offset": obs_layout["tail_offset"],
-            "tail_dim": obs_layout["tail_dim"],
-            "slot_hidden": 64,
-            "use_layer_norm": True,
-            "mask_empty_slots": True,
-        }
+        if eff_arch == "entity_transformer":
+            extractor_kwargs = {
+                "features_dim": int(extractor_spec["features_dim"]),
+                "obs_layout": extractor_spec["obs_layout"],
+                "d_model": int(extractor_spec["d_model"]),
+                "nhead": int(extractor_spec["nhead"]),
+                "num_layers": int(extractor_spec["num_layers"]),
+                "d_ff": int(extractor_spec["d_ff"]),
+                "unit_embed_dim": int(extractor_spec["unit_embed_dim"]),
+            }
+        else:
+            extractor_kwargs = {
+                "features_dim": int(training_cfg.get("features_dim", extractor_spec["features_dim"])),
+                "base_dim": obs_layout["base_dim"],
+                "shop_offset": obs_layout["shop_offset"],
+                "shop_slots": obs_layout["shop_slots"],
+                "shop_slot_dim": obs_layout["shop_slot_dim"],
+                "bench_offset": obs_layout["bench_offset"],
+                "bench_size": obs_layout["bench_size"],
+                "bench_slot_dim": obs_layout["bench_slot_dim"],
+                "board_offset": obs_layout["board_offset"],
+                "max_board_slots": obs_layout["max_board_slots"],
+                "board_slot_dim": obs_layout["board_slot_dim"],
+                "tail_offset": obs_layout["tail_offset"],
+                "tail_dim": obs_layout["tail_dim"],
+                "slot_hidden": int(training_cfg.get("slot_hidden", extractor_spec["slot_hidden"])),
+                "slot_proj_dims": {
+                    "shop": int(extractor_spec.get("shop_proj_dim", 16)),
+                    "bench": int(extractor_spec.get("bench_proj_dim", 12)),
+                    "board": int(extractor_spec.get("board_proj_dim", 8)),
+                },
+                "use_layer_norm": True,
+                "mask_empty_slots": True,
+            }
         policy_kwargs: Dict[str, Any] = {
-            "features_extractor_class": SlotSharedMCGGExtractor,
+            "features_extractor_class": eff_extractor_cls,
             "features_extractor_kwargs": extractor_kwargs,
             "share_features_extractor": bool(share_features_extractor),
-            "net_arch": {"pi": [256, 128], "vf": [256, 128]},
+            "net_arch": extractor_spec.get("net_arch", training_cfg.get("net_arch", {"pi": [256, 128], "vf": [256, 128]})),
             "activation_fn": nn.ReLU,
         }
+        if eff_arch == "entity_transformer" and eff_use_pointer_head:
+            from src.state_schema import get_action_layout
+
+            policy_kwargs["use_pointer_head"] = True
+            policy_kwargs["action_layout"] = get_action_layout(config)
+        ppo_extra_kwargs: Dict[str, Any] = {}
+        if eff_discount_mode == "round_boundary":
+            round_buf_cls = build_round_aware_rollout_buffer_cls(
+                round_gamma=eff_round_gamma,
+                prep_gamma=eff_prep_gamma,
+            )
+            if round_buf_cls is None:
+                raise RuntimeError(
+                    "discount_mode='round_boundary' requires sb3_contrib MaskableRolloutBuffer, "
+                    "but build_round_aware_rollout_buffer_cls() returned None."
+                )
+            ppo_extra_kwargs["rollout_buffer_class"] = round_buf_cls
+            ppo_extra_kwargs["rollout_buffer_kwargs"] = {
+                "round_gamma": eff_round_gamma,
+                "prep_gamma": eff_prep_gamma,
+            }
+            print(
+                f"[train_ppo] Using RoundAwareMaskableRolloutBuffer "
+                f"(prep_gamma={eff_prep_gamma}, round_gamma={eff_round_gamma})"
+            )
+        eff_gamma = float(training_cfg.get("gamma", 0.996))
+        eff_gae_lambda = float(training_cfg.get("gae_lambda", 0.96))
+        eff_vf_coef = float(training_cfg.get("vf_coef", 0.5))
+        eff_max_grad_norm = float(training_cfg.get("max_grad_norm", 0.5))
         model = MaskablePPO(
-            policy="MlpPolicy",
+            policy=eff_policy_entry,
             env=vec_env,
             learning_rate=_build_lr_schedule(float(learning_rate), lr_schedule, freeze_frac=fresh_freeze_frac),
             n_steps=resolved_n_steps,
             batch_size=resolved_batch_size,
             n_epochs=resolved_n_epochs,
-            gamma=0.99,
+            gamma=eff_gamma,
+            gae_lambda=eff_gae_lambda,
+            vf_coef=eff_vf_coef,
+            max_grad_norm=eff_max_grad_norm,
             clip_range=float(clip_range),
             ent_coef=ent_coef,
             target_kl=target_kl,
@@ -2301,6 +2349,7 @@ def train_ppo(
             device=device,
             seed=seed,
             verbose=1,
+            **ppo_extra_kwargs,
         )
 
     bc_summary: Optional[Dict[str, Any]] = None
@@ -2324,7 +2373,10 @@ def train_ppo(
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
-                gamma=0.99,
+                gamma=float(training_cfg.get("gamma", 0.996)),
+                discount_mode=eff_discount_mode,
+                round_gamma=eff_round_gamma,
+                prep_gamma=eff_prep_gamma,
             )
             pre_ev = bc_summary.get("pre_ppo_eval")
             if isinstance(pre_ev, dict):
@@ -2342,6 +2394,9 @@ def train_ppo(
                     eval_refresh_cb.best_model_path = str(b_zip)
                     eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, obs_dim, b_onnx, metadata_props=onnx_meta)
                     eval_refresh_cb.best_avg_placement = bc_p
+                    eval_refresh_cb.best_selection_score = compute_model_selection_score(
+                        pre_ev, None, metric=eff_best_selection_metric
+                    )
                     eval_refresh_cb.best_avg_reward = bc_r
                     print(
                         f"[train_ppo] Initial BC BEST @ 0 steps: "
@@ -2369,6 +2424,8 @@ def train_ppo(
                         "action_n": sample_env_dims.action_n,
                         "schema_version": config.schema_version,
                         "share_features_extractor": bool(share_features_extractor),
+                        "best_selection_metric": eff_best_selection_metric,
+                        "best_selection_score": round(eval_refresh_cb.best_selection_score, 4) if eval_refresh_cb.best_selection_score < float("inf") else None,
                         "best_eval_avg_placement": round(eval_refresh_cb.best_avg_placement, 3),
                         "best_model_path": eval_refresh_cb.best_model_path,
                         "best_onnx_path": eval_refresh_cb.best_onnx_path,
@@ -2386,7 +2443,7 @@ def train_ppo(
             print("[train_ppo] Skipping BC warm-start because --resume loaded an existing checkpoint.")
 
     print(
-        f"[train_ppo] device={model.device}, extractor=SlotSharedMCGGExtractor(ln=True,mask_empty=True,share={share_features_extractor}), "
+        f"[train_ppo] device={model.device}, arch={eff_arch}, extractor={eff_extractor_name}(pointer={eff_use_pointer_head},share={share_features_extractor}), "
         f"vec_env={'SubprocVecEnv' if use_subproc else 'DummyVecEnv'}, "
         f"n_envs={n_envs}, n_steps={resolved_n_steps}, batch_size={resolved_batch_size}, n_epochs={resolved_n_epochs}, "
         f"lr={learning_rate} ({lr_schedule}), clip_range={clip_range}, ent_coef={ent_coef}, target_kl={target_kl}, "
@@ -2416,26 +2473,96 @@ def train_ppo(
         config=config, ckpt_dir=ckpt_dir, episodes=final_n, base_seed=5000, stratify_commanders=True
     )
 
+    anchor_path = _resolve_anchor_onnx_path(
+        ckpt_dir, best_dir, sp_pool_dir if int(self_play_pool_size) > 1 else None, effective_sp_model
+    )
+    league_eval_stats: Optional[Dict[str, Any]] = None
+    if eval_self_play_anchor:
+        if anchor_path:
+            league_eval_stats = _evaluate_policy(
+                model,
+                config,
+                episodes=final_n,
+                base_seed=5000,
+                stratify_commanders=True,
+                opponent_onnx_path=anchor_path,
+                opponent_ratio=1.0,
+            )
+            print(
+                f"[train_ppo] Track 2 (frozen_ai_league, anchor={anchor_path}): "
+                f"avg_place={league_eval_stats['avg_placement']:.3f}"
+            )
+        else:
+            logger.warning("--eval-self-play-anchor enabled, but no anchor ONNX could be resolved; skipping Track 2.")
+
+    cv_occluded_stats: Optional[Dict[str, Any]] = None
+    sim_to_real_drop: Optional[float] = None
+    if eval_cv_occluded:
+        cv_occluded_stats = _evaluate_policy(
+            model,
+            config,
+            episodes=final_n,
+            base_seed=5000,
+            stratify_commanders=True,
+            cv_occluded_mode=True,
+        )
+        sim_to_real_drop = round(float(cv_occluded_stats["avg_placement"]) - float(eval_stats["avg_placement"]), 4)
+        print(
+            f"[train_ppo] Track 3 (cv_occluded): "
+            f"avg_place={cv_occluded_stats['avg_placement']:.3f} (sim_to_real_drop={sim_to_real_drop:+.4f})"
+        )
+
     # Same-seed commander-stratified final arbitration for best/ (apples-to-apples on base_seed=5000)
     b_zip = best_dir / "ppo_mcgg_best.zip"
     b_onnx = best_dir / "ppo_mcgg_best.onnx"
     prior_best_eval_50: Optional[Dict[str, Any]] = None
+    prior_best_league_eval: Optional[Dict[str, Any]] = None
     if b_zip.exists() and eval_refresh_cb.best_model_path is not None:
         try:
-            prior_best_model = MaskablePPO.load(str(b_zip), device=device)
+            prior_best_model = _load_maskable_ppo(
+                b_zip,
+                device=device,
+                discount_mode=eff_discount_mode,
+                round_gamma=eff_round_gamma,
+                prep_gamma=eff_prep_gamma,
+            )
             prior_best_eval_50 = _evaluate_policy(
                 prior_best_model, config, episodes=final_n, base_seed=5000, stratify_commanders=True
             )
+            if eval_self_play_anchor and anchor_path:
+                prior_best_league_eval = _evaluate_policy(
+                    prior_best_model,
+                    config,
+                    episodes=final_n,
+                    base_seed=5000,
+                    stratify_commanders=True,
+                    opponent_onnx_path=anchor_path,
+                    opponent_ratio=1.0,
+                )
             print(
-                f"[train_ppo] Final {final_n}-ep arbitration (seed=5000, stratified): "
+                f"[train_ppo] Final {final_n}-ep arbitration (seed=5000, stratified, metric={eff_best_selection_metric}): "
                 f"final avg_place={eval_stats['avg_placement']:.3f} (rew={eval_stats['avg_reward']:.3f}) vs "
                 f"prior best avg_place={prior_best_eval_50['avg_placement']:.3f} (rew={prior_best_eval_50['avg_reward']:.3f})"
             )
         except Exception as exc:
             print(f"[train_ppo] Warning: failed to re-evaluate prior best checkpoint ({exc}); using final model.")
             prior_best_eval_50 = None
+            prior_best_league_eval = None
 
-    if _arbitrate_final_best(eval_stats, prior_best_eval_50):
+    final_sel_score = compute_model_selection_score(eval_stats, league_eval_stats, metric=eff_best_selection_metric)
+    prior_sel_score = (
+        compute_model_selection_score(prior_best_eval_50, prior_best_league_eval, metric=eff_best_selection_metric)
+        if prior_best_eval_50 is not None
+        else float("inf")
+    )
+    final_is_best = (prior_best_eval_50 is None) or (
+        final_sel_score < prior_sel_score
+        or (
+            abs(final_sel_score - prior_sel_score) < 1e-6
+            and float(eval_stats["avg_reward"]) > float(prior_best_eval_50["avg_reward"])
+        )
+    )
+    if final_is_best:
         model.save(str(b_zip))
         eval_refresh_cb.best_model_path = str(b_zip)
         eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
@@ -2443,7 +2570,13 @@ def train_ppo(
     else:
         assert prior_best_eval_50 is not None
         if not b_onnx.exists():
-            prior_best_model_onnx = MaskablePPO.load(str(b_zip), device=device)
+            prior_best_model_onnx = _load_maskable_ppo(
+                b_zip,
+                device=device,
+                discount_mode=eff_discount_mode,
+                round_gamma=eff_round_gamma,
+                prep_gamma=eff_prep_gamma,
+            )
             eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
                 prior_best_model_onnx, sample_env.obs_n, b_onnx, metadata_props=onnx_meta
             )
@@ -2451,6 +2584,7 @@ def train_ppo(
         best_eval_50 = dict(prior_best_eval_50)
 
     eval_refresh_cb.best_avg_placement = float(best_eval_50["avg_placement"])
+    eval_refresh_cb.best_selection_score = float(final_sel_score if final_is_best else prior_sel_score)
     eval_refresh_cb.best_avg_reward = float(best_eval_50["avg_reward"])
 
     metrics: Dict[str, Any] = {
@@ -2458,10 +2592,24 @@ def train_ppo(
         "project_version": project_version,
         "git_commit": git_commit,
         "algorithm": "MaskablePPO",
-        "feature_extractor": "SlotSharedMCGGExtractor",
+        "architecture": eff_arch,
+        "feature_extractor": eff_extractor_name,
+        "use_pointer_head": bool(eff_use_pointer_head),
         "action_masking_enabled": True,
         "obs_noise_dropout_prob": obs_noise,
         "structured_obs_dropout": structured_obs_dropout,
+        "cv_episode_dropout_prob": eff_cv_episode_dropout_prob,
+        "discount_mode": eff_discount_mode,
+        "gamma": float(training_cfg.get("gamma", 0.996)),
+        "gae_lambda": float(training_cfg.get("gae_lambda", 0.96)),
+        "vf_coef": float(training_cfg.get("vf_coef", 0.5)),
+        "max_grad_norm": float(training_cfg.get("max_grad_norm", 0.5)),
+        "round_gamma": eff_round_gamma,
+        "prep_gamma": eff_prep_gamma,
+        "best_selection_metric": eff_best_selection_metric,
+        "best_selection_score": round(eval_refresh_cb.best_selection_score, 4) if eval_refresh_cb.best_selection_score < float("inf") else None,
+        "eval_self_play_anchor": bool(eval_self_play_anchor),
+        "eval_cv_occluded": bool(eval_cv_occluded),
         "aux_reward_scale_end": aux_reward_scale_end,
         "obs_schema_version": config.obs_schema_version,
         "commander_sampling": commander_sampling,
@@ -2523,6 +2671,10 @@ def train_ppo(
         "eval_cap_hits": int(best_eval_50.get("eval_cap_hits", 0)),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
+        "final_eval_summary": _normalize_eval_summary(best_eval_50, "heuristic"),
+        "league_eval_summary": _normalize_eval_summary(league_eval_stats, "frozen_ai_league"),
+        "cv_occluded_eval_summary": _normalize_eval_summary(cv_occluded_stats, "cv_occluded"),
+        "sim_to_real_drop": sim_to_real_drop,
         "best_eval_50_episodes": best_eval_50,
         "periodic_eval_history": eval_refresh_cb.eval_history,
         "post_train_eval_50_episodes": eval_stats,
@@ -2557,7 +2709,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--obs-noise", type=float, default=0.0, help="Optional CV robustness noise/dropout prob (e.g. 0.01-0.02).")
     parser.add_argument("--structured-obs-dropout", type=float, default=0.0, help="Sim-to-Real structured dropout prob masking exact hidden pool & opponent scouting channels during training (0.0 in eval).")
     parser.add_argument("--aux-reward-scale-end", type=float, default=1.0, help="Stage-2 linear annealing target for non-terminal auxiliary shaping rewards (1.0 -> end_scale; terminal placement_rewards unchanged).")
-    parser.add_argument("--obs-schema-version", type=str, default=None, choices=list(SUPPORTED_OBS_SCHEMAS), help="Observation schema version ('2.6.3' keeps obs_n=1712 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
+    parser.add_argument("--obs-schema-version", type=str, default=None, choices=list(SUPPORTED_OBS_SCHEMAS), help="Observation schema version ('3.0.0' keeps obs_n=1759 frozen; '3.0.0' enables 37 commanders + Go Go Card offer & Emblem features).")
     parser.add_argument("--commander-sampling", type=str, default="uniform", choices=["uniform", "adaptive"], help="Commander sampling during training rollouts ('uniform' or 'adaptive' up-weighting bottom-quartile commanders; eval is always uniform).")
     parser.add_argument("--fast-bot-combat", action=argparse.BooleanOptionalAction, default=False, help="Experimental: use calibrated fast analytic bot-vs-bot combat in TRAINING envs only (guarded by checkpoints/fast_combat_calibration.json; eval envs ALWAYS use exact spatial combat).")
     parser.add_argument("--allow-uncalibrated-fast-combat", action="store_true", default=False, help="Override fast-combat calibration gate for experimental runs only (logs loud warning + uncalibrated_fast_combat_override=True).")
@@ -2576,10 +2728,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-play-min-avg-place", type=parse_gate_spec, default=4.8, help="Self-Play Quality Gate: float or 'auto' (SmartReroll - self_play_gate_margin); falls back to standard bots (ratio=0.0) if prior best exceeds threshold.")
     parser.add_argument("--eval-freq", type=int, default=100_000, help="Run periodic best-checkpoint evaluation every N steps (0 to disable).")
     parser.add_argument("--eval-episodes", type=int, default=20, help="Number of episodes per periodic best-checkpoint evaluation.")
-    parser.add_argument("--final-eval-episodes", type=int, default=None, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default auto: 111 for v3.0.0 [3x37], 63 for v2.6.3 [3x21]).")
+    parser.add_argument("--final-eval-episodes", type=int, default=None, help="Number of commander-stratified episodes for final post-train eval & best/ arbitration (default auto: 111 for canonical v3.0.0 [3x37]).")
     parser.add_argument("--bc-episodes", type=int, default=0, help="Optional Behavior Cloning warm-start teacher episodes on fresh runs (0 to disable; recommended 600).")
     parser.add_argument("--bc-epochs", type=int, default=25, help="Behavior Cloning actor pretraining epochs with AdamW + cosine LR schedule (default 25).")
     parser.add_argument("--bc-critic-epochs", type=int, default=12, help="Behavior Cloning critic warm-up epochs (default 12; 0 to disable).")
+    parser.add_argument("--eval-self-play-anchor", action="store_true", help="Run optional frozen-anchor 7-bot AI league evaluation pass after heuristic eval.")
+    parser.add_argument("--eval-cv-occluded", action="store_true", help="Run optional Track-3 CV-occluded (hidden pool/scouting masked) evaluation pass.")
+    parser.add_argument("--best-selection-metric", type=str, default="heuristic", choices=["heuristic", "league", "composite"], help="Metric track used for best-model arbitration (default heuristic).")
+    parser.add_argument("--discount-mode", type=str, default=None, choices=["step", "round_boundary"], help="Discount mode override ('step' or 'round_boundary'; defaults to config training.discount_mode).")
+    parser.add_argument("--round-gamma", type=float, default=None, help="Discount factor applied at round boundaries when discount_mode='round_boundary' (defaults to config training.round_gamma).")
+    parser.add_argument("--prep-gamma", type=float, default=None, help="Discount factor applied intra-round when discount_mode='round_boundary' (defaults to config training.prep_gamma).")
+    parser.add_argument("--architecture", type=str, default=None, choices=["slot_shared", "entity_transformer"], help="Feature extractor architecture (defaults to config model.architecture, else slot_shared).")
     parser.add_argument("--bc-lr", type=float, default=1e-3, help="Behavior Cloning initial AdamW learning rate (cosine-annealed to 0.1x).")
     parser.add_argument("--bc-weight-decay", type=float, default=1e-4, help="Behavior Cloning AdamW weight decay (default 1e-4).")
     parser.add_argument("--bc-val-ratio", type=float, default=0.1, help="Episode-level validation split ratio for BC best-val restoration (default 0.1, clamped to [0.0, 0.4]).")
@@ -2601,14 +2760,29 @@ def main() -> None:
 
     root = resolve_project_root(args.project_root)
     if args.eval_only:
+        import sys as _sys
+
+        _eval_cfg = load_config(root / "configs" / "mcgg_config.json")
+        if args.obs_schema_version is not None:
+            _eval_cfg.raw["obs_schema_version"] = str(args.obs_schema_version)
+        _explicit_eval_ep = any(a == "--eval-episodes" or a.startswith("--eval-episodes=") for a in _sys.argv[1:])
+        if args.final_eval_episodes is not None:
+            _eval_n = max(1, int(args.final_eval_episodes))
+        elif _explicit_eval_ep:
+            _eval_n = max(1, int(args.eval_episodes))
+        else:
+            _eval_n = max(1, 3 * len(resolve_commander_pool(_eval_cfg))) if _eval_cfg.feature_flags.use_commanders else 111
         evaluate_checkpoint(
             root,
             checkpoint=args.checkpoint,
             seed=args.seed,
             device=args.device,
-            eval_episodes=50,
+            eval_episodes=_eval_n,
             auto_unassign=args.auto_unassign,
             obs_schema_version=args.obs_schema_version,
+            eval_self_play_anchor=args.eval_self_play_anchor,
+            eval_cv_occluded=args.eval_cv_occluded,
+            best_selection_metric=args.best_selection_metric,
         )
         return
 
@@ -2661,6 +2835,13 @@ def main() -> None:
         bc_weight_decay=args.bc_weight_decay,
         bc_min_avg_place=args.bc_min_avg_place,
         actor_freeze_steps=args.actor_freeze_steps,
+        eval_self_play_anchor=args.eval_self_play_anchor,
+        eval_cv_occluded=args.eval_cv_occluded,
+        best_selection_metric=args.best_selection_metric,
+        discount_mode=args.discount_mode,
+        round_gamma=args.round_gamma,
+        prep_gamma=args.prep_gamma,
+        architecture=args.architecture,
     )
 
 

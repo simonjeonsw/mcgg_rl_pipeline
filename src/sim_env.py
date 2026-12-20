@@ -52,6 +52,7 @@ from src.state_schema import (
     can_buy_and_merge,
     compute_active_synergies,
     encode_observation,
+    encode_observation_np,
     get_action_layout,
     get_action_space_size,
     get_commander_extra_synergies,
@@ -81,6 +82,7 @@ class MCGGSimEnv(_BaseEnv):
         structured_obs_dropout: Optional[float] = None,
         aux_reward_scale: float = 1.0,
         commander_sampling_weights: Optional[Dict[str, float]] = None,
+        cv_episode_dropout_prob: Optional[float] = None,
     ) -> None:
         if gym is not None:
             super().__init__()
@@ -106,6 +108,15 @@ class MCGGSimEnv(_BaseEnv):
         self.commander_sampling_weights: Optional[Dict[str, float]] = (
             dict(commander_sampling_weights) if commander_sampling_weights else None
         )
+        cfg_cv_ep_drop = float(tr_cfg.get("cv_episode_dropout_prob", 0.0))
+        self.cv_episode_dropout_prob: float = (
+            max(0.0, min(1.0, float(cv_episode_dropout_prob)))
+            if cv_episode_dropout_prob is not None
+            else max(0.0, min(1.0, cfg_cv_ep_drop))
+        )
+        self._episode_cv_occluded: bool = False
+        self._obs_buf: Any = np.zeros(self.obs_n, dtype=np.float32) if np is not None else None
+        self._obs_layout_cache: Dict[str, Any] = get_observation_layout(self.config)
 
         if spaces is not None and np is not None:
             self.action_space = spaces.Discrete(self.action_n)
@@ -178,6 +189,19 @@ class MCGGSimEnv(_BaseEnv):
         """Dynamically update adaptive commander sampling weights across vectorized environments."""
         self.commander_sampling_weights = dict(weights) if weights else None
 
+    def set_self_play_policy(
+        self,
+        policy_fn: Optional[Callable[[List[float], List[int]], int]],
+        ratio: float = 1.0,
+        batch_policy_fn: Optional[Callable[[Any, Any], List[int]]] = None,
+    ) -> None:
+        """Bind single and/or batched self-play policy functions onto the active lobby manager."""
+        if self.lobby is None:
+            raise RuntimeError("Cannot set self-play policy when feature_flags.use_lobby_bots is disabled.")
+        self.lobby.bot_policy_fn = policy_fn
+        self.lobby.bot_policy_batch_fn = batch_policy_fn
+        self.lobby.self_play_bot_ratio = max(0.0, min(1.0, float(ratio)))
+
     def _apply_obs_noise(self, vec: List[float]) -> List[float]:
         """Optionally drop/perturb minor slot & structured CV-occluded channels for Sim-to-Real robustness."""
         p = self.obs_noise_dropout_prob
@@ -185,7 +209,7 @@ class MCGGSimEnv(_BaseEnv):
         if p <= 0.0 and s_drop <= 0.0:
             return vec
         noisy = list(vec)
-        obs_layout = get_observation_layout(self.config)
+        obs_layout = self._obs_layout_cache
         if p > 0.0:
             # Lightly perturb base continuous HUD scalars (gold/hp/xp) with small probability
             for idx in (1, 2, 4):
@@ -223,11 +247,51 @@ class MCGGSimEnv(_BaseEnv):
                 noisy[lobby_off + 4] = 0.5
         return noisy
 
+    def _apply_cv_occlusion_mask(self, arr: Any) -> None:
+        """Deterministically mask hidden pool counts and opponent scouting channels in-place."""
+        obs_layout = self._obs_layout_cache
+        for off, n_slots, s_dim in (
+            (obs_layout["shop_offset"], obs_layout["shop_slots"], obs_layout["shop_slot_dim"]),
+            (obs_layout["bench_offset"], obs_layout["bench_size"], obs_layout["bench_slot_dim"]),
+            (obs_layout["board_offset"], obs_layout["max_board_slots"], obs_layout["board_slot_dim"]),
+        ):
+            for s in range(n_slots):
+                base = off + s * s_dim
+                if arr[base] > 0.5:
+                    arr[base + 4] = 0.5
+        lobby_off = int(obs_layout.get("lobby_offset", -1))
+        lobby_dim = int(obs_layout.get("lobby_dim", 0))
+        if lobby_off >= 0 and lobby_dim >= 5:
+            arr[lobby_off + 1] = 0.0
+            arr[lobby_off + 2] = 0.0
+            arr[lobby_off + 3] = 0.5
+            arr[lobby_off + 4] = 0.5
+
     def _to_obs_array(self, vec: List[float]) -> Any:
         out = self._apply_obs_noise(vec)
+        if self._episode_cv_occluded:
+            out = list(out)
+            self._apply_cv_occlusion_mask(out)
         if np is not None:
             return np.asarray(out, dtype=np.float32)
         return out
+
+    def _encode_state_obs(self, state: GameState) -> Any:
+        """Zero-drift fast observation encoding reusing self._obs_buf (returns isolated copy)."""
+        if np is not None and self._obs_buf is not None:
+            arr = encode_observation_np(state, self.config, out=self._obs_buf)
+            p = self.obs_noise_dropout_prob
+            s_drop = self.structured_obs_dropout
+            if p > 0.0 or s_drop > 0.0:
+                noisy = self._apply_obs_noise(arr.tolist())
+                arr = np.asarray(noisy, dtype=np.float32)
+                if self._episode_cv_occluded:
+                    self._apply_cv_occlusion_mask(arr)
+                return arr
+            if self._episode_cv_occluded:
+                self._apply_cv_occlusion_mask(arr)
+            return arr.copy()
+        return self._to_obs_array(encode_observation(state, self.config))
 
     def _init_pool(self) -> Dict[str, int]:
         pool: Dict[str, int] = {}
@@ -506,11 +570,12 @@ class MCGGSimEnv(_BaseEnv):
                     elif new_star >= 3:
                         state.star_3_upgrades += 1
                         cost = self.unit_map[uid].cost if uid in self.unit_map else 1
-                        merge_reward += float(rewards["star_3_upgrade_bonus"]) + (
-                            float(rewards["star_3_high_cost_multiplier"]) * cost
-                        )
+                        merge_reward += (
+                            float(rewards["star_3_upgrade_bonus"])
+                            + (float(rewards["star_3_high_cost_multiplier"]) * cost)
+                        ) * self.aux_reward_scale
                         if cost >= 5:
-                            merge_reward += float(rewards["star_3_five_cost_bonus"])
+                            merge_reward += float(rewards["star_3_five_cost_bonus"]) * self.aux_reward_scale
 
                     if star == 1 and self.config.feature_flags.use_commanders:
                         cmd_def = self._commander_map.get(state.commander_id, {})
@@ -987,6 +1052,13 @@ class MCGGSimEnv(_BaseEnv):
         if seed is not None:
             self._rng.seed(seed)
 
+        if isinstance(options, dict) and "cv_occluded" in options:
+            self._episode_cv_occluded = bool(options["cv_occluded"])
+        elif self.cv_episode_dropout_prob > 0.0:
+            self._episode_cv_occluded = (self._rng.random() < self.cv_episode_dropout_prob)
+        else:
+            self._episode_cv_occluded = False
+
         pool = self._init_pool()
         bench_size = int(self.config.board["bench_size"])
         start_lvl = int(self.config.economy.get("starting_level", 1))
@@ -1103,7 +1175,7 @@ class MCGGSimEnv(_BaseEnv):
         self.state.active_synergies = compute_active_synergies(
             self.state.board, self.config, self.state.match_bonus_synergies
         )
-        obs = self._to_obs_array(encode_observation(self.state, self.config))
+        obs = self._encode_state_obs(self.state)
         info = {
             "action_mask": legal_action_mask(self.state, self.config),
             "round": self.state.round_num,
@@ -1117,6 +1189,7 @@ class MCGGSimEnv(_BaseEnv):
             "star_2_upgrades": self.state.star_2_upgrades,
             "star_3_upgrades": self.state.star_3_upgrades,
             "alive_bots": self.state.alive_bots_count,
+            "cv_occluded": bool(self._episode_cv_occluded),
         }
         return obs, info
 
@@ -1126,7 +1199,7 @@ class MCGGSimEnv(_BaseEnv):
 
         state = self.state
         if state.done:
-            obs = self._to_obs_array(encode_observation(state, self.config))
+            obs = self._encode_state_obs(state)
             return obs, 0.0, True, False, {
                 "action_mask": legal_action_mask(state, self.config),
                 "round": state.round_num,
@@ -1135,11 +1208,12 @@ class MCGGSimEnv(_BaseEnv):
                 "star_3_upgrades": state.star_3_upgrades,
             }
 
+        round_advanced_this_step = False
         mask = legal_action_mask(state, self.config)
         rewards = self.config.rewards
 
         if action < 0 or action >= self.action_n or mask[action] == 0:
-            obs = self._to_obs_array(encode_observation(state, self.config))
+            obs = self._encode_state_obs(state)
             return (
                 obs,
                 float(rewards["illegal_action_penalty"]),
@@ -1407,6 +1481,7 @@ class MCGGSimEnv(_BaseEnv):
             reward += skill_rew
 
         elif action == 0:
+            round_advanced_this_step = True
             # Auto-fill empty board slots from bench if player didn't manually deploy
             board_cap = min(layout["max_board_slots"], state.level + state.bonus_capacity)
             auto_filled = False
@@ -1441,9 +1516,9 @@ class MCGGSimEnv(_BaseEnv):
                 self._next_pairing = None
 
             cmd_def = self._commander_map.get(state.commander_id, {}) if self.config.feature_flags.use_commanders else {}
-            cmd_hp_buff = float(cmd_def.get("hp_bonus_pct", 0.0))
-            cmd_atk_buff = float(cmd_def.get("atk_bonus_pct", 0.0))
-            cmd_aspd_buff = float(cmd_def.get("aspd_per_round", 0.0)) * state.round_num
+            cmd_hp_buff = 0.0
+            cmd_atk_buff = 0.0
+            cmd_aspd_buff = 0.0
 
             paired_bot: Optional[BotPlayer] = pairing.get("agent_opponent")
             is_ghost = bool(pairing.get("is_ghost", False))
@@ -1571,7 +1646,6 @@ class MCGGSimEnv(_BaseEnv):
                         streak_bonus = max(eligible)
 
                 cmd_gold, cmd_exp = compute_commander_round_end_bonuses(cmd_def, state, state.round_num)
-                unspent_xp_bonus = 0
 
                 if self.lobby is not None:
                     box_res = self.lobby.resolve_gogo_box_round(state.round_num, state.hp, state.pool_remaining)
@@ -1597,12 +1671,12 @@ class MCGGSimEnv(_BaseEnv):
                             self.config.feature_flags.use_commanders
                             and str(cmd_def.get("skill_type", "")) == "passive_gogo_box_double"
                             and int(state.commander_state.get("vexana_boxes_doubled", 0))
-                            < int(cmd_def.get("max_doubled_boxes", 3))
+                            < int(cmd_def.get("bonus_box_picks_stages", 3))
                         ):
                             state.commander_state["vexana_boxes_doubled"] = (
                                 int(state.commander_state.get("vexana_boxes_doubled", 0)) + 1
                             )
-                            state.gold += int(cmd_def.get("box_bonus_gold", 2))
+                            state.gold += int(cmd_def.get("gold_per_box_stage", 2))
                             self._grant_random_items(state, 1)
                     state.alive_bots_count = sum(1 for b in self.lobby.bots if b.alive)
 
@@ -1612,7 +1686,7 @@ class MCGGSimEnv(_BaseEnv):
                 state.formation_changed_this_round = False
                 self._apply_xp_and_level(
                     state,
-                    int(self.config.economy.get("round_auto_xp", 2)) + cmd_exp + unspent_xp_bonus,
+                    int(self.config.economy.get("round_auto_xp", 2)) + cmd_exp,
                 )
                 self._return_shop_to_pool(state.shop, state.pool_remaining)
                 state.shop = self._roll_shop(
@@ -1655,10 +1729,10 @@ class MCGGSimEnv(_BaseEnv):
             )
             if has_ultra:
                 state.commander_state["ultra_synergy_rewarded"] = True
-                reward += float(rewards["ultra_synergy_bonus"])
+                reward += float(rewards["ultra_synergy_bonus"]) * self.aux_reward_scale
 
         state.active_synergies = syn_now
-        obs = self._to_obs_array(encode_observation(state, self.config))
+        obs = self._encode_state_obs(state)
         info = {
             "action_mask": legal_action_mask(state, self.config),
             "round": state.round_num,
@@ -1672,5 +1746,7 @@ class MCGGSimEnv(_BaseEnv):
             "star_2_upgrades": state.star_2_upgrades,
             "star_3_upgrades": state.star_3_upgrades,
             "alive_bots": state.alive_bots_count,
+            "round_ended": bool(round_advanced_this_step and not terminated),
+            "cv_occluded": bool(self._episode_cv_occluded),
         }
         return obs, reward, terminated, truncated, info

@@ -1,9 +1,11 @@
-# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2b Post-Stage-2 Hygiene)
+> **Current Release:** `v3.1.1` (Workstream E P0/P1 Audit Remediation & Pre-Colab Hardening Complete) | **Canonical Schema:** `v3.0.0` (`obs_n=1759`, `action_n=65`, `37` Commanders, `914` Shared Pool) | **Verification:** `32/32` Suites (`verification/verify_pipeline.py`, incl. `verify_v310_remediation_integrity`) | **Safety Guard:** `src/cv_stub_and_guard.py` unmodified (`advisory_only=True`).
+
+# MCGG RL Pipeline — 차기 세션/AI 인수인계 문서 (Handoff Guide, v2.8.2a Exact-Spatial Launch + Strict Attestation)
 
 > **프로젝트 루트:** `<project_root>` (이식형 상대 경로 전면 적용 — `configs/*.json` 및 `db/*.json` 내 절대경로 0건)
 > **Colab Drive 루트 (`DRIVE_ROOT`):** `/content/drive/MyDrive/mcgg_rl_pipeline`
-> **현재 버전:** **`v2.8.2b` (Post-Stage-2 Hygiene & Notebook Fix)** (`project_version = "2.8.2b"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **Colab v2.8.2a Zero-Skip Attestation + Stage 1/Stage 2 학습 완료 (`1.523` / Top4 `96.4%` / 1st `70.3%` / worst `3.000`)**)
-> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4 `--require-rl-deps --strict-skips` 23/23 Zero-Skip & `["2.6.3", "3.0.0"]` ONNX 패리티 검증 완료)**
+> **현재 버전:** **`v2.8.2a` (v3.0-READY Exact-Spatial Training + Strict Verification Attestation)** (`project_version = "2.8.3"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` 동결 / `"3.0.0"` → `obs_n = 1759` 동결, `action_n = 65`, 공유 풀 불변식 `914`장 동결, **37명 지휘관·17종 전용 아이템·195/212 활성 카드·100% 정확 공간 전투 학습·빠른 전투 코드 레벨 보정 게이트·자체 증명 `verify_report.json` + 무스킵/이중 ONNX 패리티(`1712`+`1759`) 강제·지휘관 불확실성 텔레메트리·Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치**)
+> **최종 검증 상태:** `python verification/verify_pipeline.py --project-root "." --strict-skips --allowed-skips v264_training_and_onnx` → **Exit Code `0` (23/23 Suites All Passed; Colab Cell 4에서 `--require-rl-deps --strict-skips`로 PyTorch/ONNX `1712`+`1759` 패리티 필수 검증)**
 
 ---
 
@@ -25,7 +27,7 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
    - `torch`, `stable-baselines3`, `sb3-contrib`, `gymnasium`은 미설치 상태이므로 실제 `MaskablePPO` 학습 및 `.onnx` export는 `colab_bootstrap.ipynb` (`requirements-colab.txt`)로 Colab GPU(L4/A100)에서 실행합니다.
 
 ### 절대 동결 불변식 (NON-NEGOTIABLE)
-- `schema_version == "2.6.3"` / `project_version == "2.8.2a"`
+- `schema_version == "2.6.3"` / `project_version == "2.8.3"`
 - 관측 스키마(이중 동결, `SUPPORTED_OBS_SCHEMAS = ("2.6.3", "3.0.0")`):
   - `obs_schema_version == "2.6.3"` → `obs_n == 1712` (레거시 21명 지휘관 풀 유지)
   - `obs_schema_version == "3.0.0"` → `obs_n == 1759` (전체 37명 지휘관 + 2×12 Go Go Card 오퍼 + 7엠블럼)
@@ -39,9 +41,9 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 ```text
 <project_root>/
 ├── colab_bootstrap.ipynb              # Colab 마운트, git_sync, requirements-colab.txt, 엄격 무스킵 Verify(verify_report.json + .verify_ok.json), 100% 정확 공간 전투 Stage 1(1.8M) & Stage 2(800k)
-├── requirements-colab.txt             # Colab 검증 완료 패키지 버전 고정 (torch==2.14.1, sb3==2.9.2, onnxruntime==1.32.0, numpy==2.4.6 등)
+├── requirements-colab.txt             # Colab 의존성 목록 (opencv-python-headless/pillow 포함; 첫 성공 런 후 checkpoints/env_versions.json 기반 버전 고정)
 ├── launch_advisor.bat                 # 로컬 읽기 전용 실시간 HUD 오버레이 원클릭 실행기 (F7/F8/F9/F10)
-├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 48개 파일, standalone 실행 가능)
+├── MCGG_FULL_CODE_AND_DB_BUNDLE.txt   # 전체 소스/설정/DB 통합 번들 (외부 감사/공유용, 43개 파일)
 ├── checkpoints/                       # (.gitignore) .onnx/.zip 모델, verify_report.json, .verify_ok.json, env_versions.json, baseline_cache.json, train_metrics.json, fast_combat_calibration.json
 ├── configs/
 │   ├── mcgg_config.json               # 마스터 규칙(project_version=2.8.2a, 37지휘관, 17전용템, 212카드/195활성, 235-XP, 물/마 분리, fast_combat.calibration.min_speedup=1.25, training/tiebreak 설정)
@@ -57,7 +59,6 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
 │   ├── items_db.json                  # 155건 아이템/배틀스펠/매직크리스탈
 │   └── encyclopedia_rules.yaml, shop_odds.csv, db_manifest.xml, db_status.ini, unmapped_stat_tables.json
 ├── scripts/
-│   ├── build_bundle.py                # 48개 필수 파일 사전 존재 검증 후 standalone 번들 생성기
 │   ├── sync_commanders_and_items.py   # 37지휘관·17전용아이템·상대 source_image 동기화기
 │   ├── sync_units_skills.py           # 영웅 스킬/물마분리/scale_by_star/아이템 분리 동기화기
 │   ├── sync_cards_catalog.py          # 212장 카드 카탈로그·단조성·듀얼변형 동기화기
@@ -121,17 +122,11 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
   ```powershell
   python scripts/calibrate_fast_combat.py --project-root "." --episodes 300 --obs-schema-version 3.0.0
   ```
-* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전, 기준 환경: Windows 11 / Python `3.12.10` / NumPy `2.5.5`)**:
+* **신규 111-Episode 지휘관 층화 기준선 (`seed=5000..5110`, 37명 × 3판, `obs_schema_version="3.0.0"`, 정확 공간 봇전)**:
   * `MetaHybridBaseline`: **`AvgPlace 3.838 | Top4 62.2% | 1st 12.6% | AvgRew +14.715 | worst=guinevere(6.667)`**
   * `SmartRerollMergeBaseline`: `AvgPlace 4.658 | Top4 45.1% | 1st 9.0% | AvgRew +5.591 | worst=paquito(7.000)`
   * `GreedyEconomyMergeBaseline`: `AvgPlace 4.793 | Top4 38.7% | 1st 9.9% | AvgRew +2.464 | worst=aamon(7.000)`
-* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`, 동일 Windows 11 / Python `3.12.10` / NumPy `2.5.5` 환경)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
-* **크로스 플랫폼 결정론 범위 (Cross-Platform Determinism Scope, `v2.8.2b`)**: 위 `0.000` 드리프트는 **동일 OS/Python/NumPy 환경**(Windows 11 / Python `3.12.10` / NumPy `2.5.5`) 내에서 성립합니다. Linux / NumPy `2.5.4`(예: Google Colab) 등 이기종 환경에서는 부동소수점 반올림·수치 커널 차이로 인한 정상적인 궤적 편차가 발생할 수 있으며, 이 경우에도 정책 순위(`MetaHybrid < SmartReroll < GreedyEconomy`)와 `auto` 품질 게이트의 자가 보정은 동일하게 보존됩니다. 모든 환경 추적은 `checkpoints/verify_report.json`의 `env_metadata`(`python`, `numpy`, `onnxruntime`, `cv2`, `platform`, `git_commit`)로 기록됩니다.
-* **Colab `v2.8.2a` Zero-Skip 검증 & Stage 1 → Stage 2 학습 실측 결과 (`obs_schema_version="3.0.0"`, 100% 정확 공간 전투, 111-ep 지휘관 층화 평가)**:
-  * **Colab Cell 4 Attestation**: `23/23` suites zero-skip passed, `obs_schema_versions_verified = ["2.6.3", "3.0.0"]` (`1712`/`1759` PyTorch/ONNX 패리티 통과).
-  * **Stage 1 (`1.8M` steps, BC→PPO)**: Best **`AvgPlace 1.694 | Top4 95.5% | 1st 62.2%`**
-  * **Stage 2 (`+800k` steps, Multi-Checkpoint Self-Play League)**: Best **`AvgPlace 1.523 | Top4 96.4% | 1st 70.3% | Avg 3★ 0.658 | worst = harley/odette (3.000)`**
-* **v2.8.2b Post-Stage-2 Hygiene & Notebook Fix**: `project_version="2.8.2b"`, `colab_bootstrap.ipynb` Cell 8(`u9ejXXmvDb5B`) `DRIVE_ROOT` `NameError` 수정, `requirements-colab.txt` 검증 완료 버전 고정(`env_versions.json` 기반), `training.allow_unknown_git_commit_for_calibration: false` fail-closed 가드(`assert_fast_combat_calibrated`), `verify_report.json` 내 `env_metadata` 블록 추가, `scripts/build_bundle.py` 48파일 standalone 번들 사전 검증 및 `overlay_advisor.py` 희소 벤치 `bench_count` 수정.
+* **50-Seed 비층화 동등성 확인 (`seed=5000..5049`)**: `MetaHybrid 3.800 / SmartReroll 4.460 / GreedyEconomy 4.680` (`v2.8.2` 대비 `0.000` 드리프트).
 
 ---
 
@@ -140,3 +135,37 @@ Magic Chess: Go Go(MCGG)의 실제 게임 규칙·데이터를 기반으로 **Go
    - `colab_bootstrap.ipynb`에서 `git_sync_cell_01` → 패키지 설치(`requirements-colab.txt` + `env_versions.json`) → 엄격 무스킵 검증(`--require-rl-deps --strict-skips` → `verify_report.json` + `.verify_ok.json`) → **Stage 1** (`OBS_SCHEMA_VERSION='3.0.0'`, 정확 공간 전투, `1.8M` steps, `--bc-episodes 1110`, `--eval-episodes 37`, `--final-eval-episodes 111`, `--bc-min-avg-place auto`) → **Stage 2** (`+800k` steps, 정확 공간 전투, `--self-play-pool-size 4`, `--self-play-min-avg-place auto`, `--aux-reward-scale-end 0.25`, `--final-eval-episodes 111`, `--auto-unassign`) 실행.
 2. **Colab 산출물 회수, 패키지 버전 고정 및 20~30판/지휘관 오프라인 KPI 검증**: 첫 성공 런의 `checkpoints/env_versions.json`으로 `requirements-colab.txt` 버전을 고정하고, `train_metrics.json` 점검 후 `local_infer_runner --benchmark-commanders --episodes-per-commander 30`으로 최종 `worst_commander <= 3.80` KPI를 검증.
 3. **신규 `v3.0.0` ONNX 기반 `synergy_experiment.py` 갱신 및 실전 CV/오버레이 검증**: 새 `v3.0.0` ONNX(`obs_n=1759`)로 37×20 시너지 실험 갱신 후 `launch_advisor.bat` 실전 확인.
+
+---
+
+## v2.8.2c (Image-First Visual DB & DPI-Safe HUD)
+- **project_version:** `2.8.2c` (frozen invariants preserved: `schema_version=2.6.3`, `obs_n=1712/1759`, `action_n=65`, `shared_pool=914`, `src/cv_stub_and_guard.py` SHA256 unchanged).
+- **New modules:** `src/visual_db.py`, `configs/visual_db_config.json`, `scripts/extract_visual_assets.py`.
+- **ONNX Schema Auto-Detector:** Shared `detect_onnx_obs_schema()` across `local_infer_runner.py` and `overlay_advisor.py` (`1759 -> 3.0.0 / 37cmd`, `1712 -> 2.6.3 / 21cmd`, loud error on explicit mismatch).
+- **Visual DB & Performance:** `SynergyIconDB` (alias/fuzzy/circular mask/multi-scale/HSV active classifier), `CardVisualDB` (self-populating hash DB + OCR fallback), `DigitTemplateDB`, `ROIChangeCache` (64x32 grayscale MAD + TTL), `DualRapidOCRAdapter` (`use_cls=False`, configurable `--ocr-threads`), `StageLatencyProfiler`, `--lookahead-skip-prob 0.85`.
+- **Temporal Guards & HUD:** `apply_v282c_temporal_guards()` (HP freeze in `SHOP_OPEN`/`GOGO_CARD_SELECT`, full freeze in `GO_GO_BOX`, monotonic round, single-frame `GOLD=0` flash guard), Per-Monitor DPI awareness before Tk init, 2-line status bar, fresh-frame `F10` snapshot writer with temp fallback, and `launch_advisor.bat` trailing-backslash quote fix.
+
+---
+
+## v3.1.0 Remediation Summary (32/32 Verification Suites)
+- **Track-2 Frozen AI League:** Implemented reusable `OnnxPolicyRunner` (`src/local_infer_runner.py`), `MCGGSimEnv.set_self_play_policy()` (`src/sim_env.py`), and fail-loud batched league evaluation in `src/training/evaluator.py`.
+- **Entity-Transformer & Pointer Policy Parity:** Added stateless `forward_tokens_with_mask`, dynamic `build_pointer_action_spec`, and polymorphic `get_actor_modules`/`get_critic_modules`/`forward_actor_logits`/`forward_critic_values` (`src/training/onnx_exporter.py`), unifying BC Actor, BC Critic, `ActorFreezeWarmupCallback`, and ONNX opset-17 export across both `slot_shared` and `entity_transformer`.
+- **BC Critic Holdout & Best-Val Restoration:** BC Critic warm-up now trains strictly on episode-split `train_idx`, evaluates `val_idx` MSE/EV per epoch, and restores the best validation-MSE critic snapshot (`critic_best_val_mse`).
+- **Round-Boundary GAE Buffer (`src/training/buffers.py`):** Promoted `RoundAwareMaskableRolloutBuffer` to a top-level picklable class and fixed the 1-step off-by-one GAE timing via `update_last_step_gammas_from_infos()`.
+- **Hyperparameters, Curriculum, League & Speed:** Forwarded `gae_lambda`/`vf_coef`/`max_grad_norm` to `MaskablePPO`, wired `AdaptiveCommanderCurriculumCallback.from_config()`, enabled atomic `SelfPlayLeagueManager` manifest writes + PFSP worker sampling + batched `bot_policy_batch_fn`, restored native Python combat fast-path when `numba` is absent, added thread-safe `_tracker_lock` + F7 emblem preservation + F10 temp fallback in `overlay_advisor.py`, extended `validate_config_dict()` for v3.1.0 keys, stripped UTF-8 BOMs, cleaned `colab_bootstrap.ipynb`, and added Suite 32 `verify_v310_remediation_integrity`.
+---
+
+## v3.1.1 Workstream E — P0/P1 Audit Remediation & Colab Hardening
+
+| ID | 대상 파일 | 수정 요약 |
+|---|---|---|
+| P0-1, P1-5 | `src/train_ppo.py` | `SelfPlayLeagueManager` 최상위 import 추가, `_maybe_reload_onnx()` 내 만료 `pool_cache` 정리(`_prune_stale_pool_cache`), non-ONNX `.zip` 폴백을 `set_self_play_policy()` + `_load_maskable_ppo()`로 교체 |
+| P0-2, P0-3 | `src/train_ppo.py` | `_build_load_custom_objects(discount_mode, round_gamma, prep_gamma, extra)`가 `round_boundary`일 때만 `RoundAwareMaskableRolloutBuffer` 주입(`step`은 표준 `MaskableRolloutBuffer` 명시). 모든 `MaskablePPO.load()` 호출부를 `_load_maskable_ppo()` 단일 헬퍼로 통합 및 `--resume` 버퍼 런타임 assert 추가 |
+| P0-4, P1-1 | `src/train_ppo.py` | BC step-0 Best 저장 시 `best_selection_score` 동기화, `_load_existing_best_state()`·`train_metrics.json`에 `best_selection_score`/`best_selection_metric` 저장/복원, `evaluate_checkpoint()`의 `league`/`composite` 비교 기준 수정, `--eval-only` 하드코딩 `50` 제거(`--final-eval-episodes` → 명시적 `--eval-episodes` → `3 × 37 = 111`) |
+| P1-2 | `src/training/evaluator.py` | `_normalize_eval_summary()`에서 `win_rate`를 `stats.get("win_rate", stats.get("win1_rate"))`로 보완하고 `win1_rate` 명시 포함 |
+| P0-5, P1-3 | `src/train_ppo.py` | `SlotSharedMCGGExtractor.forward()`의 하드코딩 `16, 12, 8`을 `self.*_proj_dim`으로 교체하고 `extractor_kwargs`에 `slot_proj_dims` 전달. `_collect_bc_dataset()`/`_pretrain_behavior_cloning()`에 `discount_mode`/`round_gamma`/`prep_gamma` 지원(라운드 경계 MC return) 추가 |
+| P1-4, P1-6 | `src/models/entity_transformer.py`, `src/training/onnx_exporter.py` | `EntityTransformerExtractor` 정적 `type_ids` 버퍼 등록, `EntityPointerMaskablePolicy` SB3 호환 orthogonal init(`0.01`/`1.0`/`sqrt(2)`) 및 미사용 `mlp_extractor`/`action_net`/`value_net`/`fuse` `requires_grad=False` + 옵티마이저 제외, `OnnxablePointerActor.forward()`가 `forward_tokens_with_mask(obs)[:5]` 사용 |
+| P0-6 | `src/combat_sim_fast.py`, `src/train_ppo.py`, `requirements-colab.txt`, `colab_bootstrap.ipynb` | `NUMBA_CACHE_DIR`를 `/tmp/mcgg_numba_cache`로 기본 설정, `warmup_numba_combat_kernels()` 추가 및 `SubprocVecEnv` 전 호출, 의존성 보수적 버전 상한 지정, 노트북에 `clean_drive_duplicates(dry_run=True)`·`RUN_CONFIG`·`build_train_cmd()`·Numba warmup 출력 추가 |
+| Suite 32 | `verification/verify_pipeline.py` | `verify_v310_remediation_integrity`에 E-1~E-6 회귀 검증 및 기존 `src/cv_stub_and_guard.py` SHA256 불변 검증 유지 |
+| P0-A, P0-7, P0-8 | `src/combat_sim_fast.py`, `src/rl_utils.py`, `src/train_ppo.py` | `warmup_numba_combat_kernels(force_soa_python_check=True)`를 정확한 `UnitInstance` + 양 팀 `_build_actors` 시그니처로 수정, `SelfPlayLeagueManager`에 `read_only=True`/재시도/`get_active_paths()` 및 `_atomic_copy_file()` 적용, 워커 캐시 정리 스키마 불일치 해소 및 사전 비원자적 복사 제거 |
+| P1-7, P1-8, P1-9 | `src/overlay_advisor.py`, `src/sim_env.py`, `configs/mcgg_config.json`, `colab_bootstrap.ipynb`, `scripts/unpack_bundle.py` | 오버레이 중복 `_tracker_lock` 제거 + 단일 락 내 `tracker_snap` 원자 캡처, `sim_env` `_obs_layout_cache` 재사용 및 `round_advanced_this_step` 정확한 `round_ended` 판정, `project_version="3.1.1"` 정렬, 노트북 `apply_run_mode_preset()` (`dry_run`/`ablation`/`production`) + `eval_only` 연동, 결정적 번들 언패커 `scripts/unpack_bundle.py` 추가 |

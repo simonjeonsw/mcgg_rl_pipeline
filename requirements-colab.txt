@@ -1,14 +1,12 @@
-# Colab GPU training dependencies for MCGG RL Pipeline (v2.8.2b)
-# Pinned from verified Colab v2.8.2a zero-skip run (checkpoints/env_versions.json).
-# Note: On Linux x86_64 (Google Colab), PyPI torch wheels include CUDA support;
-# add `--extra-index-url https://download.pytorch.org/whl/cu126` if a specific CUDA wheel index is required.
-gymnasium==1.4.0
-stable-baselines3==2.9.2
-sb3-contrib==2.9.2
-torch==2.14.1
-onnx==1.23.2
-onnxruntime==1.32.0
-opencv-python-headless==5.1.0.95
-Pillow==13.0.0
-PyYAML==6.0.4
-numpy==2.4.6
+# Colab GPU training dependencies for MCGG RL Pipeline (v3.1.1)
+numpy>=1.26,<2.1
+gymnasium>=0.29,<1.2
+stable-baselines3>=2.3,<2.8
+sb3-contrib>=2.3,<2.8
+torch
+onnx>=1.15
+onnxruntime>=1.17
+numba>=0.59
+opencv-python-headless>=4.8
+pillow>=10.0
+pyyaml>=6.0

@@ -1,0 +1,85 @@
+{
+  "schema_version": "2.8.2c",
+  "paths": {
+    "synergy_icons_dir": "assets/synergy_icons",
+    "card_artwork_db_dir": "assets/card_visual_db",
+    "digit_templates_dir": "assets/digit_templates",
+    "debug_snapshots_dir": "debug_snapshots",
+    "snapshot_fallback_subdir": "mcgg_debug_snapshots"
+  },
+  "synergy_matching": {
+    "circular_mask_ratio": 0.44,
+    "match_scales": {
+      "sidebar": [0.75, 0.85, 0.95, 1.0, 1.1, 1.2],
+      "shop": [0.65, 0.75, 0.85, 0.95, 1.05],
+      "unit": [0.55, 0.65, 0.75, 0.85]
+    },
+    "thresholds": {
+      "sidebar": 0.62,
+      "shop": 0.58,
+      "unit": 0.56
+    },
+    "hsv_active": {
+      "min_saturation": 55,
+      "min_value": 105,
+      "inactive_max_value": 95
+    },
+    "aliases": {
+      "wm": "weapon_master",
+      "weaponmaster": "weapon_master",
+      "weapon_masters": "weapon_master",
+      "fairytail": "fairy_tail",
+      "ft": "fairy_tail",
+      "dragon_slayer": "dragonslayer",
+      "ds": "dragonslayer",
+      "star_belle": "starbelle",
+      "star_gazer": "stargazer",
+      "frost_rider": "frostrider",
+      "mist_bender": "mistbender",
+      "phase_warper": "phasewarper",
+      "shade_weaver": "shadeweaver",
+      "dawn_bringer": "dawnbringer",
+      "swift_blade": "swiftblade",
+      "echo_mancer": "echomancer",
+      "dead_eye": "deadeye",
+      "specter": "spectre"
+    }
+  },
+  "card_visual_db": {
+    "auto_register": true,
+    "hash_size": 16,
+    "max_hamming_distance": 18,
+    "ocr_fallback": true,
+    "cache_ttl_sec": 86400
+  },
+  "digit_templates": {
+    "enabled": true,
+    "match_threshold": 0.72,
+    "ocr_fallback": true
+  },
+  "roi_change_cache": {
+    "diff_threshold": 3.5,
+    "max_cache_age_ms": 1200,
+    "thumb_width": 64,
+    "thumb_height": 32
+  },
+  "ocr": {
+    "preferred_backends": ["rapidocr", "rapidocr_onnxruntime"],
+    "use_cls": false,
+    "ocr_threads": 2,
+    "fallback_policy": "skip_on_missing"
+  },
+  "screen_mode": {
+    "shop_panel_blue_threshold": 0.28,
+    "gogo_card_gold_threshold": 0.14,
+    "gogo_box_purple_threshold": 0.18,
+    "idle_variance_threshold": 8.0
+  },
+  "hud": {
+    "width": 460,
+    "font_scale": 1.0,
+    "max_height_ratio": 0.90,
+    "snapshot_fresh_capture": true,
+    "lookahead_skip_prob": 0.85
+  }
+}

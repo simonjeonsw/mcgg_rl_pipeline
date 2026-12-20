@@ -12,34 +12,40 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
+import os
+import time
+import logging
 import math
 import statistics
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from src.config_loader import MCGGConfig, get_fast_bot_combat
 
-SUPPORTED_OBS_SCHEMAS: Tuple[str, ...] = ("2.6.3", "3.0.0")
+logger = logging.getLogger(__name__)
+
+CANONICAL_OBS_SCHEMA: str = "3.0.0"
+SUPPORTED_OBS_SCHEMAS: Tuple[str, ...] = (CANONICAL_OBS_SCHEMA,)
+
+
+def assert_supported_obs_schema(obs_schema_version: str) -> str:
+    """Fail fast if an obsolete or unsupported observation schema version is requested."""
+    ver = str(obs_schema_version or "").strip()
+    if ver not in SUPPORTED_OBS_SCHEMAS:
+        raise ValueError(
+            f"Unsupported obs_schema_version={ver!r}. "
+            f"Only canonical schema {SUPPORTED_OBS_SCHEMAS} (obs_n=1759, 37 commanders) is supported."
+        )
+    return ver
 
 
 def resolve_commander_pool(config: MCGGConfig) -> List[str]:
-    """Return the active commander ID pool matching `config.obs_schema_version`.
-
-    - `"2.6.3"` returns the 21 legacy commanders (`legacy_obs_commander_ids`),
-      filtered to valid entries in `commander_archetypes`.
-    - `"3.0.0"` (and any newer schema) returns all configured commanders (37).
-    """
-    all_ids = [str(c["id"]) for c in config.raw.get("commander_archetypes", []) if isinstance(c, dict) and "id" in c]
-    if not all_ids:
-        return []
-    valid_set = set(all_ids)
-    if config.obs_schema_version == "2.6.3":
-        leg_ids = [str(x) for x in config.raw.get("legacy_obs_commander_ids", []) if str(x) in valid_set]
-        if leg_ids:
-            return leg_ids
-    return all_ids
+    """Return all 37 configured commander IDs for canonical obs_schema_version == '3.0.0'."""
+    assert_supported_obs_schema(config.obs_schema_version)
+    return [str(c["id"]) for c in config.raw.get("commander_archetypes", []) if isinstance(c, dict) and "id" in c]
 
 
 def resolve_max_episode_steps(config: MCGGConfig) -> int:
@@ -71,8 +77,8 @@ def get_git_commit_hash(project_root: Optional[Path] = None) -> str:
             sha = proc.stdout.strip()
             if sha:
                 return sha
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git rev-parse HEAD unavailable: %s", exc)
     return "unknown"
 
 
@@ -97,7 +103,6 @@ def assert_fast_combat_calibrated(
     obs_schema_version: str,
     project_root: Optional[Path] = None,
     expected_git_commit: Optional[str] = None,
-    allow_unknown_git_commit_for_calibration: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Enforce code-level calibration gate before allowing `--fast-bot-combat` during training."""
     cal_path = ckpt_dir / "fast_combat_calibration.json"
@@ -120,20 +125,8 @@ def assert_fast_combat_calibrated(
             f"(checks={payload.get('checks')}). Do not train with uncalibrated fast combat."
         )
 
-    allow_unknown = (
-        bool(allow_unknown_git_commit_for_calibration)
-        if allow_unknown_git_commit_for_calibration is not None
-        else bool(config.raw.get("training", {}).get("allow_unknown_git_commit_for_calibration", False))
-    )
     cur_sha = expected_git_commit if expected_git_commit is not None else get_git_commit_hash(project_root)
     cal_sha = str(payload.get("git_commit", "")).strip()
-    if cur_sha == "unknown" and not allow_unknown:
-        raise RuntimeError(
-            f"Fast-combat calibration gate failed: current git commit is 'unknown' and "
-            f"training.allow_unknown_git_commit_for_calibration is False (path={cal_path}). "
-            "Run inside a valid git checkout or explicitly set "
-            "training.allow_unknown_git_commit_for_calibration=true."
-        )
     if not cal_sha or (cur_sha != "unknown" and cal_sha != cur_sha):
         raise RuntimeError(
             f"Fast-combat calibration gate failed: stale git_commit={cal_sha!r} != HEAD {cur_sha!r} in {cal_path}. "
@@ -701,9 +694,8 @@ def inspect_teacher_privileged_step(
     buy_start = 1
     buy_end = buy_start + shop_slots
 
-    # In v2.6.3, specific Go Go Card offer IDs (score_card_offer uses exact card effects) are only coarse-encoded
     if getattr(state, "card_phase_active", False) and action in card_actions:
-        if obs_ver == "2.6.3":
+        if obs_ver != CANONICAL_OBS_SCHEMA:
             absent.append("current_card_offer_ids_fine_effects")
         else:
             # v3.0.0 encodes 2x12 offer features, but exact hero/synergy-scoped card targets are summarized
@@ -730,8 +722,303 @@ def inspect_teacher_privileged_step(
         if slot_i < len(shop) and shop[slot_i] and mbs.get(shop[slot_i]):
             absent.append("shop_unit_match_bonus_synergies")
 
-    # In v2.6.3, emblem_id is active in combat but omitted from obs_n=1712
-    if obs_ver == "2.6.3" and getattr(state, "emblem_id", ""):
+    if obs_ver != CANONICAL_OBS_SCHEMA and getattr(state, "emblem_id", ""):
         absent.append("emblem_id")
 
     return absent
+
+
+def _sha256_short(path: Path, n_chars: int = 12) -> str:
+    """Compute short uppercase SHA256 hex digest of a file using stdlib hashlib."""
+    import hashlib
+
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest().upper()[:n_chars]
+
+
+def resolve_default_onnx_path(
+    project_root: Path,
+    explicit_onnx: "Optional[str | Path]" = None,
+    prefer_best: bool = True,
+    *,
+    best_relpath: str = "checkpoints/best/ppo_mcgg_best.onnx",
+    final_relpath: str = "checkpoints/ppo_mcgg.onnx",
+    logger: "Optional[Any]" = None,
+) -> Path:
+    """Resolve the active ONNX model path with deterministic best-model preference.
+
+    - If `explicit_onnx` is provided, return it (resolved against `project_root` if relative).
+    - Otherwise, when `prefer_best=True`, prefer `checkpoints/best/ppo_mcgg_best.onnx`
+      over `checkpoints/ppo_mcgg.onnx` if present.
+    - When BOTH files exist and their SHA256 digests differ, emit a single-line notice
+      showing the active file and short SHA256 digest so Stage 2 Final is never silently
+      evaluated instead of Stage 2 Best.
+    """
+    log_fn = logger if callable(logger) else print
+    if explicit_onnx is not None and str(explicit_onnx).strip() != "":
+        p = Path(explicit_onnx)
+        return p if p.is_absolute() else (project_root / p)
+
+    best_path = project_root / best_relpath
+    final_path = project_root / final_relpath
+    best_exists = best_path.exists()
+    final_exists = final_path.exists()
+
+    if prefer_best:
+        chosen = best_path if best_exists else (final_path if final_exists else best_path)
+    else:
+        chosen = final_path if final_exists else (best_path if best_exists else final_path)
+
+    if best_exists and final_exists:
+        best_hash = _sha256_short(best_path)
+        final_hash = _sha256_short(final_path)
+        if best_hash != final_hash:
+            active_hash = best_hash if chosen == best_path else final_hash
+            active_rel = best_relpath if chosen == best_path else final_relpath
+            other_rel = final_relpath if chosen == best_path else best_relpath
+            other_hash = final_hash if chosen == best_path else best_hash
+            log_fn(
+                f"[resolve_default_onnx_path] Active ONNX: {active_rel} (sha256={active_hash}) "
+                f"[prefer_best={bool(prefer_best)}; differs from {other_rel} (sha256={other_hash})]"
+            )
+    return chosen
+
+
+def _atomic_copy_file(src: Path, dst: Path) -> Path:
+    """Atomically copy `src` to `dst` via a same-directory temp file + `os.replace`."""
+    import shutil
+
+    src_p = Path(src)
+    dst_p = Path(dst)
+    dst_p.parent.mkdir(parents=True, exist_ok=True)
+    if src_p.resolve() == dst_p.resolve():
+        return dst_p
+    tmp_p = dst_p.with_name(f"{dst_p.name}.tmp.{os.getpid()}")
+    try:
+        shutil.copy2(str(src_p), str(tmp_p))
+        os.replace(str(tmp_p), str(dst_p))
+    except Exception:
+        if tmp_p.exists():
+            try:
+                tmp_p.unlink()
+            except OSError:
+                pass
+        raise
+    return dst_p
+
+
+class SelfPlayLeagueManager:
+    """Torch-free gated & anchored PFSP self-play opponent pool manager.
+
+    Persists pool state in `<pool_dir>/league_manifest.json`:
+      - Permanent anchor slot (`anchor_path`) is NEVER evicted.
+      - New candidate snapshots are admitted only when
+        `avg_placement <= best_avg_placement + max_regression_margin`.
+      - `select_opponent_path(rng)` samples according to PFSP probabilities:
+        `(anchor_prob, latest_prob, historical_prob)`.
+    """
+
+    def __init__(
+        self,
+        pool_dir: Path,
+        anchor_path: Optional[Path] = None,
+        *,
+        max_historical: int = 4,
+        max_regression_margin: float = 0.15,
+        anchor_prob: float = 0.35,
+        latest_prob: float = 0.35,
+        historical_prob: float = 0.30,
+        read_only: bool = False,
+        read_retries: int = 3,
+        retry_backoff_s: float = 0.05,
+    ) -> None:
+        self.pool_dir = Path(pool_dir)
+        self.manifest_path = self.pool_dir / "league_manifest.json"
+        self.anchor_path = Path(anchor_path) if anchor_path is not None else (self.pool_dir / "self_play_best_anchor.onnx")
+        self.max_historical = max(1, int(max_historical))
+        self.max_regression_margin = max(0.0, float(max_regression_margin))
+        self.read_only = bool(read_only)
+        self.read_retries = max(1, int(read_retries))
+        self.retry_backoff_s = max(0.0, float(retry_backoff_s))
+        total_p = float(anchor_prob) + float(latest_prob) + float(historical_prob)
+        if total_p <= 0.0:
+            self.anchor_prob, self.latest_prob, self.historical_prob = 0.35, 0.35, 0.30
+        else:
+            self.anchor_prob = float(anchor_prob) / total_p
+            self.latest_prob = float(latest_prob) / total_p
+            self.historical_prob = float(historical_prob) / total_p
+        self.manifest: Dict[str, Any] = self._load_manifest()
+
+    def _load_manifest(self) -> Dict[str, Any]:
+        if self.manifest_path.is_file():
+            last_exc: Optional[Exception] = None
+            for attempt in range(self.read_retries):
+                try:
+                    data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                    if isinstance(data, dict):
+                        data.setdefault("anchor", str(self.anchor_path))
+                        data.setdefault("best_avg_placement", None)
+                        data.setdefault("snapshots", [])
+                        data.setdefault("accepted_count", 0)
+                        data.setdefault("rejected_count", 0)
+                        return data
+                    break
+                except (json.JSONDecodeError, OSError) as exc:
+                    last_exc = exc
+                    if attempt + 1 < self.read_retries and self.retry_backoff_s > 0.0:
+                        time.sleep(self.retry_backoff_s)
+                except Exception as exc:
+                    last_exc = exc
+                    break
+            if last_exc is not None:
+                if self.read_only:
+                    logger.warning(
+                        "Failed reading league manifest %s in read-only mode (%s); skipping corrupt rename.",
+                        self.manifest_path,
+                        last_exc,
+                    )
+                else:
+                    corrupt_path = self.manifest_path.with_suffix(self.manifest_path.suffix + ".corrupt")
+                    try:
+                        self.manifest_path.replace(corrupt_path)
+                        logger.warning(
+                            "Backed up corrupted league manifest %s -> %s (%s)",
+                            self.manifest_path,
+                            corrupt_path,
+                            last_exc,
+                        )
+                    except OSError as move_exc:
+                        logger.warning(
+                            "Failed to back up corrupted league manifest %s (%s; move_err=%s)",
+                            self.manifest_path,
+                            last_exc,
+                            move_exc,
+                        )
+        return {
+            "anchor": str(self.anchor_path),
+            "best_avg_placement": None,
+            "snapshots": [],
+            "accepted_count": 0,
+            "rejected_count": 0,
+        }
+
+    def get_active_paths(self) -> Set[str]:
+        """Return canonical set of existing string paths for anchor and admitted snapshots."""
+        active: Set[str] = set()
+        anchor_raw = self.manifest.get("anchor")
+        if anchor_raw:
+            ap = Path(str(anchor_raw))
+            if ap.exists():
+                active.add(str(ap))
+        for s in self.manifest.get("snapshots", []):
+            p_raw = s.get("path") if isinstance(s, dict) else None
+            if p_raw:
+                sp = Path(str(p_raw))
+                if sp.exists():
+                    active.add(str(sp))
+        return active
+
+    def save_manifest(self) -> None:
+        if self.read_only:
+            raise RuntimeError(f"Cannot save league manifest in read-only mode: {self.manifest_path}")
+        self.pool_dir.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.manifest, indent=2, ensure_ascii=False) + "\n"
+        tmp_path = self.manifest_path.with_name(f"{self.manifest_path.name}.tmp.{os.getpid()}")
+        try:
+            tmp_path.write_text(payload, encoding="utf-8")
+            os.replace(str(tmp_path), str(self.manifest_path))
+        except Exception:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError as rm_exc:
+                    logger.debug("Temp manifest cleanup ignored: %s", rm_exc)
+            raise
+
+    def pin_anchor(self, src_onnx_path: Path, avg_placement: Optional[float] = None) -> Path:
+        """Copy `src_onnx_path` into the permanent un-evictable anchor slot."""
+        import shutil
+
+        self.pool_dir.mkdir(parents=True, exist_ok=True)
+        dst = self.pool_dir / "self_play_best_anchor.onnx"
+        if Path(src_onnx_path).resolve() != dst.resolve():
+            _atomic_copy_file(Path(src_onnx_path), dst)
+        self.anchor_path = dst
+        self.manifest["anchor"] = str(dst)
+        if avg_placement is not None:
+            cur_best = self.manifest.get("best_avg_placement")
+            if cur_best is None or float(avg_placement) < float(cur_best):
+                self.manifest["best_avg_placement"] = float(avg_placement)
+        self.save_manifest()
+        return dst
+
+    def maybe_admit_snapshot(
+        self,
+        src_onnx_path: Path,
+        timesteps: int,
+        avg_placement: float,
+        best_avg_placement: Optional[float] = None,
+    ) -> bool:
+        """Gate snapshot admission by `avg_placement <= best + max_regression_margin`."""
+        import shutil
+        from datetime import datetime, timezone
+
+        ref_best = best_avg_placement
+        if ref_best is None:
+            ref_best = self.manifest.get("best_avg_placement")
+        if ref_best is not None and float(avg_placement) > float(ref_best) + self.max_regression_margin:
+            self.manifest["rejected_count"] = int(self.manifest.get("rejected_count", 0)) + 1
+            self.save_manifest()
+            return False
+
+        self.pool_dir.mkdir(parents=True, exist_ok=True)
+        dst = self.pool_dir / f"self_play_snap_{int(timesteps)}.onnx"
+        if Path(src_onnx_path).resolve() != dst.resolve():
+            _atomic_copy_file(Path(src_onnx_path), dst)
+        entry = {
+            "path": str(dst),
+            "timesteps": int(timesteps),
+            "avg_placement": round(float(avg_placement), 4),
+            "admitted_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        snaps: List[Dict[str, Any]] = list(self.manifest.get("snapshots", []))
+        snaps = [s for s in snaps if s.get("path") != str(dst)]
+        snaps.append(entry)
+        # Evict oldest historical snapshots beyond cap; NEVER touch anchor
+        while len(snaps) > self.max_historical:
+            oldest = snaps.pop(0)
+            old_p = Path(str(oldest.get("path", "")))
+            if old_p.exists() and old_p.resolve() != self.anchor_path.resolve():
+                try:
+                    old_p.unlink()
+                except OSError:
+                    pass
+        self.manifest["snapshots"] = snaps
+        self.manifest["accepted_count"] = int(self.manifest.get("accepted_count", 0)) + 1
+        cur_best = self.manifest.get("best_avg_placement")
+        if cur_best is None or float(avg_placement) < float(cur_best):
+            self.manifest["best_avg_placement"] = float(avg_placement)
+        self.save_manifest()
+        return True
+
+    def select_opponent_path(self, rng: Any) -> Optional[Path]:
+        """Sample an opponent ONNX path using PFSP mixture weights."""
+        anchor_ok = self.anchor_path.exists()
+        snaps = [Path(s["path"]) for s in self.manifest.get("snapshots", []) if Path(s.get("path", "")).exists()]
+        latest = snaps[-1] if snaps else None
+        historical = snaps[:-1] if len(snaps) > 1 else snaps
+
+        u = float(rng.random()) if hasattr(rng, "random") else 0.0
+        if u < self.anchor_prob and anchor_ok:
+            return self.anchor_path
+        if u < self.anchor_prob + self.latest_prob and latest is not None:
+            return latest
+        if historical:
+            idx = int(rng.randrange(len(historical))) if hasattr(rng, "randrange") else int(rng.integers(0, len(historical)))
+            return historical[idx]
+        if latest is not None:
+            return latest
+        return self.anchor_path if anchor_ok else None

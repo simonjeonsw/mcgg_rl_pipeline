@@ -3,7 +3,7 @@
 Reads `configs/meta_comps.json` and validates every hero/synergy ID against `MCGGConfig`.
 Shared by:
   1) `LobbyManager` (`src/lobby_bots.py`) to run realistic `meta_comp` opponents that build
-     toward real current-season meta lineups without modifying `obs_n == 1712` or `action_n == 65`.
+     toward real current-season meta lineups without modifying `obs_n == 1759` or `action_n == 65`.
   2) `MCGGOverlayApp` (`src/overlay_advisor.py`) to display the best-matching Goal Comp,
      completion percentage, missing core heroes, recommended carry items, and positioning hints.
 """

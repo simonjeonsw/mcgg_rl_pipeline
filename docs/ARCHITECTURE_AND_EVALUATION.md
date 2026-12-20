@@ -1,3 +1,5 @@
+> **Current Release:** `v3.1.0` (Remediation & Hardening Complete) | **Canonical Schema:** `v3.0.0` (`obs_n=1759`, `action_n=65`, `37` Commanders, `914` Shared Pool) | **Verification:** `32/32` Suites (`verification/verify_pipeline.py`, incl. `verify_v310_remediation_integrity`) | **Safety Guard:** `src/cv_stub_and_guard.py` unmodified (`advisory_only=True`).
+
 # Magic Chess: Go Go (MCGG) RL Assistant & Simulation Pipeline — 아키텍처, 현황 및 객관적 평가 보고서 (v2.8.2a)
 
 > **작성 기준:** `<project_root>` 실제 구현 코드(`v2.8.2a` Exact-Spatial Training + Strict Verification Attestation: 37명 지휘관 + 17종 전용 아이템, `235 XP` 경제 패리티, 물리/마법 공격력·아이템 완전 분리, 서브틱 ASPD 누적기, `195/212` 활성 Go Go Cards, 이중 관측 스키마 `v2.6.3: 1712` / `v3.0.0: 1759`, 100% 정확 공간 전투 학습 + 빠른 전투 코드 레벨 보정 게이트, 자체 증명 `verify_report.json` + 무스킵/이중 ONNX 패리티 강제, 지휘관 층화 평가 + 불확실성 텔레메트리 + 엄격 `auto` 게이트(`0.0`/`0.45`) + Live CV 희소 벤치/실제 카드 ID 1,759차원 0.0 오차 일치), 마스터 DB, 및 `verification/verify_pipeline.py` (**23/23 Suites Exit Code `0`**) 기준
@@ -11,14 +13,14 @@
   * 게임 클라이언트 바이너리(`.dll`, `.exe`, `.unity3d`) 역분석·언패킹·후킹·메모리 읽기 절대 금지.
   * 마우스/키보드 자동 입력 금지(`advisory_only=True`: 추천 행동 텍스트/ID만 표시, `src/cv_stub_and_guard.py`의 `SafetyPolicy`로 강제 — `src/cv_stub_and_guard.py` 수정 금지).
   * 모든 밸런스 수치·게이트 마진·해석 전투 파라미터·경로 정규화 규칙은 코드에 하드코딩하지 않고 `configs/mcgg_config.json` 및 `db/`에서 로드.
-  * 동결 스키마/불변식: `project_version = "2.8.2a"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
+  * 동결 스키마/불변식: `project_version = "2.8.3"`, `schema_version = "2.6.3"`, `obs_schema_version = "2.6.3"` → `obs_n = 1712` / `"3.0.0"` → `obs_n = 1759`, `action_n = 65`, 총 공유 풀 불변식 `sum(pool_remaining) + held - minted_clone_copies == 914`.
 
 ---
 
 ## 2. 시스템 구성 (파일별 최신 현황, v2.8.2a)
 
 ### A. 데이터베이스 (`db/`) & 설정 (`configs/`)
-* **`configs/mcgg_config.json`**: `project_version = "2.8.2a"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(`legacy_obs_commander_ids` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin: 0.0, self_play_gate_margin: 0.45, episode_step_margin: 4}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`, `calibration.{0.15, 0.75, 0.08, min_speedup: 1.25}`) 및 `db_path_normalization` 규칙 저장.
+* **`configs/mcgg_config.json`**: `project_version = "2.8.3"`, 전체 규칙, 피처 플래그, **37명 지휘관** 파라미터(``(removed)`` 21명 분리), **17종 전용 아이템**, **정밀 보정된 212장 Go Go Card 카탈로그**(`sim_enabled=195/212`, `purest_power_ii=0.15` 큐레이션, `glittering_jewels_i=5`, 28종 지정 크리스탈 Badge/Blessing, 36장 지휘관 게이트 카드, 유한 `Payday`), `level_xp_thresholds` (`1:0..10:235`) ↔ `upgrade_gold_cost_by_level` 완전 일치, 물리/마법 ATK·아이템 완전 분리, `training.{bc_gate_margin: 0.0, self_play_gate_margin: 0.45, episode_step_margin: 4}`, `combat.max_round_tiebreak`, `lobby_bots.fast_combat` (기본 `fast_bot_vs_bot_combat = false`, `calibration.{0.15, 0.75, 0.08, min_speedup: 1.25}`) 및 `db_path_normalization` 규칙 저장.
 * **`configs/meta_comps.json`**: 시즌 8 메타 덱 10종 (`MetaCompBot`과 실시간 오버레이 목표 덱 가이드 공유).
 * **`configs/cv_rois.json`**: 화면 해상도 비율 기반 ROI 좌표, `matching.card_title_match_threshold (0.68)`, `matching.card_ambiguous_margin (0.05)` 및 창 타이틀 키워드 (중복 키 제거, 상대 경로).
 * **`db/`**: `units_db.json`(53유닛, 52/52 비-Alpha 1/2/3★ + 53/53 마나, OCR `"0/0"` 완전 제거), `synergies_db.json`(20종, 상대 `icon_path`), `commanders_db.json`(37명, 상대 `source_image`), `emblems_db.json`(7종), `cards_db.json`(212장), `items_db.json`(155건), `shop_odds.csv`, `encyclopedia_rules.yaml`. **모든 JSON/CSV에서 OS 절대경로 0건.**

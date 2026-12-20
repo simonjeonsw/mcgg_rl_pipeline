@@ -355,5 +355,56 @@
       "extra dmg",
       "sea halberd"
     ]
+  },
+  "v282c_visual_db": {
+    "visual_db_config_path": "configs/visual_db_config.json",
+    "sidebar_synergy_grid": [
+      0.005,
+      0.14,
+      0.135,
+      0.66
+    ],
+    "board_capacity_counter_roi": [
+      0.45,
+      0.19,
+      0.55,
+      0.25
+    ],
+    "shop_panel_roi": [
+      0.18,
+      0.76,
+      0.82,
+      0.96
+    ],
+    "shop_slot_synergy_subroi": [
+      0.02,
+      0.04,
+      0.42,
+      0.48
+    ],
+    "shop_slot_cost_subroi": [
+      0.76,
+      0.02,
+      0.98,
+      0.26
+    ],
+    "gogo_card_center_roi": [
+      0.15,
+      0.22,
+      0.85,
+      0.72
+    ],
+    "gogo_box_center_roi": [
+      0.22,
+      0.22,
+      0.78,
+      0.74
+    ],
+    "idle_variance_threshold": 8.0
+  },
+  "temporal_smoothing": {
+    "enabled": true,
+    "scalar_window_frames": 3,
+    "card_confirm_frames": 2
   }
 }

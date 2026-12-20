@@ -96,7 +96,7 @@ class GameState:
 
 
 def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
-    obs_ver = str(config.raw.get("obs_schema_version", "2.6.3"))
+    obs_ver = str(config.raw.get("obs_schema_version", "3.0.0"))
     meta = getattr(config, "_schema_meta_cache", None)
     if meta is not None and meta.get("obs_schema_version") == obs_ver:
         return meta
@@ -174,16 +174,14 @@ def _get_cached_meta(config: MCGGConfig) -> Dict[str, Any]:
     extra_items = (3 + item_bag_size * (1 + len(item_keys))) if config.feature_flags.use_items else 0
     extra_cards = (4 + 2 * len(card_keys)) if config.feature_flags.use_cards else 0
     all_cmd_ids = [str(c["id"]) for c in config.raw.get("commander_archetypes", [])]
-    if obs_ver == "2.6.3":
-        legacy_ids = [str(x) for x in config.raw.get("legacy_obs_commander_ids", [])]
-        obs_cmd_ids = legacy_ids if legacy_ids else all_cmd_ids[:21]
-    else:
-        obs_cmd_ids = all_cmd_ids
+    if obs_ver != "3.0.0":
+        raise ValueError(f"Unsupported obs_schema_version={obs_ver!r}; only canonical '3.0.0' (obs_n=1759, 37 commanders) is supported.")
+    obs_cmd_ids = all_cmd_ids
     extra_cmd = (len(obs_cmd_ids) + 4) if config.feature_flags.use_commanders else 0
     extra_lobby = 5 if config.feature_flags.use_lobby_bots else 0
-    card_v3_dim = (2 * 12) if (obs_ver != "2.6.3" and config.feature_flags.use_cards) else 0
+    card_v3_dim = (2 * 12) if config.feature_flags.use_cards else 0
     emblem_ids = [str(e["id"]) for e in config.raw.get("emblem_archetypes", [])]
-    emblem_dim = len(emblem_ids) if (obs_ver != "2.6.3" and config.feature_flags.use_emblems) else 0
+    emblem_dim = len(emblem_ids) if config.feature_flags.use_emblems else 0
     lobby_offset = tail_offset + num_synergies + extra_items + extra_cards + extra_cmd
     tail_dim = num_synergies + extra_items + extra_cards + extra_cmd + extra_lobby + card_v3_dim + emblem_dim
     obs_total = tail_offset + tail_dim
@@ -494,20 +492,17 @@ def get_observation_size(config: MCGGConfig) -> int:
 
 
 def sync_config_obs_schema_for_dim(config: MCGGConfig, target_obs_dim: Optional[int]) -> bool:
-    """Auto-align `config.raw['obs_schema_version']` (`2.6.3` vs `3.0.0`) to a loaded checkpoint/ONNX input dim."""
+    """Validate that a checkpoint/ONNX input dim matches canonical v3.0.0 (obs_n == 1759); fail fast otherwise."""
     if target_obs_dim is None:
         return False
-    cur_ver = str(config.raw.get("obs_schema_version", "2.6.3"))
-    if get_observation_size(config) == int(target_obs_dim):
-        return True
-    for cand_ver in ("3.0.0", "2.6.3"):
-        if cand_ver == cur_ver:
-            continue
-        config.raw["obs_schema_version"] = cand_ver
-        if get_observation_size(config) == int(target_obs_dim):
-            return True
-    config.raw["obs_schema_version"] = cur_ver
-    return False
+    config.raw["obs_schema_version"] = "3.0.0"
+    expected_dim = get_observation_size(config)
+    if int(target_obs_dim) != expected_dim:
+        raise ValueError(
+            f"Unsupported model obs_dim={int(target_obs_dim)}. "
+            f"Legacy v2.6.3 (1712) has been removed; canonical v3.0.0 requires obs_n={expected_dim}."
+        )
+    return True
 
 
 def resolve_obs_schema_for_onnx(
@@ -516,7 +511,7 @@ def resolve_obs_schema_for_onnx(
     onnx_session: Optional[Any] = None,
     obs_dim_override: Optional[int] = None,
 ) -> tuple[str, Optional[int]]:
-    """Inspect an ONNX model's input dim (`1712` -> `2.6.3`, `1759` -> `3.0.0`) and sync `config` in-memory.
+    """Inspect an ONNX model's input dim (must match canonical `v3.0.0` `obs_n == 1759`; fails fast on `1712`).
 
     Returns `(resolved_obs_schema_version, detected_input_dim)`.
     """
@@ -546,7 +541,7 @@ def resolve_obs_schema_for_onnx(
                 in_dim = None
     if in_dim is not None:
         sync_config_obs_schema_for_dim(config, in_dim)
-    return str(config.raw.get("obs_schema_version", "2.6.3")), in_dim
+    return "3.0.0", in_dim
 
 
 def get_commander_extra_synergies(commander_state: Optional[Dict[str, Any]]) -> Optional[Dict[str, int]]:
@@ -688,6 +683,120 @@ def apply_team_formation(board: List[UnitInstance], formation_id: int, config: M
             _place(u, mid_tiles)
         for u in carries:
             _place(u, carry_tiles)
+
+
+def _encode_card_offer_features(
+    cdef: Dict[str, Any],
+    default_rarity: str,
+    state: GameState,
+    config: MCGGConfig,
+) -> List[float]:
+    """Declarative 12-dim Go Go Card offer encoder covering all active card_catalog effect keys."""
+    rar = str(cdef.get("rarity", default_rarity)).lower()
+    cfeat = [0.0] * 12
+    cfeat[0] = 1.0 if rar == "blue" else 0.0
+    cfeat[1] = 1.0 if rar == "purple" else 0.0
+    cfeat[2] = 1.0 if rar == "orange" else 0.0
+
+    # cfeat[3]: expected gold value (instant + random mean + recurring + temp + max interest)
+    rand_choices = cdef.get("random_gold_choices") or []
+    rand_mean = (sum(float(x) for x in rand_choices) / len(rand_choices)) if rand_choices else 0.0
+    temp_gold = float(cdef.get("temp_gold_per_round", 0.0)) * float(cdef.get("temp_gold_rounds", 0.0))
+    gold_ev = (
+        float(cdef.get("gold_gain", 0.0))
+        + rand_mean
+        + 4.0 * float(cdef.get("gold_per_round_bonus", 0.0))
+        + temp_gold
+        + 2.0 * float(cdef.get("max_interest_bonus", 0.0))
+    )
+    cfeat[3] = _clamp01(gold_ev / 30.0)
+
+    # cfeat[4..6]: XP, capacity, free items
+    cfeat[4] = _clamp01(float(cdef.get("exp_gain", 0.0)) / 40.0)
+    cfeat[5] = _clamp01(float(cdef.get("extra_capacity", 0.0)) / 2.0)
+    cfeat[6] = _clamp01(float(cdef.get("free_items", 0.0)) / 3.0)
+
+    # cfeat[7]: free_crystals + grant_specific_crystal_synergy
+    crystal_val = float(cdef.get("free_crystals", 0.0)) + (1.0 if cdef.get("grant_specific_crystal_synergy") else 0.0)
+    cfeat[7] = _clamp01(crystal_val / 2.0)
+
+    # cfeat[8]: free_heroes_count + grant_specific_unit_id (weighted by star) + mirror_clone_count
+    spec_uid = cdef.get("grant_specific_unit_id")
+    spec_star = float(cdef.get("grant_specific_unit_star", 1.0)) if spec_uid else 0.0
+    hero_val = (
+        float(cdef.get("free_heroes_count", 0.0))
+        + spec_star
+        + 1.5 * float(cdef.get("mirror_clone_count", 0.0))
+    )
+    cfeat[8] = _clamp01(hero_val / 3.0)
+
+    # cfeat[9]: reroll economy
+    cfeat[9] = _clamp01(
+        (
+            float(cdef.get("instant_free_rerolls", 0.0))
+            + 3.0 * float(cdef.get("free_rerolls_per_round", 0.0))
+            + 4.0 * float(cdef.get("reroll_cost_discount", 0.0))
+        ) / 16.0
+    )
+
+    # cfeat[10]: team combat buffs + synergy_modifier/hero_modifier bonuses + shield + heal
+    combat_sum = (
+        float(cdef.get("team_atk_bonus_pct", 0.0))
+        + float(cdef.get("team_hp_bonus_pct", 0.0))
+        + float(cdef.get("team_aspd_bonus_pct", 0.0))
+        + float(cdef.get("team_lifesteal_bonus_pct", 0.0))
+        + float(cdef.get("team_shield_bonus_pct", 0.0))
+    )
+    syn_mod = cdef.get("synergy_modifier")
+    if isinstance(syn_mod, dict):
+        combat_sum += sum(float(v) for k, v in syn_mod.items() if isinstance(v, (int, float)) and k != "min_count")
+    hero_mod = cdef.get("hero_modifier")
+    if isinstance(hero_mod, dict):
+        combat_sum += sum(float(v) for k, v in hero_mod.items() if isinstance(v, (int, float)))
+    combat_sum += float(cdef.get("commander_shield_gain", 0.0)) / 40.0
+    combat_sum += float(cdef.get("commander_heal", 0.0)) / 25.0
+    cfeat[10] = _clamp01(combat_sum / 0.50)
+
+    # cfeat[11]: dynamic board-fit alignment [0.0, 1.0] against current board/bench
+    fit_scores: List[float] = []
+    board_vals = list(state.board.values()) if isinstance(state.board, dict) else list(state.board)
+    all_units = board_vals + list(state.bench)
+    owned_uids = {u.unit_id for u in all_units if u is not None}
+    unit_map = {u.id: u for u in config.units}
+    syn_counts: Dict[str, int] = {}
+    for u in all_units:
+        if u is None:
+            continue
+        udef = unit_map.get(u.unit_id)
+        if udef is not None:
+            for sid in udef.synergies:
+                syn_counts[sid] = syn_counts.get(sid, 0) + 1
+
+    target_syns = []
+    if cdef.get("grant_specific_crystal_synergy"):
+        target_syns.append(str(cdef["grant_specific_crystal_synergy"]))
+    if isinstance(syn_mod, dict) and syn_mod.get("synergy_id"):
+        target_syns.append(str(syn_mod["synergy_id"]))
+    for tsid in target_syns:
+        fit_scores.append(_clamp01(syn_counts.get(tsid, 0) / 4.0))
+
+    target_uids = []
+    if spec_uid:
+        target_uids.append(str(spec_uid))
+    if isinstance(hero_mod, dict) and hero_mod.get("unit_id"):
+        target_uids.append(str(hero_mod["unit_id"]))
+    for tuid in target_uids:
+        if tuid in owned_uids:
+            fit_scores.append(1.0)
+        else:
+            udef = unit_map.get(tuid)
+            if udef is not None and any(syn_counts.get(s, 0) > 0 for s in udef.synergies):
+                fit_scores.append(0.5)
+            else:
+                fit_scores.append(0.0)
+
+    cfeat[11] = max(fit_scores) if fit_scores else 0.0
+    return cfeat
 
 
 def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
@@ -880,40 +989,16 @@ def encode_observation(state: GameState, config: MCGGConfig) -> List[float]:
         obs.extend([alive_norm, threat_ratio, opp_assn_norm, opp_star_norm, opp_size_norm])
 
     # v3.0.0 optional enriched tail: 2x12 Go Go Card offer feature block + 7-dim Emblem one-hot (zero future leakage)
-    if meta["obs_schema_version"] != "2.6.3":
+    if meta["obs_schema_version"] == "3.0.0":
         if config.feature_flags.use_cards:
             cat_map = meta["card_catalog_by_id"]
             for offer_pos in range(2):
-                cfeat = [0.0] * 12
                 if state.card_phase_active and offer_pos < len(state.card_offers):
                     cid = state.card_offers[offer_pos]
                     cdef = cat_map.get(cid, {})
-                    rar = str(cdef.get("rarity", state.current_card_rarity)).lower()
-                    cfeat[0] = 1.0 if rar == "blue" else 0.0
-                    cfeat[1] = 1.0 if rar == "purple" else 0.0
-                    cfeat[2] = 1.0 if rar == "orange" else 0.0
-                    cfeat[3] = _clamp01(float(cdef.get("gold_gain", 0.0)) / 30.0)
-                    cfeat[4] = _clamp01(float(cdef.get("exp_gain", 0.0)) / 40.0)
-                    cfeat[5] = _clamp01(float(cdef.get("extra_capacity", 0.0)) / 2.0)
-                    cfeat[6] = _clamp01(float(cdef.get("free_items", 0.0)) / 3.0)
-                    cfeat[7] = _clamp01(float(cdef.get("free_crystals", 0.0)) / 2.0)
-                    cfeat[8] = _clamp01(float(cdef.get("free_heroes_count", 0.0)) / 3.0)
-                    cfeat[9] = _clamp01(
-                        (
-                            float(cdef.get("instant_free_rerolls", 0.0))
-                            + 3.0 * float(cdef.get("free_rerolls_per_round", 0.0))
-                            + 4.0 * float(cdef.get("reroll_cost_discount", 0.0))
-                        ) / 16.0
-                    )
-                    combat_sum = (
-                        float(cdef.get("team_atk_bonus_pct", 0.0))
-                        + float(cdef.get("team_hp_bonus_pct", 0.0))
-                        + float(cdef.get("team_aspd_bonus_pct", 0.0))
-                        + float(cdef.get("team_lifesteal_bonus_pct", 0.0))
-                        + float(cdef.get("team_shield_bonus_pct", 0.0))
-                    )
-                    cfeat[10] = _clamp01(combat_sum / 0.50)
-                    cfeat[11] = 1.0 if (cdef.get("target_synergy") or cdef.get("hero_modifiers")) else 0.0
+                    cfeat = _encode_card_offer_features(cdef, state.current_card_rarity, state, config)
+                else:
+                    cfeat = [0.0] * 12
                 obs.extend(cfeat)
         if config.feature_flags.use_emblems:
             emblem_ids = meta["emblem_ids"]
@@ -1017,3 +1102,159 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
         mask[layout["cmd_skill_idx"]] = 1
 
     return mask
+
+
+def encode_card_offer_features(
+    cdef: Dict[str, Any],
+    state: GameState,
+    syn_counts: Optional[Dict[str, int]] = None,
+    copies_owned_map: Optional[Dict[str, int]] = None,
+    config: Optional[MCGGConfig] = None,
+    default_rarity: Optional[str] = None,
+) -> List[float]:
+    """Config-driven 12-dim Go Go Card offer encoder (`card_obs_encoding`)."""
+    assert config is not None, "config is required for encode_card_offer_features"
+    w = config.raw.get("card_obs_encoding", {})
+    gold_norm = float(w.get("gold_norm", 35.0))
+    w_gpr = float(w.get("gold_per_round_weight", 4.0))
+    w_int = float(w.get("max_interest_weight", 3.0))
+    exp_norm = float(w.get("exp_norm", 40.0))
+    cap_norm = float(w.get("cap_norm", 2.0))
+    item_norm = float(w.get("item_norm", 3.0))
+    crystal_norm = float(w.get("crystal_norm", 2.0))
+    hero_norm = float(w.get("hero_norm", 4.0))
+    mirror_w = float(w.get("mirror_weight", 1.5))
+    reroll_norm = float(w.get("reroll_norm", 16.0))
+    combat_norm = float(w.get("combat_norm", 0.50))
+    shield_div = float(w.get("shield_div", 100.0))
+    heal_div = float(w.get("heal_div", 40.0))
+    syn_mod_w = float(w.get("synergy_mod_weight", 0.7))
+    hero_mod_w = float(w.get("hero_mod_weight", 0.5))
+
+    rar = str(cdef.get("rarity", default_rarity or state.current_card_rarity)).lower()
+    cfeat = [0.0] * 12
+    cfeat[0] = 1.0 if rar == "blue" else 0.0
+    cfeat[1] = 1.0 if rar == "purple" else 0.0
+    cfeat[2] = 1.0 if rar == "orange" else 0.0
+
+    rand_choices = cdef.get("random_gold_choices") or []
+    rand_mean = (sum(float(x) for x in rand_choices) / len(rand_choices)) if rand_choices else 0.0
+    temp_gold = float(cdef.get("temp_gold_per_round", 0.0)) * float(cdef.get("temp_gold_rounds", 0.0))
+    gold_eq = (
+        float(cdef.get("gold_gain", 0.0))
+        + rand_mean
+        + w_gpr * float(cdef.get("gold_per_round_bonus", 0.0))
+        + temp_gold
+        + w_int * float(cdef.get("max_interest_bonus", 0.0))
+    )
+    cfeat[3] = _clamp01(gold_eq / max(1e-6, gold_norm))
+    cfeat[4] = _clamp01(float(cdef.get("exp_gain", 0.0)) / max(1e-6, exp_norm))
+    cfeat[5] = _clamp01(float(cdef.get("extra_capacity", 0.0)) / max(1e-6, cap_norm))
+    cfeat[6] = _clamp01(float(cdef.get("free_items", 0.0)) / max(1e-6, item_norm))
+
+    crystal_val = float(cdef.get("free_crystals", 0.0)) + (1.0 if cdef.get("grant_specific_crystal_synergy") else 0.0)
+    cfeat[7] = _clamp01(crystal_val / max(1e-6, crystal_norm))
+
+    spec_uid = cdef.get("grant_specific_unit_id")
+    star_bonus = max(0.0, float(cdef.get("grant_specific_unit_star", 1.0)) - 1.0)
+    spec_val = (1.0 + 0.5 * star_bonus) if spec_uid else 0.0
+    hero_val = float(cdef.get("free_heroes_count", 0.0)) + spec_val + mirror_w * float(cdef.get("mirror_clone_count", 0.0))
+    cfeat[8] = _clamp01(hero_val / max(1e-6, hero_norm))
+
+    cfeat[9] = _clamp01(
+        (
+            float(cdef.get("instant_free_rerolls", 0.0))
+            + 3.0 * float(cdef.get("free_rerolls_per_round", 0.0))
+            + 4.0 * float(cdef.get("reroll_cost_discount", 0.0))
+        )
+        / max(1e-6, reroll_norm)
+    )
+
+    combat_sum = (
+        float(cdef.get("team_atk_bonus_pct", 0.0))
+        + float(cdef.get("team_hp_bonus_pct", 0.0))
+        + float(cdef.get("team_aspd_bonus_pct", 0.0))
+        + float(cdef.get("team_lifesteal_bonus_pct", 0.0))
+        + float(cdef.get("team_shield_bonus_pct", 0.0))
+    )
+    syn_mod = cdef.get("synergy_modifier")
+    if isinstance(syn_mod, dict):
+        combat_sum += syn_mod_w * sum(float(v) for k, v in syn_mod.items() if isinstance(v, (int, float)) and k != "min_count")
+    hero_mod = cdef.get("hero_modifier")
+    if isinstance(hero_mod, dict):
+        combat_sum += hero_mod_w * sum(float(v) for v in hero_mod.values() if isinstance(v, (int, float)))
+    combat_sum += float(cdef.get("commander_shield_gain", 0.0)) / max(1e-6, shield_div)
+    combat_sum += float(cdef.get("commander_heal", 0.0)) / max(1e-6, heal_div)
+    cfeat[10] = _clamp01(combat_sum / max(1e-6, combat_norm))
+
+    # Dynamic board-fit alignment cfeat[11]
+    if syn_counts is None or copies_owned_map is None:
+        board_vals = list(state.board.values()) if isinstance(state.board, dict) else list(state.board)
+        all_units = board_vals + list(state.bench)
+        unit_map = {u.id: u for u in config.units}
+        syn_counts = {}
+        copies_owned_map = {}
+        for u in all_units:
+            if u is None:
+                continue
+            copies_owned_map[u.unit_id] = copies_owned_map.get(u.unit_id, 0) + 1
+            udef = unit_map.get(u.unit_id)
+            if udef is not None:
+                for sid in udef.synergies:
+                    syn_counts[sid] = syn_counts.get(sid, 0) + 1
+
+    syn_thresholds = {s.id: list(s.thresholds) for s in config.synergies}
+    unit_map = {u.id: u for u in config.units}
+    fit_scores: List[float] = []
+
+    target_syns: List[str] = []
+    if cdef.get("grant_specific_crystal_synergy"):
+        target_syns.append(str(cdef["grant_specific_crystal_synergy"]))
+    if isinstance(syn_mod, dict) and syn_mod.get("synergy_id"):
+        target_syns.append(str(syn_mod["synergy_id"]))
+    for tsid in target_syns:
+        cnt = int(syn_counts.get(tsid, 0))
+        if (cnt + 1) in syn_thresholds.get(tsid, []):
+            fit_scores.append(1.0)
+        elif cnt >= 2:
+            fit_scores.append(0.75)
+        elif cnt == 1:
+            fit_scores.append(0.45)
+        else:
+            fit_scores.append(0.15)
+
+    target_uids: List[str] = []
+    if spec_uid:
+        target_uids.append(str(spec_uid))
+    if isinstance(hero_mod, dict) and hero_mod.get("unit_id"):
+        target_uids.append(str(hero_mod["unit_id"]))
+    for tuid in target_uids:
+        if copies_owned_map.get(tuid, 0) > 0:
+            fit_scores.append(1.0)
+        else:
+            udef = unit_map.get(tuid)
+            if udef is not None and any(syn_counts.get(s, 0) > 0 for s in udef.synergies):
+                fit_scores.append(0.8)
+            else:
+                fit_scores.append(0.25)
+
+    cfeat[11] = max(fit_scores) if fit_scores else 0.0
+    return cfeat
+
+
+def encode_observation_np(
+    state: GameState,
+    config: MCGGConfig,
+    out: "Optional[Any]" = None,
+) -> "Any":
+    """Pre-allocated NumPy float32 observation encoder (0.0 drift vs `encode_observation`)."""
+    import numpy as np
+
+    obs_list = encode_observation(state, config)
+    n = len(obs_list)
+    if out is None or out.shape != (n,) or out.dtype != np.float32:
+        buf = np.empty(n, dtype=np.float32)
+    else:
+        buf = out
+    buf[:] = obs_list
+    return buf

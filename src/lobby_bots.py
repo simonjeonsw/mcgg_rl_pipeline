@@ -106,12 +106,14 @@ class LobbyManager:
         rng: random.Random,
         bot_policy_fn: Optional[Callable[[List[float], List[int]], int]] = None,
         self_play_bot_ratio: float = 0.5,
+        bot_policy_batch_fn: Optional[Callable[[List[List[float]], List[List[int]]], List[int]]] = None,
     ) -> None:
         self.config = config
         self.rng = rng
         self.unit_map: Dict[str, UnitDef] = config.unit_by_id
         self.bots: List[BotPlayer] = []
         self.bot_policy_fn = bot_policy_fn
+        self.bot_policy_batch_fn = bot_policy_batch_fn
         self.self_play_bot_ratio = max(0.0, min(1.0, float(self_play_bot_ratio)))
         self.match_bonus_synergies: Dict[str, List[str]] = {}
         self._item_ids: List[str] = [str(it["id"]) for it in config.raw.get("item_archetypes", [])]
@@ -272,7 +274,7 @@ class LobbyManager:
                 target_comp_id=assigned_comp,
             )
             if self.config.feature_flags.use_commanders and cmd_id:
-                use_bag = (self.bot_policy_fn is not None) or (new_bot.bot_style in ("smart_reroll", "meta_comp"))
+                use_bag = (self.bot_policy_fn is not None or self.bot_policy_batch_fn is not None) or (new_bot.bot_style in ("smart_reroll", "meta_comp"))
                 init_commander_runtime(
                     self._commander_map.get(cmd_id, {}),
                     new_bot,
@@ -435,7 +437,7 @@ class LobbyManager:
         if not bot.alive or damage <= 0:
             return False
         cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
+        use_bag = (self.bot_policy_fn is not None or self.bot_policy_batch_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         apply_commander_hp_damage(
             cmd_def,
             bot,
@@ -583,7 +585,7 @@ class LobbyManager:
             self.match_bonus_synergies,
             extra_synergy_counts=get_commander_extra_synergies(bot.commander_state),
         )
-        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
+        use_bag = (self.bot_policy_fn is not None or self.bot_policy_batch_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
         for sdef in self.config.synergies:
             cnt = syn_counts.get(sdef.id, 0)
             reached = [t for t in sdef.thresholds if cnt >= t]
@@ -645,6 +647,27 @@ class LobbyManager:
         use_smart_heuristic: bool = False,
         use_meta_comp: bool = False,
     ) -> None:
+        """Execute a bot's full prep phase using single-bot policy or heuristic."""
+        gen = self._iter_bot_with_actor(
+            bot, round_num, pool_remaining,
+            policy_callable=policy_callable,
+            use_smart_heuristic=use_smart_heuristic,
+            use_meta_comp=use_meta_comp,
+            yield_for_batch=False,
+        )
+        for _ in gen:
+            pass
+
+    def _iter_bot_with_actor(
+        self,
+        bot: BotPlayer,
+        round_num: int,
+        pool_remaining: Dict[str, int],
+        policy_callable: Optional[Callable[[List[float], List[int]], int]] = None,
+        use_smart_heuristic: bool = False,
+        use_meta_comp: bool = False,
+        yield_for_batch: bool = False,
+    ):
         """Execute a bot's full prep phase (including Go Go Cards & formations) with parity to MCGGSimEnv."""
         layout = get_action_layout(self.config)
         shop_slots = layout["shop_slots"]
@@ -760,7 +783,11 @@ class LobbyManager:
                 formation_changed_this_round=bot_formation_changed,
             )
             mask = legal_action_mask(bot_state, self.config)
-            if policy_callable is not None:
+            if yield_for_batch:
+                obs = encode_observation(bot_state, self.config)
+                chosen = yield (obs, mask)
+                action = int(chosen) if chosen is not None else 0
+            elif policy_callable is not None:
                 obs = encode_observation(bot_state, self.config)
                 action = int(policy_callable(obs, mask))
             elif use_meta_comp and self._meta_comps:
@@ -1098,11 +1125,13 @@ class LobbyManager:
         reroll_budget = int(self.config.raw.get("lobby_bots", {}).get("bot_reroll_budget_per_round", 2))
         max_items = int(self.config.board.get("max_items_per_unit", 3))
 
-        num_sp_bots = int(round(len(self.bots) * self.self_play_bot_ratio)) if self.bot_policy_fn is not None else 0
+        has_sp_fn = (self.bot_policy_fn is not None) or (self.bot_policy_batch_fn is not None)
+        num_sp_bots = int(round(len(self.bots) * self.self_play_bot_ratio)) if has_sp_fn else 0
+        batched_sp_gens: List[Any] = []
         for b_idx, bot in enumerate(self.bots):
             if not bot.alive:
                 continue
-            use_sp_for_bot = (self.bot_policy_fn is not None) and (b_idx < num_sp_bots)
+            use_sp_for_bot = has_sp_fn and (b_idx < num_sp_bots)
             cmd_def = self._commander_map.get(bot.commander_id, {}) if self.config.feature_flags.use_commanders else {}
 
             # Round 1 starts with starting_gold=2 (no pre-Round-1 income); end-of-round income/XP starts Round 2+
@@ -1174,7 +1203,14 @@ class LobbyManager:
                         self._grant_bot_crystals(bot, int(creep.get("crystal_count", 1)))
 
             if use_sp_for_bot:
-                self._step_bot_with_actor(bot, round_num, pool_remaining, policy_callable=self.bot_policy_fn)
+                if self.bot_policy_batch_fn is not None:
+                    batched_sp_gens.append(
+                        self._iter_bot_with_actor(
+                            bot, round_num, pool_remaining, yield_for_batch=True
+                        )
+                    )
+                else:
+                    self._step_bot_with_actor(bot, round_num, pool_remaining, policy_callable=self.bot_policy_fn)
                 continue
 
             if bot.bot_style == "meta_comp" and self._meta_comps:
@@ -1439,6 +1475,32 @@ class LobbyManager:
             else:
                 bot.formation_id = 0
             apply_team_formation(bot.board, bot.formation_id, self.config)
+
+        # Lock-step batched round-robin micro-stepping across all active self-play bots
+        if batched_sp_gens and self.bot_policy_batch_fn is not None:
+            active_entries: List[Tuple[Any, List[float], List[int]]] = []
+            for gen in batched_sp_gens:
+                try:
+                    obs, mask = next(gen)
+                    active_entries.append((gen, obs, mask))
+                except StopIteration:
+                    pass
+            while active_entries:
+                obs_batch = [e[1] for e in active_entries]
+                mask_batch = [e[2] for e in active_entries]
+                actions = list(self.bot_policy_batch_fn(obs_batch, mask_batch))
+                if len(actions) != len(active_entries):
+                    raise ValueError(
+                        f"bot_policy_batch_fn returned {len(actions)} actions for {len(active_entries)} bots."
+                    )
+                next_active: List[Tuple[Any, List[float], List[int]]] = []
+                for (gen, _o, _m), act in zip(active_entries, actions):
+                    try:
+                        obs, mask = gen.send(int(act))
+                        next_active.append((gen, obs, mask))
+                    except StopIteration:
+                        pass
+                active_entries = next_active
 
     def pair_round(self) -> Dict[str, Any]:
         """Pair all alive participants ('agent' + alive bots); odd count uses a ghost opponent."""
@@ -1754,7 +1816,7 @@ class LobbyManager:
                         bot.bonus_capacity += 1
                 elif picked["kind"] == "equipment":
                     if bot is not None:
-                        use_bag = (self.bot_policy_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
+                        use_bag = (self.bot_policy_fn is not None or self.bot_policy_batch_fn is not None) or (bot.bot_style in ("smart_reroll", "meta_comp"))
                         self._grant_bot_items(bot, 1, use_bag=use_bag)
                 elif picked["kind"] == "crystal":
                     if bot is not None:

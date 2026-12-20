@@ -2,8 +2,7 @@
 into db/commanders_db.json, db/commanders_db.csv, and configs/mcgg_config.json.
 
 Preserves frozen invariants:
-- `legacy_obs_commander_ids` records the original 21 commander IDs so `obs_schema_version == "2.6.3"`
-  keeps `obs_n == 1712` strictly unchanged, while `obs_schema_version == "3.0.0"` exposes all 37 commanders.
+- Canonical `obs_schema_version == "3.0.0"` exposes all 37 commanders (`obs_n == 1759`).
 - All commander mechanics and exclusive items are parameterized cleanly via config.
 """
 
@@ -725,9 +724,6 @@ def sync_commanders_and_items(project_root: Path) -> Dict[str, Any]:
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     archs = list(cfg.get("commander_archetypes", []))
 
-    # Record the exact 21 legacy commander IDs for obs_schema_version == "2.6.3" (obs_n == 1712)
-    if "legacy_obs_commander_ids" not in cfg:
-        cfg["legacy_obs_commander_ids"] = [str(c["id"]) for c in archs[:21]]
 
     arch_by_id = {str(c["id"]): c for c in archs if isinstance(c, dict) and c.get("id")}
     added_cfg = 0
@@ -773,7 +769,6 @@ def sync_commanders_and_items(project_root: Path) -> Dict[str, Any]:
         "added_cfg": added_cfg,
         "total_exclusive_items": len(excl_items),
         "added_exclusive_items": added_items,
-        "legacy_obs_commander_count": len(cfg["legacy_obs_commander_ids"]),
     }
 
 

@@ -1,15 +1,16 @@
 """2-Stage CRN + Tapering Soft-Logit-Bias Parallel Commander x Synergy Experiment Runner.
 
 Measures:
-  - Phase 1 (Natural Free-Play Profiling): all 21 Commanders on identical CRN seeds
-    (`base_seed .. base_seed + phase1_episodes - 1`) to profile unconstrained Commander
-    rankings, global synergy win/placement statistics, and each Commander's natural top-3 synergies.
-  - Phase 2 (CRN Tapering Soft-Logit-Bias Matrix): all 21 Commanders x 20 Synergies (420 cells)
-    plus 21 unconstrained free anchors on disjoint CRN seeds (`base_seed + 10_000 ..`), computing
-    paired placement differences (`d_i = place_free_i - place_syn_i`), paired SE, and t-statistics.
+  - Phase 1 (Natural Free-Play Profiling): all 37 canonical v3.0.0 Commanders
+    on identical CRN seeds (`base_seed .. base_seed + phase1_episodes - 1`) to profile unconstrained
+    Commander rankings, global synergy win/placement statistics, and natural top-3 synergies.
+  - Phase 2 (CRN Tapering Soft-Logit-Bias Matrix): active Commanders x 20 Synergies
+    (740 cells in canonical v3.0.0) plus unconstrained free anchors on disjoint CRN seeds
+    (`base_seed + 10_000 ..`), computing paired placement differences (`d_i = place_free_i - place_syn_i`),
+    paired SE, and t-statistics.
 
 Strictly preserves all frozen invariants:
-  - `schema_version == "2.6.3"`, `obs_n == 1712`, `action_n == 65`
+  - Dynamic obs schema parity: `"3.0.0" -> obs_n == 1759` (37 cmds), `action_n == 65`
   - Dynamic action indices via `get_action_layout(config)` (zero hardcoded indices)
   - Never mutates `configs/mcgg_config.json` on disk (overrides `smart_bot_ratio` in-memory only)
   - Windows `spawn`-safe multiprocessing with per-process single-threaded ONNX sessions
@@ -546,6 +547,9 @@ def run_synergy_experiment(
     commander_filter: Optional[List[str]] = None,
     synergy_filter: Optional[List[str]] = None,
     obs_schema_version: Optional[str] = None,
+    summary_min_active: float = 0.40,
+    summary_min_tstat: float = 0.0,
+    summary_min_tstat_uplift: float = 1.50,
 ) -> Dict[str, Any]:
     """Execute full 2-Stage CRN Commander x Synergy parallel experiment and write JSON report."""
     from src.rl_utils import resolve_commander_pool
@@ -823,21 +827,17 @@ def run_synergy_experiment(
 
     phase2_full_matrix.sort(key=lambda r: (r["commander_id"], r["avg_placement"], -r["delta_vs_free"]))
 
-    phase2_best_overall_combos_top25 = sorted(
+    summary_tables = build_phase2_summary_tables(
         phase2_full_matrix,
-        key=lambda r: (r["avg_placement"], -r["delta_vs_free"], -r["avg_reward"]),
-    )[:25]
-
-    phase2_top_uplift_combos_top25 = sorted(
-        phase2_full_matrix,
-        key=lambda r: (-r["delta_vs_free"], -r["t_stat_vs_free"], r["avg_placement"]),
-    )[:25]
-
-    phase2_commander_best_synergies_top3: Dict[str, List[Dict[str, Any]]] = {}
-    for cid in cmd_ids:
-        rows = [r for r in phase2_full_matrix if r["commander_id"] == cid]
-        rows.sort(key=lambda r: (r["avg_placement"], -r["delta_vs_free"], -r["avg_reward"]))
-        phase2_commander_best_synergies_top3[cid] = rows[:3]
+        cmd_ids=cmd_ids,
+        syn_ids=syn_ids,
+        summary_min_active=summary_min_active,
+        summary_min_tstat=summary_min_tstat,
+        summary_min_tstat_uplift=summary_min_tstat_uplift,
+    )
+    phase2_best_overall_combos_top25 = summary_tables["phase2_best_overall_combos_top25"]
+    phase2_top_uplift_combos_top25 = summary_tables["phase2_top_uplift_combos_top25"]
+    phase2_commander_best_synergies_top3 = summary_tables["phase2_commander_best_synergies_top3"]
 
     phase2_synergy_best_commanders_top3: Dict[str, List[Dict[str, Any]]] = {}
     for sid in syn_ids:
@@ -852,6 +852,9 @@ def run_synergy_experiment(
         "onnx_path": str(onnx_path),
         "smart_bot_ratio": float(smart_bot_ratio),
         "logit_bias": float(logit_bias),
+        "summary_min_active": float(summary_min_active),
+        "summary_min_tstat": float(summary_min_tstat),
+        "summary_min_tstat_uplift": float(summary_min_tstat_uplift),
         "base_seed": int(base_seed),
         "phase2_base_seed": int(p2_base_seed),
         "phase1_episodes_per_commander": int(phase1_episodes),
@@ -876,6 +879,58 @@ def run_synergy_experiment(
     return report
 
 
+def build_phase2_summary_tables(
+    phase2_full_matrix: List[Dict[str, Any]],
+    cmd_ids: List[str],
+    syn_ids: List[str],
+    summary_min_active: float = 0.40,
+    summary_min_tstat: float = 0.0,
+    summary_min_tstat_uplift: float = 1.50,
+) -> Dict[str, Any]:
+    """Filter Phase 2 summary tables while leaving `phase2_full_matrix` untouched.
+
+    If a commander has 0 qualifying cells, falls back gracefully to all rows for that
+    commander marked with `unfiltered_fallback=True`.
+    """
+    min_act = float(summary_min_active)
+    min_t = float(summary_min_tstat)
+    min_t_up = float(summary_min_tstat_uplift)
+
+    def _qualifies(r: Dict[str, Any], t_thresh: float) -> bool:
+        return float(r.get("target_active_rate", 0.0)) >= min_act and float(r.get("t_stat_vs_free", 0.0)) >= t_thresh
+
+    qual_overall = [dict(r, unfiltered_fallback=False) for r in phase2_full_matrix if _qualifies(r, min_t)]
+    overall_source = qual_overall if qual_overall else [dict(r, unfiltered_fallback=True) for r in phase2_full_matrix]
+    best_overall_top25 = sorted(
+        overall_source,
+        key=lambda r: (r["avg_placement"], -r["delta_vs_free"], -r["avg_reward"]),
+    )[:25]
+
+    qual_uplift = [dict(r, unfiltered_fallback=False) for r in phase2_full_matrix if _qualifies(r, min_t_up)]
+    uplift_source = qual_uplift if qual_uplift else [dict(r, unfiltered_fallback=True) for r in phase2_full_matrix]
+    top_uplift_top25 = sorted(
+        uplift_source,
+        key=lambda r: (-r["delta_vs_free"], -r["t_stat_vs_free"], r["avg_placement"]),
+    )[:25]
+
+    cmd_best_top3: Dict[str, List[Dict[str, Any]]] = {}
+    for cid in cmd_ids:
+        all_rows = [r for r in phase2_full_matrix if r["commander_id"] == cid]
+        qual_rows = [dict(r, unfiltered_fallback=False) for r in all_rows if _qualifies(r, min_t)]
+        if qual_rows:
+            chosen = qual_rows
+        else:
+            chosen = [dict(r, unfiltered_fallback=True) for r in all_rows]
+        chosen.sort(key=lambda r: (r["avg_placement"], -r["delta_vs_free"], -r["avg_reward"]))
+        cmd_best_top3[cid] = chosen[:3]
+
+    return {
+        "phase2_best_overall_combos_top25": best_overall_top25,
+        "phase2_top_uplift_combos_top25": top_uplift_top25,
+        "phase2_commander_best_synergies_top3": cmd_best_top3,
+    }
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="MCGG 2-Stage CRN + Tapering Soft-Logit-Bias Parallel Commander x Synergy Experiment"
@@ -885,7 +940,31 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--onnx",
         type=str,
         default=None,
-        help="Path to trained ONNX policy (default: <project_root>/checkpoints/ppo_mcgg.onnx).",
+        help="Path to trained ONNX policy (default: auto-resolved via resolve_default_onnx_path).",
+    )
+    parser.add_argument(
+        "--prefer-best-model",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="When --onnx is omitted, prefer checkpoints/best/ppo_mcgg_best.onnx over checkpoints/ppo_mcgg.onnx (default: True).",
+    )
+    parser.add_argument(
+        "--summary-min-active",
+        type=float,
+        default=0.40,
+        help="Minimum target_active_rate filter for Phase 2 summary tables (default: 0.40).",
+    )
+    parser.add_argument(
+        "--summary-min-tstat",
+        type=float,
+        default=0.0,
+        help="Minimum t_stat_vs_free filter for best-overall and per-commander top-3 summaries (default: 0.0).",
+    )
+    parser.add_argument(
+        "--summary-min-tstat-uplift",
+        type=float,
+        default=1.50,
+        help="Minimum t_stat_vs_free filter for phase2_top_uplift_combos_top25 (default: 1.50).",
     )
     parser.add_argument("--phase1-episodes", type=int, default=80, help="Free-play CRN episodes per Commander.")
     parser.add_argument("--phase2-episodes", type=int, default=30, help="Steered CRN episodes per (Commander, Synergy) cell.")
@@ -925,8 +1004,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--obs-schema-version",
         type=str,
         default=None,
-        choices=["2.6.3", "3.0.0"],
-        help="Optional explicit observation schema version ('2.6.3'->1712, '3.0.0'->1759); auto-detected from ONNX if omitted.",
+        choices=["3.0.0"],
+        help="Canonical observation schema version ('3.0.0'->1759); non-1759 ONNX models fail fast.",
     )
     return parser
 
@@ -935,9 +1014,13 @@ def main() -> None:
     parser = build_arg_parser()
     args = parser.parse_args()
     project_root = resolve_project_root(args.project_root)
-    onnx_path = Path(args.onnx) if args.onnx else (project_root / "checkpoints" / "ppo_mcgg.onnx")
-    if not onnx_path.is_absolute():
-        onnx_path = project_root / onnx_path
+    from src.rl_utils import resolve_default_onnx_path
+
+    onnx_path = resolve_default_onnx_path(
+        project_root,
+        explicit_onnx=args.onnx,
+        prefer_best=bool(args.prefer_best_model),
+    )
     out_path = Path(args.output) if args.output else (project_root / "checkpoints" / "synergy_experiment.json")
     if not out_path.is_absolute():
         out_path = project_root / out_path
@@ -958,6 +1041,9 @@ def main() -> None:
         commander_filter=cmd_filter,
         synergy_filter=syn_filter,
         obs_schema_version=args.obs_schema_version,
+        summary_min_active=args.summary_min_active,
+        summary_min_tstat=args.summary_min_tstat,
+        summary_min_tstat_uplift=args.summary_min_tstat_uplift,
     )
 
 

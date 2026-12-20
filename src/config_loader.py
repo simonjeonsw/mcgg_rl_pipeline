@@ -129,7 +129,7 @@ class MCGGConfig:
 
     @property
     def obs_schema_version(self) -> str:
-        return str(self.raw.get("obs_schema_version", self.schema_version or "2.6.3"))
+        return str(self.raw.get("obs_schema_version", self.schema_version or "3.0.0"))
 
 
 def resolve_config_path(rel_or_abs: str | Path, project_root: Optional[Path] = None) -> Path:
@@ -232,6 +232,67 @@ def validate_config_dict(data: Dict[str, Any]) -> None:
         raise ValueError(
             f"mcgg_config.json 'lobby_bots.fast_combat.calibration' missing required keys: {missing_cal}"
         )
+
+    sc_dict = data.get("spatial_combat")
+    if isinstance(sc_dict, dict) and "backend" in sc_dict:
+        backend_val = str(sc_dict.get("backend", "auto")).strip().lower()
+        if backend_val not in ("auto", "numba", "python", "soa_python"):
+            raise ValueError(
+                f"mcgg_config.json 'spatial_combat.backend' invalid: {backend_val!r}; "
+                "expected one of ('auto', 'numba', 'python', 'soa_python')."
+            )
+
+    model_dict = data.get("model")
+    if isinstance(model_dict, dict):
+        if "architecture" in model_dict:
+            arch_val = str(model_dict["architecture"]).strip().lower()
+            if arch_val not in ("slot_shared", "entity_transformer"):
+                raise ValueError(
+                    f"mcgg_config.json 'model.architecture' invalid: {arch_val!r}; "
+                    "expected 'slot_shared' or 'entity_transformer'."
+                )
+        for pos_k in ("features_dim", "slot_hidden", "d_model", "nhead", "num_layers", "d_ff", "unit_embed_dim"):
+            if pos_k in model_dict and int(model_dict[pos_k]) <= 0:
+                raise ValueError(f"mcgg_config.json 'model.{pos_k}' must be > 0, got {model_dict[pos_k]!r}.")
+        if "d_model" in model_dict and "nhead" in model_dict:
+            if int(model_dict["d_model"]) % int(model_dict["nhead"]) != 0:
+                raise ValueError(
+                    f"mcgg_config.json 'model.d_model' ({model_dict['d_model']}) must be divisible by "
+                    f"'model.nhead' ({model_dict['nhead']})."
+                )
+
+    card_enc = data.get("card_obs_encoding")
+    if isinstance(card_enc, dict):
+        for denom_k in ("gold_norm", "exp_norm", "cap_norm", "item_norm", "crystal_norm", "hero_norm", "reroll_norm", "combat_norm", "shield_div", "heal_div"):
+            if denom_k in card_enc and float(card_enc[denom_k]) <= 0.0:
+                raise ValueError(
+                    f"mcgg_config.json 'card_obs_encoding.{denom_k}' must be > 0, got {card_enc[denom_k]!r}."
+                )
+
+    tr_dict = data.get("training")
+    if isinstance(tr_dict, dict):
+        for unit_k in ("gamma", "gae_lambda", "round_gamma", "prep_gamma"):
+            if unit_k in tr_dict:
+                v_f = float(tr_dict[unit_k])
+                if not (0.0 < v_f <= 1.0):
+                    raise ValueError(
+                        f"mcgg_config.json 'training.{unit_k}' must be in (0, 1], got {v_f!r}."
+                    )
+        if "discount_mode" in tr_dict:
+            dm = str(tr_dict["discount_mode"]).strip().lower()
+            if dm not in ("step", "round_boundary"):
+                raise ValueError(
+                    f"mcgg_config.json 'training.discount_mode' invalid: {dm!r}; "
+                    "expected 'step' or 'round_boundary'."
+                )
+        cur_d = tr_dict.get("curriculum")
+        if isinstance(cur_d, dict) and "stat_mode" in cur_d:
+            sm = str(cur_d["stat_mode"]).strip().lower()
+            if sm not in ("window", "ema"):
+                raise ValueError(
+                    f"mcgg_config.json 'training.curriculum.stat_mode' invalid: {sm!r}; "
+                    "expected 'window' or 'ema'."
+                )
 
 
 def load_config(config_path: Optional[str | Path] = None) -> MCGGConfig:

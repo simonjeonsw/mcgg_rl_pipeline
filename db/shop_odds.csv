@@ -1,4 +1,4 @@
-﻿level,cost_1_pct,cost_2_pct,cost_3_pct,cost_4_pct,cost_5_pct,source,needs_manual_check
+level,cost_1_pct,cost_2_pct,cost_3_pct,cost_4_pct,cost_5_pct,source,needs_manual_check
 1,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
 2,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,UNREADABLE,NOT_IN_K004,True
 3,60,30,10,0,0,Encyclopedia/K-004.png,False

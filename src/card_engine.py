@@ -3,7 +3,7 @@
 All card definitions live in `configs/mcgg_config.json["card_catalog"]` (with backward-compatible
 fallback to `card_effect_archetypes`). Each catalog card maps via `obs_archetype_id` onto the 6
 canonical observation archetypes (`economy`, `exp_or_capacity`, `equipment`, `hero_recruit`,
-`synergy`, `combat_buff`), preserving `obs_n == 1712` and `action_n == 65`.
+`synergy`, `combat_buff`), preserving `obs_n == 1759` and `action_n == 65`.
 
 Shared-pool invariant: every card-granted hero is strictly drawn from `pool_remaining` and
 only minted when bench space or an immediate merge exists (otherwise refunded in gold so total
@@ -368,7 +368,7 @@ def _grant_specific_synergy_crystal(
     """Attach a named Synergy Magic Crystal directly onto the best eligible board unit.
 
     Falls back to a universal Choice Magic Crystal (`grant_crystals_fn(1)`) if no board unit can
-    accept the synergy (e.g. empty board), preserving `obs_n == 1712` and `action_n == 65`.
+    accept the synergy (e.g. empty board), preserving `obs_n == 1759` and `action_n == 65`.
     """
     sid = str(synergy_id or "").strip()
     if not sid or sid not in config.synergy_by_id:

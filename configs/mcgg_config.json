@@ -1,6 +1,6 @@
 {
-  "schema_version": "2.6.3",
-  "project_version": "2.8.2b",
+  "schema_version": "3.0.0",
+  "project_version": "3.1.1",
   "feature_flags": {
     "use_melee_ranged_roles": true,
     "use_items": true,
@@ -7266,7 +7266,7 @@
     "starting_hp": 100,
     "bot_reroll_budget_per_round": 3,
     "smart_bot_ratio": 0.6,
-    "self_play_max_prep_steps": 14,
+    "self_play_max_prep_steps": 22,
     "difficulty": "hard",
     "meta_comp_bot_ratio": 0.2857,
     "fast_bot_vs_bot_combat": false,
@@ -7294,7 +7294,49 @@
     "bc_gate_margin": 0.0,
     "self_play_gate_margin": 0.45,
     "episode_step_margin": 4,
-    "allow_unknown_git_commit_for_calibration": false
+    "features_dim": 256,
+    "slot_hidden": 64,
+    "slot_proj_dims": {
+      "shop": 16,
+      "bench": 12,
+      "board": 8
+    },
+    "net_arch": {
+      "pi": [
+        256,
+        128
+      ],
+      "vf": [
+        256,
+        128
+      ]
+    },
+    "gamma": 0.996,
+    "gae_lambda": 0.96,
+    "self_play_regression_margin": 0.15,
+    "curriculum_window_size": 20,
+    "callback_ipc_max_failures": 3,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "discount_mode": "step",
+    "round_gamma": 0.96,
+    "prep_gamma": 1.0,
+    "cv_episode_dropout_prob": 0.35,
+    "stage2_aux_reward_scale_end": 0.45,
+    "curriculum": {
+      "update_every_episodes": 60,
+      "stat_mode": "window",
+      "window_size": 20,
+      "ema_alpha": 0.15,
+      "max_weight": 2.0,
+      "min_episodes_per_cmd": 2
+    },
+    "self_play_league": {
+      "max_regression_margin": 0.15,
+      "anchor_prob": 0.35,
+      "latest_prob": 0.35,
+      "historical_prob": 0.3
+    }
   },
   "spatial_combat": {
     "max_ticks": 60,
@@ -7306,7 +7348,8 @@
       "phasewarper"
     ],
     "mana_per_hit_taken": 2,
-    "max_attacks_per_tick": 6
+    "max_attacks_per_tick": 6,
+    "backend": "auto"
   },
   "exclusive_items": [
     {
@@ -9957,30 +10000,7 @@
       "gold_gain": 4
     }
   },
-  "legacy_obs_commander_ids": [
-    "aamon",
-    "alice",
-    "chou",
-    "dyroth",
-    "franco",
-    "guinevere",
-    "gusion",
-    "harley",
-    "kagura",
-    "lancelot",
-    "layla",
-    "ling",
-    "lunox",
-    "minotaour",
-    "moscov",
-    "nana",
-    "paquito",
-    "ruby",
-    "vale",
-    "valir",
-    "wanwan"
-  ],
-  "obs_schema_version": "2.6.3",
+  "obs_schema_version": "3.0.0",
   "db_path_normalization": {
     "targets": [
       {
@@ -10015,5 +10035,47 @@
         "fallback_relative": "data/raw_import"
       }
     ]
+  },
+  "card_obs_encoding": {
+    "gold_norm": 35.0,
+    "gold_per_round_weight": 4.0,
+    "max_interest_weight": 3.0,
+    "exp_norm": 40.0,
+    "cap_norm": 2.0,
+    "item_norm": 3.0,
+    "crystal_norm": 2.0,
+    "hero_norm": 4.0,
+    "mirror_weight": 1.5,
+    "reroll_norm": 16.0,
+    "combat_norm": 0.5,
+    "shield_div": 100.0,
+    "heal_div": 40.0,
+    "synergy_mod_weight": 0.7,
+    "hero_mod_weight": 0.5
+  },
+  "model": {
+    "architecture": "slot_shared",
+    "features_dim": 256,
+    "slot_hidden": 64,
+    "shop_proj_dim": 16,
+    "bench_proj_dim": 12,
+    "board_proj_dim": 8,
+    "global_hidden": 128,
+    "net_arch": {
+      "pi": [
+        256,
+        128
+      ],
+      "vf": [
+        256,
+        128
+      ]
+    },
+    "d_model": 128,
+    "nhead": 4,
+    "num_layers": 2,
+    "d_ff": 256,
+    "unit_embed_dim": 32,
+    "use_pointer_head": true
   }
 }

@@ -410,7 +410,7 @@ def sync_units_skills_and_hygiene(project_root: Path) -> Dict[str, Any]:
         "win_match and lose_match are fallback-only when placement_rewards is absent; never double-counted."
     )
     # - Phase 2 parameterized observation schema & training / fast bot-vs-bot flags
-    cfg.setdefault("obs_schema_version", "2.6.3")
+    cfg.setdefault("obs_schema_version", "3.0.0")
     cfg.setdefault("training", {})["structured_obs_dropout"] = float(
         cfg.get("training", {}).get("structured_obs_dropout", 0.0)
     )

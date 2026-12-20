@@ -4,7 +4,7 @@ Strict safety boundary:
 - Operates strictly offline on recorded replay video files (.mp4/.mkv/.avi) or image directories.
 - Enforces `SafetyPolicy(allow_process_memory_read=False, allow_input_automation=False, advisory_only=True)`.
 - Reuses `MCGGCVAdapter` + `LiveGameTracker` (`src/cv_adapter.py`) and `encode_observation` /
-  `legal_action_mask` (`src/state_schema.py`, `obs_n=1712`, `action_n=65`).
+  `legal_action_mask` (`src/state_schema.py`, `obs_n=1759`, `action_n=65`).
 - Exports per-step JSONL traces, a match summary JSON, and optional `.npz` BC training datasets
   `(obs, masks, actions, returns)` compatible with `src/train_ppo.py --bc-replay-npz`.
 """
@@ -542,8 +542,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--obs-schema-version",
         type=str,
         default=None,
-        choices=["2.6.3", "3.0.0"],
-        help="Optional observation schema version ('2.6.3'->1712, '3.0.0'->1759).",
+        choices=["3.0.0"],
+        help="Canonical observation schema version ('3.0.0'->1759).",
     )
     return parser
 
