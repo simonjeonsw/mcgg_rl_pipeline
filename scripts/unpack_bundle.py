@@ -129,10 +129,21 @@ def unpack_bundle(
     skip_frozen: bool = True,
     force_frozen: bool = False,
     verify_bytes: bool = False,
+    extra_bundle_paths: Optional[Sequence[Path]] = None,
 ) -> Dict[str, object]:
-    """Unpack files from `bundle_path` into `target_dir` safely and return summary stats."""
-    bundle_text = bundle_path.read_text(encoding="utf-8-sig")
-    manifest, entries = parse_bundle_entries(bundle_text)
+    """Unpack files from `bundle_path` (and optional split parts) into `target_dir` safely."""
+    all_paths: List[Path] = [bundle_path]
+    if extra_bundle_paths:
+        for ep in extra_bundle_paths:
+            if ep not in all_paths:
+                all_paths.append(ep)
+    manifest: Dict[str, int] = {}
+    entries: List[Tuple[str, str]] = []
+    for bp in all_paths:
+        b_txt = bp.read_text(encoding="utf-8-sig")
+        p_man, p_ent = parse_bundle_entries(b_txt)
+        manifest.update(p_man)
+        entries.extend(p_ent)
     allowed_exts = _normalize_exts(only_ext)
     resolved_target = target_dir.resolve()
     effective_skip_frozen = bool(skip_frozen and not force_frozen)
@@ -264,6 +275,13 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         default=False,
         help="Validate unpacked UTF-8 byte counts against manifest header entries.",
     )
+    parser.add_argument(
+        "--parts",
+        type=Path,
+        nargs="*",
+        default=None,
+        help="Optional additional split bundle part files (e.g. *_part02.txt *_part03.txt) to unpack together.",
+    )
     return parser.parse_args(argv)
 
 
@@ -283,6 +301,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             skip_frozen=bool(args.skip_frozen),
             force_frozen=bool(args.force_frozen),
             verify_bytes=bool(args.verify_bytes),
+            extra_bundle_paths=args.parts,
         )
     except Exception as exc:
         print(f"ERROR: failed to unpack bundle: {exc}", file=sys.stderr)

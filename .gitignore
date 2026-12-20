@@ -25,3 +25,8 @@ data/replay_traces/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Generated bundles and repo tree snapshots
+*BUNDLE*.txt
+*bundle*.txt
+repo_tree_snapshot.*
