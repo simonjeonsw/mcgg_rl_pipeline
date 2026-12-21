@@ -7335,8 +7335,15 @@
       "max_regression_margin": 0.15,
       "anchor_prob": 0.35,
       "latest_prob": 0.35,
-      "historical_prob": 0.3
-    }
+      "historical_prob": 0.3,
+      "anchor_mode": "fixed_initial"
+    },
+    "final_arbitration_top_k": 3,
+    "bc_critic_lr": 0.0003,
+    "bc_critic_weight_decay": 0.001,
+    "bc_critic_lr_schedule": "cosine",
+    "bc_critic_early_stop_patience": 4,
+    "onnx_export_mode": "auto"
   },
   "spatial_combat": {
     "max_ticks": 60,

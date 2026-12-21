@@ -140,6 +140,8 @@ def _export_policy_to_onnx(
     obs_dim: int,
     onnx_path: Path,
     metadata_props: Optional[Dict[str, str]] = None,
+    export_mode: str = "auto",
+    opset_version: int = 17,
 ) -> Optional[str]:
     """Export trained MaskablePPO actor logits network to ONNX atomically (opset 17).
 
@@ -197,27 +199,122 @@ def _export_policy_to_onnx(
             act_net = copy.deepcopy(model.policy.action_net).eval().cpu()
             actor = OnnxableActor(feat_ext, pi_net, act_net).eval()
 
+        import warnings
+
+        mode_l = str(export_mode or "auto").strip().lower()
+        if mode_l not in ("auto", "dynamo", "legacy"):
+            raise ValueError(f"Unsupported onnx export_mode={export_mode!r}; expected 'auto', 'dynamo', or 'legacy'.")
+        target_opset = max(17, int(opset_version))
         dummy_obs = torch.zeros((1, obs_dim), dtype=torch.float32)
-        export_kwargs: Dict[str, Any] = {
-            "opset_version": 17,
-            "input_names": ["obs"],
-            "output_names": ["action_logits"],
-            "dynamic_axes": {"obs": {0: "batch"}, "action_logits": {0: "batch"}},
-        }
-        if "dynamo" in inspect.signature(torch.onnx.export).parameters:
-            export_kwargs["dynamo"] = False
+        export_sig_params = inspect.signature(torch.onnx.export).parameters
+        has_dynamo = "dynamo" in export_sig_params
+
+        def _verify_ort_parity(candidate_path: Path) -> bool:
+            try:
+                import numpy as np  # type: ignore
+                import onnxruntime as ort  # type: ignore
+
+                sess = ort.InferenceSession(str(candidate_path), providers=["CPUExecutionProvider"])
+                in_names = [i.name for i in sess.get_inputs()]
+                out_names = [o.name for o in sess.get_outputs()]
+                if in_names != ["obs"] or out_names != ["action_logits"]:
+                    return False
+                for batch_n in (1, 4):
+                    test_x = torch.randn((batch_n, obs_dim), dtype=torch.float32)
+                    ref_y = actor(test_x).cpu().numpy()
+                    ort_y = sess.run(["action_logits"], {"obs": test_x.numpy()})[0]
+                    if ort_y.shape != ref_y.shape:
+                        return False
+                    if not np.isfinite(ort_y).all():
+                        return False
+                    if float(np.max(np.abs(ort_y - ref_y))) > 1e-4:
+                        return False
+                return True
+            except ImportError:
+                return True
+            except Exception as ver_exc:
+                logger.debug("ONNX parity check failed for %s: %s", candidate_path, ver_exc)
+                return False
+
+        def _try_dynamo_export(out_file: Path) -> bool:
+            if not has_dynamo:
+                return False
+            try:
+                import onnxscript  # noqa: F401  # type: ignore
+            except ImportError:
+                return False
+            try:
+                dyn_kwargs: Dict[str, Any] = {
+                    "opset_version": target_opset,
+                    "input_names": ["obs"],
+                    "output_names": ["action_logits"],
+                    "dynamo": True,
+                }
+                if "dynamic_shapes" in export_sig_params and hasattr(torch, "export") and hasattr(torch.export, "Dim"):
+                    dyn_kwargs["dynamic_shapes"] = {"obs": {0: torch.export.Dim("batch", min=1)}}
+                else:
+                    dyn_kwargs["dynamic_axes"] = {"obs": {0: "batch"}, "action_logits": {0: "batch"}}
+                if "verify" in export_sig_params:
+                    dyn_kwargs["verify"] = False
+                torch.onnx.export(actor, (dummy_obs,), str(out_file), **dyn_kwargs)
+                return _verify_ort_parity(out_file)
+            except Exception as dyn_exc:
+                logger.debug("Dynamo ONNX export unavailable/incompatible (%s); falling back if auto.", dyn_exc)
+                if out_file.exists():
+                    out_file.unlink(missing_ok=True)
+                return False
+
+        def _run_legacy_export(out_file: Path) -> None:
+            legacy_kwargs: Dict[str, Any] = {
+                "opset_version": target_opset,
+                "input_names": ["obs"],
+                "output_names": ["action_logits"],
+                "dynamic_axes": {"obs": {0: "batch"}, "action_logits": {0: "batch"}},
+            }
+            if has_dynamo:
+                legacy_kwargs["dynamo"] = False
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    message=r".*legacy TorchScript-based ONNX export.*",
+                    category=DeprecationWarning,
+                )
+                warnings.filterwarnings(
+                    "ignore",
+                    message=r".*legacy TorchScript-based ONNX export.*",
+                    category=UserWarning,
+                )
+                torch.onnx.export(actor, dummy_obs, str(out_file), **legacy_kwargs)
 
         onnx_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = onnx_path.with_name(f"{onnx_path.name}.tmp.{os.getpid()}")
+        export_backend = "legacy"
         try:
-            torch.onnx.export(actor, dummy_obs, str(tmp_path), **export_kwargs)
-            if metadata_props:
+            if mode_l == "dynamo":
+                if not _try_dynamo_export(tmp_path):
+                    raise RuntimeError(
+                        f"ONNX export_mode='dynamo' failed for {onnx_path} (ensure onnxscript is installed and opset/ORT parity passes)."
+                    )
+                export_backend = "dynamo"
+            elif mode_l == "auto":
+                if _try_dynamo_export(tmp_path):
+                    export_backend = "dynamo"
+                else:
+                    _run_legacy_export(tmp_path)
+                    export_backend = "legacy_fallback"
+            else:
+                _run_legacy_export(tmp_path)
+                export_backend = "legacy"
+
+            merged_meta: Dict[str, str] = {str(k): str(v) for k, v in (metadata_props or {}).items()}
+            merged_meta["onnx_export_backend"] = export_backend
+            if merged_meta:
                 try:
                     import onnx  # type: ignore
 
                     onnx_model = onnx.load(str(tmp_path))
                     existing = {p.key: p for p in onnx_model.metadata_props}
-                    for mk, mv in metadata_props.items():
+                    for mk, mv in merged_meta.items():
                         k_s, v_s = str(mk), str(mv)
                         if k_s in existing:
                             existing[k_s].value = v_s

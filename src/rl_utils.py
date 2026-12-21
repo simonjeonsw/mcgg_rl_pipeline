@@ -938,22 +938,56 @@ class SelfPlayLeagueManager:
                     logger.debug("Temp manifest cleanup ignored: %s", rm_exc)
             raise
 
-    def pin_anchor(self, src_onnx_path: Path, avg_placement: Optional[float] = None) -> Path:
-        """Copy `src_onnx_path` into the permanent un-evictable anchor slot."""
-        import shutil
+    def pin_anchor(
+        self,
+        src_onnx_path: Path,
+        avg_placement: Optional[float] = None,
+        *,
+        overwrite: bool = False,
+    ) -> Path:
+        """Copy `src_onnx_path` into the permanent un-evictable anchor slot.
+
+        When `overwrite=False` (default for `anchor_mode='fixed_initial'`), an existing
+        anchor ONNX file is strictly preserved so PFSP opponents and Track-2 evaluation
+        share an immutable baseline throughout Stage 2.
+        """
+        from datetime import datetime, timezone
 
         self.pool_dir.mkdir(parents=True, exist_ok=True)
         dst = self.pool_dir / "self_play_best_anchor.onnx"
-        if Path(src_onnx_path).resolve() != dst.resolve():
-            _atomic_copy_file(Path(src_onnx_path), dst)
+        src_p = Path(src_onnx_path)
+        anchor_exists = dst.is_file()
+        should_write = (not anchor_exists) or bool(overwrite)
+        if should_write and src_p.exists() and src_p.resolve() != dst.resolve():
+            _atomic_copy_file(src_p, dst)
+            self.manifest["anchor_pinned_at_utc"] = datetime.now(timezone.utc).isoformat()
+            self.manifest["anchor_source"] = str(src_p)
+        elif not anchor_exists and src_p.exists() and src_p.resolve() == dst.resolve():
+            self.manifest.setdefault("anchor_pinned_at_utc", datetime.now(timezone.utc).isoformat())
+            self.manifest.setdefault("anchor_source", str(src_p))
         self.anchor_path = dst
         self.manifest["anchor"] = str(dst)
         if avg_placement is not None:
             cur_best = self.manifest.get("best_avg_placement")
-            if cur_best is None or float(avg_placement) < float(cur_best):
+            if cur_best is None or (should_write and float(avg_placement) < float(cur_best)):
                 self.manifest["best_avg_placement"] = float(avg_placement)
         self.save_manifest()
         return dst
+
+    def get_league_summary(self, anchor_mode: str = "fixed_initial") -> Dict[str, Any]:
+        """Return structured league audit telemetry for train_metrics.json."""
+        snaps = [s for s in self.manifest.get("snapshots", []) if isinstance(s, dict)]
+        active_snaps = [s for s in snaps if s.get("path") and Path(str(s["path"])).exists()]
+        return {
+            "anchor_mode": str(anchor_mode),
+            "anchor_path": str(self.anchor_path) if self.anchor_path.exists() else None,
+            "anchor_source": self.manifest.get("anchor_source"),
+            "anchor_pinned_at_utc": self.manifest.get("anchor_pinned_at_utc"),
+            "accepted_count": int(self.manifest.get("accepted_count", 0)),
+            "rejected_count": int(self.manifest.get("rejected_count", 0)),
+            "active_snapshot_count": len(active_snaps),
+            "best_avg_placement": self.manifest.get("best_avg_placement"),
+        }
 
     def maybe_admit_snapshot(
         self,

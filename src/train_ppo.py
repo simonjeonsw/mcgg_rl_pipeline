@@ -326,20 +326,60 @@ def _resolve_anchor_onnx_path(
     best_dir: Path,
     sp_pool_dir: Optional[Path] = None,
     explicit_self_play_model: Optional[str] = None,
+    *,
+    explicit_priority: bool = False,
 ) -> Optional[str]:
-    """Resolve frozen anchor ONNX path for Track 2 AI-league evaluation."""
+    """Resolve frozen anchor ONNX path for Track 2 AI-league evaluation.
+
+    When `explicit_priority=True` (e.g. `--eval-only --self-play-model <anchor.onnx>`),
+    the caller-provided path is checked first so it is never shadowed by `self_play_pool/`
+    or `best/ppo_mcgg_best.onnx`.
+    """
     candidates: List[Path] = []
+    explicit_cand: Optional[Path] = None
+    if explicit_self_play_model:
+        sp_p = Path(explicit_self_play_model)
+        explicit_cand = sp_p if sp_p.suffix.lower() == ".onnx" else sp_p.with_suffix(".onnx")
+    if explicit_priority and explicit_cand is not None:
+        candidates.append(explicit_cand)
     if sp_pool_dir is not None:
         candidates.append(sp_pool_dir / "self_play_best_anchor.onnx")
     candidates.append(best_dir / "ppo_mcgg_best.onnx")
-    if explicit_self_play_model:
-        sp_p = Path(explicit_self_play_model)
-        candidates.append(sp_p if sp_p.suffix.lower() == ".onnx" else sp_p.with_suffix(".onnx"))
+    if (not explicit_priority) and explicit_cand is not None:
+        candidates.append(explicit_cand)
     candidates.append(ckpt_dir / "self_play_opponent.onnx")
     for cand in candidates:
         if cand.exists():
             return str(cand)
     return None
+
+
+def _select_best_arbitration_candidate(
+    candidates: Sequence[Dict[str, Any]],
+    metric: str = "heuristic",
+) -> Dict[str, Any]:
+    """Select the lowest-score winning candidate from same-seed arbitration records.
+
+    Each record must contain `eval_stats` (dict with `avg_placement`, `avg_reward`) and
+    optional `league_eval` (dict or None). Ties within `1e-6` break by higher `avg_reward`.
+    """
+    if not candidates:
+        raise ValueError("Cannot arbitrate empty candidate list.")
+    best_rec: Optional[Dict[str, Any]] = None
+    best_score = float("inf")
+    best_rew = float("-inf")
+    for rec in candidates:
+        ev = rec["eval_stats"]
+        lg = rec.get("league_eval")
+        score = float(compute_model_selection_score(ev, lg, metric=metric))
+        rew = float(ev.get("avg_reward", float("-inf")))
+        rec["selection_score"] = round(score, 4)
+        if (best_rec is None) or (score < best_score - 1e-6) or (abs(score - best_score) <= 1e-6 and rew > best_rew):
+            best_rec = rec
+            best_score = score
+            best_rew = rew
+    assert best_rec is not None
+    return best_rec
 
 
 from src.training.evaluator import _normalize_eval_summary
@@ -1057,6 +1097,10 @@ def _pretrain_behavior_cloning(
     bc_filter_top_placement: int = 0,
     bc_val_ratio: float = 0.1,
     bc_weight_decay: float = 1e-4,
+    bc_critic_lr: Optional[float] = None,
+    bc_critic_weight_decay: Optional[float] = None,
+    bc_critic_lr_schedule: Optional[str] = None,
+    bc_critic_early_stop_patience: Optional[int] = None,
     obs_noise: float = 0.0,
     seed: int = 42,
     eval_episodes: int = 30,
@@ -1342,6 +1386,33 @@ def _pretrain_behavior_cloning(
     critic_best_val_epoch: Optional[int] = None
     critic_final_val_mse: Optional[float] = None
     critic_final_val_ev: Optional[float] = None
+    tr_cfg_bc = config.raw.get("training", {}) if isinstance(config.raw.get("training"), dict) else {}
+    eff_critic_lr = (
+        float(bc_critic_lr)
+        if bc_critic_lr is not None
+        else float(tr_cfg_bc.get("bc_critic_lr", float(bc_lr) * 0.3))
+    )
+    eff_critic_wd = max(
+        0.0,
+        float(bc_critic_weight_decay)
+        if bc_critic_weight_decay is not None
+        else float(tr_cfg_bc.get("bc_critic_weight_decay", 1e-3)),
+    )
+    eff_critic_sched = str(
+        bc_critic_lr_schedule
+        if bc_critic_lr_schedule is not None
+        else tr_cfg_bc.get("bc_critic_lr_schedule", "cosine")
+    ).strip().lower()
+    if eff_critic_sched not in ("cosine", "constant"):
+        eff_critic_sched = "cosine"
+    eff_critic_patience = max(
+        0,
+        int(bc_critic_early_stop_patience)
+        if bc_critic_early_stop_patience is not None
+        else int(tr_cfg_bc.get("bc_critic_early_stop_patience", 4)),
+    )
+    critic_epochs_run = 0
+    critic_early_stopped = False
     if int(bc_critic_epochs) > 0:
         def _eval_critic_subset(subset_idx: Any) -> Tuple[float, float]:
             sub_n = int(subset_idx.shape[0])
@@ -1378,9 +1449,18 @@ def _pretrain_behavior_cloning(
                         critic_params.append(p)
                         c_seen.add(id(p))
 
-            critic_opt = torch.optim.Adam(critic_params, lr=float(bc_lr))
+            critic_opt = torch.optim.AdamW(critic_params, lr=eff_critic_lr, weight_decay=eff_critic_wd)
+            critic_scheduler = (
+                torch.optim.lr_scheduler.CosineAnnealingLR(
+                    critic_opt, T_max=max(1, int(bc_critic_epochs)), eta_min=eff_critic_lr * 0.1
+                )
+                if eff_critic_sched == "cosine"
+                else None
+            )
             best_critic_snapshot: Optional[List[Dict[str, Any]]] = None
+            no_improve_epochs = 0
             for c_ep in range(1, int(bc_critic_epochs) + 1):
+                critic_epochs_run = c_ep
                 model.policy.set_training_mode(True)
                 perm = train_idx[rng.permutation(n_train)]
                 for start in range(0, n_train, bs):
@@ -1396,6 +1476,9 @@ def _pretrain_behavior_cloning(
                     torch.nn.utils.clip_grad_norm_(critic_params, max_norm=1.0)
                     critic_opt.step()
 
+                if critic_scheduler is not None:
+                    critic_scheduler.step()
+
                 if n_val > 0:
                     model.policy.set_training_mode(False)
                     v_mse, v_ev = _eval_critic_subset(val_idx)
@@ -1405,10 +1488,16 @@ def _pretrain_behavior_cloning(
                         critic_best_val_mse = v_mse
                         critic_best_val_ev = v_ev
                         critic_best_val_epoch = c_ep
+                        no_improve_epochs = 0
                         best_critic_snapshot = [
                             {k: v.detach().cpu().clone() for k, v in mod.state_dict().items()}
                             for mod in critic_mods
                         ]
+                    else:
+                        no_improve_epochs += 1
+                        if eff_critic_patience > 0 and no_improve_epochs >= eff_critic_patience:
+                            critic_early_stopped = True
+                            break
 
             if best_critic_snapshot is not None:
                 for mod, sd in zip(critic_mods, best_critic_snapshot):
@@ -1426,7 +1515,8 @@ def _pretrain_behavior_cloning(
                     else ""
                 )
                 print(
-                    f"[train_ppo] BC Critic Warm-Up ({bc_critic_epochs} epochs, {mode_lbl}): "
+                    f"[train_ppo] BC Critic Warm-Up ({critic_epochs_run}/{bc_critic_epochs} epochs, AdamW lr={eff_critic_lr:.1e}, "
+                    f"wd={eff_critic_wd:.1e}, sched={eff_critic_sched}, early_stop={critic_early_stopped}, {mode_lbl}): "
                     f"train_mse {critic_init_mse:.4f} -> {critic_final_mse:.4f}, "
                     f"explained_var {critic_init_ev:.3f} -> {critic_final_ev:.3f}{val_c_msg}"
                 )
@@ -1490,6 +1580,13 @@ def _pretrain_behavior_cloning(
         "critic_best_val_epoch": critic_best_val_epoch,
         "critic_final_val_mse": round(critic_final_val_mse, 5) if critic_final_val_mse is not None else None,
         "critic_final_val_ev": round(critic_final_val_ev, 5) if critic_final_val_ev is not None else None,
+        "critic_optimizer": "AdamW",
+        "critic_lr": eff_critic_lr,
+        "critic_weight_decay": eff_critic_wd,
+        "critic_lr_schedule": eff_critic_sched,
+        "critic_early_stop_patience": eff_critic_patience,
+        "critic_epochs_run": critic_epochs_run,
+        "critic_early_stopped": critic_early_stopped,
         "bc_cap_hits": int(dataset.get("bc_cap_hits", 0)),
         "teacher_observability_report": dataset.get("teacher_observability_report"),
         "pre_ppo_eval": pre_ppo_eval,
@@ -1507,6 +1604,9 @@ def evaluate_checkpoint(
     eval_self_play_anchor: bool = False,
     eval_cv_occluded: bool = False,
     best_selection_metric: str = "heuristic",
+    anchor_onnx_path: Optional[str] = None,
+    metrics_out: Optional[str] = None,
+    no_update_best: bool = False,
 ) -> Path:
     """Load an existing MaskablePPO .zip checkpoint, export ONNX, run 50-ep PPO + Baseline evals, and write train_metrics.json."""
     try:
@@ -1556,10 +1656,19 @@ def evaluate_checkpoint(
         "obs_schema_version": config.obs_schema_version,
     }
 
+    eff_eval_onnx_mode = str(config.raw.get("training", {}).get("onnx_export_mode", "auto"))
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
-    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
+    if no_update_best:
+        cand_onnx = ckpt_path.with_suffix(".onnx")
+        exported_onnx = str(cand_onnx) if cand_onnx.exists() else None
+    else:
+        exported_onnx = _export_policy_to_onnx(
+            model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta, export_mode=eff_eval_onnx_mode
+        )
     eval_stats = _evaluate_policy(model, config, episodes=max(1, eval_episodes), base_seed=5000, stratify_commanders=True)
-    baseline_stats = _evaluate_baselines(config, episodes=max(1, eval_episodes), base_seed=5000, stratify_commanders=True)
+    baseline_stats, _ = _get_or_compute_baseline_eval(
+        config=config, ckpt_dir=ckpt_dir, episodes=max(1, eval_episodes), base_seed=5000, stratify_commanders=True
+    )
 
     prior_best = _load_existing_best_state(ckpt_dir, best_dir, sample_env.obs_n, sample_env.action_n)
     best_p = float(prior_best["best_avg_placement"])
@@ -1571,7 +1680,7 @@ def evaluate_checkpoint(
     b_zip = best_dir / "ppo_mcgg_best.zip"
     b_onnx = best_dir / "ppo_mcgg_best.onnx"
 
-    if best_p == float("inf") and b_zip.exists() and b_zip.resolve() != ckpt_path.resolve():
+    if (not no_update_best) and best_p == float("inf") and b_zip.exists() and b_zip.resolve() != ckpt_path.resolve():
         try:
             existing_best_model = _load_maskable_ppo(
                 b_zip,
@@ -1590,23 +1699,37 @@ def evaluate_checkpoint(
                 best_onnx_path = (
                     str(b_onnx)
                     if b_onnx.exists()
-                    else _export_policy_to_onnx(existing_best_model, sample_env.obs_n, b_onnx)
+                    else _export_policy_to_onnx(
+                        existing_best_model, sample_env.obs_n, b_onnx, export_mode=eff_eval_onnx_mode
+                    )
                 )
         except Exception as best_exc:
             logger.warning("Failed to preload prior best ONNX checkpoint %s: %s", b_onnx, best_exc)
 
+    resolved_anchor_path: Optional[str] = None
     league_eval_stats: Optional[Dict[str, Any]] = None
     if eval_self_play_anchor:
-        anchor_path = _resolve_anchor_onnx_path(ckpt_dir, best_dir, ckpt_dir / "self_play_pool")
-        if anchor_path:
+        resolved_anchor_path = _resolve_anchor_onnx_path(
+            ckpt_dir,
+            best_dir,
+            ckpt_dir / "self_play_pool",
+            explicit_self_play_model=anchor_onnx_path,
+            explicit_priority=bool(anchor_onnx_path),
+        )
+        if resolved_anchor_path:
             league_eval_stats = _evaluate_policy(
                 model,
                 config,
                 episodes=eval_episodes,
                 base_seed=5000,
                 stratify_commanders=True,
-                opponent_onnx_path=anchor_path,
+                opponent_onnx_path=resolved_anchor_path,
                 opponent_ratio=1.0,
+            )
+            print(
+                f"[train_ppo] --eval-only Track 2 (frozen_ai_league, anchor={resolved_anchor_path}): "
+                f"avg_place={league_eval_stats['avg_placement']:.3f}, "
+                f"top4={league_eval_stats['top4_rate']*100:.1f}%, 1st={league_eval_stats['win1_rate']*100:.1f}%"
             )
         else:
             logger.warning("--eval-self-play-anchor requested, but no anchor ONNX found.")
@@ -1623,22 +1746,32 @@ def evaluate_checkpoint(
             cv_occluded_mode=True,
         )
         sim_to_real_drop = round(float(cv_occluded_stats["avg_placement"]) - float(eval_stats["avg_placement"]), 4)
+        print(
+            f"[train_ppo] --eval-only Track 3 (cv_occluded): "
+            f"avg_place={cv_occluded_stats['avg_placement']:.3f} (sim_to_real_drop={sim_to_real_drop:+.4f})"
+        )
 
     final_score = compute_model_selection_score(eval_stats, league_eval_stats, metric=best_selection_metric)
     final_p = float(eval_stats["avg_placement"])
     final_r = float(eval_stats["avg_reward"])
-    best_missing = (not b_zip.exists()) or (not b_onnx.exists()) or (best_model_path is None)
-    compare_best = best_sel_score if best_selection_metric in ("league", "composite") else best_p
-    is_better = (final_score < compare_best) or (abs(final_score - compare_best) < 1e-6 and final_r > best_r)
-
-    if best_missing or is_better:
-        if b_zip.resolve() != ckpt_path.resolve():
-            model.save(str(b_zip))
-        best_model_path = str(b_zip)
-        best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
+    if no_update_best:
         best_p = final_p
         best_sel_score = float(final_score)
         best_r = final_r
+    else:
+        best_missing = (not b_zip.exists()) or (not b_onnx.exists()) or (best_model_path is None)
+        compare_best = best_sel_score if best_selection_metric in ("league", "composite") else best_p
+        is_better = (final_score < compare_best) or (abs(final_score - compare_best) < 1e-6 and final_r > best_r)
+        if best_missing or is_better:
+            if b_zip.resolve() != ckpt_path.resolve():
+                model.save(str(b_zip))
+            best_model_path = str(b_zip)
+            best_onnx_path = _export_policy_to_onnx(
+                model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta, export_mode=eff_eval_onnx_mode
+            )
+            best_p = final_p
+            best_sel_score = float(final_score)
+            best_r = final_r
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -1646,7 +1779,9 @@ def evaluate_checkpoint(
         "git_commit": git_commit,
         "obs_schema_version": config.obs_schema_version,
         "eval_only": True,
+        "no_update_best": bool(no_update_best),
         "evaluated_checkpoint": str(ckpt_path),
+        "track2_anchor_onnx_path": resolved_anchor_path,
         "algorithm": "MaskablePPO",
         "feature_extractor": type(getattr(model.policy, "pi_features_extractor", object())).__name__,
         "architecture": str(config.raw.get("model", {}).get("architecture", "slot_shared")),
@@ -1672,16 +1807,22 @@ def evaluate_checkpoint(
         "best_eval_avg_reward": round(best_r, 3),
         "best_model_path": best_model_path,
         "best_onnx_path": best_onnx_path,
+        "worst_commander_id": eval_stats.get("worst_commander_id"),
         "worst_commander_avg_place": eval_stats.get("worst_commander_avg_place"),
         "worst_commander_noise_floor": eval_stats.get("worst_commander_noise_floor"),
         "per_commander_avg_placement": eval_stats.get("per_commander_avg_placement"),
         "per_commander_n": eval_stats.get("per_commander_n"),
         "per_commander_se": eval_stats.get("per_commander_se"),
         "post_train_eval_50_episodes": eval_stats,
+        "league_eval_50_episodes": league_eval_stats,
+        "cv_occluded_eval_50_episodes": cv_occluded_stats,
         "baseline_comparison_50_episodes": baseline_stats,
     }
-    with (ckpt_dir / "train_metrics.json").open("w", encoding="utf-8") as f:
+    out_metrics_path = Path(metrics_out) if metrics_out else (ckpt_dir / "train_metrics.json")
+    out_metrics_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_metrics_path.open("w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
+    print(f"[train_ppo] --eval-only wrote metrics -> {out_metrics_path}")
 
     print(f"[train_ppo] --eval-only exported ONNX to {exported_onnx}")
     print(f"[train_ppo] Best checkpoint: {best_model_path} (avg_place={best_p:.3f}, avg_rew={best_r:.3f})")
@@ -1748,6 +1889,11 @@ def train_ppo(
     round_gamma: Optional[float] = None,
     prep_gamma: Optional[float] = None,
     architecture: Optional[str] = None,
+    final_arbitration_top_k: Optional[int] = None,
+    bc_critic_lr: Optional[float] = None,
+    bc_critic_weight_decay: Optional[float] = None,
+    bc_critic_lr_schedule: Optional[str] = None,
+    bc_critic_early_stop_patience: Optional[int] = None,
 ) -> Path:
     """Train (or resume) a MaskablePPO agent with SlotSharedMCGGExtractor and save checkpoints, best model, eval & ONNX."""
     try:
@@ -1937,7 +2083,22 @@ def train_ppo(
     )
     sp_gate_info["resolution"] = sp_gate_resolution
 
-    # Seed iterative Self-Play opponent ONNX file when Self-Play + refresh is enabled and passes gate
+    eff_onnx_export_mode = str(training_cfg.get("onnx_export_mode", "auto"))
+    league_cfg_global = training_cfg.get("self_play_league", {}) if isinstance(training_cfg.get("self_play_league"), dict) else {}
+    eff_anchor_mode = str(league_cfg_global.get("anchor_mode", "fixed_initial")).strip().lower()
+    if eff_anchor_mode not in ("fixed_initial", "rolling_best"):
+        eff_anchor_mode = "fixed_initial"
+    eff_top_k = max(
+        1,
+        int(final_arbitration_top_k)
+        if final_arbitration_top_k is not None
+        else int(training_cfg.get("final_arbitration_top_k", 3)),
+    )
+    top_k_dir = ckpt_dir / "top_k"
+    top_k_dir.mkdir(parents=True, exist_ok=True)
+    hw_profile["effective_n_epochs"] = int(resolved_n_epochs)
+
+    # Seed iterative Self-Play opponent ONNX file & pin initial Stage-1 Anchor at Step 0
     effective_sp_model = gated_sp_model
     sp_opponent_path: Optional[Path] = None
     if gated_sp_model and effective_sp_ratio > 0.0:
@@ -1951,8 +2112,32 @@ def train_ppo(
                 effective_sp_model = str(sp_opponent_path)
             elif src_sp.exists() and src_sp.suffix.lower() == ".zip":
                 tmp_sp_model = _load_maskable_ppo(src_sp, device="cpu")
-                _export_policy_to_onnx(tmp_sp_model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
+                _export_policy_to_onnx(
+                    tmp_sp_model, obs_dim, sp_opponent_path, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+                )
                 effective_sp_model = str(sp_opponent_path)
+            if sp_opponent_path.exists() and int(self_play_pool_size) > 1:
+                try:
+                    init_lm = SelfPlayLeagueManager(
+                        pool_dir=sp_pool_dir,
+                        max_historical=int(league_cfg_global.get("max_historical", max(1, int(self_play_pool_size) - 1))),
+                        max_regression_margin=float(league_cfg_global.get("max_regression_margin", sp_regression_margin)),
+                        anchor_prob=float(league_cfg_global.get("anchor_prob", 0.35)),
+                        latest_prob=float(league_cfg_global.get("latest_prob", 0.35)),
+                        historical_prob=float(league_cfg_global.get("historical_prob", 0.30)),
+                    )
+                    init_anchor_avg = sp_gate_info.get("observed_best_avg_placement")
+                    pinned_p = init_lm.pin_anchor(
+                        sp_opponent_path,
+                        avg_placement=(float(init_anchor_avg) if init_anchor_avg is not None else None),
+                        overwrite=(eff_anchor_mode == "rolling_best"),
+                    )
+                    print(
+                        f"[train_ppo] Step-0 Self-Play Anchor pinned -> {pinned_p} "
+                        f"(anchor_mode={eff_anchor_mode}, source={src_sp})"
+                    )
+                except Exception as init_lm_exc:
+                    print(f"[train_ppo] Warning: Step-0 SelfPlayLeagueManager anchor pin skipped ({init_lm_exc}).")
 
     env_fns = [
         _make_masked_env(
@@ -2006,6 +2191,7 @@ def train_ppo(
             self.best_model_path: Optional[str] = init.get("best_model_path")
             self.best_onnx_path: Optional[str] = init.get("best_onnx_path")
             self.eval_history: List[Dict[str, Any]] = []
+            self.top_k_candidates: List[Dict[str, Any]] = []
             self.refresh_count: int = 0
             self.skipped_frozen_evals: int = 0
 
@@ -2045,6 +2231,7 @@ def train_ppo(
                     avg_p = float(ev["avg_placement"])
                     avg_r = float(ev["avg_reward"])
                     sel_score = compute_model_selection_score(ev, league_ev, metric=eff_best_selection_metric)
+                    ev["selection_score"] = round(float(sel_score), 4)
                     is_better = (sel_score < self.best_selection_score) or (
                         abs(sel_score - self.best_selection_score) < 1e-6 and avg_r > self.best_avg_reward
                     )
@@ -2056,7 +2243,9 @@ def train_ppo(
                         b_onnx = best_dir / "ppo_mcgg_best.onnx"
                         self.model.save(str(b_zip))
                         self.best_model_path = str(b_zip)
-                        self.best_onnx_path = _export_policy_to_onnx(self.model, obs_dim, b_onnx, metadata_props=onnx_meta)
+                        self.best_onnx_path = _export_policy_to_onnx(
+                            self.model, obs_dim, b_onnx, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+                        )
                         print(
                             f"[train_ppo] New BEST @ {self.num_timesteps:,} steps: "
                             f"avg_place={avg_p:.3f}, top4={ev['top4_rate']*100:.1f}%, 1st={ev['win1_rate']*100:.1f}%, "
@@ -2069,6 +2258,36 @@ def train_ppo(
                             f"avg_place={avg_p:.3f} (best={self.best_avg_placement:.3f}), avg_rew={avg_r:.3f}"
                         )
 
+                    if eff_top_k > 1:
+                        cand_rank_key = (float(sel_score), -float(avg_r))
+                        should_keep = len(self.top_k_candidates) < eff_top_k or cand_rank_key < (
+                            float(self.top_k_candidates[-1]["selection_score"]),
+                            -float(self.top_k_candidates[-1]["avg_reward"]),
+                        )
+                        if should_keep:
+                            tk_zip = top_k_dir / f"cand_step_{int(self.num_timesteps)}.zip"
+                            self.model.save(str(tk_zip))
+                            self.top_k_candidates = [
+                                c for c in self.top_k_candidates if int(c["timesteps"]) != int(self.num_timesteps)
+                            ]
+                            self.top_k_candidates.append(
+                                {
+                                    "timesteps": int(self.num_timesteps),
+                                    "path": str(tk_zip),
+                                    "selection_score": float(sel_score),
+                                    "avg_placement": float(avg_p),
+                                    "avg_reward": float(avg_r),
+                                }
+                            )
+                            self.top_k_candidates.sort(
+                                key=lambda c: (float(c["selection_score"]), -float(c["avg_reward"]))
+                            )
+                            while len(self.top_k_candidates) > eff_top_k:
+                                evicted = self.top_k_candidates.pop()
+                                ev_p = Path(str(evicted["path"]))
+                                if ev_p.exists():
+                                    ev_p.unlink(missing_ok=True)
+
             if (
                 sp_opponent_path is not None
                 and self_play_refresh_freq > 0
@@ -2077,7 +2296,9 @@ def train_ppo(
                 self._last_refresh_step = int(self.num_timesteps)
                 cand_avg_p = float(self.eval_history[-1]["avg_placement"]) if self.eval_history else None
                 if should_refresh_self_play_pool(cand_avg_p, self.best_avg_placement, regression_margin=sp_regression_margin):
-                    _export_policy_to_onnx(self.model, obs_dim, sp_opponent_path, metadata_props=onnx_meta)
+                    _export_policy_to_onnx(
+                        self.model, obs_dim, sp_opponent_path, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+                    )
                     if int(self_play_pool_size) > 1:
                         lm_managed = False
                         try:
@@ -2091,7 +2312,11 @@ def train_ppo(
                                 historical_prob=float(league_cfg.get("historical_prob", 0.30)),
                             )
                             if self.best_onnx_path and Path(self.best_onnx_path).exists():
-                                lm.pin_anchor(Path(self.best_onnx_path), avg_placement=self.best_avg_placement)
+                                lm.pin_anchor(
+                                    Path(self.best_onnx_path),
+                                    avg_placement=self.best_avg_placement,
+                                    overwrite=(eff_anchor_mode == "rolling_best"),
+                                )
                             lm.maybe_admit_snapshot(
                                 sp_opponent_path,
                                 timesteps=int(self.num_timesteps),
@@ -2370,6 +2595,10 @@ def train_ppo(
                 bc_filter_top_placement=bc_filter_top_placement,
                 bc_val_ratio=bc_val_ratio,
                 bc_weight_decay=bc_weight_decay,
+                bc_critic_lr=bc_critic_lr,
+                bc_critic_weight_decay=bc_critic_weight_decay,
+                bc_critic_lr_schedule=bc_critic_lr_schedule,
+                bc_critic_early_stop_patience=bc_critic_early_stop_patience,
                 obs_noise=0.0,
                 seed=seed,
                 eval_episodes=eval_episodes,
@@ -2392,7 +2621,9 @@ def train_ppo(
                     b_onnx = best_dir / "ppo_mcgg_best.onnx"
                     model.save(str(b_zip))
                     eval_refresh_cb.best_model_path = str(b_zip)
-                    eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, obs_dim, b_onnx, metadata_props=onnx_meta)
+                    eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
+                        model, obs_dim, b_onnx, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+                    )
                     eval_refresh_cb.best_avg_placement = bc_p
                     eval_refresh_cb.best_selection_score = compute_model_selection_score(
                         pre_ev, None, metric=eff_best_selection_metric
@@ -2465,7 +2696,9 @@ def train_ppo(
 
     sample_env = MCGGSimEnv(config=config, seed=seed)
     onnx_path = ckpt_dir / "ppo_mcgg.onnx"
-    exported_onnx = _export_policy_to_onnx(model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta)
+    exported_onnx = _export_policy_to_onnx(
+        model, sample_env.obs_n, onnx_path, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+    )
     default_final_n = max(1, 3 * len(resolve_commander_pool(config))) if config.feature_flags.use_commanders else 111
     final_n = max(1, int(final_eval_episodes)) if final_eval_episodes is not None else default_final_n
     eval_stats = _evaluate_policy(model, config, episodes=final_n, base_seed=5000, stratify_commanders=True)
@@ -2512,26 +2745,62 @@ def train_ppo(
             f"avg_place={cv_occluded_stats['avg_placement']:.3f} (sim_to_real_drop={sim_to_real_drop:+.4f})"
         )
 
-    # Same-seed commander-stratified final arbitration for best/ (apples-to-apples on base_seed=5000)
+    # Same-seed commander-stratified final Top-K arbitration for best/ (apples-to-apples on base_seed=5000)
     b_zip = best_dir / "ppo_mcgg_best.zip"
     b_onnx = best_dir / "ppo_mcgg_best.onnx"
-    prior_best_eval_50: Optional[Dict[str, Any]] = None
-    prior_best_league_eval: Optional[Dict[str, Any]] = None
+    final_timesteps = int(getattr(model, "num_timesteps", total_timesteps))
+    arb_candidates: List[Dict[str, Any]] = [
+        {
+            "label": "final",
+            "path": str(model_path),
+            "timesteps": final_timesteps,
+            "is_final": True,
+            "eval_stats": eval_stats,
+            "league_eval": league_eval_stats,
+            "cv_occluded_eval": cv_occluded_stats,
+        }
+    ]
+    seen_arb_paths: set[str] = {str(model_path.resolve())}
+    seen_arb_steps: set[int] = set()
+    cand_queue: List[Tuple[str, Path, Optional[int]]] = []
     if b_zip.exists() and eval_refresh_cb.best_model_path is not None:
+        cand_queue.append(("prior_best", b_zip, None))
+    for tk in eval_refresh_cb.top_k_candidates:
+        tk_p = Path(str(tk["path"]))
+        if tk_p.exists():
+            cand_queue.append((f"top_k_{int(tk['timesteps'])}", tk_p, int(tk["timesteps"])))
+
+    for cand_lbl, cand_p, cand_ts in cand_queue:
         try:
-            prior_best_model = _load_maskable_ppo(
-                b_zip,
+            r_str = str(cand_p.resolve())
+        except OSError:
+            r_str = str(cand_p)
+        if r_str in seen_arb_paths:
+            continue
+        if cand_ts is not None and cand_ts in seen_arb_steps:
+            continue
+        try:
+            cand_model = _load_maskable_ppo(
+                cand_p,
                 device=device,
                 discount_mode=eff_discount_mode,
                 round_gamma=eff_round_gamma,
                 prep_gamma=eff_prep_gamma,
             )
-            prior_best_eval_50 = _evaluate_policy(
-                prior_best_model, config, episodes=final_n, base_seed=5000, stratify_commanders=True
+            eff_cand_ts = int(getattr(cand_model, "num_timesteps", cand_ts or 0))
+            if eff_cand_ts == final_timesteps and cand_lbl != "prior_best":
+                continue
+            if eff_cand_ts in seen_arb_steps:
+                continue
+            seen_arb_paths.add(r_str)
+            seen_arb_steps.add(eff_cand_ts)
+            cand_eval_50 = _evaluate_policy(
+                cand_model, config, episodes=final_n, base_seed=5000, stratify_commanders=True
             )
+            cand_league_eval: Optional[Dict[str, Any]] = None
             if eval_self_play_anchor and anchor_path:
-                prior_best_league_eval = _evaluate_policy(
-                    prior_best_model,
+                cand_league_eval = _evaluate_policy(
+                    cand_model,
                     config,
                     episodes=final_n,
                     base_seed=5000,
@@ -2539,53 +2808,101 @@ def train_ppo(
                     opponent_onnx_path=anchor_path,
                     opponent_ratio=1.0,
                 )
+            arb_candidates.append(
+                {
+                    "label": cand_lbl,
+                    "path": str(cand_p),
+                    "timesteps": eff_cand_ts,
+                    "is_final": False,
+                    "eval_stats": cand_eval_50,
+                    "league_eval": cand_league_eval,
+                    "cv_occluded_eval": None,
+                }
+            )
             print(
-                f"[train_ppo] Final {final_n}-ep arbitration (seed=5000, stratified, metric={eff_best_selection_metric}): "
-                f"final avg_place={eval_stats['avg_placement']:.3f} (rew={eval_stats['avg_reward']:.3f}) vs "
-                f"prior best avg_place={prior_best_eval_50['avg_placement']:.3f} (rew={prior_best_eval_50['avg_reward']:.3f})"
+                f"[train_ppo] Final {final_n}-ep arbitration candidate `{cand_lbl}` (@ {eff_cand_ts:,} steps): "
+                f"avg_place={cand_eval_50['avg_placement']:.3f}, rew={cand_eval_50['avg_reward']:.3f}"
+                + (
+                    f", league_place={cand_league_eval['avg_placement']:.3f}"
+                    if cand_league_eval is not None
+                    else ""
+                )
             )
         except Exception as exc:
-            print(f"[train_ppo] Warning: failed to re-evaluate prior best checkpoint ({exc}); using final model.")
-            prior_best_eval_50 = None
-            prior_best_league_eval = None
+            print(f"[train_ppo] Warning: failed to re-evaluate arbitration candidate `{cand_lbl}` ({exc}); skipping.")
 
-    final_sel_score = compute_model_selection_score(eval_stats, league_eval_stats, metric=eff_best_selection_metric)
-    prior_sel_score = (
-        compute_model_selection_score(prior_best_eval_50, prior_best_league_eval, metric=eff_best_selection_metric)
-        if prior_best_eval_50 is not None
-        else float("inf")
-    )
-    final_is_best = (prior_best_eval_50 is None) or (
-        final_sel_score < prior_sel_score
-        or (
-            abs(final_sel_score - prior_sel_score) < 1e-6
-            and float(eval_stats["avg_reward"]) > float(prior_best_eval_50["avg_reward"])
-        )
-    )
+    winner_rec = _select_best_arbitration_candidate(arb_candidates, metric=eff_best_selection_metric)
+    final_is_best = bool(winner_rec["is_final"])
+    winning_checkpoint_timesteps = int(winner_rec["timesteps"])
+    best_eval_50 = dict(winner_rec["eval_stats"])
+    best_league_eval = winner_rec.get("league_eval")
+    best_cv_occluded_stats = winner_rec.get("cv_occluded_eval")
+    best_sim_to_real_drop = sim_to_real_drop
+
     if final_is_best:
         model.save(str(b_zip))
         eval_refresh_cb.best_model_path = str(b_zip)
-        eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta)
-        best_eval_50 = dict(eval_stats)
+        eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
+            model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+        )
     else:
-        assert prior_best_eval_50 is not None
-        if not b_onnx.exists():
-            prior_best_model_onnx = _load_maskable_ppo(
-                b_zip,
-                device=device,
-                discount_mode=eff_discount_mode,
-                round_gamma=eff_round_gamma,
-                prep_gamma=eff_prep_gamma,
-            )
-            eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
-                prior_best_model_onnx, sample_env.obs_n, b_onnx, metadata_props=onnx_meta
-            )
+        win_path = Path(str(winner_rec["path"]))
+        win_model = _load_maskable_ppo(
+            win_path,
+            device=device,
+            discount_mode=eff_discount_mode,
+            round_gamma=eff_round_gamma,
+            prep_gamma=eff_prep_gamma,
+        )
+        if win_path.resolve() != b_zip.resolve():
+            win_model.save(str(b_zip))
+        eval_refresh_cb.best_onnx_path = _export_policy_to_onnx(
+            win_model, sample_env.obs_n, b_onnx, metadata_props=onnx_meta, export_mode=eff_onnx_export_mode
+        )
         eval_refresh_cb.best_model_path = str(b_zip)
-        best_eval_50 = dict(prior_best_eval_50)
+        if eval_cv_occluded:
+            best_cv_occluded_stats = _evaluate_policy(
+                win_model,
+                config,
+                episodes=final_n,
+                base_seed=5000,
+                stratify_commanders=True,
+                cv_occluded_mode=True,
+            )
+            best_sim_to_real_drop = round(
+                float(best_cv_occluded_stats["avg_placement"]) - float(best_eval_50["avg_placement"]), 4
+            )
+            print(
+                f"[train_ppo] Winner `{winner_rec['label']}` Track 3 (cv_occluded): "
+                f"avg_place={best_cv_occluded_stats['avg_placement']:.3f} "
+                f"(sim_to_real_drop={best_sim_to_real_drop:+.4f})"
+            )
 
     eval_refresh_cb.best_avg_placement = float(best_eval_50["avg_placement"])
-    eval_refresh_cb.best_selection_score = float(final_sel_score if final_is_best else prior_sel_score)
+    eval_refresh_cb.best_selection_score = float(winner_rec["selection_score"])
     eval_refresh_cb.best_avg_reward = float(best_eval_50["avg_reward"])
+
+    arbitration_summary: List[Dict[str, Any]] = [
+        {
+            "label": str(c["label"]),
+            "timesteps": int(c["timesteps"]),
+            "is_winner": (c is winner_rec),
+            "avg_placement": round(float(c["eval_stats"]["avg_placement"]), 4),
+            "avg_reward": round(float(c["eval_stats"]["avg_reward"]), 4),
+            "league_avg_placement": (
+                round(float(c["league_eval"]["avg_placement"]), 4) if c.get("league_eval") is not None else None
+            ),
+            "selection_score": float(c["selection_score"]),
+        }
+        for c in arb_candidates
+    ]
+    self_play_league_summary: Optional[Dict[str, Any]] = None
+    if int(self_play_pool_size) > 1 and (sp_pool_dir / "league_manifest.json").is_file():
+        try:
+            _sum_lm = SelfPlayLeagueManager(pool_dir=sp_pool_dir, read_only=True)
+            self_play_league_summary = _sum_lm.get_league_summary(anchor_mode=eff_anchor_mode)
+        except Exception:
+            self_play_league_summary = None
 
     metrics: Dict[str, Any] = {
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -2671,10 +2988,23 @@ def train_ppo(
         "eval_cap_hits": int(best_eval_50.get("eval_cap_hits", 0)),
         "best_model_path": eval_refresh_cb.best_model_path,
         "best_onnx_path": eval_refresh_cb.best_onnx_path,
+        "final_is_best": bool(final_is_best),
+        "winning_checkpoint_timesteps": winning_checkpoint_timesteps,
+        "final_arbitration_top_k": eff_top_k,
+        "arbitration_candidates": arbitration_summary,
+        "track2_anchor_onnx_path": anchor_path if eval_self_play_anchor else None,
+        "self_play_league_summary": self_play_league_summary,
         "final_eval_summary": _normalize_eval_summary(best_eval_50, "heuristic"),
-        "league_eval_summary": _normalize_eval_summary(league_eval_stats, "frozen_ai_league"),
-        "cv_occluded_eval_summary": _normalize_eval_summary(cv_occluded_stats, "cv_occluded"),
-        "sim_to_real_drop": sim_to_real_drop,
+        "league_eval_summary": _normalize_eval_summary(best_league_eval, "frozen_ai_league"),
+        "cv_occluded_eval_summary": _normalize_eval_summary(best_cv_occluded_stats, "cv_occluded"),
+        "sim_to_real_drop": best_sim_to_real_drop,
+        "post_train_league_eval_summary": (
+            _normalize_eval_summary(league_eval_stats, "frozen_ai_league") if not final_is_best else None
+        ),
+        "post_train_cv_occluded_eval_summary": (
+            _normalize_eval_summary(cv_occluded_stats, "cv_occluded") if not final_is_best else None
+        ),
+        "post_train_sim_to_real_drop": (sim_to_real_drop if not final_is_best else None),
         "best_eval_50_episodes": best_eval_50,
         "periodic_eval_history": eval_refresh_cb.eval_history,
         "post_train_eval_50_episodes": eval_stats,
@@ -2751,6 +3081,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--actor-freeze-steps", type=int, default=0, help="Freeze actor modules for first N steps of model.learn() so critic calibrates on-policy (recommended 100000 with BC).")
     parser.add_argument("--auto-unassign", action="store_true", help="Auto-release Colab GPU runtime after saving checkpoints, ONNX, and metrics (and on BC gate abort).")
     parser.add_argument("--auto-hw", action="store_true", help="Auto-detect GPU tier (T4/G4/L4/A100/CPU) and vCPU count to tune device, n_envs, n_steps, batch_size, and n_epochs (respects explicit CLI overrides).")
+    parser.add_argument("--metrics-out", type=str, default=None, help="Optional custom output path for --eval-only JSON metrics (defaults to checkpoints/train_metrics.json).")
+    parser.add_argument("--no-update-best", action="store_true", help="Read-only --eval-only audit mode: do not modify checkpoints/best/ or checkpoints/ppo_mcgg.onnx.")
+    parser.add_argument("--final-arbitration-top-k", type=int, default=None, help="Number of top periodic checkpoints to retain for final 111-ep apples-to-apples arbitration (defaults to config training.final_arbitration_top_k).")
+    parser.add_argument("--bc-critic-lr", type=float, default=None, help="Optional Critic BC AdamW learning rate override (defaults to config training.bc_critic_lr).")
+    parser.add_argument("--bc-critic-weight-decay", type=float, default=None, help="Optional Critic BC AdamW weight decay override (defaults to config training.bc_critic_weight_decay).")
+    parser.add_argument("--bc-critic-lr-schedule", type=str, default=None, choices=["cosine", "constant"], help="Optional Critic BC LR schedule override ('cosine' or 'constant').")
+    parser.add_argument("--bc-critic-early-stop-patience", type=int, default=None, help="Optional Critic BC early-stopping patience on validation MSE (0 disables).")
     return parser
 
 
@@ -2783,6 +3120,9 @@ def main() -> None:
             eval_self_play_anchor=args.eval_self_play_anchor,
             eval_cv_occluded=args.eval_cv_occluded,
             best_selection_metric=args.best_selection_metric,
+            anchor_onnx_path=args.self_play_model,
+            metrics_out=args.metrics_out,
+            no_update_best=args.no_update_best,
         )
         return
 
@@ -2842,6 +3182,11 @@ def main() -> None:
         round_gamma=args.round_gamma,
         prep_gamma=args.prep_gamma,
         architecture=args.architecture,
+        final_arbitration_top_k=args.final_arbitration_top_k,
+        bc_critic_lr=args.bc_critic_lr,
+        bc_critic_weight_decay=args.bc_critic_weight_decay,
+        bc_critic_lr_schedule=args.bc_critic_lr_schedule,
+        bc_critic_early_stop_patience=args.bc_critic_early_stop_patience,
     )
 
 

@@ -263,18 +263,19 @@ def build_entity_padding_mask(
     import torch  # type: ignore
 
     t_obs = obs if obs.dim() == 2 else obs.unsqueeze(0)
-    b = t_obs.shape[0]
-    dev = t_obs.device
     dtype = t_obs.dtype
-    shop_occ = (t_obs[:, shop_off : shop_off + shop_n * shop_d].view(b, shop_n, shop_d)[:, :, 0] > 0.5).to(dtype)
-    bench_occ = (t_obs[:, bench_off : bench_off + bench_n * bench_d].view(b, bench_n, bench_d)[:, :, 0] > 0.5).to(dtype)
-    board_occ = (t_obs[:, board_off : board_off + board_n * board_d].view(b, board_n, board_d)[:, :, 0] > 0.5).to(dtype)
-    if card_offers_dim == 24 and 0 <= card_phase_off < t_obs.shape[1]:
+    obs_n_static = int(lay.get("obs_n", 0))
+    if obs_n_static <= 0:
+        obs_n_static = int(t_obs.size(1))
+    shop_occ = (t_obs[:, shop_off : shop_off + shop_n * shop_d].reshape(-1, shop_n, shop_d)[:, :, 0] > 0.5).to(dtype)
+    bench_occ = (t_obs[:, bench_off : bench_off + bench_n * bench_d].reshape(-1, bench_n, bench_d)[:, :, 0] > 0.5).to(dtype)
+    board_occ = (t_obs[:, board_off : board_off + board_n * board_d].reshape(-1, board_n, board_d)[:, :, 0] > 0.5).to(dtype)
+    if card_offers_dim == 24 and 0 <= card_phase_off < obs_n_static:
         c_flag = (t_obs[:, card_phase_off : card_phase_off + 1] > 0.5).to(dtype)
         card_active = torch.cat([c_flag, c_flag], dim=1)
     else:
-        card_active = torch.zeros((b, 2), dtype=dtype, device=dev)
-    global_active = torch.ones((b, 1), dtype=dtype, device=dev)
+        card_active = torch.zeros_like(t_obs[:, :2])
+    global_active = torch.ones_like(t_obs[:, :1])
     active = torch.cat([shop_occ, bench_occ, board_occ, card_active, global_active], dim=1)
     return (1.0 - active) * mv
 
