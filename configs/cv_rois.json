@@ -127,16 +127,16 @@
       0.175
     ],
     "card_left_text": [
-      0.255,
-      0.495,
-      0.465,
-      0.68
+      0.276,
+      0.526,
+      0.448,
+      0.706
     ],
     "card_right_text": [
-      0.525,
-      0.495,
-      0.735,
-      0.68
+      0.554,
+      0.526,
+      0.726,
+      0.706
     ],
     "card_reroll_left": [
       0.355,
@@ -189,28 +189,28 @@
       ]
     ],
     "card_left_art": [
-      0.278,
-      0.245,
-      0.444,
-      0.53
+      0.285,
+      0.255,
+      0.44,
+      0.455
     ],
     "card_right_art": [
-      0.556,
-      0.245,
-      0.722,
-      0.53
+      0.562,
+      0.255,
+      0.718,
+      0.455
     ],
     "card_left_title": [
-      0.28,
-      0.53,
+      0.282,
+      0.528,
       0.444,
-      0.578
+      0.576
     ],
     "card_right_title": [
-      0.556,
-      0.53,
-      0.722,
-      0.578
+      0.558,
+      0.528,
+      0.72,
+      0.576
     ],
     "card_left_white_box": [
       0.28,
@@ -229,21 +229,47 @@
       0.3,
       0.8,
       0.75
+    ],
+    "shop_panel_gate_roi": [
+      0.12,
+      0.35,
+      0.88,
+      0.56
+    ],
+    "shop_refresh_button_roi": [
+      0.88,
+      0.42,
+      0.96,
+      0.58
+    ],
+    "equipment_below_region": [
+      0.14,
+      0.45,
+      0.38,
+      0.72
     ]
   },
   "matching": {
     "shop_icon_ref_px": 28,
-    "shop_icon_threshold": 0.78,
+    "shop_icon_threshold": 0.7,
     "unit_icon_ref_px": 21,
-    "bench_icon_threshold": 0.66,
-    "board_icon_threshold": 0.66,
+    "bench_icon_threshold": 0.65,
+    "board_icon_threshold": 0.65,
     "icon_inner_crop_ratio": 0.72,
-    "icon_cluster_dx_norm": 0.036,
+    "icon_cluster_dx_norm": 0.048,
     "icon_cluster_dy_norm": 0.025,
     "nms_dist_norm": 0.013,
     "bench_single_icon_match_dx_norm": 0.045,
     "card_title_match_threshold": 0.68,
-    "card_ambiguous_margin": 0.05
+    "card_ambiguous_margin": 0.05,
+    "shop_icon_ref_px_scales": [
+      26,
+      28,
+      30
+    ],
+    "unit_icon_ref_px_scales": [
+      21
+    ]
   },
   "color_detectors": {
     "drag_red_ratio_threshold": 0.35,
@@ -289,7 +315,11 @@
     "commander_skill_ready_min_ratio": 0.25,
     "card_white_box_min_ratio": 0.65,
     "gogo_box_blue_arena_min_ratio": 0.55,
-    "gogo_box_max_gold_yellow_ratio": 0.3
+    "gogo_box_max_gold_yellow_ratio": 0.3,
+    "shop_panel_slate_min_ratio": 0.58,
+    "shop_panel_slate_skip_ratio": 0.28,
+    "shop_refresh_yellow_min_ratio": 0.35,
+    "equipment_popup_below_dark_max_ratio": 0.72
   },
   "star_detection": {
     "dx_half_norm": 0.025,
@@ -459,6 +489,10 @@
     "skip_shop_pool_ocr_if_unique_synergies": true,
     "visual_first_gogo_card_gate": true,
     "visual_first_gogo_box_gate": true,
-    "ocr_fallback_on_missing": true
+    "ocr_fallback_on_missing": true,
+    "visual_first_shop_gate": true,
+    "skip_dimmed_hud_ocr_on_card_screen": true,
+    "card_cache_ttl_ms": 15000.0,
+    "card_full_ocr_upscale": 1.35
   }
 }

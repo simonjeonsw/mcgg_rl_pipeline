@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from collections import Counter, deque
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:
     import cv2  # type: ignore
@@ -311,26 +311,55 @@ class MCGGCVAdapter:
                 return None
             raise
 
+    @staticmethod
+    def _trim_uniform_dark_border(img: np.ndarray, dark_thresh: int = 8, min_side: int = 16) -> np.ndarray:
+        """Trim uniform near-black outer padding from circular synergy templates without cropping tight icons."""
+        if img is None or img.size == 0 or img.ndim < 2:
+            return img
+        h, w = img.shape[:2]
+        if h <= min_side or w <= min_side:
+            return img
+        fg = img.max(axis=2) > dark_thresh if img.ndim == 3 else (img > dark_thresh)
+        ys, xs = np.where(fg)
+        if len(xs) < min_side * 2:
+            return img
+        y1, y2 = int(ys.min()), int(ys.max()) + 1
+        x1, x2 = int(xs.min()), int(xs.max()) + 1
+        if y1 >= 2 or (h - y2) >= 2 or x1 >= 2 or (w - x2) >= 2:
+            nw, nh = x2 - x1, y2 - y1
+            if nw >= min_side and nh >= min_side:
+                return img[y1:y2, x1:x2]
+        return img
+
     def _load_synergy_templates(self) -> None:
         if cv2 is None:
             return
-        search_dirs = [
-            resolve_config_path(d, self.project_root)
-            for d in self.roi_cfg.get("template_search_dirs", [])
-        ]
-        tpl_dir = next((d for d in search_dirs if d.exists()), None)
+        raw_dirs = list(self.roi_cfg.get("template_search_dirs", []))
+        v_icon_dir = self.visual_cfg.get("paths", {}).get("synergy_icons_dir")
+        if v_icon_dir and v_icon_dir not in raw_dirs:
+            raw_dirs.append(v_icon_dir)
+        search_dirs = [resolve_config_path(d, self.project_root) for d in raw_dirs]
+        tpl_dir = next((d for d in search_dirs if d.exists() and any(d.glob("*.png"))), None)
         if tpl_dir is None:
+            tpl_dir = next((d for d in search_dirs if d.exists()), None)
+        if tpl_dir is None:
+            logger.warning("[CV] No synergy template directory found in %s", [str(d) for d in search_dirs])
             return
+        self._template_dir_resolved = tpl_dir
         for s_raw in self.config.raw.get("synergies", []):
             code = str(s_raw.get("code", ""))
             sid = str(s_raw.get("id", ""))
             if not code or not sid:
                 continue
-            p = tpl_dir / f"{code}.png"
-            if p.exists():
+            candidates = [tpl_dir / f"{code}.png", tpl_dir / f"{sid}.png"]
+            p = next((cp for cp in candidates if cp.exists()), None)
+            if p is not None:
                 img = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_COLOR)
-                if img is not None:
+                if img is not None and img.size > 0:
+                    img = self._trim_uniform_dark_border(img)
                     self.templates[sid] = img
+                    if sid not in self.synergy_icon_db.templates:
+                        self.synergy_icon_db.register_template(sid, img)
 
     def _load_card_catalog(self) -> None:
         """Build parameterized Go Go Card identity index directly from `mcgg_config.json['card_catalog']`.
@@ -496,6 +525,14 @@ class MCGGCVAdapter:
             or dark_ratio < float(self.color_cfg.get("equipment_popup_dark_min_ratio", 0.20))
         ):
             return []
+        below_box = self.rois.get("equipment_below_region")
+        below_dark_max = float(self.color_cfg.get("equipment_popup_below_dark_max_ratio", 0.72))
+        if below_box and below_dark_max < 1.0:
+            below_crop = self._crop_norm(client_bgr, below_box)
+            if below_crop.size > 0:
+                below_dark = float((cv2.cvtColor(below_crop, cv2.COLOR_BGR2HSV)[:, :, 2] <= 95).mean())
+                if below_dark > below_dark_max:
+                    return []
 
         use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
         if use_cache:
@@ -735,33 +772,37 @@ class MCGGCVAdapter:
         box: List[float],
         ref_px: int,
         threshold: float,
+        ref_px_scales: Optional[Sequence[int]] = None,
     ) -> List[Tuple[float, float, float, str]]:
-        """Match all 20 synergy icons in normalized ROI; returns [(score, cx_norm, cy_norm, syn_id)]."""
+        """Match all 20 synergy icons across one or more reference scales; returns [(score, cx_norm, cy_norm, syn_id)]."""
         if not self.templates:
             return []
         h, w = client_bgr.shape[:2]
-        sz = max(12, int(round(ref_px * (h / 720.0))))
         roi = self._crop_norm(client_bgr, box)
-        if roi.shape[0] < sz or roi.shape[1] < sz:
-            return []
-
-        scaled_tpls = self._get_scaled_templates(sz)
+        scales = [int(s) for s in ref_px_scales] if ref_px_scales else [int(ref_px)]
         x_off = int(round(box[0] * w))
         y_off = int(round(box[1] * h))
 
         raw_dets: List[Tuple[float, float, float, str]] = []
-        for sid, tpl in scaled_tpls.items():
-            th, tw = tpl.shape[:2]
-            if roi.shape[0] < th or roi.shape[1] < tw:
+        seen_sz: set[int] = set()
+        for rpx in scales:
+            sz = max(12, int(round(rpx * (h / 720.0))))
+            if sz in seen_sz or roi.shape[0] < sz or roi.shape[1] < sz:
                 continue
-            res = cv2.matchTemplate(roi, tpl, cv2.TM_CCOEFF_NORMED)
-            ys, xs = np.where(res >= threshold)
-            for y, x in zip(ys, xs):
-                sc = float(res[y, x])
-                if np.isfinite(sc):
-                    cx_norm = (x_off + x + tw * 0.5) / float(w)
-                    cy_norm = (y_off + y + th * 0.5) / float(h)
-                    raw_dets.append((sc, cx_norm, cy_norm, sid))
+            seen_sz.add(sz)
+            scaled_tpls = self._get_scaled_templates(sz)
+            for sid, tpl in scaled_tpls.items():
+                th, tw = tpl.shape[:2]
+                if roi.shape[0] < th or roi.shape[1] < tw:
+                    continue
+                res = cv2.matchTemplate(roi, tpl, cv2.TM_CCOEFF_NORMED)
+                ys, xs = np.where(res >= threshold)
+                for y, x in zip(ys, xs):
+                    sc = float(res[y, x])
+                    if np.isfinite(sc):
+                        cx_norm = (x_off + x + tw * 0.5) / float(w)
+                        cy_norm = (y_off + y + th * 0.5) / float(h)
+                        raw_dets.append((sc, cx_norm, cy_norm, sid))
 
         raw_dets.sort(key=lambda d: d[0], reverse=True)
         nms_dist = float(self.matching.get("nms_dist_norm", 0.013))
@@ -979,11 +1020,15 @@ class MCGGCVAdapter:
                 alive_total += 1
         alive_bots: Optional[int] = max(0, min(7, alive_total - 1)) if alive_total >= 1 else None
 
-        # Find bright yellow self-username row
+        # Find bright yellow self-username row (reject tall yellow circles like shop Reroll button)
         yel_mask = cv2.inRange(hsv, np.array([18, 140, 180]), np.array([38, 255, 255]))
         name_area = yel_mask[:, : int(side.shape[1] * 0.65)]
         row_sums = name_area.sum(axis=1)
         if row_sums.max() < 255 * 10:
+            return None, alive_bots
+        active_rows = int((row_sums >= 255 * 10).sum())
+        max_name_rows = max(24, int(round(32 * (h / 720.0))))
+        if active_rows > max_name_rows:
             return None, alive_bots
 
         peak_y = int(np.argmax(row_sums))
@@ -1047,6 +1092,16 @@ class MCGGCVAdapter:
             if len(cands) == 1:
                 return cands[0]
 
+        # 2b. Unique subset match for 3-synergy heroes when 2 of 3 icons are detected (e.g., Kadita, Lapu-Lapu)
+        if len(syn_set) == 2:
+            sub_cands = [uid for uid, base_fs in self._hero_syns.items() if syn_set.issubset(base_fs)]
+            if cost_hint is not None:
+                cost_sub = [uid for uid in sub_cands if self.config.unit_by_id[uid].cost == cost_hint]
+                if len(cost_sub) == 1:
+                    return cost_sub[0]
+            if len(sub_cands) == 1:
+                return sub_cands[0]
+
         # 3. Single-icon + exact cost fallback (if one of two icons was occluded)
         if len(syn_set) == 1 and cost_hint is not None:
             only_syn = next(iter(syn_set))
@@ -1084,14 +1139,59 @@ class MCGGCVAdapter:
                 clusters.append([det])
         return clusters
 
+    def _measure_shop_panel_visual(self, client_bgr: np.ndarray) -> Tuple[bool, float, float]:
+        """Sub-millisecond visual gate for Shop Open (slate-blue panel + yellow refresh button)."""
+        sp_box = self.rois.get("shop_panel_gate_roi", [0.12, 0.35, 0.88, 0.56])
+        rf_box = self.rois.get("shop_refresh_button_roi", [0.88, 0.42, 0.96, 0.58])
+        sp = self._crop_norm(client_bgr, sp_box)
+        rf = self._crop_norm(client_bgr, rf_box)
+        if sp.size == 0 or rf.size == 0:
+            return False, 0.0, 0.0
+        hsv_sp = cv2.cvtColor(sp, cv2.COLOR_BGR2HSV)
+        slate_ratio = float(
+            (
+                (hsv_sp[:, :, 0] >= 95)
+                & (hsv_sp[:, :, 0] <= 130)
+                & (hsv_sp[:, :, 1] >= 20)
+                & (hsv_sp[:, :, 1] <= 140)
+                & (hsv_sp[:, :, 2] >= 45)
+                & (hsv_sp[:, :, 2] <= 135)
+            ).mean()
+        )
+        hsv_rf = cv2.cvtColor(rf, cv2.COLOR_BGR2HSV)
+        ref_yel = float(
+            (
+                (hsv_rf[:, :, 0] >= 15)
+                & (hsv_rf[:, :, 0] <= 34)
+                & (hsv_rf[:, :, 1] >= 100)
+                & (hsv_rf[:, :, 2] >= 140)
+            ).mean()
+        )
+        slate_th = float(self.color_cfg.get("shop_panel_slate_min_ratio", 0.58))
+        yel_th = float(self.color_cfg.get("shop_refresh_yellow_min_ratio", 0.35))
+        return (slate_ratio >= slate_th and ref_yel >= yel_th), slate_ratio, ref_yel
+
+    def _is_shop_panel_visual(self, client_bgr: np.ndarray) -> bool:
+        visible, _, _ = self._measure_shop_panel_visual(client_bgr)
+        return visible
+
     def _detect_shop(self, client_bgr: np.ndarray) -> Tuple[bool, List[DetectedShopSlot], List[Tuple[float, float, float, str]]]:
+        visual_shop_gate = bool(self.perf_cfg.get("visual_first_shop_gate", True))
+        shop_panel_visible = False
+        if visual_shop_gate:
+            shop_panel_visible, slate_ratio, _ = self._measure_shop_panel_visual(client_bgr)
+            skip_ratio = float(self.color_cfg.get("shop_panel_slate_skip_ratio", 0.28))
+            if not shop_panel_visible and slate_ratio < skip_ratio:
+                return False, [], []
+        shop_scales = self.matching.get("shop_icon_ref_px_scales") or [int(self.matching.get("shop_icon_ref_px", 28))]
         icon_hits = self._match_icons_in_box(
             client_bgr,
             self.rois["shop_icon_strip"],
             int(self.matching.get("shop_icon_ref_px", 28)),
-            float(self.matching.get("shop_icon_threshold", 0.80)),
+            float(self.matching.get("shop_icon_threshold", 0.70)),
+            ref_px_scales=shop_scales,
         )
-        if len(icon_hits) < 2:
+        if not shop_panel_visible and len(icon_hits) < 2:
             return False, [], []
 
         slot_centers: List[float] = list(self.rois["shop_slot_centers_x"])
@@ -1343,7 +1443,16 @@ class MCGGCVAdapter:
         use_vdb = bool(self.perf_cfg.get("use_card_visual_db_first", True))
         use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
         auto_reg = bool(self.visual_cfg.get("card_visual_db", {}).get("auto_register", True))
+        card_ttl_ms = float(self.perf_cfg.get("card_cache_ttl_ms", 15000.0))
+        full_ocr_upscale = float(self.perf_cfg.get("card_full_ocr_upscale", 1.35))
         cat_by_id = {str(e["id"]): e for e in self._card_catalog if e.get("id")}
+
+        if not hasattr(self, "_card_roi_cache"):
+            self._card_roi_cache = ROIChangeCache(
+                diff_threshold=max(4.5, float(self.roi_cache.diff_threshold)),
+                max_cache_age_ms=card_ttl_ms,
+                thumb_size=(64, 32),
+            )
 
         titles: List[str] = []
         archetypes: List[str] = []
@@ -1356,7 +1465,7 @@ class MCGGCVAdapter:
         for side, art_key, title_key, text_key in slot_specs:
             art_crop = self._crop_norm(client_bgr, self.rois.get(art_key, self.rois[text_key]))
             if use_cache:
-                hit_c, cached_c = self.roi_cache.get(f"gogo_card_{side}", art_crop)
+                hit_c, cached_c = self._card_roi_cache.get(f"gogo_card_{side}", art_crop)
                 if hit_c and isinstance(cached_c, tuple):
                     t_c, a_c, id_c, cf_c = cached_c
                     titles.append(t_c)
@@ -1370,16 +1479,16 @@ class MCGGCVAdapter:
                 cid_hit, dist = self.card_visual_db.lookup(art_crop)
                 if cid_hit and cid_hit in cat_by_id:
                     ent = cat_by_id[cid_hit]
-                    max_d = max(1, int(self.card_visual_db.max_hamming_distance))
+                    max_d = max(1, int(getattr(self.card_visual_db, 'max_hamming', 18)))
                     vconf = round(max(0.75, 1.0 - (dist / float(max_d * 2))), 3)
                     matched_tuple = (str(ent["name"]), str(ent["archetype"]), str(cid_hit), vconf)
 
             if matched_tuple is None:
                 title_crop = self._crop_norm(client_bgr, self.rois.get(title_key, self.rois[text_key]))
-                t_raw, t_conf = self._ocr_rec_only(title_crop, upscale=1.8)
-                if t_raw and t_conf >= 0.55:
+                t_raw, t_conf = self._ocr_rec_only(title_crop, upscale=1.6)
+                if t_raw and t_conf >= 0.50:
                     m_fast = self.match_card_offer(t_raw, "")
-                    if m_fast.get("card_id") is not None and float(m_fast.get("confidence", 0.0)) >= 0.78:
+                    if m_fast.get("card_id") is not None and float(m_fast.get("confidence", 0.0)) >= 0.72:
                         matched_tuple = (
                             str(m_fast["name"]),
                             str(m_fast["archetype"]),
@@ -1387,7 +1496,7 @@ class MCGGCVAdapter:
                             float(m_fast["confidence"]),
                         )
             if matched_tuple is None:
-                lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[text_key]), upscale=1.6)
+                lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[text_key]), upscale=full_ocr_upscale)
                 if lines:
                     title_raw = lines[0][0]
                     desc_raw = " ".join(t for t, _ in lines[1:])
@@ -1404,7 +1513,7 @@ class MCGGCVAdapter:
             if use_vdb and auto_reg and matched_tuple[2] is not None and art_crop.size > 0:
                 self.card_visual_db.register(str(matched_tuple[2]), art_crop, persist=True)
             if use_cache:
-                self.roi_cache.put(f"gogo_card_{side}", art_crop, matched_tuple)
+                self._card_roi_cache.put(f"gogo_card_{side}", art_crop, matched_tuple)
 
             titles.append(matched_tuple[0])
             archetypes.append(matched_tuple[1])
@@ -1417,20 +1526,28 @@ class MCGGCVAdapter:
                 continue
             rcrop = self._crop_norm(client_bgr, self.rois[rkey])
             if use_cache:
-                hit_r, cached_r = self.roi_cache.get(rkey, rcrop)
+                hit_r, cached_r = self._card_roi_cache.get(rkey, rcrop)
                 if hit_r:
                     if cached_r is not None:
                         rerolls_found.append(int(cached_r))
+                        break
                     continue
             r_val: Optional[int] = None
-            rtxt, rconf = self._ocr_rec_only(rcrop, upscale=2.0)
-            if rconf >= 0.45:
-                rm = re.search(r"(\d)", rtxt)
-                if rm:
-                    r_val = min(2, int(rm.group(1)))
-                    rerolls_found.append(r_val)
+            if bool(self.perf_cfg.get("use_digit_template_db_first", True)) and getattr(self.digit_db, "templates", None):
+                d_txt, d_conf = self.digit_db.read_digits(rcrop)
+                if d_txt and d_conf >= 0.72:
+                    r_val = min(2, int(d_txt[-1]))
+            if r_val is None:
+                rtxt, rconf = self._ocr_rec_only(rcrop, upscale=1.8)
+                if rconf >= 0.45:
+                    rm = re.search(r"(\d)", rtxt)
+                    if rm:
+                        r_val = min(2, int(rm.group(1)))
             if use_cache:
-                self.roi_cache.put(rkey, rcrop, r_val)
+                self._card_roi_cache.put(rkey, rcrop, r_val)
+            if r_val is not None:
+                rerolls_found.append(r_val)
+                break
         rerolls = max(rerolls_found) if rerolls_found else 0
         return True, titles, archetypes, card_ids, card_confs, rerolls
 
@@ -1516,9 +1633,12 @@ class MCGGCVAdapter:
         if is_dimmed:
             is_card, c_titles, c_archs, c_ids, c_confs, c_rerolls = self._detect_gogo_cards(client)
             if is_card:
-                lbl, rnum = self._read_round_pill(client)
-                lvl, xp_c = self._read_level_and_xp(client)
-                gold = self._read_gold(client)
+                if bool(self.perf_cfg.get("skip_dimmed_hud_ocr_on_card_screen", True)):
+                    lbl, rnum, lvl, xp_c, gold = None, None, None, None, None
+                else:
+                    lbl, rnum = self._read_round_pill(client)
+                    lvl, xp_c = self._read_level_and_xp(client)
+                    gold = self._read_gold(client)
                 return FrameParseResult(
                     screen_mode="GOGO_CARD_SELECT",
                     latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
@@ -1623,7 +1743,8 @@ class MCGGCVAdapter:
         # Header banner
         banner = (
             f"MODE={parsed.screen_mode} | RND={parsed.stage_round_label or '?'}({parsed.round_num or '?'}) "
-            f"| HP={parsed.self_hp} | GOLD={parsed.gold} | LV={parsed.level} | {parsed.latency_ms:.0f}ms"
+            f"| HP={parsed.self_hp} | GOLD={parsed.gold} | LV={parsed.level} | TPL={len(self.templates)} "
+            f"| HITS={len(parsed.raw_icon_hits)} | {parsed.latency_ms:.0f}ms"
         )
         cv2.rectangle(vis, (0, 0), (w, 28), (20, 20, 20), -1)
         cv2.putText(vis, banner, (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 220), 1, cv2.LINE_AA)
@@ -2104,9 +2225,6 @@ def main() -> None:
         parser.print_help()
 
 
-if __name__ == "__main__":
-    main()
-
 
 # --- MCGG v2.8.2c Image-First Visual DB Helpers & Temporal Guards ---
 def apply_v282c_temporal_guards(
@@ -2197,3 +2315,7 @@ def _attach_v282c_adapter_methods() -> None:
 
 
 _attach_v282c_adapter_methods()
+
+
+if __name__ == "__main__":
+    main()

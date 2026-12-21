@@ -216,14 +216,37 @@ class MCGGOverlayApp:
         pos_y: int = 60,
         preview_image: Optional[Path] = None,
         cv_confidence_threshold: Optional[float] = None,
+        hud_width: int = 460,
+        hud_font_scale: float = 1.0,
+        hud_max_height_ratio: float = 0.90,
+        ocr_threads: int = 2,
+        lookahead_skip_prob: float = 0.85,
+        snapshot_fresh_capture: bool = True,
+        obs_schema_version: Optional[str] = None,
     ) -> None:
         assert_advisory_only(DEFAULT_SAFETY_POLICY)
         import tkinter as tk
 
         self.tk = tk
         self.project_root = project_root
+        self.hud_width = max(320, int(hud_width))
+        self.hud_font_scale = max(0.7, min(1.8, float(hud_font_scale)))
+        self.hud_max_height_ratio = max(0.5, min(0.98, float(hud_max_height_ratio)))
+        self.ocr_threads = max(1, int(ocr_threads))
+        self.lookahead_skip_prob = max(0.0, min(1.0, float(lookahead_skip_prob)))
+        self.snapshot_fresh_capture = bool(snapshot_fresh_capture)
         self.config = load_config(project_root / "configs" / "mcgg_config.json")
+        if obs_schema_version is not None:
+            self.config.raw["obs_schema_version"] = str(obs_schema_version)
         self.adapter = MCGGCVAdapter(project_root=project_root, config=self.config)
+        if hasattr(self.adapter, "set_ocr_threads"):
+            self.adapter.set_ocr_threads(self.ocr_threads)
+        tpl_dir_s = getattr(self.adapter, "_template_dir_resolved", None)
+        print(
+            f"[overlay_advisor] templates={len(self.adapter.templates)}/{len(self.config.synergies)} "
+            f"(dir={tpl_dir_s}) | card_visual_db={len(getattr(self.adapter.card_visual_db, '_entries', {}))} "
+            f"| digit_db={len(self.adapter.digit_db.templates)}"
+        )
         self.tracker = LiveGameTracker(self.config, roi_cfg=self.adapter.roi_cfg)
         self.capturer = MCGGScreenCapturer(self.adapter.roi_cfg.get("window_title_keywords"))
         cfg_cv_thresh = float(self.adapter.roi_cfg.get("matching", {}).get("cv_confidence_threshold", 0.55))
@@ -348,15 +371,17 @@ class MCGGOverlayApp:
         )
         self.cmd_syn_lbl.pack(fill="x", pady=(2, 0))
 
-        # Telemetry bar
+        # Telemetry bar (dynamic wraplength prevents right-edge clipping of [LOW CV CONF])
+        _wrap_px = max(300, hud_w - 34)
         self.status_lbl = tk.Label(
             body,
             text="Waiting for MagicChessGoGo window...",
             fg="#E2E8F0",
             bg="#0F172A",
-            font=("Consolas", 9),
+            font=("Consolas", max(7, int(round(8.5 * getattr(self, "hud_font_scale", 1.0))))),
             anchor="w",
             justify="left",
+            wraplength=_wrap_px,
         )
         self.status_lbl.pack(fill="x", pady=(6, 4))
 
@@ -454,14 +479,14 @@ class MCGGOverlayApp:
             justify="left",
             padx=6,
             pady=5,
-            wraplength=346,
+            wraplength=_wrap_px,
         )
         self.comp_guide_lbl.pack(fill="x", pady=(2, 6))
 
         # Controls bar
         ctrl = tk.Frame(body, bg="#0F172A")
         ctrl.pack(fill="x")
-        btn_style = {"bg": "#1E293B", "fg": "#E2E8F0", "activebackground": "#334155", "activeforeground": "#FFFFFF", "bd": 0, "font": ("Segoe UI", 8), "padx": 6, "pady": 3}
+        btn_style = {"bg": "#1E293B", "fg": "#E2E8F0", "activebackground": "#334155", "activeforeground": "#FFFFFF", "bd": 0, "font": ("Segoe UI", 8), "padx": 5, "pady": 3}
         tk.Button(ctrl, text="F7 Reset", command=self.reset_match, **btn_style).pack(side="left", padx=(0, 3))
         self.lock_btn = tk.Button(ctrl, text="F8 Lock", command=self.toggle_click_through, **btn_style)
         self.lock_btn.pack(side="left", padx=3)
@@ -618,9 +643,20 @@ class MCGGOverlayApp:
         self.footer_note.config(text="Match tracker reset for new game.")
 
     def save_debug_snapshot(self) -> None:
-        with self._last_frame_lock:
-            bgr = None if self._last_bgr is None else self._last_bgr.copy()
-            parsed = self._last_parsed
+        bgr: Optional[np.ndarray] = None
+        parsed: Optional[FrameParseResult] = None
+        if getattr(self, "snapshot_fresh_capture", True) and self.preview_image is None:
+            try:
+                fresh_bgr, _ = self.capturer.capture_client_bgr()
+                if fresh_bgr is not None:
+                    bgr = fresh_bgr
+                    parsed = self.adapter.parse_frame(fresh_bgr)
+            except Exception as snap_cap_exc:
+                logger.debug("Fresh snapshot capture fallback to cached frame: %s", snap_cap_exc)
+        if bgr is None or parsed is None:
+            with self._last_frame_lock:
+                bgr = None if self._last_bgr is None else self._last_bgr.copy()
+                parsed = self._last_parsed
         if bgr is None or parsed is None:
             self.footer_note.config(text="No captured frame yet to snapshot.")
             return
@@ -717,11 +753,16 @@ class MCGGOverlayApp:
                     raw_obs, self.config, roi_cfg=self.adapter.roi_cfg
                 )
                 low_card_ocr = bool(enrich_meta.get("low_card_ocr", False))
+                import random as _random
+                skip_la = (
+                    parsed.screen_mode not in ("SHOP_OPEN", "GOGO_CARD_SELECT")
+                    and should_skip_lookahead(self.lookahead_skip_prob, _random.random())
+                )
                 rec = recommend_action_for_state(
                     state_now,
                     self.config,
                     onnx_session=self.onnx_session,
-                    lookahead_k=(1 if (low_cv_conf or low_card_ocr) else 3),
+                    lookahead_k=(1 if (low_cv_conf or low_card_ocr or skip_la) else 3),
                     low_card_ocr=low_card_ocr,
                 )
                 with self._last_frame_lock:
@@ -938,7 +979,7 @@ def main() -> None:
         default=True,
         help="When --onnx is omitted, prefer checkpoints/best/ppo_mcgg_best.onnx over checkpoints/ppo_mcgg.onnx (default: True).",
     )
-    parser.add_argument("--obs-schema-version", type=str, default=None, choices=["3.0.0", "3.0.0"])
+    parser.add_argument("--obs-schema-version", type=str, default=None, choices=["3.0.0"])
     parser.add_argument("--ocr-threads", type=int, default=2)
     parser.add_argument("--lookahead-skip-prob", type=float, default=0.85)
     parser.add_argument("--hud-width", type=int, default=460)
@@ -991,12 +1032,16 @@ def main() -> None:
         pos_y=args.y,
         preview_image=Path(args.image) if args.image else None,
         cv_confidence_threshold=args.cv_confidence_threshold,
+        hud_width=args.hud_width,
+        hud_font_scale=args.hud_font_scale,
+        hud_max_height_ratio=args.hud_max_height_ratio,
+        ocr_threads=args.ocr_threads,
+        lookahead_skip_prob=args.lookahead_skip_prob,
+        snapshot_fresh_capture=args.snapshot_fresh_capture,
+        obs_schema_version=args.obs_schema_version,
     )
     app.run()
 
-
-if __name__ == "__main__":
-    main()
 
 
 # --- MCGG v2.8.2c Responsive DPI-Safe HUD & Fresh Snapshot Helpers ---
@@ -1087,3 +1132,7 @@ def write_fresh_debug_snapshot(
         "meta_json": str(meta_path),
         "used_fallback": str(used_fallback),
     }
+
+
+if __name__ == "__main__":
+    main()
