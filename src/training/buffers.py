@@ -159,7 +159,7 @@ class RoundAwareMaskableRolloutBuffer(_BaseMaskableRolloutBuffer):
         self._pending_round_ended = resolve_round_ended_flags(n_envs=int(self.n_envs), round_ended=round_ended)
 
     def update_last_step_gammas_from_infos(self, infos: Any) -> bool:
-        """Update `step_gammas` for the transition JUST added by `collect_rollouts()` before `callback.on_step()`."""
+        """Retroactively update `step_gammas` for the most recently added transition (post-`add()` helper; note SB3 `collect_rollouts()` invokes `callback.on_step()` BEFORE `rollout_buffer.add()`, so callbacks MUST use `set_pending_round_ended_from_infos()`)."""
         if self._last_added_idx is None:
             return False
         idx = int(self._last_added_idx)

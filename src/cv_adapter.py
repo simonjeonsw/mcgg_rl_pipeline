@@ -254,7 +254,9 @@ class MCGGCVAdapter:
         )
         self._prev_board_units: Dict[str, int] = {}
 
+        self.perf_cfg: Dict[str, Any] = dict(self.roi_cfg.get("performance", {}))
         self._ocr = None
+        self._ocr_unavailable: bool = False
         self.templates: Dict[str, np.ndarray] = {}
         self._scaled_template_cache: Dict[int, Dict[str, np.ndarray]] = {}
         self._load_synergy_templates()
@@ -286,11 +288,28 @@ class MCGGCVAdapter:
         self._item_keywords: Dict[str, List[str]] = dict(self.roi_cfg.get("item_archetype_keywords", {}))
 
     def _ensure_ocr(self) -> Any:
-        if self._ocr is None:
+        if self._ocr is not None:
+            return self._ocr
+        if self._ocr_unavailable:
+            return None
+        try:
+            engine = self._dual_ocr._init_engine()
+            if engine is not None:
+                self._ocr = engine
+                return self._ocr
+        except Exception:
+            pass
+        try:
             from rapidocr_onnxruntime import RapidOCR  # type: ignore
 
-            self._ocr = RapidOCR()
-        return self._ocr
+            self._ocr = RapidOCR(use_cls=self.ocr_use_cls)
+            return self._ocr
+        except Exception as exc:
+            if bool(self.perf_cfg.get("ocr_fallback_on_missing", True)):
+                self._ocr_unavailable = True
+                logger.debug("RapidOCR unavailable; running visual-only CV path: %s", exc)
+                return None
+            raise
 
     def _load_synergy_templates(self) -> None:
         if cv2 is None:
@@ -478,12 +497,17 @@ class MCGGCVAdapter:
         ):
             return []
 
+        use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+        if use_cache:
+            hit_eq, cached_eq = self.roi_cache.get("equipment_choices", crop)
+            if hit_eq and isinstance(cached_eq, list):
+                return list(cached_eq)
         x1, _, x2, _ = reg_box
         choices: List[Dict[str, Any]] = []
         valid_matches = 0
         for s_idx, y_pair in enumerate(slot_ys):
             s_crop = self._crop_norm(client_bgr, [x1, float(y_pair[0]), x2, float(y_pair[1])])
-            lines = self._ocr_full_crop(s_crop, upscale=2.0)
+            lines = self._ocr_full_crop(s_crop, upscale=1.8)
             if not lines:
                 continue
             title_raw = lines[0][0]
@@ -501,7 +525,10 @@ class MCGGCVAdapter:
                     "match_ratio": round(ratio, 3),
                 }
             )
-        return choices if valid_matches >= 2 else []
+        out_choices = choices if valid_matches >= 2 else []
+        if use_cache:
+            self.roi_cache.put("equipment_choices", crop, out_choices)
+        return out_choices
 
     def recommend_equipment_choice(
         self,
@@ -656,16 +683,25 @@ class MCGGCVAdapter:
 
     @staticmethod
     def normalize_client_image(bgr: np.ndarray) -> np.ndarray:
-        """Strip standard Windows 31px titlebar & 1px border if a full-window screenshot was provided."""
+        """Strip Windows titlebar & thin border (both native 31px and DPI/scaled titlebars like 24px on 1024x600)."""
         h, w = bgr.shape[:2]
-        # Exact 1282x752 full window -> 1280x720 client
         if w == 1282 and h == 752:
             return bgr[31:751, 1:1281]
-        # General Windows titlebar check: top 28px almost uniform light/white bar
-        if h > 400 and w > 640:
-            top_strip = bgr[2:24, int(w * 0.25) : int(w * 0.75)]
-            if float(top_strip.mean()) > 225.0 and float(top_strip.std()) < 18.0:
-                return bgr[31 : h - 1, 1 : w - 1]
+        if h > 360 and w > 600 and cv2 is not None:
+            top_h = min(44, h // 8)
+            hsv_top = cv2.cvtColor(bgr[:top_h, int(w * 0.20) : int(w * 0.80)], cv2.COLOR_BGR2HSV)
+            white_row_frac = ((hsv_top[:, :, 1] < 25) & (hsv_top[:, :, 2] > 218)).mean(axis=1)
+            tb = 0
+            for y in range(top_h):
+                if float(white_row_frac[y]) > 0.78:
+                    tb = y + 1
+                elif tb > 0:
+                    break
+            if 16 <= tb <= 42:
+                rem_h = h - tb
+                if abs((w / float(max(1, rem_h))) - (16.0 / 9.0)) < 0.08:
+                    return bgr[tb:h, :]
+                return bgr[tb : max(tb + 1, h - 1), 1 : max(2, w - 1)]
         return bgr
 
     def _get_scaled_templates(self, sz: int) -> Dict[str, np.ndarray]:
@@ -736,29 +772,54 @@ class MCGGCVAdapter:
         return kept
 
     def _ocr_rec_only(self, crop: np.ndarray, upscale: float = 2.0) -> Tuple[str, float]:
-        """Fast recognition-only OCR (~18ms) on a tight single-line text crop."""
+        """Fast recognition-only OCR on a tight single-line text crop (skip gracefully if OCR missing)."""
         if crop.size == 0:
             return "", 0.0
         ocr = self._ensure_ocr()
+        if ocr is None:
+            return "", 0.0
+        t_ocr = time.perf_counter()
         inp = cv2.resize(crop, None, fx=upscale, fy=upscale, interpolation=cv2.INTER_CUBIC) if upscale != 1.0 else crop
-        res, _ = ocr(inp, use_det=False, use_cls=False, use_rec=True)
+        try:
+            out = ocr(inp, use_det=False, use_cls=False, use_rec=True)
+        except TypeError:
+            out = ocr(inp)
+        self.profiler.record("ocr_rec_only", (time.perf_counter() - t_ocr) * 1000.0)
+        res = out[0] if isinstance(out, tuple) else out
         if not res:
             return "", 0.0
         first = res[0]
-        if isinstance(first, (list, tuple)) and len(first) >= 2:
-            return str(first[0]).strip(), float(first[1])
+        if isinstance(first, (list, tuple)):
+            if len(first) == 3:
+                return str(first[1]).strip(), float(first[2])
+            if len(first) >= 2:
+                return str(first[0]).strip(), float(first[1])
         return "", 0.0
 
     def _ocr_full_crop(self, crop: np.ndarray, upscale: float = 2.0) -> List[Tuple[str, float]]:
-        """Full det+rec OCR on a multi-line crop (used only for Go Go Card text or fallback)."""
+        """Full det+rec OCR on a multi-line crop (gated & cached; skip gracefully if OCR missing)."""
         if crop.size == 0:
             return []
         ocr = self._ensure_ocr()
+        if ocr is None:
+            return []
+        t_ocr = time.perf_counter()
         inp = cv2.resize(crop, None, fx=upscale, fy=upscale, interpolation=cv2.INTER_CUBIC) if upscale != 1.0 else crop
-        res, _ = ocr(inp)
+        try:
+            out = ocr(inp, use_det=True, use_cls=self.ocr_use_cls, use_rec=True)
+        except TypeError:
+            out = ocr(inp)
+        self.profiler.record("ocr_full_crop", (time.perf_counter() - t_ocr) * 1000.0)
+        res = out[0] if isinstance(out, tuple) else out
         if not res:
             return []
-        return [(str(txt).strip(), float(conf)) for _, txt, conf in res]
+        lines: List[Tuple[str, float]] = []
+        for item in res:
+            if isinstance(item, (list, tuple)) and len(item) >= 3:
+                lines.append((str(item[1]).strip(), float(item[2])))
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                lines.append((str(item[0]).strip(), float(item[1])))
+        return lines
 
     def _parse_stage_round_text(self, text: str) -> Tuple[Optional[str], Optional[int]]:
         """Parse OCR text like 'I-1', '1-1', 'I-4', '14', 'II-3', 'III-6' into (label, round_num)."""
@@ -792,63 +853,111 @@ class MCGGCVAdapter:
 
     def _read_round_pill(self, client_bgr: np.ndarray) -> Tuple[Optional[str], Optional[int]]:
         crop = self._crop_norm(client_bgr, self.rois["round_pill"])
-        # 1. Primary: det+rec on 3x upscaled pill (reads 11/13 screenshots cleanly at ~15ms)
-        for txt, conf in self._ocr_full_crop(crop, upscale=3.0):
-            if conf >= 0.50:
-                lbl, rnum = self._parse_stage_round_text(txt)
-                if rnum is not None:
-                    return lbl, rnum
-        # 2. Fallback for dimmed Shop/Card overlays: brightness-boosted det+rec
-        boosted = cv2.convertScaleAbs(crop, alpha=2.2, beta=25)
-        for txt, conf in self._ocr_full_crop(boosted, upscale=3.0):
-            if conf >= 0.45:
-                lbl, rnum = self._parse_stage_round_text(txt)
-                if rnum is not None:
-                    return lbl, rnum
-        # 3. Tight white-glyph rec-only fallback
+        use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+        if use_cache:
+            hit, cached = self.roi_cache.get("round_pill", crop)
+            if hit:
+                return cached
+        result: Tuple[Optional[str], Optional[int]] = (None, None)
         hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
-        white_mask = (hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 145)
+        white_mask = (hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 135)
         ys, xs = np.where(white_mask)
         if len(xs) >= 8:
             x1, x2 = max(0, int(xs.min()) - 2), min(crop.shape[1], int(xs.max()) + 3)
             y1, y2 = max(0, int(ys.min()) - 2), min(crop.shape[0], int(ys.max()) + 3)
-            txt, conf = self._ocr_rec_only(crop[y1:y2, x1:x2], upscale=3.0)
-            if conf >= 0.45:
+            txt, conf = self._ocr_rec_only(crop[y1:y2, x1:x2], upscale=2.5)
+            if conf >= 0.50:
                 lbl, rnum = self._parse_stage_round_text(txt)
                 if rnum is not None:
-                    return lbl, rnum
-        return None, None
+                    result = (lbl, rnum)
+        if result[1] is None:
+            for txt, conf in self._ocr_full_crop(crop, upscale=2.5):
+                if conf >= 0.50:
+                    lbl, rnum = self._parse_stage_round_text(txt)
+                    if rnum is not None:
+                        result = (lbl, rnum)
+                        break
+        if result[1] is None:
+            boosted = cv2.convertScaleAbs(crop, alpha=2.2, beta=25)
+            for txt, conf in self._ocr_full_crop(boosted, upscale=2.5):
+                if conf >= 0.45:
+                    lbl, rnum = self._parse_stage_round_text(txt)
+                    if rnum is not None:
+                        result = (lbl, rnum)
+                        break
+        if use_cache:
+            self.roi_cache.put("round_pill", crop, result)
+        return result
 
     def _read_gold(self, client_bgr: np.ndarray) -> Optional[int]:
         crop = self._crop_norm(client_bgr, self.rois["gold_digits"])
-        txt, conf = self._ocr_rec_only(crop, upscale=2.0)
-        if conf >= 0.60:
-            m = re.search(r"\d+", txt)
-            if m:
-                val = int(m.group(0))
-                if 0 <= val <= 300:
-                    return val
-        return None
+        use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+        if use_cache:
+            hit, cached = self.roi_cache.get("gold_digits", crop)
+            if hit:
+                return cached
+        val_out: Optional[int] = None
+        if bool(self.perf_cfg.get("use_digit_template_db_first", True)) and getattr(self.digit_db, "templates", None):
+            d_txt, d_conf = self.digit_db.read_digits(crop)
+            if d_txt and d_conf >= 0.72:
+                v = int(d_txt)
+                if 0 <= v <= 300:
+                    val_out = v
+        if val_out is None:
+            txt, conf = self._ocr_rec_only(crop, upscale=2.0)
+            if conf >= 0.60:
+                m = re.search(r"\d+", txt)
+                if m:
+                    val = int(m.group(0))
+                    if 0 <= val <= 300:
+                        val_out = val
+        if use_cache:
+            self.roi_cache.put("gold_digits", crop, val_out)
+        return val_out
 
     def _read_level_and_xp(self, client_bgr: np.ndarray) -> Tuple[Optional[int], Optional[int]]:
         lvl_crop = self._crop_norm(client_bgr, self.rois["level_text"])
-        txt, conf = self._ocr_rec_only(lvl_crop, upscale=2.5)
+        xp_crop = self._crop_norm(client_bgr, self.rois["xp_cost_text"])
+        use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
         level: Optional[int] = None
-        if conf >= 0.55:
-            m = re.search(r"(?:LV\.?|V\.?)\s*(\d{1,2})", txt.upper())
-            if m:
-                lv = int(m.group(1))
-                if 1 <= lv <= int(self.config.economy["max_level"]):
-                    level = lv
+        if use_cache:
+            hit_l, cached_l = self.roi_cache.get("level_text", lvl_crop)
+        else:
+            hit_l, cached_l = False, None
+        if hit_l:
+            level = cached_l
+        else:
+            txt, conf = self._ocr_rec_only(lvl_crop, upscale=2.2)
+            if conf >= 0.55:
+                m = re.search(r"(?:LV\.?|V\.?)\s*(\d{1,2})", txt.upper())
+                if m:
+                    lv = int(m.group(1))
+                    if 1 <= lv <= int(self.config.economy["max_level"]):
+                        level = lv
+            if use_cache:
+                self.roi_cache.put("level_text", lvl_crop, level)
 
         xp_cost: Optional[int] = None
         if level is not None:
-            xp_crop = self._crop_norm(client_bgr, self.rois["xp_cost_text"])
-            xtxt, xconf = self._ocr_rec_only(xp_crop, upscale=2.5)
-            if xconf >= 0.65:
-                xm = re.search(r"\d+", xtxt)
-                if xm:
-                    xp_cost = int(xm.group(0))
+            if use_cache:
+                hit_x, cached_x = self.roi_cache.get("xp_cost_text", xp_crop)
+            else:
+                hit_x, cached_x = False, None
+            if hit_x:
+                xp_cost = cached_x
+            else:
+                if bool(self.perf_cfg.get("use_digit_template_db_first", True)) and getattr(self.digit_db, "templates", None):
+                    d_txt, d_conf = self.digit_db.read_digits(xp_crop)
+                    if d_txt and d_conf >= 0.72:
+                        xp_cost = int(d_txt)
+                if xp_cost is None:
+                    xtxt, xconf = self._ocr_rec_only(xp_crop, upscale=2.2)
+                    if xconf >= 0.65:
+                        xm = re.search(r"\d+", xtxt)
+                        if xm:
+                            xp_cost = int(xm.group(0))
+                if use_cache:
+                    self.roi_cache.put("xp_cost_text", xp_crop, xp_cost)
         return level, xp_cost
 
     def _read_sidebar_self_hp_and_alive(self, client_bgr: np.ndarray) -> Tuple[Optional[int], Optional[int]]:
@@ -890,13 +999,29 @@ class MCGGCVAdapter:
             x1, x2 = max(0, int(xs.min()) - 2), min(hp_crop.shape[1], int(xs.max()) + 3)
             y1, y2 = max(0, int(ys.min()) - 2), min(hp_crop.shape[0], int(ys.max()) + 3)
             tight = hp_crop[y1:y2, x1:x2]
-            txt, conf = self._ocr_rec_only(tight, upscale=2.5)
-            if conf >= 0.55:
-                m = re.search(r"\d{1,3}", txt)
-                if m:
-                    hp_val = int(m.group(0))
-                    if 0 <= hp_val <= 150:
-                        return hp_val, alive_bots
+            use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+            if use_cache:
+                hit_hp, cached_hp = self.roi_cache.get("self_hp_digits", tight)
+                if hit_hp:
+                    return cached_hp, alive_bots
+            hp_val: Optional[int] = None
+            if bool(self.perf_cfg.get("use_digit_template_db_first", True)) and getattr(self.digit_db, "templates", None):
+                d_txt, d_conf = self.digit_db.read_digits(tight)
+                if d_txt and d_conf >= 0.72:
+                    v = int(d_txt)
+                    if 0 <= v <= 150:
+                        hp_val = v
+            if hp_val is None:
+                txt, conf = self._ocr_rec_only(tight, upscale=2.2)
+                if conf >= 0.55:
+                    m = re.search(r"\d{1,3}", txt)
+                    if m:
+                        v = int(m.group(0))
+                        if 0 <= v <= 150:
+                            hp_val = v
+            if use_cache:
+                self.roi_cache.put("self_hp_digits", tight, hp_val)
+            return hp_val, alive_bots
         return None, alive_bots
 
     def identify_hero_from_synergies(
@@ -987,20 +1112,36 @@ class MCGGCVAdapter:
                 slots.append(DetectedShopSlot(slot_index=s_idx))
                 continue
 
-            # Read exact remaining/total pool count above slot
-            pool_box = [max(0.0, cx - 0.045), pool_y1 + 0.008, min(1.0, cx + 0.045), pool_y2 - 0.005]
-            ptxt, pconf = self._ocr_rec_only(self._crop_norm(client_bgr, pool_box), upscale=2.5)
+            # Fast path: skip pool OCR when synergy combination already uniquely identifies the hero
             pool_rem: Optional[int] = None
             pool_tot: Optional[int] = None
             cost_hint: Optional[int] = None
-            if pconf >= 0.45:
-                pm = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", ptxt)
-                if pm:
-                    pool_rem = int(pm.group(1))
-                    pool_tot = int(pm.group(2))
-                    cost_hint = self._POOL_TOTAL_TO_COST.get(pool_tot)
+            syn_set = frozenset(syns)
+            exact_matches = [u.id for u in self.config.units if frozenset(u.synergies) == syn_set]
+            skip_pool_ocr = bool(self.perf_cfg.get("skip_shop_pool_ocr_if_unique_synergies", True)) and len(exact_matches) == 1
+            if not skip_pool_ocr:
+                pool_box = [max(0.0, cx - 0.045), pool_y1 + 0.008, min(1.0, cx + 0.045), pool_y2 - 0.005]
+                pool_crop = self._crop_norm(client_bgr, pool_box)
+                use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+                ckey = f"shop_pool_{s_idx}"
+                if use_cache:
+                    hit_p, cached_p = self.roi_cache.get(ckey, pool_crop)
+                else:
+                    hit_p, cached_p = False, None
+                if hit_p and isinstance(cached_p, tuple):
+                    pool_rem, pool_tot, cost_hint = cached_p
+                else:
+                    ptxt, pconf = self._ocr_rec_only(pool_crop, upscale=2.2)
+                    if pconf >= 0.45:
+                        pm = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", ptxt)
+                        if pm:
+                            pool_rem = int(pm.group(1))
+                            pool_tot = int(pm.group(2))
+                            cost_hint = self._POOL_TOTAL_TO_COST.get(pool_tot)
+                    if use_cache:
+                        self.roi_cache.put(ckey, pool_crop, (pool_rem, pool_tot, cost_hint))
 
-            uid = self.identify_hero_from_synergies(syns, cost_hint=cost_hint)
+            uid = exact_matches[0] if len(exact_matches) == 1 else self.identify_hero_from_synergies(syns, cost_hint=cost_hint)
             uname = self.config.unit_by_id[uid].name if uid and uid in self.config.unit_by_id else ""
             final_cost = self.config.unit_by_id[uid].cost if uid and uid in self.config.unit_by_id else cost_hint
             avg_conf = sum(d[0] for d in slot_icons) / len(slot_icons)
@@ -1171,50 +1312,125 @@ class MCGGCVAdapter:
             )
         return units, hits
 
+    def _is_gogo_card_visual(self, client_bgr: np.ndarray) -> bool:
+        """Sub-millisecond visual gate for Go Go Card popup (two bright card description panels)."""
+        wb_l = self._crop_norm(client_bgr, self.rois.get("card_left_white_box", [0.28, 0.58, 0.44, 0.70]))
+        wb_r = self._crop_norm(client_bgr, self.rois.get("card_right_white_box", [0.56, 0.58, 0.72, 0.70]))
+        if wb_l.size == 0 or wb_r.size == 0:
+            return False
+        th = float(self.color_cfg.get("card_white_box_min_ratio", 0.65))
+        l_bright = float((cv2.cvtColor(wb_l, cv2.COLOR_BGR2HSV)[:, :, 2] >= 195).mean())
+        r_bright = float((cv2.cvtColor(wb_r, cv2.COLOR_BGR2HSV)[:, :, 2] >= 195).mean())
+        return l_bright >= th and r_bright >= th
+
     def _detect_gogo_cards(
         self, client_bgr: np.ndarray
     ) -> Tuple[bool, List[str], List[str], List[Optional[str]], List[float], int]:
-        hdr_crop = self._crop_norm(client_bgr, self.rois["card_header"])
-        hdr_txt, hdr_conf = self._ocr_rec_only(hdr_crop, upscale=1.5)
-        is_card = ("go go" in hdr_txt.lower() or "gogo" in hdr_txt.lower() or "select a" in hdr_txt.lower()) and hdr_conf >= 0.55
-        if not is_card:
-            # Quick full fallback on header
-            for t, c in self._ocr_full_crop(hdr_crop, upscale=1.5):
-                if ("go go" in t.lower() or "gogo" in t.lower()) and c >= 0.60:
-                    is_card = True
-                    break
+        visual_gate = bool(self.perf_cfg.get("visual_first_gogo_card_gate", True))
+        is_card = self._is_gogo_card_visual(client_bgr) if visual_gate else False
+        if not is_card and not visual_gate:
+            hdr_crop = self._crop_norm(client_bgr, self.rois["card_header"])
+            hdr_txt, hdr_conf = self._ocr_rec_only(hdr_crop, upscale=1.5)
+            is_card = ("go go" in hdr_txt.lower() or "gogo" in hdr_txt.lower() or "select a" in hdr_txt.lower()) and hdr_conf >= 0.55
+            if not is_card:
+                for t, c in self._ocr_full_crop(hdr_crop, upscale=1.5):
+                    if ("go go" in t.lower() or "gogo" in t.lower()) and c >= 0.60:
+                        is_card = True
+                        break
         if not is_card:
             return False, [], [], [], [], 0
+
+        use_vdb = bool(self.perf_cfg.get("use_card_visual_db_first", True))
+        use_cache = bool(self.perf_cfg.get("use_roi_change_cache", True))
+        auto_reg = bool(self.visual_cfg.get("card_visual_db", {}).get("auto_register", True))
+        cat_by_id = {str(e["id"]): e for e in self._card_catalog if e.get("id")}
 
         titles: List[str] = []
         archetypes: List[str] = []
         card_ids: List[Optional[str]] = []
         card_confs: List[float] = []
-        for key in ("card_left_text", "card_right_text"):
-            lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[key]), upscale=1.8)
-            if lines:
-                title_raw = lines[0][0]
-                desc_raw = " ".join(t for t, _ in lines[1:])
-                matched = self.match_card_offer(title_raw, desc_raw)
-                titles.append(str(matched["name"]))
-                archetypes.append(str(matched["archetype"]))
-                card_ids.append(matched["card_id"])
-                card_confs.append(float(matched["confidence"]))
-            else:
-                titles.append("Unknown Card")
-                archetypes.append("combat_buff")
-                card_ids.append(None)
-                card_confs.append(0.0)
+        slot_specs = [
+            ("left", "card_left_art", "card_left_title", "card_left_text"),
+            ("right", "card_right_art", "card_right_title", "card_right_text"),
+        ]
+        for side, art_key, title_key, text_key in slot_specs:
+            art_crop = self._crop_norm(client_bgr, self.rois.get(art_key, self.rois[text_key]))
+            if use_cache:
+                hit_c, cached_c = self.roi_cache.get(f"gogo_card_{side}", art_crop)
+                if hit_c and isinstance(cached_c, tuple):
+                    t_c, a_c, id_c, cf_c = cached_c
+                    titles.append(t_c)
+                    archetypes.append(a_c)
+                    card_ids.append(id_c)
+                    card_confs.append(cf_c)
+                    continue
+
+            matched_tuple: Optional[Tuple[str, str, Optional[str], float]] = None
+            if use_vdb and art_crop.size > 0:
+                cid_hit, dist = self.card_visual_db.lookup(art_crop)
+                if cid_hit and cid_hit in cat_by_id:
+                    ent = cat_by_id[cid_hit]
+                    max_d = max(1, int(self.card_visual_db.max_hamming_distance))
+                    vconf = round(max(0.75, 1.0 - (dist / float(max_d * 2))), 3)
+                    matched_tuple = (str(ent["name"]), str(ent["archetype"]), str(cid_hit), vconf)
+
+            if matched_tuple is None:
+                title_crop = self._crop_norm(client_bgr, self.rois.get(title_key, self.rois[text_key]))
+                t_raw, t_conf = self._ocr_rec_only(title_crop, upscale=1.8)
+                if t_raw and t_conf >= 0.55:
+                    m_fast = self.match_card_offer(t_raw, "")
+                    if m_fast.get("card_id") is not None and float(m_fast.get("confidence", 0.0)) >= 0.78:
+                        matched_tuple = (
+                            str(m_fast["name"]),
+                            str(m_fast["archetype"]),
+                            m_fast["card_id"],
+                            float(m_fast["confidence"]),
+                        )
+            if matched_tuple is None:
+                lines = self._ocr_full_crop(self._crop_norm(client_bgr, self.rois[text_key]), upscale=1.6)
+                if lines:
+                    title_raw = lines[0][0]
+                    desc_raw = " ".join(t for t, _ in lines[1:])
+                    matched = self.match_card_offer(title_raw, desc_raw)
+                    matched_tuple = (
+                        str(matched["name"]),
+                        str(matched["archetype"]),
+                        matched["card_id"],
+                        float(matched["confidence"]),
+                    )
+                else:
+                    matched_tuple = ("Unknown Card", "combat_buff", None, 0.0)
+
+            if use_vdb and auto_reg and matched_tuple[2] is not None and art_crop.size > 0:
+                self.card_visual_db.register(str(matched_tuple[2]), art_crop, persist=True)
+            if use_cache:
+                self.roi_cache.put(f"gogo_card_{side}", art_crop, matched_tuple)
+
+            titles.append(matched_tuple[0])
+            archetypes.append(matched_tuple[1])
+            card_ids.append(matched_tuple[2])
+            card_confs.append(matched_tuple[3])
 
         rerolls_found: List[int] = []
         for rkey in ("card_reroll_left", "card_reroll_right"):
             if rkey not in self.rois:
                 continue
-            rtxt, rconf = self._ocr_rec_only(self._crop_norm(client_bgr, self.rois[rkey]), upscale=2.0)
+            rcrop = self._crop_norm(client_bgr, self.rois[rkey])
+            if use_cache:
+                hit_r, cached_r = self.roi_cache.get(rkey, rcrop)
+                if hit_r:
+                    if cached_r is not None:
+                        rerolls_found.append(int(cached_r))
+                    continue
+            r_val: Optional[int] = None
+            rtxt, rconf = self._ocr_rec_only(rcrop, upscale=2.0)
             if rconf >= 0.45:
                 rm = re.search(r"(\d)", rtxt)
                 if rm:
-                    rerolls_found.append(min(2, int(rm.group(1))))
+                    r_val = min(2, int(rm.group(1)))
+                    rerolls_found.append(r_val)
+            if use_cache:
+                self.roi_cache.put(rkey, rcrop, r_val)
         rerolls = max(rerolls_found) if rerolls_found else 0
         return True, titles, archetypes, card_ids, card_confs, rerolls
 
@@ -1272,8 +1488,29 @@ class MCGGCVAdapter:
         scout_yel = float(((hsv_sc[:, :, 0] >= 18) & (hsv_sc[:, :, 0] <= 32) & (hsv_sc[:, :, 1] >= 85) & (hsv_sc[:, :, 2] >= 170)).mean())
 
         is_dragging = br_red >= float(self.color_cfg.get("drag_red_ratio_threshold", 0.35))
-        is_dimmed = br_yel < 0.15 and br_red < 0.15
-        is_scouting = (not is_dragging) and (not is_dimmed) and scout_yel >= float(self.color_cfg.get("scout_button_yellow_ratio_threshold", 0.45))
+        # Scouting hides the bottom-right gold circle (br_yel ~0.12), so check Scouting BEFORE is_dimmed!
+        is_scouting = (not is_dragging) and scout_yel >= float(self.color_cfg.get("scout_button_yellow_ratio_threshold", 0.45))
+        is_dimmed = (not is_scouting) and br_yel < 0.15 and br_red < 0.15
+
+        # 0. Fast Visual Go Go Box ("Select Reward") check (<0.5ms, ZERO OCR!)
+        if (
+            bool(self.perf_cfg.get("visual_first_gogo_box_gate", True))
+            and not is_dragging
+            and not is_scouting
+            and br_yel < float(self.color_cfg.get("gogo_box_max_gold_yellow_ratio", 0.30))
+        ):
+            gb_arena = self._crop_norm(client, self.rois.get("gogo_box_arena", [0.20, 0.30, 0.80, 0.75]))
+            if gb_arena.size > 0:
+                hsv_gb = cv2.cvtColor(gb_arena, cv2.COLOR_BGR2HSV)
+                gb_blue = float(
+                    ((hsv_gb[:, :, 0] >= 95) & (hsv_gb[:, :, 0] <= 122) & (hsv_gb[:, :, 1] >= 80) & (hsv_gb[:, :, 2] >= 90)).mean()
+                )
+                if gb_blue >= float(self.color_cfg.get("gogo_box_blue_arena_min_ratio", 0.55)):
+                    return FrameParseResult(
+                        screen_mode="GO_GO_BOX",
+                        latency_ms=round((time.perf_counter() - t0) * 1000.0, 1),
+                        client_size=(w, h),
+                    )
 
         # 1. Check Go Go Card selection when screen is dimmed
         if is_dimmed:
@@ -1578,9 +1815,19 @@ class LiveGameTracker:
             self.alive_bots_count = parsed.alive_bots_count
 
         if parsed.screen_mode == "GOGO_CARD_SELECT":
-            self.card_phase_active = True
-            self.card_offers = list(parsed.card_archetypes[:2])
-            self.card_titles = list(parsed.card_titles[:2])
+            offers = list(parsed.card_archetypes[:2])
+            titles = list(parsed.card_titles[:2])
+            if not parsed.card_phase_active and not offers and int(parsed.card_rerolls_left or 0) <= 0:
+                # Guard against corrupted/partial CV card frames producing an all-zero legal_action_mask
+                self.card_phase_active = False
+                self.card_offers = []
+                self.card_titles = []
+            else:
+                self.card_phase_active = True
+                if not offers and int(parsed.card_rerolls_left or 0) <= 0:
+                    offers = ["combat_buff", "combat_buff"]
+                self.card_offers = offers
+                self.card_titles = titles
             raw_ids = tuple(parsed.card_offer_ids[:2])
             if self._ts_enabled and self._ts_card_confirm > 1:
                 self._card_id_history.append(raw_ids)

@@ -2025,15 +2025,16 @@ def verify_v310_remediation_integrity(project_root: Path) -> Dict[str, Any]:
         else:
             buf.add(reward=reward_v, episode_start=ep_start_v, value=val_v)
 
+    # Exact SB3/sb3-contrib collect_rollouts() order: callback.on_step() calls set_pending BEFORE rollout_buffer.add()
     rbuf.reset()
+    rbuf.set_pending_round_ended_from_infos([{"round_ended": False}])
     _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=1.0, val_v=0.0)
-    rbuf.update_last_step_gammas_from_infos([{"round_ended": False}])
+    rbuf.set_pending_round_ended_from_infos([{"round_ended": True}])
     _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=0.0, val_v=0.0)
-    rbuf.update_last_step_gammas_from_infos([{"round_ended": True}])
+    rbuf.set_pending_round_ended_from_infos([{"round_ended": False}])
     _add_rbuf_step(rbuf, reward_v=0.0, ep_start_v=0.0, val_v=0.0)
-    rbuf.update_last_step_gammas_from_infos([{"round_ended": False}])
+    rbuf.set_pending_round_ended_from_infos([{"round_ended": True}])
     _add_rbuf_step(rbuf, reward_v=10.0, ep_start_v=0.0, val_v=0.0)
-    rbuf.update_last_step_gammas_from_infos([{"round_ended": True}])
     _assert(
         abs(float(rbuf.step_gammas[0, 0]) - 1.0) < 1e-6
         and abs(float(rbuf.step_gammas[1, 0]) - 0.5) < 1e-6
@@ -2158,7 +2159,7 @@ def verify_v310_remediation_integrity(project_root: Path) -> Dict[str, Any]:
     _assert("critic_best_val_mse" in tp_src and "best_critic_snapshot" in tp_src, "BC critic holdout restoration missing in train_ppo.py")
     _assert("gae_lambda=eff_gae_lambda" in tp_src and "vf_coef=eff_vf_coef" in tp_src and "max_grad_norm=eff_max_grad_norm" in tp_src, "PPO hyperparameters not wired into MaskablePPO")
     _assert("AdaptiveCommanderCurriculumCallback.from_config(" in tp_src, "AdaptiveCommanderCurriculumCallback.from_config not used")
-    _assert("update_last_step_gammas_from_infos" in tp_src, "RoundBoundaryGammaCallback missing same-step updater")
+    _assert("set_pending_round_ended_from_infos" in tp_src, "RoundBoundaryGammaCallback missing pre-add pending gamma setter")
     _assert("_onnx_self_play_batch_fn" in tp_src and "lm.select_opponent_path(" in tp_src, "PFSP / batched worker self-play wiring missing")
 
     with _tempfile.TemporaryDirectory() as tmpd:

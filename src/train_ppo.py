@@ -1179,10 +1179,32 @@ def _pretrain_behavior_cloning(
         rp = _load_bc_replay_npz(Path(bc_replay_npz), sample_env.obs_n, sample_env.action_n)
         replay_samples = int(rp["valid_samples"])
         if replay_samples > 0:
+            rp_returns = rp["returns"]
+            if str(discount_mode or "step").strip().lower() == "round_boundary":
+                if "rewards" in rp and "round_ended" in rp and rp["rewards"] is not None and rp["round_ended"] is not None:
+                    eff_rb_g = float(round_gamma if round_gamma is not None else config.raw.get("training", {}).get("round_gamma", 0.96))
+                    eff_pr_g = float(prep_gamma if prep_gamma is not None else config.raw.get("training", {}).get("prep_gamma", 1.0))
+                    r_arr = np.asarray(rp["rewards"], dtype=np.float32)
+                    re_arr = np.asarray(rp["round_ended"], dtype=bool)
+                    d_arr = np.asarray(rp.get("dones", np.zeros_like(re_arr, dtype=bool)), dtype=bool)
+                    recomp = np.zeros_like(r_arr, dtype=np.float32)
+                    run_g = 0.0
+                    for _t in range(len(r_arr) - 1, -1, -1):
+                        if d_arr[_t]:
+                            run_g = 0.0
+                        g_t = eff_rb_g if re_arr[_t] else eff_pr_g
+                        run_g = float(r_arr[_t]) + g_t * run_g
+                        recomp[_t] = run_g
+                    rp_returns = recomp
+                elif verbose:
+                    print(
+                        "[train_ppo] WARNING: --bc-replay-npz merged under discount_mode='round_boundary' "
+                        "without 'rewards'+'round_ended' arrays; using precomputed NPZ returns as-is."
+                    )
             obs_parts.append(rp["obs"])
             mask_parts.append(rp["masks"])
             act_parts.append(rp["actions"])
-            ret_parts.append(rp["returns"])
+            ret_parts.append(rp_returns)
             # Contiguous tail split for replay transitions without explicit episode IDs
             rp_val_n = int(round(replay_samples * vr)) if (vr > 0.0 and replay_samples >= 2) else 0
             rp_train_n = replay_samples - rp_val_n
@@ -2449,14 +2471,16 @@ def train_ppo(
     eval_refresh_cb = _PeriodicEvalAndRefreshCallback(initial_best=initial_best, actor_freeze_cb=actor_freeze_cb)
     # Place actor_freeze_cb BEFORE eval_refresh_cb so unfreezing happens prior to periodic eval check
     class _RoundBoundaryGammaCallback(BaseCallback):
+        """Bind `round_ended` flags BEFORE `rollout_buffer.add()` (exact SB3/sb3-contrib `collect_rollouts()` order)."""
+
         def _on_step(self) -> bool:
             infos = self.locals.get("infos")
             buf = getattr(self.model, "rollout_buffer", None)
             if infos is not None and buf is not None:
-                if hasattr(buf, "update_last_step_gammas_from_infos"):
-                    buf.update_last_step_gammas_from_infos(infos)
-                elif hasattr(buf, "set_pending_round_ended_from_infos"):
+                if hasattr(buf, "set_pending_round_ended_from_infos"):
                     buf.set_pending_round_ended_from_infos(infos)
+                elif hasattr(buf, "update_last_step_gammas_from_infos"):
+                    buf.update_last_step_gammas_from_infos(infos)
             return True
 
     cb_list: List[Any] = [checkpoint_callback]

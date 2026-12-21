@@ -187,6 +187,48 @@
         0.285,
         0.388
       ]
+    ],
+    "card_left_art": [
+      0.278,
+      0.245,
+      0.444,
+      0.53
+    ],
+    "card_right_art": [
+      0.556,
+      0.245,
+      0.722,
+      0.53
+    ],
+    "card_left_title": [
+      0.28,
+      0.53,
+      0.444,
+      0.578
+    ],
+    "card_right_title": [
+      0.556,
+      0.53,
+      0.722,
+      0.578
+    ],
+    "card_left_white_box": [
+      0.28,
+      0.58,
+      0.44,
+      0.7
+    ],
+    "card_right_white_box": [
+      0.56,
+      0.58,
+      0.72,
+      0.7
+    ],
+    "gogo_box_arena": [
+      0.2,
+      0.3,
+      0.8,
+      0.75
     ]
   },
   "matching": {
@@ -244,7 +286,10 @@
     ],
     "commander_skill_ready_sat_min": 110,
     "commander_skill_ready_val_min": 155,
-    "commander_skill_ready_min_ratio": 0.25
+    "commander_skill_ready_min_ratio": 0.25,
+    "card_white_box_min_ratio": 0.65,
+    "gogo_box_blue_arena_min_ratio": 0.55,
+    "gogo_box_max_gold_yellow_ratio": 0.3
   },
   "star_detection": {
     "dx_half_norm": 0.025,
@@ -371,10 +416,10 @@
       0.25
     ],
     "shop_panel_roi": [
-      0.18,
-      0.76,
-      0.82,
-      0.96
+      0.12,
+      0.35,
+      0.88,
+      0.63
     ],
     "shop_slot_synergy_subroi": [
       0.02,
@@ -406,5 +451,14 @@
     "enabled": true,
     "scalar_window_frames": 3,
     "card_confirm_frames": 2
+  },
+  "performance": {
+    "use_roi_change_cache": true,
+    "use_card_visual_db_first": true,
+    "use_digit_template_db_first": true,
+    "skip_shop_pool_ocr_if_unique_synergies": true,
+    "visual_first_gogo_card_gate": true,
+    "visual_first_gogo_box_gate": true,
+    "ocr_fallback_on_missing": true
   }
 }

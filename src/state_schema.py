@@ -1023,6 +1023,9 @@ def legal_action_mask(state: GameState, config: MCGGConfig) -> List[int]:
             mask[c_off + 1] = 1
         if state.card_rerolls_left > 0:
             mask[c_off + 2] = 1
+        if not any(mask):
+            # Defensive fallback for corrupted CV card frames so MaskablePPO/ONNX never receives an all-zero mask
+            mask[0] = 1
         return mask
 
     shop_slots = layout["shop_slots"]

@@ -19,7 +19,10 @@ Strictly preserves all frozen invariants:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import shutil
+import tempfile
 import math
 import os
 import time
@@ -534,6 +537,96 @@ def _print_console_summary(report: Dict[str, Any]) -> None:
     print("=" * 92 + "\n")
 
 
+
+SYNERGY_EXPERIMENT_PRESETS: Dict[str, Dict[str, int]] = {
+    "fast": {"phase1_episodes": 20, "phase2_episodes": 10, "top_k_synergies": 6},
+    "balanced": {"phase1_episodes": 40, "phase2_episodes": 16, "top_k_synergies": 8},
+    "full": {"phase1_episodes": 80, "phase2_episodes": 30, "top_k_synergies": 0},
+}
+
+
+def resolve_synergy_experiment_preset(
+    preset: Optional[str] = None,
+    phase1_episodes: Optional[int] = None,
+    phase2_episodes: Optional[int] = None,
+    top_k_synergies: Optional[int] = None,
+) -> Tuple[str, int, int, int]:
+    """Resolve preset defaults while allowing explicit CLI/API overrides."""
+    preset_key = str(preset or "full").strip().lower()
+    if preset_key not in SYNERGY_EXPERIMENT_PRESETS:
+        raise ValueError(f"Unsupported preset={preset!r}; expected one of {sorted(SYNERGY_EXPERIMENT_PRESETS.keys())}")
+    defaults = SYNERGY_EXPERIMENT_PRESETS[preset_key]
+    p1 = int(phase1_episodes) if phase1_episodes is not None else int(defaults["phase1_episodes"])
+    p2 = int(phase2_episodes) if phase2_episodes is not None else int(defaults["phase2_episodes"])
+    topk = int(top_k_synergies) if top_k_synergies is not None else int(defaults["top_k_synergies"])
+    return preset_key, max(1, p1), max(1, p2), max(0, topk)
+
+
+def _select_phase2_synergies_for_commander(
+    p1_rec: Dict[str, Any],
+    all_syn_ids: List[str],
+    top_k_synergies: int,
+    forced_synergies: Optional[Sequence[str]] = None,
+) -> List[str]:
+    """Select Top-K synergies from Phase 1 per commander (+ forced synergies) to prune low-signal cells."""
+    if int(top_k_synergies) <= 0 or int(top_k_synergies) >= len(all_syn_ids):
+        return list(all_syn_ids)
+    allowed = set(all_syn_ids)
+    syn_stats = p1_rec.get("syn_stats", {}) if isinstance(p1_rec, dict) else {}
+    scored: List[Tuple[float, float, str]] = []
+    for sid in all_syn_ids:
+        st = syn_stats.get(sid, {})
+        cnt = int(st.get("count", 0))
+        avg_pl = (float(st.get("sum_place", 0.0)) / cnt) if cnt > 0 else 9.0
+        score = float(cnt) * 0.15 + max(0.0, 5.0 - avg_pl) if cnt > 0 else -1.0
+        scored.append((-score, avg_pl, sid))
+    scored.sort()
+    chosen: List[str] = [sid for _, _, sid in scored[: int(top_k_synergies)]]
+    if forced_synergies:
+        for fsid in forced_synergies:
+            if fsid in allowed and fsid not in chosen:
+                chosen.append(fsid)
+    return chosen
+
+
+def _atomic_write_json(path: Path, payload: Dict[str, Any]) -> None:
+    """Atomically write JSON via local staging (avoiding Google Drive partial/slow writes)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, indent=2, ensure_ascii=False)
+    is_drive = "/content/drive/" in str(path).replace("\\", "/")
+    if is_drive:
+        tmp_dir = Path(tempfile.gettempdir()) / "mcgg_synergy_stage"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        staged = tmp_dir / f"{path.name}.{os.getpid()}.tmp"
+        staged.write_text(text, encoding="utf-8")
+        tmp_dst = path.with_suffix(path.suffix + ".tmp")
+        shutil.copy2(str(staged), str(tmp_dst))
+        os.replace(str(tmp_dst), str(path))
+        try:
+            staged.unlink(missing_ok=True)
+        except Exception:
+            pass
+    else:
+        tmp_dst = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+        tmp_dst.write_text(text, encoding="utf-8")
+        os.replace(str(tmp_dst), str(path))
+
+
+def _file_sha256_upper(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest().upper()
+
+
+def _resolve_git_commit_short(project_root: Path) -> str:
+    try:
+        import subprocess as _sp
+        return _sp.check_output(["git", "rev-parse", "HEAD"], cwd=str(project_root), stderr=_sp.DEVNULL, text=True).strip()
+    except Exception:
+        return "unknown"
+
 def run_synergy_experiment(
     project_root: Path,
     onnx_path: Path,
@@ -550,6 +643,10 @@ def run_synergy_experiment(
     summary_min_active: float = 0.40,
     summary_min_tstat: float = 0.0,
     summary_min_tstat_uplift: float = 1.50,
+    preset: Optional[str] = None,
+    top_k_synergies: int = 0,
+    resume_state_path: Optional[Path] = None,
+    checkpoint_interval: int = 20,
 ) -> Dict[str, Any]:
     """Execute full 2-Stage CRN Commander x Synergy parallel experiment and write JSON report."""
     from src.rl_utils import resolve_commander_pool
@@ -609,9 +706,56 @@ def run_synergy_experiment(
         f"x {phase2_episodes} eps (seeds {p2_base_seed}..{p2_base_seed + phase2_episodes - 1})"
     )
 
+    onnx_sha256 = _file_sha256_upper(onnx_path)
+    eff_preset = str(preset or ("full" if int(top_k_synergies) == 0 and int(phase1_episodes) == 80 and int(phase2_episodes) == 30 else "custom"))
+    ckpt_every = max(1, int(checkpoint_interval))
+    resume_sig = {
+        "onnx_sha256": onnx_sha256,
+        "obs_schema_version": str(config.obs_schema_version),
+        "phase1_episodes": int(phase1_episodes),
+        "phase2_episodes": int(phase2_episodes),
+        "top_k_synergies": int(top_k_synergies),
+        "base_seed": int(base_seed),
+        "logit_bias": float(logit_bias),
+        "smart_bot_ratio": float(smart_bot_ratio),
+    }
+
     p1_results: Dict[str, Dict[str, Any]] = {}
     p2_anchors_raw: Dict[str, Dict[str, Any]] = {}
-    p2_cells_raw: List[Dict[str, Any]] = []
+    p2_cells_by_key: Dict[str, Dict[str, Any]] = {}
+
+    if resume_state_path is not None and Path(resume_state_path).exists():
+        try:
+            saved_state = json.loads(Path(resume_state_path).read_text(encoding="utf-8"))
+            if saved_state.get("signature") == resume_sig:
+                p1_results = dict(saved_state.get("p1_results", {}))
+                p2_anchors_raw = dict(saved_state.get("p2_anchors_raw", {}))
+                p2_cells_by_key = dict(saved_state.get("p2_cells_by_key", {}))
+                print(
+                    f"[synergy_experiment] Resumed from {resume_state_path}: "
+                    f"p1={len(p1_results)}/{len(cmd_ids)}, anchors={len(p2_anchors_raw)}, cells={len(p2_cells_by_key)}",
+                    flush=True,
+                )
+            else:
+                print(f"[synergy_experiment] Ignoring stale resume state {resume_state_path} (signature mismatch).", flush=True)
+        except Exception as exc:
+            print(f"[synergy_experiment] Warning: failed to read resume state {resume_state_path}: {exc}", flush=True)
+
+    def _save_resume_checkpoint() -> None:
+        if resume_state_path is None:
+            return
+        _atomic_write_json(
+            Path(resume_state_path),
+            {
+                "signature": resume_sig,
+                "saved_at_utc": datetime.now(timezone.utc).isoformat(),
+                "p1_results": p1_results,
+                "p2_anchors_raw": p2_anchors_raw,
+                "p2_cells_by_key": p2_cells_by_key,
+            },
+        )
+
+    forced_syns_cfg = config.raw.get("synergy_experiment", {}).get("forced_synergies", []) if isinstance(config.raw.get("synergy_experiment"), dict) else []
 
     with ProcessPoolExecutor(
         max_workers=workers,
@@ -620,20 +764,25 @@ def run_synergy_experiment(
     ) as pool:
         # ---- PHASE 1 ----
         p1_start = time.perf_counter()
-        p1_tasks = [(cid, int(phase1_episodes), int(base_seed)) for cid in cmd_ids]
+        p1_tasks = [(cid, int(phase1_episodes), int(base_seed)) for cid in cmd_ids if cid not in p1_results]
         p1_futures = [pool.submit(_run_phase1_commander_task, t) for t in p1_tasks]
-        p1_total = len(p1_futures)
-        p1_done = 0
-        next_p1_pct = 10
+        p1_total = len(cmd_ids)
+        p1_done = len(cmd_ids) - len(p1_tasks)
+        p1_new = 0
+        next_p1_pct = max(10, int(((p1_done * 100) // max(1, p1_total) // 10) * 10 + 10))
 
         for fut in as_completed(p1_futures):
             res = fut.result()
             p1_results[res["commander_id"]] = res
             p1_done += 1
+            p1_new += 1
+            if resume_state_path is not None and (p1_new % ckpt_every == 0 or p1_done == p1_total):
+                _save_resume_checkpoint()
             pct = int((p1_done * 100) // max(1, p1_total))
             if pct >= next_p1_pct or p1_done == p1_total:
                 el = time.perf_counter() - p1_start
-                eta = (el / p1_done) * (p1_total - p1_done) if p1_done > 0 else 0.0
+                rem = p1_total - p1_done
+                eta = (el / max(1, p1_new)) * rem if p1_new > 0 else 0.0
                 print(
                     f"  [Phase 1] {p1_done:3d}/{p1_total} ({pct:3d}%) | "
                     f"elapsed={_format_eta(el)} | ETA={_format_eta(eta)}",
@@ -642,31 +791,59 @@ def run_synergy_experiment(
                 while next_p1_pct <= pct:
                     next_p1_pct += 10
 
-        # ---- PHASE 2 (Anchors + 420 Steered Cells) ----
+        # ---- PHASE 2 (Anchors + Top-K Pruned or Full Steered Cells) ----
         p2_start = time.perf_counter()
-        p2_tasks: List[Tuple[str, Optional[str], int, int, float]] = []
+        p2_all_tasks: List[Tuple[str, Optional[str], int, int, float]] = []
+        selected_syns_by_cmd: Dict[str, List[str]] = {}
         for cid in cmd_ids:
-            p2_tasks.append((cid, None, int(phase2_episodes), p2_base_seed, 0.0))
+            p2_all_tasks.append((cid, None, int(phase2_episodes), p2_base_seed, 0.0))
         for cid in cmd_ids:
-            for sid in syn_ids:
-                p2_tasks.append((cid, sid, int(phase2_episodes), p2_base_seed, float(logit_bias)))
+            chosen_syns = _select_phase2_synergies_for_commander(
+                p1_results.get(cid, {}),
+                syn_ids,
+                int(top_k_synergies),
+                forced_synergies=forced_syns_cfg,
+            )
+            selected_syns_by_cmd[cid] = chosen_syns
+            for sid in chosen_syns:
+                p2_all_tasks.append((cid, sid, int(phase2_episodes), p2_base_seed, float(logit_bias)))
 
-        p2_futures = [pool.submit(_run_phase2_cell_task, t) for t in p2_tasks]
-        p2_total = len(p2_futures)
-        p2_done = 0
-        next_p2_pct = 10
+        p2_pending: List[Tuple[str, Optional[str], int, int, float]] = []
+        for t in p2_all_tasks:
+            t_cid, t_sid = t[0], t[1]
+            if t_sid is None:
+                if t_cid not in p2_anchors_raw:
+                    p2_pending.append(t)
+            else:
+                if f"{t_cid}::{t_sid}" not in p2_cells_by_key:
+                    p2_pending.append(t)
+
+        print(
+            f"[synergy_experiment] Phase 2 scheduled: {len(p2_all_tasks)} total tasks "
+            f"({len(p2_pending)} pending, top_k_synergies={int(top_k_synergies)})",
+            flush=True,
+        )
+        p2_futures = [pool.submit(_run_phase2_cell_task, t) for t in p2_pending]
+        p2_total = len(p2_all_tasks)
+        p2_done = p2_total - len(p2_pending)
+        p2_new = 0
+        next_p2_pct = max(10, int(((p2_done * 100) // max(1, p2_total) // 10) * 10 + 10))
 
         for fut in as_completed(p2_futures):
             res = fut.result()
             if res["target_synergy"] is None:
                 p2_anchors_raw[res["commander_id"]] = res
             else:
-                p2_cells_raw.append(res)
+                p2_cells_by_key[f"{res['commander_id']}::{res['target_synergy']}"] = res
             p2_done += 1
+            p2_new += 1
+            if resume_state_path is not None and (p2_new % ckpt_every == 0 or p2_done == p2_total):
+                _save_resume_checkpoint()
             pct = int((p2_done * 100) // max(1, p2_total))
             if pct >= next_p2_pct or p2_done == p2_total:
                 el = time.perf_counter() - p2_start
-                eta = (el / p2_done) * (p2_total - p2_done) if p2_done > 0 else 0.0
+                rem = p2_total - p2_done
+                eta = (el / max(1, p2_new)) * rem if p2_new > 0 else 0.0
                 print(
                     f"  [Phase 2] {p2_done:3d}/{p2_total} ({pct:3d}%) | "
                     f"elapsed={_format_eta(el)} | ETA={_format_eta(eta)}",
@@ -674,6 +851,12 @@ def run_synergy_experiment(
                 )
                 while next_p2_pct <= pct:
                     next_p2_pct += 10
+
+    p2_cells_raw = [
+        p2_cells_by_key[k]
+        for k in sorted(p2_cells_by_key.keys())
+        if p2_cells_by_key[k]["commander_id"] in set(cmd_ids)
+    ]
 
     # ---- Aggregate Phase 1 ----
     phase1_commander_leaderboard: List[Dict[str, Any]] = []
@@ -849,7 +1032,13 @@ def run_synergy_experiment(
     report: Dict[str, Any] = {
         "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
         "schema_version": config.schema_version,
+        "obs_schema_version": str(config.obs_schema_version),
+        "git_commit": _resolve_git_commit_short(project_root),
         "onnx_path": str(onnx_path),
+        "onnx_sha256": onnx_sha256,
+        "preset": eff_preset,
+        "top_k_synergies": int(top_k_synergies),
+        "phase2_selected_synergies_by_commander": selected_syns_by_cmd,
         "smart_bot_ratio": float(smart_bot_ratio),
         "logit_bias": float(logit_bias),
         "summary_min_active": float(summary_min_active),
@@ -872,8 +1061,7 @@ def run_synergy_experiment(
     }
 
     out_file = output_path or (project_root / "checkpoints" / "synergy_experiment.json")
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    out_file.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    _atomic_write_json(out_file, report)
     _print_console_summary(report)
     print(f"[synergy_experiment] Saved JSON report -> {out_file}")
     return report
@@ -966,8 +1154,33 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=1.50,
         help="Minimum t_stat_vs_free filter for phase2_top_uplift_combos_top25 (default: 1.50).",
     )
-    parser.add_argument("--phase1-episodes", type=int, default=80, help="Free-play CRN episodes per Commander.")
-    parser.add_argument("--phase2-episodes", type=int, default=30, help="Steered CRN episodes per (Commander, Synergy) cell.")
+    parser.add_argument(
+        "--preset",
+        type=str,
+        default="balanced",
+        choices=["fast", "balanced", "full"],
+        help="Speed/accuracy preset: fast (20/10, top6), balanced (40/16, top8, default), full (80/30, all 20).",
+    )
+    parser.add_argument("--phase1-episodes", type=int, default=None, help="Override Phase 1 CRN episodes per Commander.")
+    parser.add_argument("--phase2-episodes", type=int, default=None, help="Override Phase 2 CRN episodes per cell.")
+    parser.add_argument(
+        "--top-k-synergies",
+        type=int,
+        default=None,
+        help="Per-commander Top-K synergies from Phase 1 to test in Phase 2 (0 = all synergies).",
+    )
+    parser.add_argument(
+        "--resume-state",
+        type=str,
+        default=None,
+        help="Optional atomic checkpoint JSON path to resume interrupted runs safely.",
+    )
+    parser.add_argument(
+        "--checkpoint-interval",
+        type=int,
+        default=20,
+        help="Persist resume checkpoint every N completed tasks (default: 20).",
+    )
     parser.add_argument("--logit-bias", type=float, default=1.8, help="Base soft-logit bias for Phase 2 steering.")
     parser.add_argument(
         "--smart-bot-ratio",
@@ -1028,11 +1241,18 @@ def main() -> None:
     cmd_filter = [x.strip() for x in args.commanders.split(",") if x.strip()] if args.commanders else None
     syn_filter = [x.strip() for x in args.synergies.split(",") if x.strip()] if args.synergies else None
 
+    preset_key, p1_eps, p2_eps, top_k_syns = resolve_synergy_experiment_preset(
+        preset=args.preset,
+        phase1_episodes=args.phase1_episodes,
+        phase2_episodes=args.phase2_episodes,
+        top_k_synergies=args.top_k_synergies,
+    )
+    resume_p = Path(args.resume_state) if args.resume_state else None
     run_synergy_experiment(
         project_root=project_root,
         onnx_path=onnx_path,
-        phase1_episodes=args.phase1_episodes,
-        phase2_episodes=args.phase2_episodes,
+        phase1_episodes=p1_eps,
+        phase2_episodes=p2_eps,
         logit_bias=args.logit_bias,
         smart_bot_ratio=args.smart_bot_ratio,
         workers=args.workers,
@@ -1044,6 +1264,10 @@ def main() -> None:
         summary_min_active=args.summary_min_active,
         summary_min_tstat=args.summary_min_tstat,
         summary_min_tstat_uplift=args.summary_min_tstat_uplift,
+        preset=preset_key,
+        top_k_synergies=top_k_syns,
+        resume_state_path=resume_p,
+        checkpoint_interval=args.checkpoint_interval,
     )
 
 
